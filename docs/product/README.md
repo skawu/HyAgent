@@ -2,6 +2,8 @@
 
 ![HyAgent 产品总览宣传图](../assets/marketing/hyagent-product-overview-v1.svg)
 
+![从一句需求到可验收产品结果](../assets/marketing/hyagent-demand-to-delivery-v1.svg)
+
 当前阶段只做 **产品与业务设计**。技术架构、技术选型和大规模迁移在产品设计 Gate 通过前保持 HOLD。
 
 HyAgent 的设计顺序固定为：
@@ -30,9 +32,11 @@ Human 默认先阅读以下两份文档，不需要遍历全部专项文件。
 | [业务功能设计 V1](business-functional-design.md) | 业务功能与主责任闭环的详细基线 |
 | [需求理解与设计综合模型](requirement-understanding-and-design-synthesis.md) | 定义 Human 持续、零散表达如何被负责人综合成完整业务理解和设计基线 |
 | [需求证据与设计基线模型](requirement-evidence-and-design-baseline.md) | 定义需求证据、整体业务理解、场景集、假设/未知、影响协调和 Design Baseline 等可追溯业务产物 |
+| [需求与设计工作区](requirement-and-design-workspace.md) | 把需求证据、整体理解、场景综合、设计基线和影响协调落成 Goal Workspace 中可实际使用的一级产品工作面 |
 | [用户与责任模型](user-and-responsibility-model.md) | 区分用户 Persona 与 Human / 负责人 / 执行者责任角色 |
 | [产品主运行模型](business-operating-model.md) | 展开需求理解、方案、任务池、执行、Review、REWORK 和最终验收 |
 | [Goal 交付生命周期](goal-delivery-lifecycle.md) | 定义完整 Goal 从需求进入到 Human 最终验收的业务阶段和回退规则 |
+| [Delivery 与 Human 最终验收](delivery-and-human-acceptance.md) | 定义怎样把多个 Task / Execution / Review 组织成 Human 可直接体验和验收的完整交付结果 |
 | [业务规则、Review 与验收设计](business-rules-and-acceptance.md) | 规定 Task 准入、连续执行、Review Gate、Scope Drift、Evidence、并发与经验沉淀边界 |
 | [业务能力与对象模型](business-capability-and-object-model.md) | 定义 Goal、Task、Execution、Review、Acceptance、Domain、Skill、Experience 等稳定业务语义 |
 | [领域解决方案模型](domain-solution-model.md) | 定义领域知识、Skills、经验、项目上下文和工具能力如何围绕真实工程任务组合 |
@@ -55,6 +59,7 @@ ADS 不是简单的旧实现或迁移源。它是 HyAgent 工程治理内核的�
 
 | 文档 | 用途 |
 | --- | --- |
+| [产品设计 V1 第一轮场景验证](product-design-validation-round-1.md) | 用 HyAgent 自身、Huayan、HyRemoteView 三个真实案例回放产品设计并识别 P0 缺口 |
 | [Reference Project Walkthroughs](reference-project-walkthroughs.md) | 用 Huayan、HyRemoteView 两个真实项目验证业务模型 |
 | [HyAgent 递归自验证](self-recursive-validation.md) | 用 HyAgent 自身设计过程中的真实失误验证需求理解、设计综合和工程治理能力 |
 | [Business Design V1 语义审查](business-design-semantic-review-v1.md) | 当前业务设计语义 Review 与 Rework 清单 |
@@ -78,19 +83,24 @@ HyAgent 的理想工作方式是：
 - 执行者完成已经明确且已授权任务的具体落地与验证；
 - 普通返工在负责人和执行者之间闭环；
 - 只有真正的产品、范围、架构风险或不可逆决策才请求 Human；
-- Human 面对完整产品结果，而不是底层执行协议。
+- Human 面对完整 Delivery，而不是底层执行协议。
 
 ## 六、当前 Gate
 
 当前产品设计 Gate：**REWORK**。
 
+第一轮三案例回放后，已经新增并落库两个 P0 产品能力：
+
+- 需求与设计工作区；
+- Delivery 与 Human 最终验收。
+
 进入技术架构前还需要完成：
 
-- 用 HyAgent 自身开发过程完成递归自验证；
-- 用 Huayan、HyRemoteView 两个真实项目继续回放产品设计；
+- 把上述两个 P0 能力正式吸收到《HyAgent 产品设计文档 V1》主文档；
+- 继续收敛 Goal Workspace、业务对象和生命周期，使 Delivery / Design Baseline 不与现有对象冲突；
 - 合并或削减重复 supporting 文档；
 - 对 Human-facing 存量文档完成中文主称整改；
-- 增加“从一句需求到可验收产品结果”的第二张产品宣传场景图；
+- 用新增能力再次回放 HyAgent、Huayan、HyRemoteView 三个案例；
 - 重新通过 Understanding / Coverage / Coherence / Reality / Editorial / Actionability / Recursive Gates；
 - 最后形成 Human Design Review Summary，提交正式产品设计 Gate。
 
