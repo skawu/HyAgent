@@ -8,7 +8,7 @@
 
 设计顺序固定为：
 
-`产品定位 -> Human/Owner/Executor 主运行模型 -> 业务能力与对象 -> 业务规则 -> 用户场景 -> Workspace -> 产品切片 -> Reference Walkthrough -> Business Design Gate -> 技术架构 -> 技术选型`
+`产品定位 -> 用户与责任 -> Human/Owner/Executor 主运行模型 -> 业务能力与对象 -> 业务规则 -> 用户场景 -> Workspace -> 产品切片 -> Reference Walkthrough -> Business Design Gate -> 技术架构 -> 技术选型`
 
 ## 当前文档
 
@@ -16,6 +16,7 @@
 | --- | --- |
 | [产品概览](product-overview.md) | 一眼理解 HyAgent 是什么、核心闭环和能力底座 |
 | [业务功能设计 V1](business-functional-design.md) | 当前业务设计总文档，定义产品定位、角色、主流程、能力边界、Slice 和业务指标 |
+| [用户与责任模型](user-and-responsibility-model.md) | 区分长期用户 Persona 与 Human / Owner / Executor 责任角色，定义多角色、Owner 交接与 Authority 边界 |
 | [Human / Owner / Executor 产品主运行模型](business-operating-model.md) | 详细定义需求理解、方案、任务池、Executor、Review、REWORK、Human Decision 和两层验收 |
 | [业务规则、Review 与验收设计](business-rules-and-acceptance.md) | 规定 Task 准入、连续执行、Review Gate、Scope Drift、Evidence、并发和经验沉淀边界 |
 | [业务能力与对象模型](business-capability-and-object-model.md) | 定义 Goal、Task、Execution、Review、Acceptance、Domain、Skill、Experience 等稳定业务语义 |
