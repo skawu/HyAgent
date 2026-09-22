@@ -6,19 +6,24 @@
 
 业务设计不是从技术模块出发，而是先回答：HyAgent 是什么产品、谁在使用、用户如何完成真实工程目标、负责人和执行者如何协作、什么情况下需要 Human、最终怎样验收、经验如何沉淀。
 
-## 设计顺序
+设计顺序固定为：
 
-`产品定位 -> 用户与场景 -> 产品主闭环 -> 业务能力 -> 业务对象 -> 用户旅程 -> 信息架构 -> 产品切片 -> Business Design Gate -> 技术架构 -> 技术选型`
+`产品定位 -> Human/Owner/Executor 主运行模型 -> 业务能力与对象 -> 业务规则 -> 用户场景 -> Workspace -> 产品切片 -> Reference Walkthrough -> Business Design Gate -> 技术架构 -> 技术选型`
 
 ## 当前文档
 
-- [产品概览](product-overview.md) — 一眼理解 HyAgent 的产品定位、主闭环、能力底座和适用领域；
-- [业务功能设计 V1](business-functional-design.md) — 产品定位、用户价值、业务能力和整体业务边界；
-- [Human / Owner / Executor 产品主闭环](business-operating-model.md) — HyAgent 最核心的产品运行模型；
-- [用户场景与端到端流程](user-scenarios-and-workflows.md) — 从真实任务出发描述用户怎样使用产品；
-- [业务能力与对象模型](business-capability-and-object-model.md) — 业务能力域及稳定业务对象；
-- [Engineering Workspace 信息架构](workspace-information-architecture.md) — 用户在产品中看到什么、在哪里完成什么工作；
-- [产品切片与业务指标](product-slices-and-business-metrics.md) — 每个阶段怎样形成真实可用版本，并由实际使用决定下一步。
+| 文档 | 用途 |
+| --- | --- |
+| [产品概览](product-overview.md) | 一眼理解 HyAgent 是什么、核心闭环和能力底座 |
+| [业务功能设计 V1](business-functional-design.md) | 当前业务设计总文档，定义产品定位、角色、主流程、能力边界、Slice 和业务指标 |
+| [Human / Owner / Executor 产品主运行模型](business-operating-model.md) | 详细定义需求理解、方案、任务池、Executor、Review、REWORK、Human Decision 和两层验收 |
+| [业务规则、Review 与验收设计](business-rules-and-acceptance.md) | 规定 Task 准入、连续执行、Review Gate、Scope Drift、Evidence、并发和经验沉淀边界 |
+| [业务能力与对象模型](business-capability-and-object-model.md) | 定义 Goal、Task、Execution、Review、Acceptance、Domain、Skill、Experience 等稳定业务语义 |
+| [用户场景与端到端业务流程](user-scenarios-and-workflows.md) | 用 Feature、Bug、诊断、多 Executor、Decision、Acceptance 等真实场景验证业务模型 |
+| [Engineering Workspace 信息架构](workspace-information-architecture.md) | 分别定义 Human、Owner、Executor 在产品中看到什么、在哪里完成什么工作 |
+| [产品切片与业务指标](product-slices-and-business-metrics.md) | 定义 Slice 0 起步方式、每阶段可用 Gate 和真实使用驱动的产品演进 |
+| [Reference Project Walkthroughs](reference-project-walkthroughs.md) | 用 Huayan、HyRemoteView 两个真实项目检查业务模型是否成立 |
+| [产品设计文档写作规范](design-writing-standard.md) | 约束正式设计文档的写法、术语和“去 AI 味”标准 |
 
 ## 当前产品主闭环
 
@@ -35,17 +40,18 @@ HyAgent 的理想工作方式固定为：
 - 只有真正的产品、范围、架构风险或不可逆决策才请求 Human；
 - Human 面对的是完整产品结果，而不是一堆机械执行步骤。
 
-## 文档规则
+## 业务设计文档规则
 
-1. 业务文档不预设后端语言、前端框架、数据库、通信协议、中间件或部署平台；
-2. 业务设计中的图片首先服务于产品理解，可以使用宣传图、场景图、信息架构图和必要的业务关系图，不以生硬流程图代替产品表达；
-3. 宣传素材必须与正式业务事实一致，不允许把 Candidate 能力画成当前既成能力；
-4. 历史 ADS/Huayan 实现只作为证据和经验，不作为产品定义；
-5. 同一概念只保留一套稳定术语；
-6. Human / Owner / Executor 主闭环是业务设计的上位约束，Workspace、Task、Execution、Review、Acceptance 等设计必须能够支撑该闭环；
-7. Human 不作为普通流程中转或 continue button；负责人承担从需求理解、方案、任务分解、组织执行到工程 Review 的端到端责任；Human 对最终产品效果做验收；
-8. Business Design Gate 通过后，技术架构必须逐项追溯到业务能力和非功能需求。
+1. 技术服务于业务。业务文档不预设后端语言、前端框架、数据库、通信协议、中间件或部署平台。
+2. Human / Owner / Executor 主闭环是业务设计的上位约束。任何新功能都要说明在该闭环中承担什么职责。
+3. 设计内容要具体到责任、输入、结果、异常、返工、验收和边界，不用口号替代设计。
+4. 产品定位页可以使用宣传图、场景图和视觉化概览；精确状态、对象关系和依赖再使用表格或必要的 Mermaid。
+5. 宣传素材必须与正式业务事实一致，不把 Candidate 技术能力画成当前既成能力。
+6. 历史 ADS/Huayan 实现只作为证据、经验和可复用候选，不反向决定 HyAgent 产品模型。
+7. Chat 用于需求和业务沟通；一旦形成正式结论，必须进入 GitHub 文档、Issue、ADR、Review 或 Evidence 才算项目交付。
+8. 同一概念只保留一套稳定术语，避免同一对象多套名称。
+9. Business Design Gate 通过后，技术架构必须逐项追溯到这些业务能力和业务约束。
 
 ## 宣传素材
 
-项目级宣传素材统一放在 [`docs/assets/marketing/`](../assets/marketing/README.md)。这些素材既可用于 README 和项目介绍，也可直接嵌入产品/业务设计文档，但不替代详细业务设计。
+项目级宣传素材统一放在 [`docs/assets/marketing/`](../assets/marketing/README.md)。素材可以用于 README、产品说明和正式设计文档，但不替代详细业务设计。
