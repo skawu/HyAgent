@@ -1,122 +1,47 @@
-# ADS
+# HyAgent
 
-> 当前阶段：**ADS Core 独立化与收口**  
-> 长期目标：演进为 **HyAgent** —— 面向具体软件工程领域的专业工程解决方案平台。
+HyAgent 是面向专业软件工程场景的工程智能体平台。
 
-ADS 从 Huayan 项目中孵化。当前仓库用于完成 ADS 从 Huayan 内部开发治理体系向独立工程核心的迁移，并为后续 HyAgent 建设提供确定性治理、跨项目工程语义、项目画像与结构化工程知识底座。
+它围绕真实 Project 和 Task 工作，把项目事实、领域能力、工程执行、验证证据、评审验收和经验复用组织成连续闭环，而不是把工程活动压缩成一次聊天或一次代码生成。
 
-## 1. 当前阶段定位
-
-当前项目名称仍为 **ADS**。本阶段不实现通用 Coding Agent，也不实现“高级软件工程师/架构师”等角色型 Agent；所有架构设计以未来 **HyAgent** 为目标，但开发范围严格限定在 ADS Core 所需的确定性能力。
-
-ADS 当前目标：
-
-> **成为独立于项目、独立于 Provider、独立于 Executor，并可机器验证的软件工程治理与知识核心。**
-
-后续待 ADS Core 成熟、跨项目 Conformance 通过并进入 Agent Runtime/Domain Engineering 实施阶段后，再择机将项目名称从 ADS 演进为 HyAgent。
-
-## 2. HyAgent 长期目标
-
-HyAgent 不复制 Codex、CodeBuddy、OpenCode、Qoder 等通用 Coding Agent。
-
-HyAgent 采用：
+核心组合模型：
 
 `Domain × Scenario × Project × Task`
 
-动态组合专业工程能力，面向：
+HyAgent 面向 Qt/C++、嵌入式 Linux、Rockchip、多媒体、流媒体、Web、工业边缘等专业工程场景，并允许后续扩展到更多领域。
 
-- Qt 桌面软件开发；
-- Qt 嵌入式软件开发；
-- Qt 跨平台软件开发；
-- Rockchip 系统开发；
-- Rockchip 系统调试；
-- 数字孪生软件开发；
-- H5/Vue 前端开发；
-- 流媒体平台开发；
-- 工业边缘软件开发；
-- 后续其他专业工程领域。
+## 当前阶段
 
-HyAgent 的长期核心资产不是某一个模型，而是：
+当前只进行 **HyAgent Business Functional Design V1**。
 
-- ADS Core；
-- Domain Packs；
-- Scenario Profiles；
-- Skills；
-- Patterns；
-- Validation Recipes；
-- Failure Signatures；
-- ADR / Decisions；
-- Project Profiles；
-- Experience Registry；
-- Eval / Conformance Cases。
+设计顺序固定为：
 
-## 3. ADS 与 HyAgent 的边界
+`Business Functional Design -> Business Design Gate -> Architecture Design -> Technology Selection -> Capability/WBS -> Implementation`
 
-### ADS 当前负责
+在 Business Design Gate 通过前：
 
-- Generic Work Model；
-- State Machine；
-- Authority；
-- Task / Claim / Lease；
-- Execution Contract；
-- Runtime Gate / Policy；
-- Evidence；
-- Review / Acceptance；
-- Provider-neutral Semantic Contract；
-- Project Profile；
-- Knowledge / Skill Contract；
-- Experience Lifecycle；
-- Version / Compatibility；
-- Conformance；
-- Standalone Packaging；
-- Huayan → ADS Migration。
+- 不定稿技术架构；
+- 不定稿技术选型；
+- 不进行大规模 Huayan ADS Core 迁移；
+- 历史 ADS/Huayan 实现只作为经验、证据和可复用候选。
 
-### 后续 HyAgent 负责
+## 业务设计入口
 
-- Agent Runtime；
-- Model Gateway；
-- Composition Engine；
-- Context Engine；
-- Skill Engine；
-- Experience Engine；
-- Provider Runtime；
-- Tool Runtime；
-- MCP Client；
-- Domain Pack Runtime；
-- 自动 Domain/Skill 选择与组合。
+- [业务设计索引](docs/product/README.md)
+- [业务功能设计 V1](docs/product/business-functional-design.md)
+- [用户场景与端到端流程](docs/product/user-scenarios-and-workflows.md)
+- [业务能力与对象模型](docs/product/business-capability-and-object-model.md)
+- [Engineering Workspace 信息架构](docs/product/workspace-information-architecture.md)
+- [产品切片与业务指标](docs/product/product-slices-and-business-metrics.md)
 
-核心原则：
+当前总纲与 Design Gate：Issue #14。  
+当前业务设计任务：Issue #17。
 
-> **Agent 决定“怎么做”；ADS 决定“是否允许这样做”和“是否真的完成”。**
+## 产品原则
 
-## 4. 核心文档
-
-- [HyAgent 业务功能设计方案](docs/product/business-functional-design.md)
-- [HyAgent 目标技术架构方案](docs/architecture/technical-architecture.md)
-- [ADS 当前阶段收口范围与 Huayan → ADS 迁移方案](docs/roadmap/ads-stage-scope-and-migration.md)
-
-当前首个正式基线任务：Issue #2。
-
-## 5. 当前开发原则
-
-在 ADS Standalone Baseline 完成前，所有新增工作必须先分类：
-
-- 多项目、多 Provider、多 Executor 都需要的确定性工程能力 → **ADS Core**；
-- 项目特有能力 → **Project Profile / Project Rules / Project Skills**；
-- GitHub/GitLab/GitCode 等平台实现差异 → **Provider Binding / Provider Runtime**；
-- LLM、Agent planning、自动 Skill 选择、Model Gateway 等智能执行能力 → **HyAgent Backlog**。
-
-默认禁止因为 Huayan 的局部需求继续扩大 ADS Generic Core。
-
-## 6. 当前迁移目标
-
-迁移顺序：
-
-1. M0 — Freeze Boundary；
-2. M1 — Core Extraction；
-3. M2 — Huayan Consumerization；
-4. M3 — HyRemoteView Acceptance；
-5. M4 — Heterogeneous Consumer；
-6. M5 — ADS Standalone Release。
-
-ADS Standalone Baseline 只有在 Huayan、HyRemoteView 和异构 Reference Consumer 都能在 **零修改 ADS Generic Core** 的前提下通过 Conformance 后才算完成。
+- 技术服务于业务；
+- 系统设计完整，产品按可用垂直切片实现；
+- 项目事实高于聊天上下文；
+- 专业能力围绕 Domain/Scenario 组织，不维护大量固定角色 Agent；
+- 自动化减少机械工作，但不模糊责任、评审和验收边界；
+- 每个阶段必须形成用户可实际使用的版本，并由真实使用结果决定下一步。
