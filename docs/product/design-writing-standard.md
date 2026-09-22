@@ -62,7 +62,23 @@ HyAgent 设计文档采用产品/工程设计文档写法。每个章节优先�
 
 不因为不同页面或不同技术实现随意更名。
 
-## 5. 文档完成标准
+## 5. 语言规则
+
+HyAgent 设计文档属于 Human-facing 项目事实，默认以中文为主。
+
+具体要求：
+
+- 标题、正文、表格说明、Review 结论、Decision、Acceptance 说明使用中文；
+- 必要的英文 canonical term 可以保留，例如 `Owner`、`Executor`、`Goal`、`Task`、`Execution`、`Evidence`；
+- 首次定义时优先采用“中文主称 + 英文 canonical term”，例如“负责人（Owner）”；
+- 不为显得专业而把普通中文说明大量替换成英文名词；
+- 不做无必要的整篇中英双语重复；
+- 代码符号、路径、命令、Schema key、错误码和第三方 API 保留原英文；
+- Human 需要判断英文日志或工具输出时，应提供中文解释或结论。
+
+项目级语言策略见：[`../language-and-content-policy.md`](../language-and-content-policy.md)。
+
+## 6. 文档完成标准
 
 一份设计文档至少应能够回答：
 
