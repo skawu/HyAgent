@@ -47,6 +47,7 @@ Human 不应该成为负责人和执行者之间的消息中转，也不应该�
 - [产品切片与业务指标](docs/product/product-slices-and-business-metrics.md)
 - [Reference Project Walkthroughs](docs/product/reference-project-walkthroughs.md)
 - [产品设计文档写作规范](docs/product/design-writing-standard.md)
+- [项目语言与内容规范](docs/language-and-content-policy.md)
 
 当前总纲与 Design Gate：Issue #14。  
 当前业务设计任务：Issue #17。
@@ -60,4 +61,5 @@ Human 不应该成为负责人和执行者之间的消息中转，也不应该�
 - 系统设计面向最终目标，产品按可用垂直切片实现；
 - 每个阶段都要形成用户可实际使用的版本，并由真实使用结果决定下一步；
 - 专业能力围绕 Domain / Scenario / Project / Task 组合，不维护大量固定人格化 Agent；
-- 设计文档使用产品/工程语言，减少口号、概念堆砌和模板化表达。
+- 设计文档使用产品/工程语言，减少口号、概念堆砌和模板化表达；
+- Human-facing 内容中文优先，内部机器语义与代码实现英文优先，代码注释中文优先。
