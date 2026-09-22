@@ -4,11 +4,11 @@
 
 当前阶段只做 **业务功能设计**。技术架构、技术选型和大规模迁移在 Business Design Gate 通过前保持 HOLD。
 
-业务设计先回答：HyAgent 是什么产品、谁在使用、Human 的需求怎样被负责人系统理解、用户如何完成真实工程目标、负责人和执行者如何协作、什么情况下需要 Human、最终怎样验收、经验如何沉淀。
+业务设计先回答：HyAgent 是什么产品、谁在使用、Human 的需求怎样被负责人系统理解、用户如何完成真实工程目标、负责人和执行者如何协作、ADS 已经验证过哪些治理语义、什么情况下需要 Human、最终怎样验收、经验如何沉淀。
 
 设计顺序固定为：
 
-`产品定位 → 需求发现与整体业务理解 → 用户场景综合 → 设计基线 → 用户与责任 → 交付闭环 → 业务对象与规则 → Workspace → 产品切片 → 真实项目验证 → Business Design Gate → 技术架构 → 技术选型`
+`产品定位 → ADS 设计遗产吸收 → 需求发现与整体业务理解 → 用户场景综合 → 设计基线 → 用户与责任 → 交付闭环 → 业务对象与规则 → Workspace → 产品切片 → 真实项目验证 → Business Design Gate → 技术架构 → 技术选型`
 
 ## 一、Human 主入口
 
@@ -27,6 +27,7 @@ Human 默认先阅读以下两份文档，不需要先遍历全部专项文档�
 
 | 文档 | 用途 |
 | --- | --- |
+| [ADS 设计遗产复盘与 HyAgent 吸收矩阵](ads-heritage-and-hyagent-absorption.md) | 系统复盘 ADS 已验证治理语义、Bootstrap 技术限制、运行失败与 HyAgent 复用边界，明确直接继承、重设计、不继承和新增能力 |
 | [需求理解与设计综合模型](requirement-understanding-and-design-synthesis.md) | 定义 Human 持续、零散表达如何被负责人综合成完整业务理解和设计基线 |
 | [需求证据与设计基线模型](requirement-evidence-and-design-baseline.md) | 定义需求证据、整体业务理解、场景集、假设/未知、影响协调和 Design Baseline 等可追溯业务产物 |
 | [用户与责任模型](user-and-responsibility-model.md) | 区分用户 Persona 与 Human / 负责人 / 执行者责任角色，定义 Owner 交接和 Authority 边界 |
@@ -66,7 +67,33 @@ HyAgent 的理想工作方式是：
 - 只有真正的产品、范围、架构风险或不可逆决策才请求 Human；
 - Human 面对完整产品结果，而不是一堆机械执行步骤。
 
-## 五、需求理解的上位规则
+这条闭环不是从零设计。ADS Self-Hosting 已经验证了 Owner outcome responsibility、bounded Executor、Evidence、Review、Acceptance、Human Decision 等关键治理语义；HyAgent 在其基础上补齐需求理解、设计综合、领域解决方案和 Human-facing 产品体验。
+
+## 五、ADS 与 HyAgent 的关系
+
+ADS 不应再被理解为“旧产品”或单纯的迁移源。
+
+当前统一定义：
+
+> **ADS 是 HyAgent 内部可复用的工程治理内核和早期实验场。其已经验证的确定性治理语义继续保留；其 Bootstrap / Huayan 技术承载限制转化为 HyAgent 需要解决的产品与架构问题。**
+
+需要直接继承的核心内容包括：
+
+- Authority 与 Capability 分离；
+- Human / 负责人 / 执行者责任边界；
+- Execution Contract、Result、Evidence、Review、Acceptance；
+- Machine Validation 与 Semantic Review 分层；
+- Accepted / Candidate / Superseded / Provenance；
+- Provider-neutral semantic 与 Project Profile；
+- Knowledge / Skill / Experience 生命周期；
+- fail-closed、安全写入边界和公平失败归因；
+- 垂直切片与 `Usable / Repeatable / Observable / Verifiable / Bounded / Learned` 阶段 Gate。
+
+需要重新设计技术承载的内容包括：Chat-carried Authority、长 Prompt bootstrap、procedural enforcement、Agent self-report telemetry、过度依赖 GitHub 作为所有 canonical state，以及单一状态机承载多个生命周期等。
+
+详细复盘见：[ADS 设计遗产复盘与 HyAgent 吸收矩阵](ads-heritage-and-hyagent-absorption.md)。
+
+## 六、需求理解的上位规则
 
 聊天记录只是**需求证据**，不是需求模型，也不是设计文档。
 
@@ -74,7 +101,9 @@ HyAgent 的理想工作方式是：
 
 负责人还要主动检查 Human 没有逐条说出的重要维度，例如异常、编辑、恢复、兼容、权限、已有结果继续使用、真实验收等，但不能把一张万能清单机械套在所有场景上，应结合 Feature、诊断、迁移、多平台或系统级设计选择检查维度。
 
-## 六、业务设计文档规则
+ADS 对 durable Contract、Evidence、provenance 和 fresh-read current truth 的经验应直接用于需求理解产物：Human 原始表达、负责人推断、已确认事实、未知项和 Design Baseline 必须能够区分和追溯，不能只存在于模型当前上下文中。
+
+## 七、业务设计文档规则
 
 1. 技术服务于业务。业务文档不预设后端语言、前端框架、数据库、通信协议、中间件或部署平台。
 2. 先完成业务理解，再写文档；不能把聊天整理成 Markdown 当成设计完成。
@@ -84,23 +113,25 @@ HyAgent 的理想工作方式是：
 6. 不为了形式机械凑“几大能力、几层架构”；能力域和对象必须有真实场景和责任依据。
 7. 产品定位页使用宣传图、场景图和视觉化概览；精确状态、对象关系和依赖再使用表格或必要的 Mermaid。
 8. 宣传素材必须与正式业务事实一致，不把 Candidate 技术能力画成当前既成能力。
-9. 历史 ADS/Huayan 实现只作为证据、经验和可复用候选，不反向决定 HyAgent 产品模型。
+9. ADS 已验证设计是 HyAgent 的重要设计输入；ADS/Huayan 的具体实现仍只能作为有 provenance 的复用候选，不能反向定义 HyAgent 产品范围。
 10. Chat 用于需求和业务沟通；正式设计、Decision、Review、Evidence、验收结果和视觉素材必须进入 GitHub 才算项目交付。
 11. 同一概念只保留一套稳定术语；Supporting 文档不得形成第二套主定义。
-12. Business Design Gate 通过后，技术架构必须逐项追溯到这些业务能力和业务约束。
+12. Business Design Gate 通过后，技术架构必须逐项追溯到这些业务能力、ADS Heritage 和业务约束。
+13. 后续复用 ADS/Huayan 源码必须先完成 `Target Capability → Required Semantics → ADS Heritage → Exact Provenance → Reuse Decision`，不能先迁移再解释用途。
 
-## 七、当前 Business Design Gate 状态
+## 八、当前 Business Design Gate 状态
 
 当前语义审查结论：**REWORK**。
 
 进入技术架构设计前，至少还需要完成：
 
+- 将 ADS Heritage / Absorption Matrix 与主业务设计彻底对齐；
 - 将需求证据与 Design Baseline 模型纳入主设计；
 - 用 HyAgent 自身开发过程完成递归自验证；
 - 收敛主设计与 supporting 文档的职责，消除重复 canonical 定义；
 - 对现有 Human-facing 文档做一次中文主称 Editorial Rework；
 - 检查产品概览和宣传素材是否充分体现“需求理解与设计综合”这一核心差异；
-- 重新通过 Understanding / Coverage / Coherence / Reality / Editorial / Actionability Gates；
+- 重新通过 Understanding / Coverage / Coherence / Reality / Editorial / Actionability / Recursive Gates；
 - 最后再提交 Human Business Design Gate Review Summary。
 
 这些问题没有收敛前，不用技术框架或系统模块名称掩盖业务设计缺口。
