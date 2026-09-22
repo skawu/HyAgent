@@ -18,8 +18,9 @@
 | [08-data-contracts-and-technology.md](08-data-contracts-and-technology.md) | 数据模型、协议、存储、事件、技术路线 |
 | [09-deployment-and-evolution.md](09-deployment-and-evolution.md) | 本地/团队/企业部署、扩展机制、兼容性 |
 | [10-product-slices-and-roadmap.md](10-product-slices-and-roadmap.md) | 可用版本、技术波次、验证与演进 |
+| [11-engineering-workspace.md](11-engineering-workspace.md) | Web/CLI/IDE 信息架构、Task Workbench、Human Decision、用户工作流 |
 
-既有 `ads-*`、`business-functional-design.md`、`technical-architecture.md`、迁移文档视为设计输入。发生冲突时，以本目录经 Design Gate 接受后的版本为准。
+既有 ADS 文档视为设计输入和历史 provenance。发生冲突时，以本目录经 Design Gate 接受后的版本为准。
 
 ## 2. 设计阅读顺序
 
@@ -36,6 +37,7 @@ flowchart LR
     S --> T[Data / Contracts / Technology]
     T --> E[Deployment / Evolution]
     E --> M[Product Slices / Roadmap]
+    M --> W[Engineering Workspace]
 ```
 
 ## 3. 设计事实层级
@@ -69,13 +71,13 @@ flowchart TB
 - `Authority != Capability`
 - `WorkItem != Task != Execution`
 - `Task state != Execution state`
-- `Result != Acceptance`
 - `ChangeSet != ChangeRequest`
-- `Provider object != Core semantic object`
-- `Agent self-report != trusted evidence`
+- `Evidence != self-report`
+- `merged != accepted`
 - `chat != canonical authority`
 - `candidate != truth`
 - `one mutable physical workspace -> at most one active writer`
+- 一个 Executor 的强能力不能提升其语义 Authority。
 
 ## 5. 写作和图示规范
 
