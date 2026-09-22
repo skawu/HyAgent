@@ -1,68 +1,97 @@
-# ADS / HyAgent Design Authority Index
+# HyAgent 系统设计文档
 
-> Status: **Design Baseline Draft**  
-> Decision source: ADS #14  
-> Branch: `docs/ads-hyagent-system-design-baseline`
+> 状态：System Design Baseline V1 — Draft  
+> 设计目标：以最终产品愿景建立长期稳定的系统边界，再按可用垂直切片实施。  
+> 迁移原则：现有实现是证据和候选，不是目标架构的默认答案。
 
-## Purpose
+## 1. 文档地图
 
-本目录承载 ADS 与后续 HyAgent 的**目标系统设计事实**。
+| 文档 | 说明 |
+|---|---|
+| [01-product-vision-and-principles.md](01-product-vision-and-principles.md) | 产品愿景、目标用户、价值、边界、设计原则 |
+| [02-reference-architecture.md](02-reference-architecture.md) | 总体架构、模块边界、关键运行链路 |
+| [03-engineering-control-plane.md](03-engineering-control-plane.md) | Work、Authority、Contract、Policy、Evidence、Acceptance |
+| [04-agent-runtime-context-and-model.md](04-agent-runtime-context-and-model.md) | Agent Runtime、Context、Composition、Model Gateway |
+| [05-domain-skill-experience.md](05-domain-skill-experience.md) | Domain Pack、Scenario、Skill、Pattern、Experience |
+| [06-platform-provider-tool.md](06-platform-provider-tool.md) | Provider、Tool Runtime、MCP、设备与外部系统接入 |
+| [07-security-reliability-observability.md](07-security-reliability-observability.md) | 信任边界、安全、可靠性、审计与可观测性 |
+| [08-data-contracts-and-technology.md](08-data-contracts-and-technology.md) | 数据模型、协议、存储、事件、技术路线 |
+| [09-deployment-and-evolution.md](09-deployment-and-evolution.md) | 本地/团队/企业部署、扩展机制、兼容性 |
+| [10-product-slices-and-roadmap.md](10-product-slices-and-roadmap.md) | 可用版本、技术波次、验证与演进 |
 
-从本基线开始，开发顺序固定为：
+既有 `ads-*`、`business-functional-design.md`、`technical-architecture.md`、迁移文档视为设计输入。发生冲突时，以本目录经 Design Gate 接受后的版本为准。
 
-`系统设计 -> 设计 Gate -> Capability Map -> Usable Slice -> Technical Wave -> WBS/Atomic Task -> Implementation -> Conformance`
+## 2. 设计阅读顺序
 
-而不是：
+```mermaid
+flowchart LR
+    V[产品愿景] --> A[总体架构]
+    A --> C[工程控制平面]
+    A --> R[Agent Runtime]
+    A --> D[Domain / Skill / Experience]
+    C --> I[Integration / Provider / Tool]
+    R --> I
+    D --> R
+    I --> S[Security / Reliability / Observability]
+    S --> T[Data / Contracts / Technology]
+    T --> E[Deployment / Evolution]
+    E --> M[Product Slices / Roadmap]
+```
 
-`Huayan 现有代码 -> 批量迁移 -> 再解释目标架构`。
+## 3. 设计事实层级
 
-## Authority model
+设计与开发过程中统一使用四种事实：
 
-设计与实现事实按以下层级解释：
+- **Release Truth**：已经完成正式验收并发布，可作为外部依赖；
+- **Development Truth**：当前开发基线已接受，可作为后续开发依赖；
+- **Candidate**：仍处于设计、实现、评审或实验中的候选；
+- **Historical Evidence**：历史实现、旧规则、事故记录、实验数据，只用于 provenance 与复盘。
 
-1. Human Owner 明确产品/架构裁决；
-2. Accepted Design Baseline / ADR；
-3. Versioned Contract / Schema / Compatibility Matrix；
-4. Accepted implementation / release；
-5. Project Profile / Provider Binding / Project-owned Rules & Skills；
-6. WorkItem / Task / Execution Contract / Review / Acceptance facts；
-7. Runtime observations / telemetry / evidence；
-8. Candidate design / active PR / experiment；
-9. Historical evidence。
+Candidate 不能被描述成现行能力；Historical Evidence 不能因为“曾经存在”自动进入目标系统。
 
-低层事实不得反向改写高层设计；Candidate 不得冒充 Accepted。
+## 4. 架构约束
 
-## Truth levels
+```mermaid
+flowchart TB
+    H[Human / Organization Authority] --> CP[Engineering Control Plane]
+    AR[Agent Runtime] -->|Action Proposal| CP
+    CP -->|ALLOW / DENY / HUMAN| TR[Tool Runtime]
+    TR --> ENV[Workspace / CI / Device / Provider]
+    ENV --> EV[Evidence]
+    EV --> CP
+    KP[Knowledge Plane] --> AR
+    PP[Project Profile] --> CP
+    PP --> AR
+```
 
-所有设计、迁移、实现工作必须显式区分：
+系统长期保持以下边界：
 
-- **Release Truth**：已进入正式发布/冻结事实；
-- **Development Truth**：已接受进入当前开发基线，但尚未形成正式 Release；
-- **Candidate**：设计/PR/实验仍在 Review/Acceptance 中；
-- **Historical Evidence**：仅用于 provenance、复盘和兼容性判断。
+- `Authority != Capability`
+- `WorkItem != Task != Execution`
+- `Task state != Execution state`
+- `Result != Acceptance`
+- `ChangeSet != ChangeRequest`
+- `Provider object != Core semantic object`
+- `Agent self-report != trusted evidence`
+- `chat != canonical authority`
+- `candidate != truth`
+- `one mutable physical workspace -> at most one active writer`
 
-## Canonical design document
+## 5. 写作和图示规范
 
-- `ads-hyagent-system-design-baseline.md`：D0-D9 系统级设计基线。
+设计文档采用工程文档写法：
 
-现有以下文件在新 Design Baseline Accepted 前均属于 **Design Input / Baseline Draft**：
+- 先给设计结论，再解释理由、边界和取舍；
+- 用领域术语，不用宣传式口号和拟人化 Agent 话术；
+- 关键对象给出状态图、时序图、部署图或数据关系图；
+- 技术选型必须写清“为什么选、何时不用、替代方案”；
+- 不把产品愿景写成当前已实现能力；
+- 图使用 Mermaid，便于 GitHub 原生渲染、版本管理和 Review。
 
-- `../product/business-functional-design.md`
-- `../architecture/technical-architecture.md`
-- `../roadmap/ads-stage-scope-and-migration.md`
+## 6. 设计 Gate
 
-它们包含大量有效输入，但不再单独拥有“迁移优先于设计”的 Authority。
+System Design Baseline V1 通过前，只允许设计、ADR、schema 草案、scenario walkthrough、事实核对和原型验证；大规模 Core 迁移继续 HOLD。
 
-## Migration hold
+Design Gate 通过后才进入：
 
-在 ADS #14 Design Gate PASS 前：
-
-- M0 audit 可以继续作为 source/provenance evidence；
-- 可以做只读事实核对、ADR、Schema 草案、Conformance 场景设计；
-- **禁止 M1 Core Extraction / 批量源码迁移**；
-- 禁止把 Huayan active Candidate 直接复制成 Standalone ADS Core；
-- 禁止以“现有代码已经这样实现”为 Generic Core 设计依据。
-
-迁移必须服从：
-
-`Target Capability -> Target Contract -> Source Provenance -> Reuse | Adapt | Rewrite | Project-specific | Provider-specific | Retire`
+`Capability Map -> Dependency DAG -> Usable Slice -> Technical Wave -> Migration Mapping -> Atomic Tasks`
