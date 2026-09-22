@@ -148,7 +148,7 @@ Huayan 的 ADS 实现**不是"带少量 huayan 字面量的通用内核"**。真
 |---|---|
 | **current behavior** | `ready_admission.py:341-445` 的 Ready 准入矩阵直接消费 Project facts；`structural_admission`（`work_control_v2.py:227-295`）把 Project facts 与 Issue 静态声明比对并产出 `SA-*` 码；`GATE168` 要求 `state=ready`。 |
 | **why it is non-generic** | 这使**Project 看板的存在成为进入 ready 的必要条件**。没有 ProjectV2 的 Provider（例如 GitLab + 无 Project 的仓库）在结构上无法通过 Ready 准入。 |
-| **target abstraction** | 把"准入事实"抽象为 `AdmissionFacts`（Provider-neutral）；ProjectV2 只是其中一种 facts source。**A4-R4 修正**：facts source 可以不存在，但 **required facts 缺失必须 fail-closed**——必须区分 required / optional facts，并定义来源替换链与冲突时的兜底（冲突且无优先级声明 → fail-closed）。完整策略见 `docs/migration/migration-blockers.md` §4。 |
+| **target abstraction** | 把"准入事实"抽象为 `AdmissionFacts`（Provider-neutral）；ProjectV2 只是其中一种 facts source。**A6-R1 修正**：facts source 可以不存在，但 **required facts 缺失必须 fail-closed**。必需性由四层 tier 决定——`core_required_facts`（universal，仅 `work_item_identity` / `work_item_state`）、`policy_required_facts`（由 Gate/Policy/Contract 声明）、`profile_required_facts`（由 Project Profile 声明）、`optional_facts`。`planning_slot` / `declared_version` / `work_classification` **不得**上升为 universal core required；`admission_authority` 是 generic authorization fact，可满足来源为 deterministic policy / existing authority evidence / automated gate / human decision，**只有 active Gate/Policy 显式要求时 Human Decision 才成为 required**。完整策略见 `docs/migration/migration-blockers.md` §4。 |
 | **target layer** | `ads-core`（AdmissionFacts 语义）+ `provider-binding`（ProjectV2 facts source） |
 | **migration priority** | **P0** |
 
@@ -738,7 +738,7 @@ Huayan 的 ADS 实现**不是"带少量 huayan 字面量的通用内核"**。真
 
 ### Q5. 哪些应该废弃？
 
-- **7 个 dry-run skeleton**：`check_merge_gate.py`、`validate_issue.py`、`write_audit_record.py`、`sync_current_state.py`、`collect_baseline.py`、`classify_pr.py`、`generate_action_plan.py` / `apply_action_plan.py`（全部 `"status":"skeleton"`）
+- **7 个 dry-run skeleton 单元（8 个文件；`generate_action_plan.py` / `apply_action_plan.py` 合并为同一单元）**：`check_merge_gate.py`、`validate_issue.py`、`write_audit_record.py`、`sync_current_state.py`、`collect_baseline.py`、`classify_pr.py`、`generate_action_plan.py` / `apply_action_plan.py`（全部 `"status":"skeleton"`）
 - **v1 契约面**：`check_execution_contract.py` 整体、`runtime_gate.py:1959-2489`（legacy bootstrap）、`prepare_ready.py:132,199` 的 `defined`/`admission-pending`
 - **7 个 redirect Skill**（`ui-ux-pro-max`、`ci-workflow-review`、`issue-splitter`、`issue-triage`、`local-validation`、`pr-review`、`security-buddy`）作为 ADS 概念
 - **6 条 DEPRECATED**：`documentation-rules.md`、`huayan-project-rules.md`（降级为 Profile）、`product_task.yml:70-76` 死链、`autonomous-execution.md` 的身份冲突、`merge-gate-report.schema.json` 的 `ci_status` 假设、`openspec-change.md`
@@ -753,20 +753,20 @@ Huayan 的 ADS 实现**不是"带少量 huayan 字面量的通用内核"**。真
 
 ### Q7. 当前是否存在阻止未来 GitLab/GitCode consumer 的设计？
 
-**存在，且是硬阻断（4 类 12 项）**：
+**存在，且是硬阻断：8 类 / 15 项耦合**（下文逐项枚举；件数按 PA-* 去重计数）：
 
 1. **无 Provider 抽象**：`GitHubStore` 无法替换（PA-PV-001）；`gh` CLI 与 REST/GraphQL 端点内联（PA-PV-004/005）；`gh` 存在性成为前提（PA-EX-003）。
 2. **Provider 对象进入 Core 模型**：`issue: int`、`dependencies.prs`、`github_parent_number`、`correction.pr`（PA-PV-002/012）。
 3. **ProjectV2 成为准入必要条件**：Ready 准入直接消费 Project facts（PA-PV-010）；字段名含中文与产品语义（PA-PV-009）。
 4. **GitHub Markdown 形状成为事实解析依赖**：全角冒号 + `Work Goal ID：` + `Round N/M` 文本行（PA-PV-003）；中文元数据策略（PA-SEM-003）。
 5. **证据载体固定为 GitHub comment**：claim/result/acceptance/work-control 四种 marker 全部是 comment（PA-PV-008）。
-6. **CI 绑定 GitHub Actions**：8 个 workflow 承载 gate，且 private-repo CI 政策把 "不查 CI" 写成 Core 证据文本（PA-CI-001/002）。
+6. **CI 绑定 GitHub Actions**：9 个 workflow 承载 gate（6 个 `ai-*.yml` + `project-state-sync` / `owner-gate-wecom-notify` / `text-encoding-check`），且 private-repo CI 政策把 "不查 CI" 写成 Core 证据文本（PA-CI-001/002）。
 7. **`search/issues` 自由文本搜索被当作理所当然**（PA-PV-006）。
 8. **分支/PR 1:1:1 契约**（PA-GL-001）。
 
 ### Q8. 当前是否存在阻止非 Qt、非单仓库项目的设计？
 
-**存在，硬阻断 5 类**：
+**存在，硬阻断：6 类 / 11 项耦合**（下文逐项枚举；件数按 PA-* 去重计数；`补充` 段的 PA-TOP-002 为旁证，不计入）：
 
 1. **非 Qt 阻断**：`coding`/`validation`/`code-review` 三个 Core Skill 被强制保留 `build.cmd` 契约（PA-QT-001 / PA-TS-004）——这是**最严重的**，因为它以 Core 契约的名义固化产品构建命令。
 2. **非单仓库阻断**：`repository_profile` 只能表达一个 `owner/name`（PA-TOP-001）；`origin`/`main`/`refs/remotes/origin/main` 三处常量（PA-TOP-004/005/006）；`CONTROL_PATHS`/`REGISTRY_PATH` 硬编码（PA-TOP-003）。
@@ -803,8 +803,6 @@ Huayan 的 ADS 实现**不是"带少量 huayan 字面量的通用内核"**。真
 | `HY-EV-011`（`agent_governance/observable_process.py`） | 依赖 `profile:executor`（可执行/壳层约束依赖尚未建立的 Executor Profile 键） |
 
 **29 个 `ready-raw` 的来源**：A3 中 27 个 `ready` 的 KNOWLEDGE unit + `HY-EV-013` + `HY-GL-008`。
-
-**最小集不包含**（必须等 M1 重构后再抽取，或永不迁移）：
 
 **规模估算**：minimal_exact 的 23 个 unit 全部落在 `ads-core` 层，对应源文件为 `tools/ai-governance/` 中的纯函数 / 模型 / 契约片段（按 manifest `source_selector` 区间累计）；raw capture 集的 69 个 knowledge unit 对应 `.agents/` 下的知识资产文件，仅做逐字留档，不计入体量估算。
 

@@ -112,8 +112,8 @@
 | **关联耦合** | PA-PV-009、PA-PV-010、PA-PV-011 |
 | **现状** | `agent_governance/ready_admission.py:59-61` 硬编码字段标题 `WorkType` / `ProductStage` / `产品版本`，`:63-82` 内联别名 GraphQL `fieldValueByName`；`:341-445` Ready 准入矩阵直接消费 Project facts；`agent_governance/work_control_v2.py:227-295` `structural_admission` 产出 `SA-*`；GATE168 要求 `state=ready`；`prepare_ready.py:227-233,284`、`prepare_ready_v2.py:33-41`、`sync_project_options.py:24-26` 继续写同批字段。 |
 | **为什么阻断（C3）** | 它使"存在 Project 看板"成为进入 ready 的必要条件；字段标题带中文与产品语义进入 Core 判定输入。**注意**：正确的通用化目标**不是**"facts 缺失即放行"，而是 **required facts 缺失必须 fail-closed**（见 §4）。 |
-| **目标抽象** | `AdmissionFacts`（Provider-neutral 语义键）+ facts source 可替换 + **required / optional facts 分级**（§4）；ProjectV2 只是 facts source 之一；字段标题进 `profile/providers/github/project-fields.yml`。 |
-| **Exit Condition** | Ready 准入不引用任何 Project 字段标题或 Project 编号；无 ProjectV2 时，由其他 source 提供等价 **required** facts 可通过；**required facts 缺失不得通过**。 |
+| **目标抽象** | `AdmissionFacts`（Provider-neutral 语义键）+ facts source 可替换 + **四层 tier 分级**（`core_required_facts` / `policy_required_facts` / `profile_required_facts` / `optional_facts`，见 §4）；ProjectV2 只是 facts source 之一；字段标题进 `profile/providers/github/project-fields.yml`。 |
+| **Exit Condition** | Ready 准入不引用任何 Project 字段标题或 Project 编号；无 ProjectV2 时由其他 source 提供等价 **required** facts 可通过；**被 active Core / Policy / Profile 声明为 required 的事实缺失不得通过**；`planning_slot` / `declared_version` / `work_classification` 不出现在 `core_required_facts`。 |
 | **影响 unit** | 9 |
 | `blocks_wave` | `[M1B]` |
 | `blocks_entry` | **false** |
@@ -301,51 +301,73 @@
 
 ---
 
-## 4. AdmissionFacts Fail-Closed Policy（R4）
+## 4. AdmissionFacts Tiering Policy（A6-R1）
 
-**原则**：**facts source 可以不存在；required facts 不可以缺失。**
+**原则**：**facts requirement 与 facts source 完全分离**；任何被 active Core / Policy / Profile 声明为 required 的事实缺失时，一律 **fail-closed**。
 
-### 4.1 分级
+**本节取代 A4-R4 的旧设计**：取消"六项全部为 universal required facts"，改为四层 tier。
 
-| 类别 | 定义 | 缺失时的行为 |
-|---|---|---|
-| **required facts** | 准入判定**必需**、且无法由任何其他来源推导的语义键 | **fail-closed**：判定为不可准入（`GATE16x` 等价失败），不得静默放行 |
-| **optional facts** | 用于附加校验、增强置信度或信息展示的语义键 | 缺失仅降级为"未验证"，不得导致放行变更 |
+### 4.1 四个 tier
 
-### 4.2 required facts 最小集合（Provider-neutral 语义键）
+| tier | 定义 | facts | universal？ |
+|---|---|---|---|
+| **`core_required_facts`** | 所有 ADS Consumer 都不可缺少的语义事实 | `work_item_identity`、`work_item_state` | **是** |
+| **`policy_required_facts`** | 由当前 Gate / Policy / Execution Contract 声明的必需事实 | `work_classification`、`admission_authority` | 否 |
+| **`profile_required_facts`** | 由当前 Project Profile 声明的项目级必需事实 | `planning_slot`、`declared_version`、`authority_role_assignment` | 否 |
+| **`optional_facts`** | 缺失不影响基础准入，只降低附加验证能力 | `parent_ref`、`labels`、`notification_metadata`、`source_metrics` | 否 |
 
-| 语义键 | 含义 | 来源示例 |
-|---|---|---|
-| `work_item_identity` | 工作项标识（不是平台编号） | GitHub Issue / GitLab Issue / 本地 WorkItem 记录 |
-| `work_classification` | 工作分类（WorkType 等价语义） | ProjectV2 SINGLE_SELECT / Issue 结构化字段 / Profile 静态声明 |
-| `planning_slot` | 计划落点（ProductStage / 迭代 / 里程碑等价语义） | ProjectV2 / Milestone / 迭代字段 |
-| `declared_version` | Owner 声明的目标版本（若项目要求版本对齐） | Issue 结构化字段 / Profile `product_facts.version` |
-| `authority_decision` | Human Decision 事实（存在且由授权角色产生） | comment 记录 / 审批记录 / Profile authority 事实 |
-| `state` | 当前工作状态 | Manifest state / Provider 状态字段 |
+**显式排除（不得上升为 universal core required）**：
 
-### 4.3 facts source substitution（来源替换）
+| fact | 为什么不进 core |
+|---|---|
+| `planning_slot` | 它是项目治理落点（Huayan 的 `ProductStage` 即项目取值），不是所有 Consumer 都需要的语义事实；只能由 Profile 声明 |
+| `declared_version` | 版本对齐策略是项目决策；无版本轴的项目不存在该事实 |
+| `work_classification` | **不得因 Huayan `WorkType` 自动上升为 Core**。按 ADS 语义，它只在"当前 route / policy 选择依赖分类"时才成为必需，因此属 `policy_required_facts` |
 
-允许的替换关系（按优先级回退）：
+### 4.2 `admission_authority` 与 Human Decision（关键修正）
 
-```text
-ProjectV2 字段
-  ↓ 不存在
-Issue / MR 结构化字段（fenced facts block）
-  ↓ 不存在
-仓库内 Profile 静态声明（profile/admission/defaults.yml）
-  ↓ 不存在
-→ required facts 缺失 → fail-closed
-```
+`admission_authority` 是 **generic authorization / admission authority fact**，**不等同于 Human Decision**：
 
-**约束**：
-1. 替换只改变 facts 的**来源**，不改变 facts 的**语义键**与**判定强度**；
-2. 任何替换都必须在 Profile 中显式声明（`admission.facts_sources[]`），不得隐式回退；
-3. 若多个 source 同时可用且相互冲突，按 Profile 声明的优先级取值；若无优先级声明则 **fail-closed**（不得任选其一）；
-4. `optional facts` 不参与替换链优先级判定。
+| 字段 | 值 |
+|---|---|
+| 语义 | "该工作项当前是否被授权进入执行 / 准入" |
+| 可满足来源 | `deterministic_policy`、`existing_authority_evidence`、`automated_gate`、`human_decision` |
+| Human Decision 何时成为 required fact | **只有**当 active Gate / Policy 显式要求 `HUMAN_DECISION` 作为 `admission_authority` 的来源时 |
+| universal Human Decision requirement | **false** |
 
-### 4.4 与当前实现的关系（只记录，不修复）
+即：**Human Decision 是一种 decision source，不是一个 universal fact tier**。
 
-当前实现（`agent_governance/ready_admission.py:341-445`）把 ProjectV2 字段**直接**作为准入输入，等价于把 `provider:github-projectv2` 写成了隐式 required source，同时又不区分 required / optional。BL-05 的目标是把"必需性"从"来源"中剥离：**必需性属于 Core 语义，来源属于 Provider/Profile**。
+### 4.3 facts source 替换链（与 requirement 无关）
+
+| 优先级 | source |
+|---|---|
+| 1 | Provider project board（ProjectV2 等） |
+| 2 | Work item 结构化字段（fenced facts block） |
+| 3 | Project Profile 静态声明 |
+
+约束：
+
+1. 替换只改变 **source**，**绝不改变 requiredness**；
+2. 替换关系必须在 Profile 显式声明（`admission.facts_sources[]`），不得隐式回退；
+3. 多 source 同时可用且冲突、且无优先级声明 → **fail-closed**；
+4. `optional_facts` 不参与替换链优先级。
+
+### 4.4 fail-closed 判定矩阵
+
+| 情形 | 行为 |
+|---|---|
+| `core_required_facts` 缺失 | **fail-closed** |
+| `policy_required_facts` 被 active policy 声明且缺失 | **fail-closed** |
+| `profile_required_facts` 被 active profile 声明且缺失 | **fail-closed** |
+| `optional_facts` 缺失 | 降级为"未验证"，不改变准入结论 |
+| **某个具体 facts source 不存在**（如无 ProjectV2） | **本身不构成 fail-closed**；只要 required facts 能由其他 source 提供即可通过 |
+| 所有 source 均不可用且 required facts 因此缺失 | **fail-closed** |
+
+### 4.5 与当前实现的关系（只记录，不修复）
+
+当前实现（`agent_governance/ready_admission.py:341-445`）把 ProjectV2 字段直接作为准入输入，等价于把 `provider:github-projectv2` 写成隐式 required source，且完全不区分 tier。BL-05 的目标是把 **tier 归属（Core / Policy / Profile 决定必需性）** 与 **source 选择（Provider / Profile 决定出处）** 彻底分离。
+
+机器可读版本见 `migration/huayan-extraction-manifest.yaml` 的 `admission_facts_policy`。
 
 ---
 

@@ -94,6 +94,16 @@
 
 ---
 
+### 0.5 A6 补充约定（AdmissionFacts 分级 + selector grammar）
+
+| 主题 | 约定 | 机器可读位置 |
+|---|---|---|
+| **AdmissionFacts 分层** | 事实必需性分四层：`core_required_facts`（universal：`work_item_identity`、`work_item_state`）/ `policy_required_facts`（`work_classification`、`admission_authority`）/ `profile_required_facts`（`planning_slot`、`declared_version`、`authority_role_assignment`）/ `optional_facts`。`planning_slot`、`declared_version`、`work_classification` **不得**作为 universal core required；`admission_authority` 为 generic authorization fact，**只在 active Gate/Policy 显式要求时** Human Decision 才成为 required fact | manifest `admission_facts_policy`；策略全文见 `docs/migration/migration-blockers.md` §4 |
+| **selector grammar** | `source_selector` 必须为结构化对象：`{kind: whole}` / `{kind: lines, ranges: [[start, end], ...]}` / `{kind: files, files: [...]}`；禁止自由格式字符串 | manifest `selector_grammar` |
+| **facts source 与 requirement** | 完全分离：替换 source 只改变 provenance，不改变必需性；required fact 缺失一律 fail-closed | manifest `admission_facts_policy.source_separation` |
+
+---
+
 ## 1. 分类口径（Classification）
 
 | 分类 | 定义 | 反例（不算本类） |
