@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
+  <title id="title">HyAgent：从一句需求到可验收产品结果</title>
+  <desc id="desc">展示 Human 提出需求，负责人系统理解与设计，组织执行，工程审查与返工，Human 最终验收和经验沉淀的完整产品价值。</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F7FAFF"/>
+      <stop offset="0.55" stop-color="#EEF5FF"/>
+      <stop offset="1" stop-color="#F7F3FF"/>
+    </linearGradient>
+    <linearGradient id="brand" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#1769E0"/>
+      <stop offset="1" stop-color="#5C7CFA"/>
+    </linearGradient>
+    <linearGradient id="owner" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#E9F2FF"/>
+      <stop offset="1" stop-color="#F5F0FF"/>
+    </linearGradient>
+    <linearGradient id="exec" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#EDF9F5"/>
+      <stop offset="1" stop-color="#E8F4FF"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="12" stdDeviation="18" flood-color="#123A7A" flood-opacity="0.12"/>
+    </filter>
+    <style>
+      .cn { font-family: 'Noto Sans CJK SC','Microsoft YaHei','PingFang SC','Source Han Sans SC',sans-serif; }
+      .title { font-size: 54px; font-weight: 800; fill: #102A56; }
+      .subtitle { font-size: 24px; font-weight: 500; fill: #50688F; }
+      .stage { font-size: 26px; font-weight: 800; fill: #173C78; }
+      .body { font-size: 18px; font-weight: 500; fill: #425B7E; }
+      .small { font-size: 16px; font-weight: 500; fill: #58708F; }
+      .pill { font-size: 16px; font-weight: 700; fill: #24529A; }
+      .white { fill: #fff; }
+    </style>
+  </defs>
+
+  <rect width="1600" height="900" fill="url(#bg)"/>
+  <circle cx="1470" cy="70" r="170" fill="#DDEBFF" opacity="0.65"/>
+  <circle cx="120" cy="830" r="220" fill="#ECE7FF" opacity="0.55"/>
+
+  <g class="cn">
+    <text x="82" y="96" font-size="42" font-weight="900" fill="url(#brand)">HyAgent</text>
+    <text x="82" y="165" class="title">从一句需求，到可验收的产品结果</text>
+    <text x="84" y="205" class="subtitle">理解真实需求 · 形成系统设计 · 组织专业执行 · 用证据审查 · 让 Human 只处理真正的决策与最终验收</text>
+
+    <g transform="translate(78,260)">
+      <rect x="0" y="0" rx="30" ry="30" width="280" height="420" fill="#FFFFFF" filter="url(#shadow)"/>
+      <rect x="28" y="28" rx="17" width="88" height="34" fill="#E9F2FF"/>
+      <text x="72" y="51" text-anchor="middle" class="pill">HUMAN</text>
+      <text x="28" y="105" class="stage">1. 说清想要什么</text>
+      <rect x="28" y="132" rx="18" width="224" height="102" fill="#F5F8FE"/>
+      <text x="46" y="166" class="body">“我希望模板功能</text>
+      <text x="46" y="194" class="body">真正降低首次创建成本，</text>
+      <text x="46" y="222" class="body">不要再配置一堆东西。”</text>
+      <circle cx="92" cy="304" r="46" fill="#DCEBFF"/>
+      <circle cx="92" cy="286" r="20" fill="#5E7EC4"/>
+      <path d="M52 352c6-39 30-57 40-57s34 18 40 57" fill="#6B89D0"/>
+      <rect x="145" y="286" width="88" height="58" rx="8" fill="#D9E1EC"/>
+      <rect x="155" y="296" width="68" height="38" rx="4" fill="#FFFFFF"/>
+      <text x="28" y="392" class="small">给目标、约束和验收期望</text>
+      <text x="28" y="420" class="small">不负责拆技术任务和催进度</text>
+    </g>
+
+    <g transform="translate(388,260)">
+      <rect x="0" y="0" rx="30" ry="30" width="330" height="420" fill="url(#owner)" filter="url(#shadow)"/>
+      <rect x="28" y="28" rx="17" width="116" height="34" fill="#FFFFFF" opacity="0.9"/>
+      <text x="86" y="51" text-anchor="middle" class="pill">负责人</text>
+      <text x="28" y="105" class="stage">2. 系统理解与设计</text>
+      <text x="28" y="143" class="body">不是复述需求，而是建立完整理解：</text>
+      <g transform="translate(28,170)">
+        <rect x="0" y="0" width="126" height="34" rx="17" fill="#FFFFFF"/><text x="63" y="23" text-anchor="middle" class="small">需求证据</text>
+        <rect x="142" y="0" width="132" height="34" rx="17" fill="#FFFFFF"/><text x="208" y="23" text-anchor="middle" class="small">用户场景</text>
+        <rect x="0" y="48" width="126" height="34" rx="17" fill="#FFFFFF"/><text x="63" y="71" text-anchor="middle" class="small">业务规则</text>
+        <rect x="142" y="48" width="132" height="34" rx="17" fill="#FFFFFF"/><text x="208" y="71" text-anchor="middle" class="small">边界与异常</text>
+        <rect x="0" y="96" width="126" height="34" rx="17" fill="#FFFFFF"/><text x="63" y="119" text-anchor="middle" class="small">设计基线</text>
+        <rect x="142" y="96" width="132" height="34" rx="17" fill="#FFFFFF"/><text x="208" y="119" text-anchor="middle" class="small">验收条件</text>
+      </g>
+      <rect x="28" y="326" width="274" height="62" rx="15" fill="#173C78" opacity="0.92"/>
+      <text x="165" y="352" text-anchor="middle" font-size="17" font-weight="800" fill="#fff">形成完整设计与工程方案</text>
+      <text x="165" y="376" text-anchor="middle" font-size="15" font-weight="500" fill="#DCEBFF">明确做什么、为什么、怎样验收</text>
+    </g>
+
+    <g transform="translate(748,260)">
+      <rect x="0" y="0" rx="30" ry="30" width="300" height="420" fill="url(#exec)" filter="url(#shadow)"/>
+      <rect x="28" y="28" rx="17" width="116" height="34" fill="#FFFFFF" opacity="0.9"/>
+      <text x="86" y="51" text-anchor="middle" class="pill">执行者</text>
+      <text x="28" y="105" class="stage">3. 专业执行与验证</text>
+      <text x="28" y="145" class="body">负责人把方案转成有界任务：</text>
+      <rect x="28" y="172" width="244" height="128" rx="18" fill="#FFFFFF"/>
+      <circle cx="52" cy="202" r="8" fill="#20B886"/><text x="72" y="208" class="small">明确 Scope 与约束</text>
+      <circle cx="52" cy="236" r="8" fill="#20B886"/><text x="72" y="242" class="small">匹配领域 Skill / 工具</text>
+      <circle cx="52" cy="270" r="8" fill="#20B886"/><text x="72" y="276" class="small">构建、测试、设备验证</text>
+      <g transform="translate(72,322)">
+        <rect x="0" y="0" width="156" height="78" rx="18" fill="#15355F"/>
+        <rect x="18" y="18" width="120" height="42" rx="7" fill="#234C7D"/>
+        <circle cx="46" cy="39" r="9" fill="#62D7BE"/>
+        <rect x="63" y="31" width="53" height="6" rx="3" fill="#A7BED9"/>
+        <rect x="63" y="43" width="39" height="6" rx="3" fill="#6F94B8"/>
+      </g>
+    </g>
+
+    <g transform="translate(1078,260)">
+      <rect x="0" y="0" rx="30" ry="30" width="270" height="420" fill="#FFFFFF" filter="url(#shadow)"/>
+      <rect x="28" y="28" rx="17" width="116" height="34" fill="#EEF2FF"/>
+      <text x="86" y="51" text-anchor="middle" class="pill">负责人</text>
+      <text x="28" y="105" class="stage">4. 审查与返工</text>
+      <text x="28" y="145" class="body">看真实结果，不看“自报完成”。</text>
+      <rect x="28" y="172" width="214" height="150" rx="18" fill="#F6F8FC"/>
+      <text x="48" y="205" class="small">✓ 变更是否符合设计</text>
+      <text x="48" y="239" class="small">✓ Validation 是否可信</text>
+      <text x="48" y="273" class="small">✓ Evidence 是否完整</text>
+      <text x="48" y="307" class="small">✓ 完整用户场景是否成立</text>
+      <rect x="28" y="346" width="100" height="42" rx="21" fill="#FFF0EC"/>
+      <text x="78" y="373" text-anchor="middle" font-size="16" font-weight="800" fill="#DC5B42">REWORK</text>
+      <rect x="142" y="346" width="100" height="42" rx="21" fill="#E9F8F2"/>
+      <text x="192" y="373" text-anchor="middle" font-size="16" font-weight="800" fill="#198A68">通过</text>
+    </g>
+
+    <g transform="translate(1378,260)">
+      <rect x="0" y="0" rx="30" ry="30" width="160" height="420" fill="#FFFFFF" filter="url(#shadow)"/>
+      <rect x="20" y="28" rx="17" width="88" height="34" fill="#E9F2FF"/>
+      <text x="64" y="51" text-anchor="middle" class="pill">HUMAN</text>
+      <text x="20" y="105" font-size="24" font-weight="800" fill="#173C78">5. 验收</text>
+      <circle cx="80" cy="192" r="54" fill="#EAF8F3"/>
+      <path d="M53 191l18 18 37-43" fill="none" stroke="#1D9B72" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="80" y="282" text-anchor="middle" class="small">直接看真实产品</text>
+      <text x="80" y="310" text-anchor="middle" class="small">功能、交互、运行效果</text>
+      <text x="80" y="356" text-anchor="middle" font-size="17" font-weight="800" fill="#173C78">满意 → 验收</text>
+      <text x="80" y="385" text-anchor="middle" font-size="15" font-weight="600" fill="#7A5B9E">反馈 → 重新理解</text>
+    </g>
+
+    <g transform="translate(78,730)">
+      <rect x="0" y="0" rx="26" width="1460" height="104" fill="#112F5C" opacity="0.96"/>
+      <text x="34" y="41" font-size="22" font-weight="800" fill="#FFFFFF">HyAgent 的价值不是多一个 Agent，而是把需求到产品结果之间的工程责任真正接起来。</text>
+      <text x="34" y="75" font-size="17" font-weight="500" fill="#C9D8EE">ADS 工程治理内核保证 Authority、Contract、Evidence 与 Acceptance 可信；领域知识、Skills、项目上下文和工程经验让负责人和执行者具备专业能力。</text>
+      <rect x="1160" y="24" width="266" height="56" rx="28" fill="url(#brand)"/>
+      <text x="1293" y="59" text-anchor="middle" font-size="19" font-weight="800" fill="#FFFFFF">从理解开始，把结果交付</text>
+    </g>
+  </g>
+</svg>
