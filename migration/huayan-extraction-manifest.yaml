@@ -1,0 +1,457 @@
+# Huayan -> ADS Extraction Manifest
+# ------------------------------------------------------------------------------
+# Task        : ADS-M0-001  Huayan ADS Portability Audit & Extraction Manifest
+# Mode        : READ-ONLY AUDIT (no ADS Core migration performed)
+# Freeze      : Huayan 中 ADS V4.0 **尚未 Freeze** -> 本文件是迁移清单，不是 ADS Core
+#               Source of Truth。禁止把下列 source_path 处的当前实现直接复制为
+#               ADS Core 定义。
+# Companions  : docs/migration/huayan-source-inventory.md
+#               docs/migration/portability-audit.md
+#               docs/migration/migration-blockers.md
+# ------------------------------------------------------------------------------
+
+manifest_version: 1
+task_id: ADS-M0-001
+generated_at: '2026-09-22'
+execution_mode: READ-ONLY AUDIT
+freeze_state: not-frozen
+
+# --- Source provenance (contract: 所有来源必须记录 source repository / path / HEAD) ---
+source_repository: https://github.com/skawu/huayan.git
+source_branch: main
+source_head: 83400279c97dc90a654419764ed333caf7639f08
+source_head_committed_at: '2026-09-22T10:03:25+08:00'
+source_head_subject: 'Merge hotfix #2935: stage-aware Local bootstrap control-plane projection'
+source_working_tree_at_audit_start: clean
+source_working_tree_at_audit_end: clean
+source_mutation_by_this_task: none
+
+target_repository: https://github.com/skawu/ADS.git
+target_base_head: b7a5d642dddc0fe90d7de2c49361f66685a02fb8
+target_work_branch: audit/ads-m0-001-huayan-portability
+target_artifacts:
+  - docs/migration/huayan-source-inventory.md
+  - docs/migration/portability-audit.md
+  - docs/migration/migration-blockers.md
+  - migration/huayan-extraction-manifest.yaml
+
+# --- 词表（枚举语义，供机器判定） -------------------------------------------------
+target_layer_taxonomy:
+  ads-core: 'Provider-neutral / Executor-neutral 的确定性工程治理语义'
+  provider-binding: '具体平台（GitHub / ProjectV2 / gh CLI / Actions）的语义绑定与传输实现'
+  project-profile: '通用概念的项目取值（路径、命令、版本、字段名、角色、拓扑）'
+  knowledge: 'Rule / Skill / Pattern / Validation Recipe / Failure Signature / ADR / Task Template'
+  conformance: '证明通用性的检查器与测试资产'
+  hyagent-backlog: '属 HyAgent 阶段（LLM / Agent Runtime / Model Gateway / 自动经验提炼）'
+  excluded: '不进入 ADS（HUAYAN_ONLY 产品资产、LEGACY、DEPRECATED、非 ADS 目录）'
+
+target_root_map:
+  ads-core: 'ads-core/  (Python package: ads_core)'
+  schemas: 'schemas/'
+  provider-binding: 'provider-binding/'
+  project-profile: 'profile/'
+  knowledge: 'knowledge/'
+  conformance: 'conformance/'
+  docs: 'docs/'
+  hyagent-backlog: 'docs/backlog/'
+  excluded: null
+
+migration_mode_values:
+  verbatim: '可原样搬运（仅改包名/导入路径）'
+  adapted: '机械适配：去项目字面量、参数化、命名对齐，无语义变化'
+  split: '同一文件/目录同时承载多类职责，必须先按职责物理拆出'
+  rewrite: '必须针对尚未存在的抽象重新实现，不能搬运'
+  profile-only: '只把取值搬成 Project Profile 数据，不进入 ADS Core'
+  excluded: '不迁移'
+  defer: '迁移方式未定，需先做架构裁决'
+
+status_values:
+  ready: '无需任何 ADS Core 前置抽象即可抽取（minimal-exact 集的候选）'
+  blocked: '抽取被 P0 迁移阻断项阻塞，见 docs/migration/migration-blockers.md'
+  deferred: '抽取可行但需先完成 P1/P2/P3 抽象，不阻塞 M1'
+  profile-only: '不作为 Core 抽取；其取值在 M2 成为 Huayan Project Profile 数据'
+  excluded: '永久排除于 ADS'
+  unknown: '证据不足，记录后继续，不构成 stop condition'
+
+provenance_policy:
+  per_item_fields: [confidence]
+  optional_fields: [lines]
+  allowed_confidence: [exact, partial, none]
+  note: >-
+    source_repository 与 source_head 由文件级 provenance 提供；每个 item 的
+    source_path 相对 source_repository 根；confidence=exact 表示 source_path
+    可在 source_head 精确定位（部分条目附 lines 行号区间）。
+
+extraction_set_definition:
+  name: minimal-exact
+  criteria:
+    - 'status == ready'
+    - 'provenance.confidence == exact'
+    - 'target_layer 不含 provider-binding / project-profile（即不引入 Provider 或项目假设）'
+  meaning: >-
+    Freeze 之后可在不改动 ADS Core 架构的前提下直接抽取的最小集；用于 M1
+    Core Extraction 的第一批。不满足该集合者见 status: blocked / deferred。
+
+# --- 条目（items） ---------------------------------------------------------------
+# 每条 item 至少包含 contract 要求的字段：
+#   classification / source_path / target_layer / target_path_candidate /
+#   migration_mode / dependencies / status / provenance
+# classification 为列表：同一源对象承载多类职责时按职责拆分，不整体定类。
+# 统计口径：row_count 按 id 计；classification_counts 按"类 × 条目"计（混合条目计入每一类）。
+items:
+
+  # ===================== S1 Repository / Source Layout =====================
+  - {id: HY-LAY-001, classification: [ADS_CORE, HUAYAN_ONLY], source_path: AGENTS.md, target_layer: [ads-core, project-profile], target_path_candidate: [docs/templates/root-contract.template.md, profile/contracts/root-contract.yml], migration_mode: split, dependencies: [provider:github, knowledge:registry], status: blocked, provenance: {confidence: exact}}
+  - {id: HY-LAY-002, classification: [ADS_CORE, PROJECT_PROFILE], source_path: .agents/registry.json, target_layer: [ads-core, project-profile], target_path_candidate: [schemas/knowledge-registry.schema.json, profile/knowledge-registry.json], migration_mode: split, dependencies: [profile:paths, provider:github], status: blocked, provenance: {confidence: exact}}
+  - {id: HY-LAY-003, classification: [ADS_CORE, KNOWLEDGE], source_path: .agents/README.md, target_layer: [ads-core, knowledge], target_path_candidate: [docs/knowledge-plane/assembly.md, knowledge/README.md], migration_mode: split, dependencies: [registry], status: deferred, provenance: {confidence: exact}}
+  - {id: HY-LAY-004, classification: [LEGACY], source_path: tools/ai-governance/README.md, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [], status: excluded, provenance: {confidence: exact}}
+  - {id: HY-LAY-005, classification: [PROJECT_PROFILE], source_path: tools/ai-governance/root-directory-manifest.json, target_layer: [project-profile], target_path_candidate: [profile/repository-topology.yml], migration_mode: profile-only, dependencies: [baseline_commit 需重算], status: profile-only, provenance: {confidence: exact}}
+  - {id: HY-LAY-006, classification: [HUAYAN_ONLY], source_path: .github/CODEOWNERS, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [tools/docs/rules.json], status: excluded, provenance: {confidence: exact}}
+  - {id: HY-LAY-007, classification: [ADS_CORE, HUAYAN_ONLY], source_path: .github/PULL_REQUEST_TEMPLATE.md, target_layer: [ads-core, project-profile], target_path_candidate: [docs/templates/change-request.template.md, profile/templates/pr-appendix.md], migration_mode: split, dependencies: [owner-gate, toolchain:build-entry], status: deferred, provenance: {confidence: exact}}
+  - {id: HY-LAY-008, classification: [KNOWLEDGE, PROJECT_PROFILE, DEPRECATED], source_path: .github/ISSUE_TEMPLATE/, target_layer: [knowledge, project-profile], target_path_candidate: [knowledge/templates/work-item-intake.md, profile/templates/issue-templates/], migration_mode: split, dependencies: [AGENTS.md, docs/manifest.yaml], status: deferred, provenance: {confidence: exact}}
+  - {id: HY-LAY-009, classification: [KNOWLEDGE, HUAYAN_ONLY], source_path: .github/architecture/adr-registry.json, target_layer: [knowledge, excluded], target_path_candidate: [knowledge/adr/registry.schema.json, knowledge/adr/ADR-HY-016.md], migration_mode: adapted, dependencies: ['Issue #1167'], status: deferred, provenance: {confidence: exact}}
+  - {id: HY-LAY-010, classification: [HUAYAN_ONLY], source_path: .github/documentation-restructuring/, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [docs], status: excluded, provenance: {confidence: exact}}
+  - {id: HY-LAY-011, classification: [LEGACY], source_path: openspec/, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [], status: excluded, provenance: {confidence: exact}}
+  - {id: HY-LAY-012, classification: [LEGACY], source_path: archive/schemas-legacy/ai-governance/, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [], status: excluded, provenance: {confidence: exact}}
+  - {id: HY-LAY-013, classification: [HUAYAN_ONLY], source_path: archive/, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [], status: excluded, provenance: {confidence: exact}}
+  - {id: HY-LAY-014, classification: [LEGACY], source_path: architecture-blueprint/SENIOR-DEV-TASK-PROMPTS.md, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [], status: excluded, provenance: {confidence: exact}}
+  - {id: HY-LAY-015, classification: [PROVIDER_BINDING, HUAYAN_ONLY], source_path: tools/project/Sync-ProjectState.ps1, target_layer: [provider-binding, project-profile], target_path_candidate: [provider-binding/github/project_state_sync.py, profile/integrations/project-state.yml], migration_mode: rewrite, dependencies: [gh CLI, pwsh, ProjectV2], status: deferred, provenance: {confidence: exact}}
+  - {id: HY-LAY-016, classification: [HUAYAN_ONLY], source_path: depends/, target_layer: [project-profile], target_path_candidate: [profile/repository-topology.yml], migration_mode: profile-only, dependencies: [.gitmodules], status: profile-only, provenance: {confidence: exact}}
+  - {id: HY-LAY-017, classification: [HUAYAN_ONLY], source_path: schemas/, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [], status: excluded, provenance: {confidence: exact}}
+  - {id: HY-LAY-018, classification: [HUAYAN_ONLY], source_path: tools/validation/, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [CMake, CTest, Qt], status: excluded, provenance: {confidence: exact}}
+
+  # ===================== S2 Task / WorkItem Model =====================
+  - {id: HY-WS-001, classification: [ADS_CORE, PROVIDER_BINDING], source_path: tools/ai-governance/agent_governance/work_control_v2.py, target_layer: [ads-core, provider-binding], target_path_candidate: [ads-core/ads_core/model/work_item.py, provider-binding/github/mapping/work_item.py], migration_mode: split, dependencies: [provider:github], status: blocked, provenance: {confidence: exact, lines: '62-91'}}
+  - {id: HY-WS-002, classification: [ADS_CORE, PROJECT_PROFILE], source_path: tools/ai-governance/agent_governance/work_control_v2.py, target_layer: [ads-core], target_path_candidate: [ads-core/ads_core/contracts/markers.py], migration_mode: adapted, dependencies: [], status: blocked, provenance: {confidence: exact, lines: '22-23'}}
+  - {id: HY-WS-003, classification: [ADS_CORE], source_path: tools/ai-governance/agent_governance/work_control_v2.py, target_layer: [ads-core], target_path_candidate: [ads-core/ads_core/model/work_queue.py], migration_mode: verbatim, dependencies: [], status: ready, provenance: {confidence: exact, lines: '405-456'}}
+  - {id: HY-WS-004, classification: [ADS_CORE, PROVIDER_BINDING], source_path: tools/ai-governance/agent_governance/work_control_v2.py, target_layer: [ads-core, provider-binding], target_path_candidate: [ads-core/ads_core/gates/structural_admission.py, provider-binding/github/admission_facts.py], migration_mode: split, dependencies: [ProjectV2], status: blocked, provenance: {confidence: exact, lines: '227-295'}}
+  - {id: HY-WS-005, classification: [LEGACY], source_path: tools/ai-governance/check_execution_contract.py, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [], status: excluded, provenance: {confidence: exact, lines: '126-141'}}
+  - {id: HY-WS-006, classification: [LEGACY], source_path: tools/ai-governance/check_execution_contract.py, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [], status: excluded, provenance: {confidence: exact, lines: '35-47'}}
+  - {id: HY-WS-007, classification: [PROVIDER_BINDING], source_path: tools/ai-governance/agent_governance/ready_admission.py, target_layer: [provider-binding], target_path_candidate: [provider-binding/github/admission_facts.py], migration_mode: rewrite, dependencies: [ProjectV2 GraphQL, github_parent_number], status: blocked, provenance: {confidence: exact, lines: '89-131'}}
+  - {id: HY-WS-008, classification: [ADS_CORE], source_path: tools/ai-governance/check_atomic_issue.py, target_layer: [ads-core], target_path_candidate: [ads-core/ads_core/gates/atomicity.py], migration_mode: split, dependencies: [work-item shape], status: blocked, provenance: {confidence: exact}}
+  - {id: HY-WS-009, classification: [HUAYAN_ONLY], source_path: tools/ai-governance/native_v2_roles.py, target_layer: [project-profile], target_path_candidate: [profile/authorities/roles.yml], migration_mode: profile-only, dependencies: [], status: profile-only, provenance: {confidence: exact, lines: '42'}}
+  - {id: HY-WS-010, classification: [ADS_CORE, PROJECT_PROFILE], source_path: tools/ai-governance/agent_governance/registry.py, target_layer: [ads-core, project-profile], target_path_candidate: [ads-core/ads_core/knowledge/registry.py, profile/knowledge-registry.json], migration_mode: split, dependencies: [], status: blocked, provenance: {confidence: exact, lines: '56-129'}}
+  - {id: HY-WS-011, classification: [PROJECT_PROFILE], source_path: tools/ai-governance/agent_governance/registry.py, target_layer: [project-profile], target_path_candidate: [profile/knowledge-registry.json], migration_mode: profile-only, dependencies: [], status: profile-only, provenance: {confidence: exact, lines: '12'}}
+
+  # ===================== S3 State Machine =====================
+  - {id: HY-SM-001, classification: [ADS_CORE], source_path: tools/ai-governance/agent_governance/work_control_v2.py, target_layer: [ads-core], target_path_candidate: [ads-core/ads_core/state/states.py], migration_mode: verbatim, dependencies: [], status: ready, provenance: {confidence: exact, lines: '25-47'}}
+  - {id: HY-SM-002, classification: [ADS_CORE], source_path: tools/ai-governance/agent_governance/work_control_v2_owner.py, target_layer: [ads-core], target_path_candidate: [ads-core/ads_core/state/transitions.py], migration_mode: verbatim, dependencies: [], status: ready, provenance: {confidence: exact, lines: '252-608'}}
+  - {id: HY-SM-003, classification: [ADS_CORE], source_path: tools/ai-governance/agent_governance/work_control_v2_owner.py, target_layer: [ads-core], target_path_candidate: [ads-core/ads_core/state/recovery.py], migration_mode: verbatim, dependencies: [round semantics], status: ready, provenance: {confidence: exact, lines: '406-449,539-586'}}
+  - {id: HY-SM-004, classification: [LEGACY], source_path: tools/ai-governance/prepare_ready.py, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [], status: excluded, provenance: {confidence: exact, lines: '132,199'}}
+  - {id: HY-SM-005, classification: [LEGACY], source_path: tools/ai-governance/agent_governance/runtime_gate.py, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [], status: excluded, provenance: {confidence: exact, lines: '92-96,593'}}
+
+  # ===================== S4 Claim / Lease / Writer / Workspace =====================
+  - {id: HY-CL-001, classification: [ADS_CORE], source_path: tools/ai-governance/check_claim_arbitration.py, target_layer: [ads-core], target_path_candidate: [ads-core/ads_core/claim/claim.py], migration_mode: adapted, dependencies: [v1-v2-dual, git-cli], status: deferred, provenance: {confidence: exact, lines: '38-47'}}
+  - {id: HY-CL-002, classification: [ADS_CORE, PROJECT_PROFILE], source_path: tools/ai-governance/check_claim_arbitration.py, target_layer: [ads-core], target_path_candidate: [ads-core/ads_core/claim/claim_v2.py], migration_mode: adapted, dependencies: [bl:BL-04], status: blocked, provenance: {confidence: exact, lines: '386-401'}}
+  - {id: HY-CL-003, classification: [ADS_CORE], source_path: tools/ai-governance/check_claim_arbitration.py, target_layer: [ads-core], target_path_candidate: [ads-core/ads_core/claim/arbitration.py], migration_mode: verbatim, dependencies: [], status: ready, provenance: {confidence: exact, lines: '190-226,462-488'}}
+  - {id: HY-CL-004, classification: [ADS_CORE], source_path: tools/ai-governance/check_claim_arbitration.py, target_layer: [ads-core], target_path_candidate: [ads-core/ads_core/claim/lease.py], migration_mode: verbatim, dependencies: [remote-ref], status: ready, provenance: {confidence: exact, lines: '168-294'}}
+  - {id: HY-CL-005, classification: [ADS_CORE], source_path: tools/ai-governance/agent_governance/workspace_entry.py, target_layer: [ads-core], target_path_candidate: [ads-core/ads_core/workspace/entry_gate.py], migration_mode: adapted, dependencies: [git-cli, git-metadata], status: ready, provenance: {confidence: exact, lines: '46-58,307-310,365-369'}}
+  - {id: HY-CL-006, classification: [ADS_CORE, PROJECT_PROFILE], source_path: tools/ai-governance/agent_governance/workspace_entry.py, target_layer: [ads-core], target_path_candidate: [ads-core/ads_core/workspace/writer_identity.py], migration_mode: split, dependencies: [bl:BL-04, identity-store], status: blocked, provenance: {confidence: exact, lines: '414-415,431-457,553-583'}}
+  - {id: HY-CL-007, classification: [ADS_CORE, PROVIDER_BINDING], source_path: tools/ai-governance/agent_governance/github_store.py, target_layer: [ads-core, provider-binding], target_path_candidate: [ads-core/ads_core/claim/writer_lease.py, provider-binding/github/carrier_lease.py], migration_mode: split, dependencies: [bl:BL-01], status: blocked, provenance: {confidence: exact, lines: '69-71,470-474'}}
+  - {id: HY-CL-008, classification: [ADS_CORE, PROJECT_PROFILE], source_path: tools/ai-governance/native_v2_workspace.py, target_layer: [ads-core, project-profile], target_path_candidate: [ads-core/ads_core/workspace/fetch.py, profile/repository-topology.yml], migration_mode: split, dependencies: [bl:BL-06, git-cli], status: blocked, provenance: {confidence: exact, lines: '21-138'}}
+  - {id: HY-CL-009, classification: [ADS_CORE], source_path: tools/ai-governance/temp_workspace_guard.py, target_layer: [ads-core], target_path_candidate: [ads-core/ads_core/workspace/temp_guard.py], migration_mode: verbatim, dependencies: [], status: ready, provenance: {confidence: exact}}
+  - {id: HY-CL-010, classification: [ADS_CORE, PROJECT_PROFILE], source_path: tools/ai-governance/control_plane_guard.py, target_layer: [ads-core, project-profile], target_path_candidate: [ads-core/ads_core/authority/control_plane.py, profile/authority/control-plane.yml], migration_mode: split, dependencies: [bl:BL-06, git-cli], status: blocked, provenance: {confidence: exact, lines: '10,17-33,96'}}
+  - {id: HY-CL-011, classification: [ADS_CORE], source_path: tools/ai-governance/check_local_workspace_authority.py, target_layer: [ads-core], target_path_candidate: [ads-core/ads_core/workspace/local_authority.py], migration_mode: verbatim, dependencies: [], status: ready, provenance: {confidence: exact}}
+  - {id: HY-CL-012, classification: [ADS_CORE], source_path: tools/ai-governance/local_execution_adapter.py, target_layer: [ads-core], target_path_candidate: [ads-core/ads_core/execution/adapter.py], migration_mode: split, dependencies: [bl:BL-12, executor-profile, unt:HOW-HY-UK-003], status: unknown, provenance: {confidence: exact, lines: '52-54,166,181-193'}}
+  - {id: HY-CL-013, classification: [ADS_CORE], source_path: tools/ai-governance/local_execution_bootstrap.py, target_layer: [ads-core], target_path_candidate: [ads-core/ads_core/execution/bootstrap.py], migration_mode: split, dependencies: [bl:BL-06, bl:BL-12, unt:HOW-HY-UK-003], status: unknown, provenance: {confidence: exact, lines: '49,104-106,484-548'}}
+  - {id: HY-CL-014, classification: [ADS_CORE, PROVIDER_BINDING], source_path: tools/ai-governance/self_discovery.py, target_layer: [ads-core, provider-binding], target_path_candidate: [ads-core/ads_core/discovery/queue.py, provider-binding/github/discovery.py], migration_mode: split, dependencies: [bl:BL-01, unt:HOW-HY-UK-004], status: unknown, provenance: {confidence: exact}}
+
+  # ===================== S5 Execution Contract / Packet =====================
+  - {id: HY-EC-001, classification: [ADS_CORE], source_path: tools/ai-governance/agent_governance/work_control_v2.py, target_layer: [ads-core], target_path_candidate: [ads-core/ads_core/contracts/execution_contract.py], migration_mode: verbatim, dependencies: [], status: ready, provenance: {confidence: exact, lines: '108-113,181-224'}}
+  - {id: HY-EC-002, classification: [ADS_CORE], source_path: tools/ai-governance/agent_governance/packet_precheck.py, target_layer: [ads-core], target_path_candidate: [ads-core/ads_core/contracts/precheck.py], migration_mode: verbatim, dependencies: [], status: ready, provenance: {confidence: exact, lines: '15-24,44-142'}}
+  - {id: HY-EC-003, classification: [CONFORMANCE], source_path: tools/ai-governance/check_packet_executable.py, target_layer: [conformance], target_path_candidate: [conformance/checks/check_packet_executable.py], migration_mode: verbatim, dependencies: [bl:BL-12], status: blocked, provenance: {confidence: exact}}
+  - {id: HY-EC-004, classification: [PROVIDER_BINDING, PROJECT_PROFILE], source_path: tools/ai-governance/prepare_ready.py, target_layer: [provider-binding, project-profile], target_path_candidate: [provider-binding/github/ready_publication.py, profile/fields/ready-receipt.yml], migration_mode: rewrite, dependencies: [bl:BL-05], status: blocked, provenance: {confidence: exact, lines: '148-159,227-233,284'}}
+  - {id: HY-EC-005, classification: [ADS_CORE, PROVIDER_BINDING], source_path: tools/ai-governance/owner_dispatcher.py, target_layer: [ads-core, provider-binding], target_path_candidate: [ads-core/ads_core/dispatch/packet_binding.py, provider-binding/github/binding.py], migration_mode: split, dependencies: [bl:BL-01], status: blocked, provenance: {confidence: exact, lines: '350-383'}}
+  - {id: HY-EC-006, classification: [ADS_CORE, PROJECT_PROFILE], source_path: tools/ai-governance/owner_dispatcher.py, target_layer: [ads-core, project-profile], target_path_candidate: [ads-core/ads_core/execution/budget_policy.py, profile/execution/budget.yml], migration_mode: split, dependencies: [], status: deferred, provenance: {confidence: exact, lines: '316-321'}}
+  - {id: HY-EC-007, classification: [ADS_CORE], source_path: tools/ai-governance/agent_governance/context.py, target_layer: [ads-core], target_path_candidate: [ads-core/ads_core/context/assembly.py], migration_mode: adapted, dependencies: [knowledge-registry], status: ready, provenance: {confidence: exact}}
+  - {id: HY-EC-008, classification: [ADS_CORE], source_path: tools/ai-governance/agent_governance/projection.py, target_layer: [ads-core], target_path_candidate: [ads-core/ads_core/context/projection.py], migration_mode: verbatim, dependencies: [], status: ready, provenance: {confidence: exact}}
+  - {id: HY-EC-009, classification: [ADS_CORE, PROJECT_PROFILE], source_path: tools/ai-governance/render_agent_adapter.py, target_layer: [ads-core, project-profile], target_path_candidate: [ads-core/ads_core/context/adapter.py, profile/adapters/manifest.json], migration_mode: split, dependencies: [bl:BL-04], status: blocked, provenance: {confidence: exact}}
+  - {id: HY-EC-010, classification: [ADS_CORE], source_path: tools/ai-governance/agent_governance/markdown.py, target_layer: [ads-core], target_path_candidate: [ads-core/ads_core/util/markdown.py], migration_mode: verbatim, dependencies: [], status: ready, provenance: {confidence: exact}}
+
+  # ===================== S6 Gate / Review / Acceptance =====================
+  - {id: HY-GT-001, classification: [ADS_CORE], source_path: tools/ai-governance/agent_governance/runtime_gate.py, target_layer: [ads-core], target_path_candidate: [ads-core/ads_core/gates/codes.py], migration_mode: verbatim, dependencies: [], status: ready, provenance: {confidence: exact, lines: '69-116'}}
+  - {id: HY-GT-002, classification: [ADS_CORE], source_path: tools/ai-governance/agent_governance/runtime_gate.py, target_layer: [ads-core], target_path_candidate: [ads-core/ads_core/gates/dto.py], migration_mode: adapted, dependencies: [bl:BL-02], status: blocked, provenance: {confidence: exact, lines: '119-347'}}
+  - {id: HY-GT-003, classification: [ADS_CORE], source_path: tools/ai-governance/agent_governance/runtime_gate.py, target_layer: [ads-core], target_path_candidate: [ads-core/ads_core/gates/evaluator.py], migration_mode: verbatim, dependencies: [], status: ready, provenance: {confidence: exact, lines: '1148-1534'}}
+  - {id: HY-GT-004, classification: [ADS_CORE], source_path: tools/ai-governance/agent_governance/runtime_gate.py, target_layer: [ads-core], target_path_candidate: [ads-core/ads_core/gates/receipt.py], migration_mode: verbatim, dependencies: [], status: ready, provenance: {confidence: exact, lines: '1547-1675'}}
+  - {id: HY-GT-005, classification: [ADS_CORE], source_path: tools/ai-governance/agent_governance/runtime_gate.py, target_layer: [ads-core], target_path_candidate: [ads-core/ads_core/state/machine_state.py], migration_mode: verbatim, dependencies: [], status: ready, provenance: {confidence: exact, lines: '1705-1957'}}
+  - {id: HY-GT-006, classification: [PROVIDER_BINDING], source_path: tools/ai-governance/agent_governance/runtime_gate.py, target_layer: [provider-binding], target_path_candidate: [provider-binding/github/fact_parser.py], migration_mode: rewrite, dependencies: [bl:BL-03], status: blocked, provenance: {confidence: exact, lines: '349-740'}}
+  - {id: HY-GT-007, classification: [PROVIDER_BINDING, PROJECT_PROFILE], source_path: tools/ai-governance/agent_governance/runtime_gate.py, target_layer: [provider-binding, project-profile], target_path_candidate: [provider-binding/github/work_state_resolver.py, profile/repository-topology.yml], migration_mode: rewrite, dependencies: [bl:BL-03, bl:BL-06], status: blocked, provenance: {confidence: exact, lines: '956-1142'}}
+  - {id: HY-GT-008, classification: [LEGACY], source_path: tools/ai-governance/agent_governance/runtime_gate.py, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [], status: excluded, provenance: {confidence: exact, lines: '1959-2489'}}
+  - {id: HY-GT-009, classification: [ADS_CORE, PROVIDER_BINDING], source_path: tools/ai-governance/agent_governance/ready_admission.py, target_layer: [ads-core, provider-binding], target_path_candidate: [ads-core/ads_core/gates/ready_admission.py, provider-binding/github/admission_facts.py], migration_mode: split, dependencies: [bl:BL-05], status: blocked, provenance: {confidence: exact, lines: '341-445'}}
+  - {id: HY-GT-010, classification: [CONFORMANCE], source_path: tools/ai-governance/check_ready_admission.py, target_layer: [conformance], target_path_candidate: [conformance/checks/check_ready_admission.py], migration_mode: adapted, dependencies: [bl:BL-05], status: blocked, provenance: {confidence: exact, lines: '59-63'}}
+  - {id: HY-GT-011, classification: [CONFORMANCE], source_path: tools/ai-governance/check_runtime_action_gate.py, target_layer: [conformance], target_path_candidate: [conformance/checks/check_runtime_action_gate.py], migration_mode: verbatim, dependencies: [bl:BL-12], status: blocked, provenance: {confidence: exact}}
+  - {id: HY-GT-012, classification: [ADS_CORE], source_path: tools/ai-governance/acceptance_decision.py, target_layer: [ads-core], target_path_candidate: [ads-core/ads_core/acceptance/decision.py], migration_mode: adapted, dependencies: [bl:BL-04], status: blocked, provenance: {confidence: exact, lines: '22-23,128-199'}}
+  - {id: HY-GT-013, classification: [ADS_CORE, HUAYAN_ONLY], source_path: tools/ai-governance/check_owner_delegation_gate.py, target_layer: [ads-core, project-profile], target_path_candidate: [ads-core/ads_core/authority/delegation_necessity.py, profile/authorities/roles.yml], migration_mode: split, dependencies: [bl:BL-08], status: blocked, provenance: {confidence: exact, lines: '21-22,37-43'}}
+  - {id: HY-GT-014, classification: [ADS_CORE], source_path: tools/ai-governance/owner_dispatcher.py, target_layer: [ads-core], target_path_candidate: [ads-core/ads_core/dispatch/dispatcher.py], migration_mode: adapted, dependencies: [bl:BL-01, bl:BL-07], status: blocked, provenance: {confidence: exact, lines: '199-204,279-299'}}
+  - {id: HY-GT-015, classification: [ADS_CORE], source_path: tools/ai-governance/owner_dispatcher_orchestrator.py, target_layer: [ads-core], target_path_candidate: [ads-core/ads_core/dispatch/orchestrator.py], migration_mode: adapted, dependencies: [bl:BL-01, bl:BL-07], status: blocked, provenance: {confidence: exact, lines: '112-138,420-423'}}
+  - {id: HY-GT-016, classification: [ADS_CORE], source_path: tools/ai-governance/owner_disposition.py, target_layer: [ads-core], target_path_candidate: [ads-core/ads_core/dispatch/disposition.py], migration_mode: adapted, dependencies: [bl:BL-01], status: blocked, provenance: {confidence: exact, lines: '237-239'}}
+  - {id: HY-GT-017, classification: [ADS_CORE], source_path: tools/ai-governance/task_evaluation.py, target_layer: [ads-core], target_path_candidate: [ads-core/ads_core/acceptance/evaluation.py], migration_mode: adapted, dependencies: [bl:BL-05, bl:BL-01], status: blocked, provenance: {confidence: exact}}
+  - {id: HY-GT-018, classification: [ADS_CORE], source_path: tools/ai-governance/check_policy_enforcement_coverage.py, target_layer: [conformance], target_path_candidate: [conformance/checks/check_policy_enforcement_coverage.py], migration_mode: adapted, dependencies: [bl:BL-11], status: blocked, provenance: {confidence: exact, lines: '141-164'}}
+  - {id: HY-GT-019, classification: [CONFORMANCE, LEGACY], source_path: tools/ai-governance/check_merge_gate.py, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [dup-of:HY-LG-001], status: excluded, provenance: {confidence: exact, lines: '16-17'}}
+
+  # ===================== S7 Evidence =====================
+  - {id: HY-EV-001, classification: [ADS_CORE], source_path: tools/ai-governance/agent_governance/work_control_v2.py, target_layer: [ads-core], target_path_candidate: [ads-core/ads_core/evidence/manifest.py], migration_mode: verbatim, dependencies: [], status: ready, provenance: {confidence: exact, lines: '628-732'}}
+  - {id: HY-EV-002, classification: [ADS_CORE], source_path: tools/ai-governance/agent_governance/work_control_v2.py, target_layer: [ads-core], target_path_candidate: [ads-core/ads_core/evidence/reassessment.py], migration_mode: verbatim, dependencies: [HY-EV-001], status: ready, provenance: {confidence: exact, lines: '713-732'}}
+  - {id: HY-EV-003, classification: [ADS_CORE], source_path: tools/ai-governance/native_v2_roles.py, target_layer: [ads-core], target_path_candidate: [ads-core/ads_core/evidence/waiver.py], migration_mode: verbatim, dependencies: [], status: ready, provenance: {confidence: exact, lines: '122-153'}}
+  - {id: HY-EV-004, classification: [ADS_CORE, PROVIDER_BINDING], source_path: tools/ai-governance/agent_governance/agent_result.py, target_layer: [ads-core], target_path_candidate: [ads-core/ads_core/evidence/result_envelope.py], migration_mode: adapted, dependencies: [bl:BL-04], status: blocked, provenance: {confidence: exact, lines: '108-132'}}
+  - {id: HY-EV-005, classification: [ADS_CORE, PROVIDER_BINDING], source_path: tools/ai-governance/publish_agent_result.py, target_layer: [ads-core, provider-binding], target_path_candidate: [ads-core/ads_core/evidence/publication.py, provider-binding/github/evidence_sink.py], migration_mode: split, dependencies: [bl:BL-01, bl:BL-04], status: blocked, provenance: {confidence: exact, lines: '67-88,100'}}
+  - {id: HY-EV-006, classification: [ADS_CORE], source_path: tools/ai-governance/discover_agent_results.py, target_layer: [ads-core], target_path_candidate: [ads-core/ads_core/evidence/discovery.py], migration_mode: adapted, dependencies: [bl:BL-01], status: blocked, provenance: {confidence: exact}}
+  - {id: HY-EV-007, classification: [ADS_CORE], source_path: tools/ai-governance/native_v2_result.py, target_layer: [ads-core], target_path_candidate: [ads-core/ads_core/evidence/result_v2.py], migration_mode: adapted, dependencies: [bl:BL-01, bl:BL-04], status: blocked, provenance: {confidence: exact, lines: '31-50,100-117,292-365'}}
+  - {id: HY-EV-008, classification: [KNOWLEDGE], source_path: .agents/rules/evidence-format.md, target_layer: [knowledge], target_path_candidate: [knowledge/rules/evidence-format.md], migration_mode: adapted, dependencies: [knowledge-schema], status: ready, provenance: {confidence: exact}}
+  - {id: HY-EV-009, classification: [ADS_CORE], source_path: tools/ai-governance/validation_runner.py, target_layer: [ads-core], target_path_candidate: [ads-core/ads_core/validation/runner.py], migration_mode: verbatim, dependencies: [bl:BL-12], status: blocked, provenance: {confidence: exact}}
+  - {id: HY-EV-010, classification: [ADS_CORE], source_path: tools/ai-governance/validation_tiers.py, target_layer: [ads-core], target_path_candidate: [ads-core/ads_core/validation/tiers.py], migration_mode: adapted, dependencies: [dup-of:HY-UK-011], status: ready, provenance: {confidence: exact}}
+  - {id: HY-EV-011, classification: [ADS_CORE], source_path: tools/ai-governance/agent_governance/observable_process.py, target_layer: [ads-core], target_path_candidate: [ads-core/ads_core/execution/observable_process.py], migration_mode: verbatim, dependencies: [executor-profile], status: ready, provenance: {confidence: exact}}
+  - {id: HY-EV-012, classification: [HUAYAN_ONLY], source_path: tools/ai-governance/tests/test_private_repo_ci_status_policy.py, target_layer: [project-profile], target_path_candidate: [profile/providers/github/ci-policy.yml], migration_mode: profile-only, dependencies: [bl:BL-13], status: profile-only, provenance: {confidence: exact, lines: '13-16'}}
+  - {id: HY-EV-013, classification: [KNOWLEDGE], source_path: tools/ai-governance/check_text_encoding.py, target_layer: [knowledge, conformance], target_path_candidate: [knowledge/recipes/text-encoding.md, conformance/checks/check_text_encoding.py], migration_mode: adapted, dependencies: [], status: ready, provenance: {confidence: exact}}
+
+  # ===================== S8 Git Lifecycle =====================
+  - {id: HY-GL-001, classification: [ADS_CORE, PROJECT_PROFILE], source_path: tools/ai-governance/check_git_delivery_boundaries.py, target_layer: [ads-core, project-profile], target_path_candidate: [ads-core/ads_core/git/lifecycle_policy.py, profile/git/branch-patterns.yml], migration_mode: split, dependencies: [bl:BL-07], status: blocked, provenance: {confidence: exact, lines: '258-290'}}
+  - {id: HY-GL-002, classification: [PROJECT_PROFILE], source_path: tools/ai-governance/check_git_delivery_boundaries.py, target_layer: [project-profile], target_path_candidate: [profile/git/branch-patterns.yml], migration_mode: profile-only, dependencies: [], status: profile-only, provenance: {confidence: exact, lines: '264-269'}}
+  - {id: HY-GL-003, classification: [ADS_CORE, PROJECT_PROFILE], source_path: .agents/registry.json, target_layer: [ads-core, project-profile], target_path_candidate: [ads-core/ads_core/git/tag_policy.py, profile/git/policies.yml], migration_mode: split, dependencies: [bl:BL-07], status: blocked, provenance: {confidence: exact}}
+  - {id: HY-GL-004, classification: [PROJECT_PROFILE], source_path: tools/ai-governance/native_v2.py, target_layer: [project-profile], target_path_candidate: [profile/git/branch-naming.yml], migration_mode: profile-only, dependencies: [], status: profile-only, provenance: {confidence: exact, lines: '181-182'}}
+  - {id: HY-GL-005, classification: [ADS_CORE, PROJECT_PROFILE], source_path: tools/ai-governance/native_v2_owner.py, target_layer: [ads-core, project-profile], target_path_candidate: [ads-core/ads_core/release/tag_verification.py, profile/git/policies.yml], migration_mode: split, dependencies: [bl:BL-06], status: blocked, provenance: {confidence: exact, lines: '355-356,428-429,482-514'}}
+  - {id: HY-GL-006, classification: [LEGACY, CONFORMANCE], source_path: tools/ai-governance/check_native_v2_cutover.py, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [], status: excluded, provenance: {confidence: exact}}
+  - {id: HY-GL-007, classification: [ADS_CORE, PROVIDER_BINDING], source_path: .github/workflows/ai-branch-lifecycle.yml, target_layer: [ads-core, provider-binding], target_path_candidate: [ads-core/ads_core/git/branch_cleanup.py, provider-binding/github-actions/branch_cleanup.yml], migration_mode: split, dependencies: [bl:BL-07], status: blocked, provenance: {confidence: exact, lines: '216-229'}}
+  - {id: HY-GL-008, classification: [KNOWLEDGE], source_path: .agents/skills/branch-lifecycle/, target_layer: [knowledge], target_path_candidate: [knowledge/skills/branch-lifecycle/SKILL.md, knowledge/skills/git-commit/SKILL.md, knowledge/skills/change-request/SKILL.md, knowledge/skills/branch-cleanup/SKILL.md], migration_mode: adapted, dependencies: [knowledge-schema], status: ready, provenance: {confidence: exact}}
+  - {id: HY-GL-009, classification: [ADS_CORE, PROJECT_PROFILE], source_path: tools/ai-governance/local_execution_bootstrap.py, target_layer: [ads-core, project-profile], target_path_candidate: [ads-core/ads_core/authority/control_plane_selector.py, profile/authority/control-plane.yml], migration_mode: split, dependencies: [bl:BL-06, bl:BL-12], status: blocked, provenance: {confidence: exact, lines: '49,104-106,484-548'}}
+
+  # ===================== S9 GitHub / ProjectV2 / CI Dependency =====================
+  - {id: HY-PV-001, classification: [PROVIDER_BINDING], source_path: tools/ai-governance/agent_governance/github_store.py, target_layer: [provider-binding], target_path_candidate: [provider-binding/github/store.py, provider-binding/github/transport_cli.py], migration_mode: rewrite, dependencies: [bl:BL-01], status: blocked, provenance: {confidence: exact}}
+  - {id: HY-PV-002, classification: [PROJECT_PROFILE], source_path: tools/ai-governance/agent_governance/repository_profile.py, target_layer: [project-profile], target_path_candidate: [profile/identity.yml, schemas/project-profile.schema.json], migration_mode: adapted, dependencies: [bl:BL-06], status: blocked, provenance: {confidence: exact, lines: '25-33,56-76'}}
+  - {id: HY-PV-003, classification: [ADS_CORE], source_path: tools/ai-governance/agent_governance/repository.py, target_layer: [ads-core], target_path_candidate: [ads-core/ads_core/util/repository.py], migration_mode: verbatim, dependencies: [], status: ready, provenance: {confidence: exact}}
+  - {id: HY-PV-004, classification: [PROVIDER_BINDING, PROJECT_PROFILE], source_path: tools/ai-governance/agent_governance/ready_admission.py, target_layer: [provider-binding, project-profile], target_path_candidate: [provider-binding/github/graphql/project_facts.graphql, profile/providers/github/project-fields.yml], migration_mode: rewrite, dependencies: [bl:BL-05], status: blocked, provenance: {confidence: exact, lines: '59-82,240-302'}}
+  - {id: HY-PV-005, classification: [PROVIDER_BINDING], source_path: tools/ai-governance/prepare_ready.py, target_layer: [provider-binding], target_path_candidate: [provider-binding/github/project_projection.py], migration_mode: rewrite, dependencies: [bl:BL-05], status: blocked, provenance: {confidence: exact, lines: '53-57,89-115,174-177'}}
+  - {id: HY-PV-006, classification: [PROVIDER_BINDING], source_path: tools/ai-governance/prepare_ready_v2.py, target_layer: [provider-binding], target_path_candidate: [provider-binding/github/project_projection_v2.py], migration_mode: rewrite, dependencies: [bl:BL-05], status: blocked, provenance: {confidence: exact, lines: '33-50,93-121,167-207'}}
+  - {id: HY-PV-007, classification: [PROVIDER_BINDING], source_path: tools/ai-governance/sync_project_options.py, target_layer: [provider-binding], target_path_candidate: [provider-binding/github/project_options.py], migration_mode: rewrite, dependencies: [bl:BL-05], status: blocked, provenance: {confidence: exact, lines: '23-46,151-249'}}
+  - {id: HY-PV-008, classification: [PROVIDER_BINDING], source_path: tools/ai-governance/owner_v2.py, target_layer: [provider-binding], target_path_candidate: [provider-binding/github/live_facts.py], migration_mode: rewrite, dependencies: [bl:BL-01], status: blocked, provenance: {confidence: exact, lines: '91'}}
+  - {id: HY-PV-009, classification: [ADS_CORE, PROJECT_PROFILE], source_path: tools/ai-governance/bootstrap_remote_main.py, target_layer: [ads-core, project-profile], target_path_candidate: [ads-core/ads_core/workspace/remote_bootstrap.py, profile/authority/control-plane.yml], migration_mode: split, dependencies: [bl:BL-06], status: blocked, provenance: {confidence: exact, lines: '82-131,316-461'}}
+  - {id: HY-PV-010, classification: [ADS_CORE, PROVIDER_BINDING], source_path: .github/workflows/ai-governance-check.yml, target_layer: [ads-core, provider-binding], target_path_candidate: [ads-core/ads_core/contracts/change_request_contract.py, provider-binding/github-actions/governance-check.yml], migration_mode: split, dependencies: [bl:BL-13], status: blocked, provenance: {confidence: exact, lines: '22-77'}}
+  - {id: HY-PV-011, classification: [CONFORMANCE, PROVIDER_BINDING], source_path: .github/workflows/ai-governance-smoke.yml, target_layer: [conformance, provider-binding], target_path_candidate: [conformance/suite.py, provider-binding/github-actions/governance-smoke.yml], migration_mode: split, dependencies: [bl:BL-12], status: blocked, provenance: {confidence: exact, lines: '28-254'}}
+  - {id: HY-PV-012, classification: [PROVIDER_BINDING, HUAYAN_ONLY], source_path: .github/workflows/project-state-sync.yml, target_layer: [provider-binding], target_path_candidate: [provider-binding/github-actions/project-state-sync.yml], migration_mode: rewrite, dependencies: [bl:BL-05], status: deferred, provenance: {confidence: exact, lines: '22'}}
+  - {id: HY-PV-013, classification: [HUAYAN_ONLY], source_path: .github/workflows/owner-gate-wecom-notify.yml, target_layer: [project-profile], target_path_candidate: [profile/integrations/notifications.yml], migration_mode: profile-only, dependencies: [], status: profile-only, provenance: {confidence: exact, lines: '185'}}
+  - {id: HY-PV-014, classification: [LEGACY], source_path: .github/workflows/ai-post-merge-sync.yml, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [], status: excluded, provenance: {confidence: exact}}
+  - {id: HY-PV-015, classification: [KNOWLEDGE, PROVIDER_BINDING], source_path: .github/workflows/text-encoding-check.yml, target_layer: [knowledge, provider-binding], target_path_candidate: [knowledge/recipes/text-encoding.md, provider-binding/github-actions/text-encoding.yml], migration_mode: split, dependencies: [HY-EV-013], status: deferred, provenance: {confidence: exact, lines: '46-80'}}
+  - {id: HY-PV-016, classification: [HUAYAN_ONLY], source_path: .github/workflows/ci.yml, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [Qt-6.8.3, CMake, Ninja, MSVC], status: excluded, provenance: {confidence: exact, lines: '23-24'}}
+  - {id: HY-PV-017, classification: [HUAYAN_ONLY], source_path: .github/ai-governance/owner-gate-policy.yml, target_layer: [project-profile], target_path_candidate: [profile/authority/human-decision-gate.yml], migration_mode: profile-only, dependencies: [bl:BL-08], status: profile-only, provenance: {confidence: exact}}
+  - {id: HY-PV-018, classification: [ADS_CORE, HUAYAN_ONLY], source_path: .github/ai-governance/final-acceptance-template.md, target_layer: [knowledge, project-profile], target_path_candidate: [knowledge/templates/human-decision.md, knowledge/templates/acceptance.md], migration_mode: split, dependencies: [bl:BL-08], status: deferred, provenance: {confidence: exact}}
+  - {id: HY-PV-019, classification: [HUAYAN_ONLY], source_path: scripts/ai/classify_owner_gate.py, target_layer: [project-profile], target_path_candidate: [profile/authority/human-decision-gate.yml], migration_mode: profile-only, dependencies: [], status: profile-only, provenance: {confidence: exact, lines: '103-105'}}
+  - {id: HY-PV-020, classification: [HUAYAN_ONLY], source_path: scripts/ai/notify_wecom_owner_gate.py, target_layer: [project-profile], target_path_candidate: [profile/integrations/notifications.yml], migration_mode: profile-only, dependencies: [], status: profile-only, provenance: {confidence: exact, lines: '65-122'}}
+  - {id: HY-PV-021, classification: [HUAYAN_ONLY], source_path: scripts/ai/update_owner_gate_audit.py, target_layer: [project-profile], target_path_candidate: [profile/integrations/notifications.yml], migration_mode: profile-only, dependencies: [], status: profile-only, provenance: {confidence: exact, lines: '11-89'}}
+  - {id: HY-PV-022, classification: [KNOWLEDGE, PROJECT_PROFILE], source_path: tools/ai-governance/check_github_metadata_language.py, target_layer: [knowledge, project-profile], target_path_candidate: [knowledge/recipes/metadata-language.md, profile/i18n/metadata-language.yml], migration_mode: split, dependencies: [bl:BL-03], status: deferred, provenance: {confidence: exact, lines: '16-46'}}
+  - {id: HY-PV-023, classification: [ADS_CORE], source_path: tools/ai-governance/check_local_ai_tooling.py, target_layer: [conformance], target_path_candidate: [conformance/checks/check_local_ai_tooling.py], migration_mode: adapted, dependencies: [bl:BL-12], status: blocked, provenance: {confidence: exact}}
+
+  # ===================== S10 Knowledge Assets =====================
+  # --- 10.1 Rules (.agents/rules/, 13) ---
+  - {id: HY-KB-001, classification: [ADS_CORE, KNOWLEDGE], source_path: .agents/rules/ai-collaboration.md, target_layer: [knowledge], target_path_candidate: [knowledge/rules/ai-collaboration.md], migration_mode: adapted, dependencies: [knowledge-schema], status: ready, provenance: {confidence: exact}}
+  - {id: HY-KB-002, classification: [KNOWLEDGE], source_path: .agents/rules/evidence-format.md, target_layer: [knowledge], target_path_candidate: [knowledge/rules/evidence-format.md], migration_mode: adapted, dependencies: [dup-of:HY-EV-008], status: ready, provenance: {confidence: exact}}
+  - {id: HY-KB-003, classification: [ADS_CORE, KNOWLEDGE], source_path: .agents/rules/git-review-rules.md, target_layer: [knowledge, project-profile], target_path_candidate: [knowledge/rules/git-lifecycle.md, profile/git/policies.yml], migration_mode: split, dependencies: [bl:BL-06], status: blocked, provenance: {confidence: exact}}
+  - {id: HY-KB-004, classification: [ADS_CORE, KNOWLEDGE], source_path: .agents/rules/result-publication.md, target_layer: [knowledge], target_path_candidate: [knowledge/rules/result-publication.md], migration_mode: adapted, dependencies: [bl:BL-04], status: blocked, provenance: {confidence: exact}}
+  - {id: HY-KB-005, classification: [ADS_CORE, HUAYAN_ONLY], source_path: .agents/rules/owner-execution-delegation.md, target_layer: [ads-core, knowledge, project-profile], target_path_candidate: [knowledge/rules/authority-model.md, knowledge/rules/control-plane-and-writer-fence.md, profile/authorities/roles.yml], migration_mode: split, dependencies: [bl:BL-06, bl:BL-08], status: blocked, provenance: {confidence: exact}}
+  - {id: HY-KB-006, classification: [ADS_CORE, KNOWLEDGE], source_path: .agents/rules/local-execution-hygiene.md, target_layer: [knowledge], target_path_candidate: [knowledge/rules/local-execution-hygiene.md], migration_mode: adapted, dependencies: [bl:BL-11], status: blocked, provenance: {confidence: exact}}
+  - {id: HY-KB-007, classification: [ADS_CORE, KNOWLEDGE], source_path: .agents/rules/wbs-governance.md, target_layer: [knowledge], target_path_candidate: [knowledge/rules/work-breakdown.md, knowledge/templates/work-package.md], migration_mode: adapted, dependencies: [], status: ready, provenance: {confidence: exact}}
+  - {id: HY-KB-008, classification: [KNOWLEDGE], source_path: .agents/rules/security-rules.md, target_layer: [knowledge], target_path_candidate: [knowledge/rules/security-baseline.md], migration_mode: adapted, dependencies: [bl:BL-11], status: blocked, provenance: {confidence: exact}}
+  - {id: HY-KB-009, classification: [KNOWLEDGE], source_path: .agents/rules/documentation-governance.md, target_layer: [knowledge, project-profile], target_path_candidate: [knowledge/rules/documentation-governance.md, profile/knowledge/documentation-root.yml], migration_mode: split, dependencies: [], status: deferred, provenance: {confidence: exact}}
+  - {id: HY-KB-010, classification: [HUAYAN_ONLY], source_path: .agents/rules/huayan-project-rules.md, target_layer: [project-profile], target_path_candidate: [profile/rules/project.md], migration_mode: profile-only, dependencies: [], status: profile-only, provenance: {confidence: exact}}
+  - {id: HY-KB-011, classification: [HUAYAN_ONLY], source_path: .agents/rules/qt-cmake-qml-rules.md, target_layer: [project-profile], target_path_candidate: [profile/rules/toolchain.yml, knowledge/domains/qt/toolchain.md], migration_mode: profile-only, dependencies: [bl:BL-09], status: profile-only, provenance: {confidence: exact}}
+  - {id: HY-KB-012, classification: [LEGACY], source_path: .agents/rules/documentation-rules.md, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [], status: excluded, provenance: {confidence: exact}}
+  - {id: HY-KB-013, classification: [LEGACY, ADS_CORE], source_path: .agents/rules/autonomous-execution.md, target_layer: [ads-core, knowledge], target_path_candidate: [knowledge/rules/work-closure.md], migration_mode: split, dependencies: [bl:BL-14, hd:HD-01], status: blocked, provenance: {confidence: exact, lines: '3,81-137'}}
+
+  # --- 10.2 Skills (.agents/skills/, 35 + TEMPLATE.md) ---
+  - {id: HY-SK-001, classification: [ADS_CORE, KNOWLEDGE], source_path: .agents/skills/atomic-task-gate/, target_layer: [knowledge], target_path_candidate: [knowledge/skills/atomic-task-gate/SKILL.md], migration_mode: adapted, dependencies: [bl:BL-07], status: blocked, provenance: {confidence: exact}}
+  - {id: HY-SK-002, classification: [ADS_CORE, HUAYAN_ONLY], source_path: .agents/skills/owner-gate/, target_layer: [knowledge, project-profile], target_path_candidate: [knowledge/skills/human-decision-gate/SKILL.md, profile/authority/human-decision-gate.yml], migration_mode: split, dependencies: [bl:BL-08], status: blocked, provenance: {confidence: exact}}
+  - {id: HY-SK-003, classification: [KNOWLEDGE], source_path: .agents/skills/branch-lifecycle/, target_layer: [knowledge], target_path_candidate: [knowledge/skills/branch-lifecycle/SKILL.md], migration_mode: adapted, dependencies: [dup-of:HY-GL-008, bl:BL-07], status: blocked, provenance: {confidence: exact}}
+  - {id: HY-SK-004, classification: [KNOWLEDGE], source_path: .agents/skills/planning/, target_layer: [knowledge], target_path_candidate: [knowledge/skills/planning/SKILL.md], migration_mode: adapted, dependencies: [], status: ready, provenance: {confidence: exact}}
+  - {id: HY-SK-005, classification: [KNOWLEDGE, HUAYAN_ONLY], source_path: .agents/skills/coding/, target_layer: [knowledge, project-profile], target_path_candidate: [knowledge/skills/coding/SKILL.md, profile/toolchain/build.yml], migration_mode: split, dependencies: [bl:BL-09], status: blocked, provenance: {confidence: exact}}
+  - {id: HY-SK-006, classification: [KNOWLEDGE], source_path: .agents/skills/validation/, target_layer: [knowledge], target_path_candidate: [knowledge/skills/validation/SKILL.md], migration_mode: split, dependencies: [bl:BL-09], status: blocked, provenance: {confidence: exact}}
+  - {id: HY-SK-007, classification: [KNOWLEDGE], source_path: .agents/skills/git-commit/, target_layer: [knowledge], target_path_candidate: [knowledge/skills/git-commit/SKILL.md], migration_mode: adapted, dependencies: [dup-of:HY-GL-008, bl:BL-07], status: blocked, provenance: {confidence: exact}}
+  - {id: HY-SK-008, classification: [KNOWLEDGE], source_path: .agents/skills/pr/, target_layer: [knowledge], target_path_candidate: [knowledge/skills/change-request/SKILL.md], migration_mode: adapted, dependencies: [dup-of:HY-GL-008, bl:BL-07], status: blocked, provenance: {confidence: exact}}
+  - {id: HY-SK-009, classification: [KNOWLEDGE], source_path: .agents/skills/code-review/, target_layer: [knowledge], target_path_candidate: [knowledge/skills/code-review/SKILL.md], migration_mode: split, dependencies: [bl:BL-09], status: blocked, provenance: {confidence: exact}}
+  - {id: HY-SK-010, classification: [KNOWLEDGE], source_path: .agents/skills/audit/, target_layer: [knowledge], target_path_candidate: [knowledge/skills/audit/SKILL.md], migration_mode: adapted, dependencies: [], status: ready, provenance: {confidence: exact}}
+  - {id: HY-SK-011, classification: [KNOWLEDGE], source_path: .agents/skills/branch-cleanup/, target_layer: [knowledge], target_path_candidate: [knowledge/skills/branch-cleanup/SKILL.md], migration_mode: adapted, dependencies: [dup-of:HY-GL-008], status: ready, provenance: {confidence: exact}}
+  - {id: HY-SK-012, classification: [KNOWLEDGE], source_path: .agents/skills/context-pruning/, target_layer: [knowledge, hyagent-backlog], target_path_candidate: [knowledge/skills/context-pruning/SKILL.md, docs/backlog/context-engine.md], migration_mode: adapted, dependencies: [], status: ready, provenance: {confidence: exact}}
+  - {id: HY-SK-013, classification: [KNOWLEDGE, HUAYAN_ONLY], source_path: .agents/skills/debug-radar/, target_layer: [knowledge, project-profile], target_path_candidate: [knowledge/skills/debug-radar/SKILL.md, knowledge/domains/qt/debugging.md], migration_mode: split, dependencies: [bl:BL-09], status: deferred, provenance: {confidence: exact}}
+  - {id: HY-SK-014, classification: [KNOWLEDGE], source_path: .agents/skills/docs-migration/, target_layer: [knowledge], target_path_candidate: [knowledge/skills/docs-migration/SKILL.md], migration_mode: adapted, dependencies: [], status: ready, provenance: {confidence: exact}}
+  - {id: HY-SK-015, classification: [KNOWLEDGE], source_path: .agents/skills/docs-whisperer/, target_layer: [knowledge], target_path_candidate: [knowledge/skills/docs-whisperer/SKILL.md], migration_mode: adapted, dependencies: [], status: ready, provenance: {confidence: exact}}
+  - {id: HY-SK-016, classification: [KNOWLEDGE], source_path: .agents/skills/issue-gardener/, target_layer: [knowledge], target_path_candidate: [knowledge/skills/issue-hygiene/SKILL.md], migration_mode: adapted, dependencies: [bl:BL-01], status: blocked, provenance: {confidence: exact}}
+  - {id: HY-SK-017, classification: [KNOWLEDGE], source_path: .agents/skills/pr-narrator/, target_layer: [knowledge], target_path_candidate: [knowledge/skills/change-request-narrative/SKILL.md], migration_mode: adapted, dependencies: [], status: ready, provenance: {confidence: exact}}
+  - {id: HY-SK-018, classification: [KNOWLEDGE], source_path: .agents/skills/release-executor/, target_layer: [knowledge], target_path_candidate: [knowledge/skills/release/SKILL.md], migration_mode: adapted, dependencies: [bl:BL-06, bl:BL-08], status: deferred, provenance: {confidence: exact}}
+  - {id: HY-SK-019, classification: [KNOWLEDGE, HUAYAN_ONLY], source_path: .agents/skills/repo-cartographer/, target_layer: [knowledge, project-profile], target_path_candidate: [knowledge/skills/repo-cartographer/SKILL.md, profile/architecture/modules.yml], migration_mode: split, dependencies: [bl:BL-09], status: deferred, provenance: {confidence: exact}}
+  - {id: HY-SK-020, classification: [KNOWLEDGE], source_path: .agents/skills/retrospective-bot/, target_layer: [knowledge], target_path_candidate: [knowledge/skills/retrospective/SKILL.md], migration_mode: adapted, dependencies: [], status: ready, provenance: {confidence: exact}}
+  - {id: HY-SK-021, classification: [KNOWLEDGE], source_path: .agents/skills/spec-aligner/, target_layer: [knowledge], target_path_candidate: [knowledge/skills/spec-aligner/SKILL.md], migration_mode: adapted, dependencies: [], status: ready, provenance: {confidence: exact}}
+  - {id: HY-SK-022, classification: [KNOWLEDGE], source_path: .agents/skills/wbs-planner/, target_layer: [knowledge], target_path_candidate: [knowledge/skills/wbs-planner/SKILL.md], migration_mode: adapted, dependencies: [], status: ready, provenance: {confidence: exact}}
+  - {id: HY-SK-023, classification: [KNOWLEDGE], source_path: .agents/skills/wbs-reviewer/, target_layer: [knowledge], target_path_candidate: [knowledge/skills/wbs-reviewer/SKILL.md], migration_mode: adapted, dependencies: [], status: ready, provenance: {confidence: exact}}
+  - {id: HY-SK-024, classification: [LEGACY], source_path: .agents/skills/ui-ux-pro-max/, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [], status: excluded, provenance: {confidence: exact}}
+  - {id: HY-SK-025, classification: [HUAYAN_ONLY], source_path: .agents/skills/huayan-ui-ux/, target_layer: [project-profile], target_path_candidate: [knowledge/domains/qt/ui-ux.md], migration_mode: profile-only, dependencies: [], status: profile-only, provenance: {confidence: exact}}
+  - {id: HY-SK-026, classification: [HUAYAN_ONLY], source_path: .agents/skills/industry-suite/, target_layer: [project-profile], target_path_candidate: [profile/rules/industry-suite.md], migration_mode: profile-only, dependencies: [], status: profile-only, provenance: {confidence: exact}}
+  - {id: HY-SK-027, classification: [HUAYAN_ONLY], source_path: .agents/skills/qt-cmake-qml-debug/, target_layer: [project-profile], target_path_candidate: [knowledge/domains/qt/debugging.md], migration_mode: profile-only, dependencies: [], status: profile-only, provenance: {confidence: exact}}
+  - {id: HY-SK-028, classification: [HUAYAN_ONLY], source_path: .agents/skills/screen-recording/, target_layer: [project-profile], target_path_candidate: [profile/templates/evidence-envelope.yml], migration_mode: profile-only, dependencies: [], status: profile-only, provenance: {confidence: exact}}
+  - {id: HY-SK-029, classification: [HUAYAN_ONLY], source_path: .agents/skills/screenshot-capture/, target_layer: [project-profile], target_path_candidate: [profile/templates/evidence-envelope.yml], migration_mode: profile-only, dependencies: [], status: profile-only, provenance: {confidence: exact}}
+  - {id: HY-SK-030, classification: [LEGACY], source_path: .agents/skills/ci-workflow-review/, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [], status: excluded, provenance: {confidence: exact}}
+  - {id: HY-SK-031, classification: [LEGACY], source_path: .agents/skills/issue-splitter/, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [], status: excluded, provenance: {confidence: exact}}
+  - {id: HY-SK-032, classification: [LEGACY], source_path: .agents/skills/issue-triage/, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [], status: excluded, provenance: {confidence: exact}}
+  - {id: HY-SK-033, classification: [LEGACY], source_path: .agents/skills/local-validation/, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [], status: excluded, provenance: {confidence: exact}}
+  - {id: HY-SK-034, classification: [LEGACY], source_path: .agents/skills/pr-review/, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [], status: excluded, provenance: {confidence: exact}}
+  - {id: HY-SK-035, classification: [LEGACY], source_path: .agents/skills/security-buddy/, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [], status: excluded, provenance: {confidence: exact}}
+  - {id: HY-SK-036, classification: [KNOWLEDGE], source_path: .agents/skills/TEMPLATE.md, target_layer: [knowledge], target_path_candidate: [schemas/knowledge-skill.schema.json, knowledge/skills/TEMPLATE.md], migration_mode: adapted, dependencies: [bl:BL-10], status: blocked, provenance: {confidence: exact}}
+
+  # --- 10.3 Templates (.agents/templates/ 15 + .github/ai-governance/ 2) ---
+  - {id: HY-TP-001, classification: [KNOWLEDGE], source_path: .agents/templates/atomic-task-plan.md, target_layer: [knowledge], target_path_candidate: [knowledge/templates/work-contract.md], migration_mode: adapted, dependencies: [], status: ready, provenance: {confidence: exact}}
+  - {id: HY-TP-002, classification: [KNOWLEDGE], source_path: .agents/templates/issue-intake.md, target_layer: [knowledge], target_path_candidate: [knowledge/templates/work-item-intake.md], migration_mode: adapted, dependencies: [bl:BL-01], status: blocked, provenance: {confidence: exact}}
+  - {id: HY-TP-003, classification: [KNOWLEDGE], source_path: .agents/templates/ISSUE_TEMPLATE.md, target_layer: [knowledge], target_path_candidate: [knowledge/templates/work-item-minimal.md], migration_mode: adapted, dependencies: [bl:BL-01], status: blocked, provenance: {confidence: exact}}
+  - {id: HY-TP-004, classification: [KNOWLEDGE], source_path: .agents/templates/PR_TEMPLATE.md, target_layer: [knowledge], target_path_candidate: [knowledge/templates/change-request.md], migration_mode: adapted, dependencies: [bl:BL-01], status: blocked, provenance: {confidence: exact}}
+  - {id: HY-TP-005, classification: [KNOWLEDGE], source_path: .agents/templates/pr-writeback.md, target_layer: [knowledge], target_path_candidate: [knowledge/templates/result-writeback.md], migration_mode: adapted, dependencies: [bl:BL-01, bl:BL-04], status: blocked, provenance: {confidence: exact}}
+  - {id: HY-TP-006, classification: [ADS_CORE, KNOWLEDGE], source_path: .agents/templates/agent-result.md, target_layer: [ads-core, knowledge], target_path_candidate: [ads-core/ads_core/evidence/result_envelope.py, knowledge/templates/result-envelope.md], migration_mode: split, dependencies: [bl:BL-04], status: blocked, provenance: {confidence: exact}}
+  - {id: HY-TP-007, classification: [KNOWLEDGE], source_path: .agents/templates/agent-task-relay.md, target_layer: [knowledge], target_path_candidate: [knowledge/templates/bounded-relay.md], migration_mode: adapted, dependencies: [], status: ready, provenance: {confidence: exact}}
+  - {id: HY-TP-008, classification: [KNOWLEDGE], source_path: .agents/templates/review-evidence.md, target_layer: [knowledge], target_path_candidate: [knowledge/templates/review-evidence.md], migration_mode: adapted, dependencies: [], status: ready, provenance: {confidence: exact}}
+  - {id: HY-TP-009, classification: [KNOWLEDGE], source_path: .agents/templates/REVIEW_CHECKLIST.md, target_layer: [knowledge], target_path_candidate: [knowledge/templates/review-checklist.md], migration_mode: adapted, dependencies: [], status: ready, provenance: {confidence: exact}}
+  - {id: HY-TP-010, classification: [KNOWLEDGE], source_path: .agents/templates/WBS_ISSUE_TEMPLATE.md, target_layer: [knowledge], target_path_candidate: [knowledge/templates/work-package.md], migration_mode: adapted, dependencies: [], status: ready, provenance: {confidence: exact}}
+  - {id: HY-TP-011, classification: [KNOWLEDGE], source_path: .agents/templates/WBS_REVIEW_TEMPLATE.md, target_layer: [knowledge], target_path_candidate: [knowledge/templates/work-package-review.md], migration_mode: adapted, dependencies: [], status: ready, provenance: {confidence: exact}}
+  - {id: HY-TP-012, classification: [LEGACY], source_path: .agents/templates/openspec-change.md, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [], status: excluded, provenance: {confidence: exact}}
+  - {id: HY-TP-013, classification: [KNOWLEDGE], source_path: .agents/templates/AGENTS.template.md, target_layer: [knowledge], target_path_candidate: [knowledge/templates/root-contract-minimal.md], migration_mode: adapted, dependencies: [], status: ready, provenance: {confidence: exact}}
+  - {id: HY-TP-014, classification: [KNOWLEDGE], source_path: .agents/templates/RETROSPECTIVE_TEMPLATE.md, target_layer: [knowledge], target_path_candidate: [knowledge/templates/retrospective.md], migration_mode: adapted, dependencies: [], status: ready, provenance: {confidence: exact}}
+  - {id: HY-TP-015, classification: [KNOWLEDGE], source_path: .agents/templates/TECHNICAL_PROPOSAL_TEMPLATE.md, target_layer: [knowledge], target_path_candidate: [knowledge/templates/technical-proposal.md], migration_mode: adapted, dependencies: [], status: ready, provenance: {confidence: exact}}
+  - {id: HY-TP-016, classification: [KNOWLEDGE], source_path: .github/ai-governance/owner-decision-template.md, target_layer: [knowledge], target_path_candidate: [knowledge/templates/human-decision.md], migration_mode: adapted, dependencies: [bl:BL-08], status: blocked, provenance: {confidence: exact}}
+  - {id: HY-TP-017, classification: [KNOWLEDGE], source_path: .github/ai-governance/final-acceptance-template.md, target_layer: [knowledge], target_path_candidate: [knowledge/templates/acceptance.md], migration_mode: adapted, dependencies: [bl:BL-08], status: blocked, provenance: {confidence: exact}}
+
+  # --- 10.4 Commands (.agents/commands/, 5) ---
+  - {id: HY-CM-001, classification: [KNOWLEDGE], source_path: .agents/commands/review.md, target_layer: [knowledge], target_path_candidate: [knowledge/commands/review.md], migration_mode: adapted, dependencies: [bl:BL-12], status: deferred, provenance: {confidence: exact}}
+  - {id: HY-CM-002, classification: [KNOWLEDGE], source_path: .agents/commands/debug.md, target_layer: [knowledge], target_path_candidate: [knowledge/commands/debug.md], migration_mode: adapted, dependencies: [bl:BL-12], status: deferred, provenance: {confidence: exact}}
+  - {id: HY-CM-003, classification: [KNOWLEDGE], source_path: .agents/commands/doc-review.md, target_layer: [knowledge], target_path_candidate: [knowledge/commands/doc-review.md], migration_mode: adapted, dependencies: [bl:BL-12], status: deferred, provenance: {confidence: exact}}
+  - {id: HY-CM-004, classification: [KNOWLEDGE], source_path: .agents/commands/mr-summary.md, target_layer: [knowledge], target_path_candidate: [knowledge/commands/mr-summary.md], migration_mode: adapted, dependencies: [bl:BL-12], status: deferred, provenance: {confidence: exact}}
+  - {id: HY-CM-005, classification: [KNOWLEDGE], source_path: .agents/commands/test-plan.md, target_layer: [knowledge], target_path_candidate: [knowledge/commands/test-plan.md], migration_mode: adapted, dependencies: [bl:BL-12], status: deferred, provenance: {confidence: exact}}
+
+  # --- 10.5 Memory (.agents/memory/, navigation-only) ---
+  - {id: HY-MEM-001, classification: [ADS_CORE, HUAYAN_ONLY], source_path: .agents/memory/MEMORY.md, target_layer: [ads-core, project-profile], target_path_candidate: [docs/knowledge-plane/memory-contract.md, profile/knowledge/memory.yml], migration_mode: split, dependencies: [unt:HOW-HY-UK-008], status: unknown, provenance: {confidence: exact}}
+  - {id: HY-MEM-002, classification: [KNOWLEDGE], source_path: .agents/memory/topics/user-preferences.md, target_layer: [knowledge], target_path_candidate: [knowledge/patterns/review-fast-path.md, knowledge/recipes/workspace-hygiene.md], migration_mode: adapted, dependencies: [], status: ready, provenance: {confidence: exact, lines: '11-38'}}
+  - {id: HY-MEM-003, classification: [KNOWLEDGE], source_path: .agents/memory/topics/architecture.md, target_layer: [knowledge], target_path_candidate: [knowledge/patterns/implementation-is-not-completion.md, knowledge/patterns/historical-evidence-is-not-authority.md], migration_mode: adapted, dependencies: [], status: ready, provenance: {confidence: exact, lines: '20-24'}}
+  - {id: HY-MEM-004, classification: [KNOWLEDGE], source_path: .agents/memory/topics/known-defects.md, target_layer: [knowledge], target_path_candidate: [knowledge/recipes/failure-classification.md], migration_mode: adapted, dependencies: [], status: ready, provenance: {confidence: exact, lines: '35'}}
+  - {id: HY-MEM-005, classification: [KNOWLEDGE, HUAYAN_ONLY], source_path: .agents/memory/topics/env-build.md, target_layer: [knowledge, project-profile], target_path_candidate: [knowledge/recipes/local-build.md, profile/toolchain/build.yml], migration_mode: split, dependencies: [bl:BL-09], status: deferred, provenance: {confidence: exact, lines: '10-17'}}
+  - {id: HY-MEM-006, classification: [HUAYAN_ONLY], source_path: .agents/memory/topics/known-defects.md, target_layer: [project-profile], target_path_candidate: [profile/known-defects.yml], migration_mode: profile-only, dependencies: [], status: profile-only, provenance: {confidence: exact, lines: '22'}}
+  - {id: HY-MEM-007, classification: [ADS_CORE], source_path: .agents/memory/topics/tooling-traps.md, target_layer: [ads-core], target_path_candidate: [docs/knowledge-plane/memory-contract.md], migration_mode: adapted, dependencies: [], status: ready, provenance: {confidence: exact, lines: '37'}}
+
+  # --- 10.6 ADR / Registry / Adapters / External / Examples ---
+  - {id: HY-KB-014, classification: [KNOWLEDGE, HUAYAN_ONLY], source_path: .github/architecture/adr-registry.json, target_layer: [knowledge], target_path_candidate: [knowledge/adr/registry.schema.json, knowledge/adr/ADR-HY-016-agent-interface-boundary.md], migration_mode: split, dependencies: [bl:BL-10], status: deferred, provenance: {confidence: exact}}
+  - {id: HY-KB-015, classification: [ADS_CORE, PROJECT_PROFILE], source_path: .agents/adapters/manifest.json, target_layer: [ads-core, project-profile], target_path_candidate: [ads-core/ads_core/context/adapter_contract.py, profile/adapters/manifest.json], migration_mode: split, dependencies: [bl:BL-10], status: deferred, provenance: {confidence: exact}}
+  - {id: HY-KB-016, classification: [ADS_CORE], source_path: .agents/scripts/sync_agent_assets.py, target_layer: [ads-core], target_path_candidate: [ads-core/ads_core/knowledge/asset_sync.py], migration_mode: adapted, dependencies: [HY-KB-015, bl:BL-12], status: deferred, provenance: {confidence: exact}}
+  - {id: HY-KB-017, classification: [KNOWLEDGE], source_path: .agents/external/, target_layer: [knowledge], target_path_candidate: [knowledge/external/README.md], migration_mode: adapted, dependencies: [bl:BL-10], status: deferred, provenance: {confidence: exact}}
+  - {id: HY-KB-018, classification: [KNOWLEDGE], source_path: .agents/examples/, target_layer: [knowledge], target_path_candidate: [knowledge/patterns/], migration_mode: adapted, dependencies: [bl:BL-10], status: deferred, provenance: {confidence: exact}}
+  - {id: HY-KB-019, classification: [LEGACY], source_path: architecture-blueprint/SENIOR-DEV-TASK-PROMPTS.md, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [dup-of:HY-LAY-014], status: excluded, provenance: {confidence: exact}}
+
+  # ===================== S11 Tests / Conformance Assets =====================
+  - {id: HY-TS-001, classification: [CONFORMANCE], source_path: tools/ai-governance/tests/, target_layer: [conformance], target_path_candidate: [conformance/tests/core/], migration_mode: adapted, dependencies: [bl:BL-12, bl:BL-06], status: blocked, provenance: {confidence: exact, lines: '16 files: work_control_v2, claim_arbitration, execution_contract, ready_admission, runtime_action_gate, machine_authority_receipt, mandatory_evidence, agent_result, result_rebind, convergence_correction, owner_delegation_gate, owner_intake_bounds, packet_precheck, task_evaluation, domain_contract_single_definition'}}
+  - {id: HY-TS-002, classification: [CONFORMANCE], source_path: tools/ai-governance/tests/, target_layer: [conformance], target_path_candidate: [conformance/tests/provider-github/], migration_mode: rewrite, dependencies: [bl:BL-01], status: blocked, provenance: {confidence: exact, lines: '5 files: github_store, github_store_transcript_isolation, bootstrap_remote_main, prepare_ready, prepare_ready_v2'}}
+  - {id: HY-TS-003, classification: [CONFORMANCE, HUAYAN_ONLY], source_path: tools/ai-governance/tests/, target_layer: [conformance, project-profile], target_path_candidate: [conformance/tests/core/frozen-matrix/, profile/conformance/frozen-matrix.json], migration_mode: split, dependencies: [bl:BL-12, bl:BL-13], status: blocked, provenance: {confidence: exact, lines: '16 files asserting Huayan frozen matrix'}}
+  - {id: HY-TS-004, classification: [CONFORMANCE], source_path: tools/ai-governance/tests/, target_layer: [conformance], target_path_candidate: [conformance/tests/core/, conformance/tests/executor-local/], migration_mode: adapted, dependencies: [bl:BL-12], status: blocked, provenance: {confidence: exact, lines: '13 files: workspace_entry, local_execution_adapter, local_execution_bootstrap, local_workspace_authority, local_workspace_contract, main_completion_baseline, developer_work_session, observable_process, observable_progress_contract, control_plane_guard, repository_profile, role_authority_neutrality, project_planning_route'}}
+  - {id: HY-TS-005, classification: [CONFORMANCE], source_path: tools/ai-governance/tests/, target_layer: [conformance], target_path_candidate: [conformance/tests/core/, conformance/tests/provider-github/], migration_mode: adapted, dependencies: [bl:BL-01, bl:BL-12], status: blocked, provenance: {confidence: exact, lines: '8 files: native_v2, native_v2_cutover, native_v2_owner, native_v2_result, native_v2_roles, owner_dispatcher, owner_dispatcher_orchestrator, self_discovery'}}
+  - {id: HY-TS-006, classification: [CONFORMANCE], source_path: tools/ai-governance/tests/fixtures/stage_aware_local_bootstrap_cases.json, target_layer: [conformance], target_path_candidate: [conformance/fixtures/control-plane-cases.json], migration_mode: adapted, dependencies: [bl:BL-06], status: blocked, provenance: {confidence: exact, lines: '41'}}
+  - {id: HY-TS-007, classification: [CONFORMANCE, PROVIDER_BINDING], source_path: .github/workflows/ai-governance-smoke.yml, target_layer: [conformance, provider-binding], target_path_candidate: [conformance/suite.py, provider-binding/github-actions/governance-smoke.yml], migration_mode: split, dependencies: [bl:BL-12], status: blocked, provenance: {confidence: exact, lines: '37-254'}}
+  - {id: HY-TS-008, classification: [HUAYAN_ONLY], source_path: tools/validation/, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [CMake, CTest, Qt], status: excluded, provenance: {confidence: exact}}
+  - {id: HY-TS-009, classification: [CONFORMANCE], source_path: tools/ai-governance/tests/, target_layer: [conformance], target_path_candidate: [conformance/tests/], migration_mode: split, dependencies: [bl:BL-12, dual-framework-unittest-pytest, no-conftest], status: blocked, provenance: {confidence: exact, lines: '59 py files'}}
+
+  # ===================== S12 Legacy / Deprecated / Unknown =====================
+  # --- 12.1 LEGACY ---
+  - {id: HY-LG-001, classification: [LEGACY], source_path: tools/ai-governance/check_merge_gate.py, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [dup-of:HY-GT-019], status: excluded, provenance: {confidence: exact, lines: '16-17'}}
+  - {id: HY-LG-002, classification: [LEGACY], source_path: tools/ai-governance/validate_issue.py, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [], status: excluded, provenance: {confidence: exact, lines: '12'}}
+  - {id: HY-LG-003, classification: [LEGACY], source_path: tools/ai-governance/write_audit_record.py, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [], status: excluded, provenance: {confidence: exact, lines: '12'}}
+  - {id: HY-LG-004, classification: [LEGACY], source_path: tools/ai-governance/sync_current_state.py, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [], status: excluded, provenance: {confidence: exact, lines: '12-13'}}
+  - {id: HY-LG-005, classification: [LEGACY], source_path: tools/ai-governance/collect_baseline.py, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [], status: excluded, provenance: {confidence: exact, lines: '12-13'}}
+  - {id: HY-LG-006, classification: [LEGACY], source_path: tools/ai-governance/classify_pr.py, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [], status: excluded, provenance: {confidence: exact, lines: '12'}}
+  - {id: HY-LG-007, classification: [LEGACY], source_path: tools/ai-governance/generate_action_plan.py, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [], status: excluded, provenance: {confidence: exact, lines: '12'}}
+  - {id: HY-LG-008, classification: [LEGACY], source_path: tools/ai-governance/native_v2_migrate.py, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [], status: excluded, provenance: {confidence: exact}}
+  - {id: HY-LG-009, classification: [LEGACY, CONFORMANCE], source_path: tools/ai-governance/check_native_v2_cutover.py, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [dup-of:HY-GL-006], status: excluded, provenance: {confidence: exact}}
+  - {id: HY-LG-010, classification: [LEGACY], source_path: tools/ai-governance/agent_governance/runtime_gate.py, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [dup-of:HY-GT-008], status: excluded, provenance: {confidence: exact, lines: '1959-2489'}}
+  - {id: HY-LG-011, classification: [LEGACY], source_path: tools/ai-governance/check_execution_contract.py, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [dup-of:HY-WS-005], status: excluded, provenance: {confidence: exact}}
+  - {id: HY-LG-012, classification: [LEGACY], source_path: tools/ai-governance/prepare_ready.py, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [dup-of:HY-SM-004], status: excluded, provenance: {confidence: exact, lines: '132,199'}}
+  - {id: HY-LG-013, classification: [LEGACY], source_path: tools/ai-governance/README.md, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [dup-of:HY-LAY-004], status: excluded, provenance: {confidence: exact}}
+  - {id: HY-LG-014, classification: [LEGACY], source_path: .agents/skills/, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [dup-of:HY-SK-024, dup-of:HY-SK-030, dup-of:HY-SK-031, dup-of:HY-SK-032, dup-of:HY-SK-033, dup-of:HY-SK-034, dup-of:HY-SK-035], status: excluded, provenance: {confidence: exact, lines: '7 redirect skills'}}
+
+  # --- 12.2 DEPRECATED ---
+  - {id: HY-DP-001, classification: [DEPRECATED], source_path: .agents/rules/documentation-rules.md, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [dup-of:HY-KB-012], status: excluded, provenance: {confidence: exact}}
+  - {id: HY-DP-002, classification: [DEPRECATED], source_path: .agents/rules/huayan-project-rules.md, target_layer: [project-profile], target_path_candidate: [profile/rules/project.md], migration_mode: profile-only, dependencies: [dup-of:HY-KB-010], status: profile-only, provenance: {confidence: exact}}
+  - {id: HY-DP-003, classification: [DEPRECATED], source_path: .github/ISSUE_TEMPLATE/product_task.yml, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [dead_link:docs/ai-governance/PROJECT_CONTEXT.md], status: excluded, provenance: {confidence: exact, lines: '70-76'}}
+  - {id: HY-DP-004, classification: [DEPRECATED], source_path: .agents/rules/autonomous-execution.md, target_layer: [ads-core, knowledge], target_path_candidate: [knowledge/rules/work-closure.md], migration_mode: split, dependencies: [dup-of:HY-KB-013, bl:BL-14, hd:HD-01], status: blocked, provenance: {confidence: exact, lines: '3'}}
+  - {id: HY-DP-005, classification: [DEPRECATED], source_path: archive/schemas-legacy/ai-governance/merge-gate-report.schema.json, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [bl:BL-13], status: excluded, provenance: {confidence: exact}}
+  - {id: HY-DP-006, classification: [DEPRECATED], source_path: .agents/templates/openspec-change.md, target_layer: [excluded], target_path_candidate: null, migration_mode: excluded, dependencies: [dup-of:HY-TP-012], status: excluded, provenance: {confidence: exact}}
+
+  # --- 12.3 UNKNOWN (记录后继续，不构成 stop condition) ---
+  - {id: HY-UK-001, classification: [UNKNOWN], source_path: tools/ai-governance/agent_governance/runtime_gate.py, target_layer: [ads-core, provider-binding, excluded], target_path_candidate: [ads-core/ads_core/gates/, provider-binding/github/], migration_mode: split, dependencies: [unt:HOW-HY-UK-001, bl:BL-03], status: unknown, provenance: {confidence: exact}}
+  - {id: HY-UK-002, classification: [UNKNOWN], source_path: tools/ai-governance/check_core_skill_boundaries.py, target_layer: [conformance, project-profile], target_path_candidate: [conformance/checks/check_skill_contract.py, profile/toolchain/build.yml], migration_mode: split, dependencies: [unt:HOW-HY-UK-002, bl:BL-09], status: unknown, provenance: {confidence: exact, lines: '53-58,1034-1095'}}
+  - {id: HY-UK-003, classification: [UNKNOWN], source_path: tools/ai-governance/local_execution_adapter.py, target_layer: [ads-core, provider-binding], target_path_candidate: [ads-core/ads_core/execution/, provider-binding/local/], migration_mode: split, dependencies: [unt:HOW-HY-UK-003, dup-of:HY-CL-012, dup-of:HY-CL-013], status: unknown, provenance: {confidence: exact}}
+  - {id: HY-UK-004, classification: [UNKNOWN], source_path: tools/ai-governance/self_discovery_core.py, target_layer: [ads-core, provider-binding], target_path_candidate: [ads-core/ads_core/discovery/, provider-binding/github/discovery.py], migration_mode: split, dependencies: [unt:HOW-HY-UK-004, dup-of:HY-CL-014], status: unknown, provenance: {confidence: exact}}
+  - {id: HY-UK-005, classification: [UNKNOWN], source_path: .agents/registry.json, target_layer: [ads-core], target_path_candidate: [schemas/instruction-scope.schema.json], migration_mode: defer, dependencies: [unt:HOW-HY-UK-005, dup-of:HY-LAY-002], status: unknown, provenance: {confidence: exact}}
+  - {id: HY-UK-006, classification: [UNKNOWN], source_path: tools/ai-governance/native_v2_production_session.py, target_layer: [ads-core], target_path_candidate: [ads-core/ads_core/session/], migration_mode: defer, dependencies: [unt:HOW-HY-UK-006], status: unknown, provenance: {confidence: exact}}
+  - {id: HY-UK-007, classification: [UNKNOWN], source_path: tools/ai-governance/check_ai_token_budget.py, target_layer: [ads-core, hyagent-backlog], target_path_candidate: [docs/backlog/model-gateway.md], migration_mode: defer, dependencies: [unt:HOW-HY-UK-007], status: unknown, provenance: {confidence: exact}}
+  - {id: HY-UK-008, classification: [UNKNOWN], source_path: .agents/memory/, target_layer: [knowledge, project-profile], target_path_candidate: [docs/knowledge-plane/memory-contract.md], migration_mode: defer, dependencies: [unt:HOW-HY-UK-008, dup-of:HY-MEM-001], status: unknown, provenance: {confidence: exact}}
+  - {id: HY-UK-009, classification: [UNKNOWN], source_path: docs/zh-CN/04-系统架构/ADR/ADR-HY-016-产品侧Agent语义接口面与只读边界.md, target_layer: [excluded, hyagent-backlog], target_path_candidate: [knowledge/adr/ADR-HY-016-agent-interface-boundary.md], migration_mode: defer, dependencies: [unt:HOW-HY-UK-009], status: unknown, provenance: {confidence: exact, lines: '302'}}
+  - {id: HY-UK-010, classification: [UNKNOWN], source_path: tools/ai-governance/check_owner_delegation_gate.py, target_layer: [ads-core, project-profile], target_path_candidate: [ads-core/ads_core/authority/delegation_necessity.py], migration_mode: defer, dependencies: [unt:HOW-HY-UK-010, bl:BL-08], status: unknown, provenance: {confidence: exact, lines: '21-22,37-43'}}
+  - {id: HY-UK-011, classification: [UNKNOWN], source_path: tools/ai-governance/validation_tiers.py, target_layer: [ads-core, project-profile], target_path_candidate: [ads-core/ads_core/validation/tiers.py], migration_mode: defer, dependencies: [unt:HOW-HY-UK-011, dup-of:HY-EV-010], status: unknown, provenance: {confidence: exact}}
+  - {id: HY-UK-012, classification: [UNKNOWN], source_path: .github/workflows/ai-branch-lifecycle.yml, target_layer: [conformance, project-profile], target_path_candidate: [profile/git/branch-patterns.yml], migration_mode: defer, dependencies: [unt:HOW-HY-UK-012, dup-of:HY-GL-007], status: unknown, provenance: {confidence: exact, lines: '216-229'}}
+
+# --- 统计与自校验（由脚本从本文件重算，非手工填报） -----------------------------
+summary:
+  row_count: 247
+  id_range: 'HY-LAY-001 .. HY-UK-012'
+  classification_counts:
+    ADS_CORE: 82
+    KNOWLEDGE: 67
+    HUAYAN_ONLY: 39
+    LEGACY: 37
+    PROJECT_PROFILE: 25
+    PROVIDER_BINDING: 25
+    CONFORMANCE: 15
+    UNKNOWN: 12
+    DEPRECATED: 7
+  classification_counts_note: >-
+    混合条目按职责计入每一类，故分类累加值（309）大于 row_count（247）。
+  status_counts:
+    blocked: 83
+    ready: 54
+    excluded: 47
+    deferred: 26
+    profile-only: 21
+    unknown: 16
+  status_counts_note: 每个 item 只有一个 status，累加值等于 row_count。
+  target_layer_counts:
+    ads-core: 81
+    knowledge: 73
+    project-profile: 59
+    excluded: 50
+    provider-binding: 27
+    conformance: 17
+    hyagent-backlog: 3
+  migration_mode_counts:
+    adapted: 78
+    split: 56
+    excluded: 47
+    verbatim: 24
+    profile-only: 21
+    rewrite: 13
+    defer: 8
+  duplicate_source_references: 32
+  duplicate_note: >-
+    部分 inventory 条目指向同一 source object（如 .agents/rules/evidence-format.md 同时登记为
+    HY-EV-008 与 HY-KB-002；7 个 redirect Skill 登记为独立条目又被 HY-LG-014 汇总）。
+    此类条目以 dependencies 中的 dup-of:<ID> 显式标注，抽取时必须去重。
+  provenance_confidence: {exact: 247, partial: 0, none: 0}
+  minimal_exact:
+    count: 54
+    by_target_layer:
+      ads-core: 25
+      knowledge: 29
+    note: >-
+      conformance 与 hyagent-backlog 层各 1 条（HY-EV-013 / HY-SK-012）已同时计入 knowledge 层，
+      因此 by_target_layer 分项之和等于 54，不重复计数。
+    counts_vs_prior_draft: >-
+      本文件首版起草时曾在 companion 文档中使用"34 条"作为最小集规模；按本文件
+      extraction_set_definition 的可判定口径重算为 54 条，两份 companion 文档已同步修正。
+  self_check:
+    yaml_parse: pass
+    required_fields_present: pass
+    enum_values_valid: pass
+    ready_has_no_blocker_dependency: pass
+    ready_has_no_provider_or_profile_layer: pass
+    source_path_exists_at_source_head: pass
+    inventory_id_set_equals_manifest_id_set: pass
+    checker: 'temporary read-only audit script (not committed)'
+    checked_at_utc: '2026-09-22'
+
