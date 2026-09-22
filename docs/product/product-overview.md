@@ -6,108 +6,78 @@
 
 HyAgent 是基于 ADS 工程治理内核，通过组合领域知识、专业 Skills、工程经验、项目上下文和工具能力，为特定软件工程领域提供端到端解决方案的智能软件工程平台。
 
-它不是把软件开发简化成“Human 写 Prompt，Agent 改代码”，而是把需求理解、工程方案、任务分解、执行落地、验证审查、最终验收和经验沉淀组织成完整产品闭环。
+它解决的不是“怎样让模型多写一些代码”，而是“怎样把 Human 的真实需求稳定地转成可交付的软件工程结果”。
 
-## 理想产品闭环
+Human 可以从产品和业务语言出发提出需求，不需要先把需求翻译成一串技术任务。负责人负责理解真实目标、形成工程方案、定义验收、分解任务和组织执行；执行者负责有界 Task 的具体落地和验证；负责人基于真实 Change、Validation 和 Evidence 做工程 Review；普通返工在负责人和执行者之间完成；只有真正的产品、范围、架构风险和不可逆事项才请求 Human；最后由 Human 从真实产品效果完成验收。
 
-HyAgent 的目标运行方式是：
+因此 HyAgent 的产品主链路是：
 
-> Human 讲述需求、功能和验收期望；负责人理解真实目标并转化为工程方案，分解和组织任务；执行者完成具体落地和验证；负责人审查实际结果并组织返工；Human 对最终产品效果做验收；成功经验进入后续工程能力。
+`Human Intent -> Owner Engineering Translation -> Task Pool -> Executor Delivery -> Owner Review -> Human Product Acceptance -> Experience`
 
-产品主链路：
+## Human 得到的不是“Agent 输出”，而是完整交付结果
 
-`Human Intent -> Owner Understanding -> Engineering Solution -> Task Breakdown -> Executor Delivery -> Owner Review -> Human Acceptance -> Experience`
+对 Human 来说，理想体验应该接近：
 
-这里的 Owner / Executor 是稳定业务角色，不等于某一个固定模型或固定 Agent 实例。
+> “我说明要解决的问题和希望看到的效果。HyAgent 的负责人告诉我它怎样理解、准备怎样做。之后普通设计、任务拆分、执行、构建、测试、返工和证据收集由系统内部推进。只有出现真正需要我选方向的问题时才来找我。最后我直接看真实功能或设备效果，决定是否验收。”
 
-## 三类核心责任主体
+这也是 HyAgent 与通用 Coding Agent 最核心的产品差别。
 
-### Human
+## 三个责任主体
 
-Human 对业务意图和最终价值负责：
+| 角色 | 负责什么 | 不负责什么 |
+| --- | --- | --- |
+| Human | 需求、业务约束、关键决策、最终产品验收 | 日常任务拆分、Agent 消息中转、普通返工 |
+| Owner / 负责人 | 需求理解、工程方案、Task Breakdown、调度、Review、REWORK、工程验收 | 把所有实现细节亲自完成 |
+| Executor / 执行者 | 已授权 Task 的实现、调试、构建、测试、验证和 Evidence | 修改产品目标、架构方向和验收标准 |
 
-- 描述“要什么、为什么、什么效果算好”；
-- 提供必要的业务约束；
-- 处理真正需要人工判断的产品、范围、架构风险或不可逆决策；
-- 对最终真实产品效果进行验收。
+Owner 和 Executor 是业务责任角色，不是固定 Agent 实例。一个项目可以有多个 Executor，也可以根据任务组合不同专业能力，但完整 Goal 始终需要一个明确负责人。
 
-Human 不应成为负责人和执行者之间的消息中转，也不应成为普通流程的“继续”按钮。
+## 能力底座
 
-### 负责人 Owner
+HyAgent 的专业能力来自五类长期资产：
 
-负责人对一个 Goal / Feature / WorkItem 的端到端工程交付负责：
+- **领域知识**：Qt、Rockchip、流媒体、Web、工业边缘等专业工程知识；
+- **专业 Skills**：可以复用并验证的工程方法和操作能力；
+- **工程经验**：Pattern、Validation Recipe、Failure Signature 和经过验证的 Experience；
+- **项目上下文**：项目架构、模块、规则、ADR、环境、设备和当前 Slice；
+- **工具能力**：代码、Git、构建、测试、CI、设备、部署和外部 Provider。
 
-- 理解需求与真实目标；
-- 形成工程方案；
-- 明确范围、约束、依赖、风险和验收条件；
-- 分解任务并组织执行；
-- 选择或调度执行者；
-- 审查执行结果和证据；
-- 决定 PASS / REWORK / HUMAN_DECISION；
-- 汇总完整交付结果供 Human 最终验收。
+这些能力通过 `Domain × Scenario × Project × Task` 针对当前任务组合，而不是维护一组固定“架构师 Agent / 开发 Agent / 测试 Agent”。
 
-### 执行者 Executor
+## 产品真正减少的成本
 
-执行者对被授权 Task 的具体落地负责：
+HyAgent 重点减少需求到交付之间的中间成本：
 
-- 实现、修改、构建、测试、调试和部署；
-- 执行要求的 Validation；
-- 返回结果、失败、证据和偏差；
-- 在授权范围内处理可恢复问题。
+- Human 反复解释项目背景；
+- Human 手工拆技术 Task；
+- Human 在多个 Agent 之间搬运消息；
+- 执行者因缺少项目事实而反复试错；
+- Owner 缺少统一 Evidence 难以判断是否做成；
+- 相同问题在不同项目中重复诊断；
+- “代码完成 / PR 合并”被误认为“产品目标完成”。
 
-执行者不能自行改变产品目标、架构边界和最终验收标准。
+## 适用场景
 
-## HyAgent 的能力来源
+HyAgent 面向需要较强项目上下文、领域知识和验证能力的专业软件工程工作，例如：
 
-HyAgent 不依赖某一个模型形成长期竞争力。真正可沉淀和复用的工程资产包括：
+- Qt 桌面、嵌入式和跨平台开发；
+- Rockchip Linux / OpenWrt 系统开发与调试；
+- 多媒体、视频链路和流媒体平台；
+- H5 / Vue 工程；
+- 数字孪生和工业应用软件；
+- ARM64 / Docker / 设备集成 / 离线部署；
+- 构建失败、性能退化、运行异常、兼容迁移等复杂诊断任务。
 
-- 领域知识；
-- 专业 Skills；
-- 工程经验；
-- 项目上下文；
-- 工具能力；
-- Validation / Evidence；
-- Pattern；
-- Failure Signature；
-- ADR / Decision；
-- Project Profile。
+## 当前设计阶段
 
-这些能力围绕 `Domain × Scenario × Project × Task` 进行组合，使同一个平台能够深入不同专业软件工程领域，而不是维护大量固定人格化角色 Agent。
+当前仓库只推进 **HyAgent Business Functional Design V1**。
 
-## 适用领域示例
+业务设计必须先把产品定位、责任角色、主运行模型、业务对象、Workspace、业务规则、产品切片和验收方式设计清楚。Business Design Gate 通过后，才进入技术架构和技术选型。
 
-当前业务设计优先覆盖真实工程场景，例如：
-
-- Qt 桌面软件开发；
-- Qt 嵌入式软件开发；
-- Qt 跨平台软件开发；
-- Rockchip 系统开发；
-- Rockchip 系统调试；
-- 数字孪生软件开发；
-- H5 / Web 前端软件开发；
-- 流媒体与工业边缘软件工程。
-
-这些是 Domain / Scenario 的来源，不代表为每个领域创建一套独立产品。
-
-## 产品价值
-
-HyAgent 要减少的不是单纯“写代码的时间”，而是需求到交付之间大量重复的认知、拆解、协调、跟踪、验证和机械确认成本：
-
-1. **让需求到交付形成完整闭环**；
-2. **减少 Human 在 Owner 与 Executor 之间的人工中转**；
-3. **让执行过程可控、可审查、可验证、可验收**；
-4. **让专业工程经验从个人经验变成可复用资产**；
-5. **让真实使用结果决定下一阶段产品演进，而不是按模块完成率推进。**
-
-## 与后续设计文档的关系
-
-本文件是业务设计的视觉入口和产品总览，不替代详细业务设计。
-
-进一步设计见：
+详细设计入口：
 
 - [业务功能设计 V1](business-functional-design.md)
-- [Human / Owner / Executor 产品主闭环](business-operating-model.md)
-- [用户场景与端到端流程](user-scenarios-and-workflows.md)
-- [业务能力与对象模型](business-capability-and-object-model.md)
+- [Human / Owner / Executor 产品主运行模型](business-operating-model.md)
+- [业务规则、Review 与验收设计](business-rules-and-acceptance.md)
 - [Engineering Workspace 信息架构](workspace-information-architecture.md)
-- [产品切片与业务指标](product-slices-and-business-metrics.md)
+- [Reference Project Walkthroughs](reference-project-walkthroughs.md)
