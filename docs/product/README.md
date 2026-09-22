@@ -20,6 +20,7 @@
 | [Human / Owner / Executor 产品主运行模型](business-operating-model.md) | 详细定义需求理解、方案、任务池、Executor、Review、REWORK、Human Decision 和两层验收 |
 | [业务规则、Review 与验收设计](business-rules-and-acceptance.md) | 规定 Task 准入、连续执行、Review Gate、Scope Drift、Evidence、并发和经验沉淀边界 |
 | [业务能力与对象模型](business-capability-and-object-model.md) | 定义 Goal、Task、Execution、Review、Acceptance、Domain、Skill、Experience 等稳定业务语义 |
+| [业务术语表](business-glossary.md) | 固定 HyAgent、ADS、Goal、Task、Execution、Review、Acceptance、Authority/Capability 等 canonical 业务术语 |
 | [用户场景与端到端业务流程](user-scenarios-and-workflows.md) | 用 Feature、Bug、诊断、多 Executor、Decision、Acceptance 等真实场景验证业务模型 |
 | [Engineering Workspace 信息架构](workspace-information-architecture.md) | 分别定义 Human、Owner、Executor 在产品中看到什么、在哪里完成什么工作 |
 | [产品切片与业务指标](product-slices-and-business-metrics.md) | 定义 Slice 0 起步方式、每阶段可用 Gate 和真实使用驱动的产品演进 |
