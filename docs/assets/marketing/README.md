@@ -4,7 +4,17 @@
 
 当前素材：
 
-- `hyagent-product-overview-v1.svg`：HyAgent 产品总览宣传图，重点表达“Human → 负责人 → 执行者 → 负责人 → Human”的端到端工程交付闭环，以及领域知识、专业 Skills、工程经验、项目上下文和工具能力。
+- [`hyagent-product-overview-v1.svg`](hyagent-product-overview-v1.svg)：HyAgent 产品总览宣传图，重点表达“Human → 负责人 → 执行者 → 负责人 → Human”的端到端工程交付闭环，以及领域知识、专业 Skills、工程经验、项目上下文和工具能力。
+
+## 使用位置
+
+当前宣传图已经用于：
+
+- 仓库根 `README.md`；
+- `docs/product/README.md` 业务设计入口；
+- `docs/product/product-overview.md` 产品概览文档。
+
+后续业务设计需要新的视觉表达时，优先在本目录增加独立素材，再在正式设计文档中引用，避免把图片只留在聊天或临时附件中。
 
 ## 使用原则
 
