@@ -1,175 +1,334 @@
-# 用户场景与端到端流程
+# 用户场景与端到端业务流程
 
-## 1. 用户不是在“使用一个模型”
+> 状态：Business Design Draft  
+> 本文从真实使用过程描述 HyAgent 应怎样工作，不决定页面组件、后端服务或运行时实现。
 
-HyAgent 的业务入口是项目和任务。用户关心的是工程目标、当前事实、执行状态、变更、验证、证据和决策。
+## 1. 用户使用的不是一个模型，而是一套工程交付工作方式
 
-```mermaid
-journey
-    title 工程师完成真实任务的主旅程
-    section 进入项目
-      打开项目工作台: 5: 工程师
-      查看当前版本与重点任务: 5: 工程师
-      选择/创建任务: 5: 工程师
-    section 准备工作
-      获取相关项目事实: 4: HyAgent
-      识别领域与场景: 4: HyAgent
-      明确目标与边界: 5: 工程师,HyAgent
-    section 执行
-      形成计划并执行: 4: HyAgent
-      处理可恢复失败: 4: HyAgent
-      仅在关键决策时请求 Human: 5: 工程师,负责人
-    section 交付
-      验证结果: 5: HyAgent
-      汇总证据: 5: HyAgent
-      Review/Acceptance: 5: 负责人
-      沉淀经验候选: 4: HyAgent
-```
+HyAgent 的入口是 Project 和 Goal。用户关心的是：需求被怎样理解、当前方案是什么、哪些 Task 正在执行、哪里需要决策、结果有没有证据、最终产品是否真的满足需求。
 
-## 2. 场景 S1：新项目接入
+在理想情况下，Human 不需要持续管理 Agent。Human 只在三个位置出现：提出需求、处理真正的 Decision、最终验收。
 
-目标：让 HyAgent 对一个真实项目形成可持续使用的项目认知，而不是依赖一次性的长 Prompt。
+Owner 承担中间的大部分工程认知与组织责任；Executor 负责具体 Task 的落地。
 
-```mermaid
-flowchart LR
-    A[选择项目] --> B[识别工程范围]
-    B --> C[确认项目目标与当前版本]
-    C --> D[确认模块/规则/验证方式]
-    D --> E[确认领域与场景]
-    E --> F[项目画像可用]
-    F --> G[进入真实任务]
-```
+---
 
-用户应看到：
+## 2. 场景一：从一句自然语言需求到真实功能交付
 
-- 项目简介与当前阶段；
-- 当前 Slice / 版本目标；
-- 关键模块和工程环境；
-- 当前任务；
-- 规则与已知限制；
-- 已启用的领域能力；
-- 最近的变更、风险和决策。
+### 2.1 Human 提需求
 
-## 3. 场景 S2：实现一个功能
+Human 可以直接说：
 
-```mermaid
-sequenceDiagram
-    actor U as 工程师/Owner
-    participant H as HyAgent
-    participant P as Project
-    participant R as Reviewer/Acceptance
+> “我希望用户拖入一个模型组件以后，默认实例和绑定能自动形成，不要让第一次使用的人再配置一大堆关系。”
 
-    U->>H: 创建功能任务
-    H->>P: 获取项目事实、约束和相关历史
-    H-->>U: 给出目标理解、边界和计划
-    H->>P: 在授权范围内执行变更
-    H->>P: 执行验证
-    H-->>R: 提交变更、结果和证据
-    alt 通过
-        R-->>H: Acceptance
-        H-->>U: 任务完成
-    else 返工
-        R-->>H: REWORK 原因
-        H->>P: 修正并重新验证
-    else 需要决策
-        R-->>U: Human Decision
-        U-->>H: 决策结果
-    end
-```
+系统首先创建 Goal，并保留原始 Intent。
 
-产品必须保证：返工不是重新开一段没有上下文的对话；任务、执行、证据和评审始终属于同一工作闭环。
+### 2.2 Owner 理解
 
-## 4. 场景 S3：复杂问题诊断
+Owner 不立即开始编码，而是结合 Project Facts 回答：
 
-适用于运行一段时间后异常、性能退化、依赖冲突、板端故障、视频链路问题等。
+- 这个需求解决什么用户问题；
+- 哪些行为应该自动，哪些仍需用户确认；
+- 对现有模型、界面、运行时、兼容有什么影响；
+- 当前 Slice 是否应该完成全部范围；
+- Engineering Acceptance 和 Human Acceptance 分别是什么。
 
-```mermaid
-flowchart TD
-    A[问题现象] --> B[确认环境与复现条件]
-    B --> C[读取相关历史与已知失败模式]
-    C --> D[形成诊断假设]
-    D --> E[设计最小验证]
-    E --> F{假设成立?}
-    F -->|否| D
-    F -->|是| G[实施修复]
-    G --> H[回归验证]
-    H --> I[结果与证据]
-    I --> J[形成 Failure Signature / Recipe 候选]
-```
+如果没有真正影响方向的歧义，Owner 不需要停下来问 Human 大量技术问题。
 
-业务要求：
+### 2.3 Owner 给出方案和 Task Breakdown
 
-- 每个假设要能对应验证；
-- 失败原因和排除过程可回看；
-- 同类问题再次出现时优先复用已有经验；
-- 诊断过程不能无限发散。
+Human 可以看到 Owner 的理解和方案摘要，但不需要逐项批准每个 Task。
 
-## 5. 场景 S4：跨平台 / 跨环境适配
+Owner 将完整 Goal 拆成边界清楚的 Task，定义依赖和 Validation，并将可执行任务放入 Task Pool。
 
-用户关心的不是“生成一份兼容代码”，而是：
+### 2.4 Executor 落地
 
-- 当前差异是什么；
-- 哪些是平台差异，哪些是项目差异；
-- 哪些能力应该抽象，哪些不应该；
-- 如何证明多个目标环境均满足要求；
-- 未来新增平台是否需要重新改核心逻辑。
+Executor 领取已准入 Task，按照 Scope 连续执行。执行过程中普通失败自行处理；一旦发现需要改变 Goal、Scope 或架构边界，就返回 Owner。
 
-HyAgent 应把多环境验证结果与同一 Task/Change 关联，避免每个平台形成独立的事实孤岛。
+### 2.5 Owner Review
 
-## 6. 场景 S5：技术负责人进行 Review
+Executor 返回 Change、Validation 和 Evidence。Owner 检查：
 
-Reviewer 不应被迫阅读完整执行过程，只需要快速回答：
+- 结果是否满足 Task；
+- 是否越界；
+- 验证是否足够；
+- 是否产生回归；
+- 多个 Task 合起来是否形成完整用户场景。
 
-- 目标是什么；
-- 实际改了什么；
-- 为什么这样改；
-- 是否越过范围；
-- 哪些验证已执行；
-- 哪些 Evidence 支持结果；
-- 是否有已知风险和未解决项；
-- 需要 PASS、REWORK 还是 HUMAN_DECISION。
+不满足时直接 REWORK，不让 Human 中转。
 
-```mermaid
-flowchart LR
-    A[Task Goal] --> R[Review Workspace]
-    B[Change Summary] --> R
-    C[Validation] --> R
-    D[Evidence] --> R
-    E[Known Risks] --> R
-    R --> F{Decision}
-    F --> P[PASS]
-    F --> W[REWORK]
-    F --> H[HUMAN_DECISION]
-```
+### 2.6 Human 最终验收
 
-## 7. 场景 S6：经验复用
+Owner 确认工程上可交付后，Human 在真实环境中查看结果。Human 如果认为“能用但不是我要的体验”，Goal 重新进入 Owner 理解和规划阶段。
 
-任务完成后系统可以提出经验候选，但不能自动宣布为组织标准。
+这个流程的重点是：Human 始终面对完整功能目标，而不是一串分散 Task。
 
-```mermaid
-flowchart LR
-    A[真实任务结果] --> B[Experience Candidate]
-    B --> C[验证适用范围]
-    C --> D[再次使用/Replay]
-    D --> E{稳定可复用?}
-    E -->|否| F[保留局部/拒绝]
-    E -->|是| G[组织级能力]
-```
+---
 
-用户需要能够看到经验来自哪个项目、哪个任务、验证过几次、适用于哪些场景。
+## 3. 场景二：Bug 修复
 
-## 8. 场景 S7：项目 Owner 管理产品 Slice
+Human 往往只描述现象，例如：
 
-项目 Owner 不是只看 Issue 数量，而是看当前版本是否真正可用。
+> “设备远程连接一段时间后偶尔停住，重连又恢复，希望定位并修掉。”
 
-项目视图应同时表达：
+### 3.1 Owner 先建立问题定义
 
-- 当前 Slice 的用户目标；
-- 端到端场景；
-- 必需能力；
-- 当前阻塞；
-- 用户可用性；
-- 实际使用反馈；
-- 下一阶段触发条件。
+Owner 确认：
 
-只有真实用户闭环成立，Slice 才可以完成。
+- 哪些设备受影响；
+- 是否可复现；
+- 正常场景是什么；
+- 修复不能破坏哪些行为；
+- 有哪些历史相似问题；
+- 哪些 Evidence 最有价值。
+
+### 3.2 诊断先于修改
+
+Owner 将“定位原因”和“实施修复”分开组织，避免 Executor 在证据不足时大面积修改代码。
+
+可能先安排：
+
+- 收集连接/帧/线程/错误状态；
+- 比较正常与异常运行；
+- 使用已知 Failure Signature；
+- 通过最小实验排除假设。
+
+### 3.3 修复与回归
+
+只有原因达到足够可信度后，Owner 才准入修复 Task。修复后必须覆盖原复现条件和正常场景回归。
+
+### 3.4 经验候选
+
+如果本次形成了稳定的识别特征和诊断路径，系统可以产生 Failure Signature / Validation Recipe Candidate，但不自动晋升为组织标准。
+
+---
+
+## 4. 场景三：复杂问题诊断
+
+适用于性能退化、视频花屏、嵌入式设备异常、依赖冲突、内存增长等无法通过一次修改解决的问题。
+
+### 4.1 负责人控制诊断收敛
+
+复杂诊断最大的风险不是“没有想法”，而是无限发散。Owner 负责维护：
+
+- 当前已知事实；
+- 当前主要假设；
+- 每个假设的验证方法；
+- 已排除结论；
+- 下一步最小验证；
+- Stop Condition。
+
+Executor 不需要把所有可能原因都试一遍。
+
+### 4.2 每个假设必须可验证
+
+例如：
+
+| 假设 | 最小验证 | 结果 |
+| --- | --- | --- |
+| 网络阻塞 | 记录接收/解码时间与 socket 状态 | 支持 / 排除 |
+| 解码缓冲堆积 | 观察队列长度与帧时间戳 | 支持 / 排除 |
+| UI 渲染阻塞 | 对比后台帧输入与界面刷新 | 支持 / 排除 |
+
+被排除的假设仍然是有价值的执行事实，后续同类问题无需重复验证。
+
+### 4.3 Human 不参与普通诊断分支选择
+
+只要 Owner 能依据 Evidence 决定下一步，就继续推进。Human 只在诊断结果意味着要改变产品范围、架构方向或接受风险时介入。
+
+---
+
+## 5. 场景四：跨平台 / 多环境适配
+
+一个跨平台目标可能包含 Windows、Linux、ARM64、特定板卡等多个环境。
+
+### 5.1 Owner 定义共同目标和允许差异
+
+不能简单把“每个平台都能编译”当成完成。Owner 需要定义：
+
+- 哪些行为必须一致；
+- 哪些实现允许平台差异；
+- 哪些 API / 抽象应该保持统一；
+- 哪些平台特有能力可以独立存在；
+- 如何验证新增平台没有破坏既有平台。
+
+### 5.2 Executor 按环境执行
+
+不同 Executor 可以分别处理不同目标环境，但所有结果回到同一 Goal。
+
+### 5.3 Owner 做组合 Review
+
+如果每个平台都通过自己的测试，但代码已经形成不可维护分叉，Owner 仍然可以 REWORK。
+
+---
+
+## 6. 场景五：多 Task、多 Executor 完成一个 Feature
+
+这是 Slice 1 重点场景。
+
+假设一个 Feature 同时涉及：
+
+- Designer UI；
+- C++ backend；
+- Runtime；
+- Compatibility test。
+
+Owner 先形成 Task Breakdown 和依赖关系。Task 可以并行，但共享对象的写入范围必须明确。
+
+Executor A、B、C 完成各自任务后，Owner 不只是检查每个 Result，而要验证完整用户路径。
+
+这类场景用来证明：HyAgent 的多 Executor 不是“多个 Agent 同时写代码”，而是一个 Owner 组织多个有界执行单元完成同一 Goal。
+
+---
+
+## 7. 场景六：Human Decision
+
+Human Decision 应该是低频、高价值事件。
+
+### 示例
+
+当前 Feature 有两种方案：
+
+- A：立即切换新数据格式，当前实现简单，但旧项目不兼容；
+- B：保持两个版本兼容一段时间，开发和测试成本更高，但用户迁移平滑。
+
+如果项目既有原则没有规定兼容策略，且这个选择会影响产品范围和长期维护成本，Owner 应向 Human 发起 Decision。
+
+Human 看到的不是几十条技术讨论，而是：
+
+- 决策问题；
+- 背景；
+- 两个选项；
+- 影响；
+- Owner 建议；
+- 不决策的后果。
+
+Human 选定后，Owner 把结果转为新的项目事实，并继续规划 Task。
+
+---
+
+## 8. 场景七：Owner Review 与 REWORK
+
+REWORK 是 HyAgent 中非常重要的正常流程。
+
+Executor 返回结果后，Owner 可能发现：
+
+- 测试不完整；
+- 实现违反了项目架构；
+- Scope 漂移；
+- 实际结果与 Goal 不一致；
+- Evidence 不足；
+- 多个 Task 组合后失败。
+
+Owner 直接形成 REWORK，明确：
+
+- 哪个条件不满足；
+- 为什么；
+- 下一轮需要改什么；
+- 需要补什么验证；
+- 是否继续原 Task 还是重新拆分。
+
+Human 不参与这个循环，除非返工暴露了新的业务或架构 Decision。
+
+---
+
+## 9. 场景八：Human Final Acceptance
+
+Human Final Acceptance 是整个 Goal 的最后一层判断。
+
+Human 应看到：
+
+- 原始需求；
+- Owner 最终理解；
+- 实际结果；
+- Demo / Screenshot / 设备结果等真实效果；
+- 关键已知限制；
+- Owner Engineering Acceptance 结论。
+
+Human 不需要先读完整 diff 才能验收。
+
+### Human 通过
+
+Goal Completed，进入交付记录和 Experience Candidate 阶段。
+
+### Human 不通过
+
+Human 说明真实使用中哪里不符合预期。Owner 重新理解反馈，决定是：
+
+- 当前 Scope 内 REWORK；
+- Goal 需要调整；
+- 新增 Feature；
+- 变更 Acceptance；
+- 暂停当前工作。
+
+Human 反馈不会被原样直接转成 Executor 指令。
+
+---
+
+## 10. 场景九：经验复用
+
+任务完成后，Owner 或系统发现某个处理方式可能值得复用。
+
+例如：
+
+- 一类 Qt QML import 问题有稳定检查步骤；
+- Rockchip 某类视频花屏具有固定日志特征；
+- 某种 CMake 链接问题有可靠诊断顺序；
+- 某个跨平台兼容规则在多个项目成立。
+
+系统创建 Experience Candidate，并保留来源和 Evidence。
+
+下一次相似任务出现时，Owner 优先选择相关 Candidate/Skill。如果再次验证有效，再考虑晋升。
+
+用户应该能够看到：这个经验来自哪里、在哪些版本验证过、适用什么场景，而不是只看到一句“系统记住了”。
+
+---
+
+## 11. 场景十：项目 Owner 管理当前 Slice
+
+项目 Owner 关心的不是“本周关闭多少 Issue”，而是当前版本是否真的让用户完成目标场景。
+
+Slice 页面至少回答：
+
+- 当前服务谁；
+- 用户现在能完成什么；
+- 哪个端到端场景还不通；
+- 哪些 Task 是 slice-critical；
+- 当前最主要阻塞是什么；
+- 有哪些真实用户反馈；
+- 下一阶段应该解决什么。
+
+当所有内部模块都完成，但用户仍无法完成完整场景时，Slice 不能 PASS。
+
+---
+
+## 12. 项目接入流程
+
+HyAgent 第一次接入项目时，不应该要求用户手工编写一个巨大的系统 Prompt。
+
+业务上需要形成：
+
+1. Project Identity；
+2. 产品定位与当前 Slice；
+3. Repository / Asset 范围；
+4. 架构与模块；
+5. Build / Test / Package；
+6. 运行环境与设备；
+7. Rules / ADR / Decision；
+8. Domain / Scenario；
+9. 已有 Skill / Failure Signature；
+10. 已知限制和风险。
+
+系统可以自动发现部分事实，但最终项目事实必须允许 Owner 确认和修正。
+
+接入完成的判断不是“扫描结束”，而是：Owner 能否用这些事实开始第一个真实 Goal。
+
+---
+
+## 13. 用户体验目标
+
+HyAgent 最终希望形成以下使用体验：
+
+Human 说清楚“我要什么”；Owner 负责把它变成工程上可落地的工作；Executor 在明确边界内持续执行；Owner 持续检查有没有真的做成；Human 最后只看完整产品结果。
+
+如果一个场景仍然要求 Human 反复复制 Prompt、传递结果、决定每个机械步骤或自己判断所有底层 Validation，那么这个场景还没有达到 HyAgent 的产品目标。
