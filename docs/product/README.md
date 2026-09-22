@@ -54,6 +54,25 @@ HyAgent 的理想工作方式固定为：
 10. 同一概念只保留一套稳定术语，避免同一对象多套名称。
 11. Business Design Gate 通过后，技术架构必须逐项追溯到这些业务能力和业务约束。
 
+## Business Design Gate 输入
+
+在进入技术架构设计前，当前文档体系至少要能稳定回答以下问题：
+
+- Human 提出一句真实需求后，系统怎样形成 Engineering Goal；
+- Owner 如何形成方案、Task Breakdown、Task Pool、Review 和 Delivery Summary；
+- Executor 在什么边界内连续执行，什么情况下必须返回 Owner；
+- REWORK 为什么不需要 Human 参与；
+- 哪些问题才构成 Human Decision；
+- Owner Engineering Acceptance 和 Human Product Acceptance 如何分层；
+- 多 Task、多 Executor 如何仍然保持一个 Goal 的责任闭环；
+- Project Intelligence、Domain、Skill 和 Experience 在真实任务中怎样发挥作用；
+- Workspace 怎样分别支撑 Human、Owner、Executor，而不形成三套事实；
+- Slice 0 怎样在真实项目中完成至少一个可重复的端到端交付；
+- Huayan、HyRemoteView walkthrough 是否暴露业务模型缺口；
+- 哪些业务要求必须由下一阶段 Architecture Design 解决。
+
+这些问题没有稳定答案前，不用技术框架或系统模块名称掩盖业务设计缺口。
+
 ## 宣传素材
 
 项目级宣传素材统一放在 [`docs/assets/marketing/`](../assets/marketing/README.md)。素材可以用于 README、产品说明和正式设计文档，但不替代详细业务设计。
