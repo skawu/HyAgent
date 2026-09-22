@@ -1,0 +1,205 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
+  <title id="title">HyAgent 产品总览宣传图</title>
+  <desc id="desc">面向专业软件工程领域的智能软件工程平台，展示 Human、负责人、执行者、审查、最终验收和经验沉淀的端到端闭环。</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f7fbff"/>
+      <stop offset="55%" stop-color="#eef7ff"/>
+      <stop offset="100%" stop-color="#f9fbff"/>
+    </linearGradient>
+    <linearGradient id="hero" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0e5ae8"/>
+      <stop offset="100%" stop-color="#25a7ff"/>
+    </linearGradient>
+    <linearGradient id="orange" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ff9b38"/>
+      <stop offset="100%" stop-color="#ff6b2c"/>
+    </linearGradient>
+    <linearGradient id="teal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1ec6aa"/>
+      <stop offset="100%" stop-color="#41dfbe"/>
+    </linearGradient>
+    <linearGradient id="purple" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#6b65f5"/>
+      <stop offset="100%" stop-color="#9a83ff"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#3573b7" flood-opacity="0.16"/>
+    </filter>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#1b5ca8" flood-opacity="0.10"/>
+    </filter>
+    <style>
+      .cn { font-family: "Noto Sans SC","Microsoft YaHei","PingFang SC",Arial,sans-serif; }
+      .title { font-weight: 800; fill:#0a46b8; letter-spacing:-1px; }
+      .h2 { font-weight: 700; fill:#17365f; }
+      .body { fill:#4c6581; }
+      .small { fill:#6f849b; }
+      .white { fill:#ffffff; }
+      .badgeText { font-weight:700; fill:#24466f; }
+    </style>
+  </defs>
+
+  <rect width="1600" height="900" fill="url(#bg)"/>
+  <circle cx="1320" cy="70" r="230" fill="#d9efff" opacity="0.6"/>
+  <circle cx="1470" cy="180" r="155" fill="#e9f6ff" opacity="0.9"/>
+  <circle cx="90" cy="780" r="210" fill="#e6f4ff" opacity="0.7"/>
+  <path d="M1110 210 C1235 115 1405 100 1570 155 L1600 0 L1060 0 Z" fill="#dff1ff" opacity="0.7"/>
+
+  <!-- Header -->
+  <text x="62" y="94" class="cn title" font-size="72">HyAgent</text>
+  <text x="65" y="142" class="cn h2" font-size="27">面向专业软件工程领域的智能软件工程平台</text>
+  <text x="65" y="177" class="cn small" font-size="17" letter-spacing="2">从需求理解到真实产品交付 · 让专业工程能力持续复用</text>
+
+  <g transform="translate(65 205)" filter="url(#soft)">
+    <rect width="735" height="112" rx="24" fill="#ffffff" stroke="#dbeaff"/>
+    <circle cx="58" cy="56" r="34" fill="#fff2e5"/>
+    <circle cx="58" cy="56" r="20" fill="none" stroke="#ff842e" stroke-width="5"/>
+    <circle cx="58" cy="56" r="7" fill="#ff842e"/>
+    <path d="M76 38 l19 -11 -4 22 -17 6z" fill="#ff842e"/>
+    <text x="112" y="49" class="cn" font-size="23" font-weight="800" fill="#ef6d16">核心价值</text>
+    <text x="112" y="80" class="cn body" font-size="18">基于 ADS 工程治理内核，组合领域知识、专业 Skills、工程经验、项目上下文</text>
+    <text x="112" y="104" class="cn body" font-size="18">和工具能力，为特定软件工程领域提供端到端解决方案。</text>
+  </g>
+
+  <!-- Hero visual -->
+  <g transform="translate(955 55)" filter="url(#shadow)">
+    <rect x="0" y="0" width="540" height="265" rx="34" fill="url(#hero)"/>
+    <circle cx="405" cy="86" r="92" fill="#ffffff" opacity="0.14"/>
+    <circle cx="455" cy="22" r="58" fill="#ffffff" opacity="0.10"/>
+    <path d="M45 204 C145 111 247 103 350 145 C402 166 462 155 515 104" fill="none" stroke="#bce9ff" stroke-width="10" stroke-linecap="round" opacity="0.65"/>
+    <circle cx="48" cy="202" r="10" fill="#ffffff"/>
+    <circle cx="180" cy="120" r="10" fill="#ffffff"/>
+    <circle cx="350" cy="145" r="10" fill="#ffffff"/>
+    <circle cx="515" cy="104" r="10" fill="#ffca6a"/>
+    <text x="40" y="48" class="cn white" font-size="21" opacity="0.8" letter-spacing="2">需求 × 智能 × 工程 × 交付</text>
+    <text x="40" y="90" class="cn white" font-size="38" font-weight="800">从想法</text>
+    <text x="40" y="132" class="cn white" font-size="38" font-weight="800">到真实可用的产品</text>
+    <text x="40" y="175" class="cn white" font-size="17" opacity="0.88">不是只生成代码，而是完成一整段工程交付闭环</text>
+    <rect x="40" y="215" width="185" height="34" rx="17" fill="#ffffff" opacity="0.18"/>
+    <text x="57" y="238" class="cn white" font-size="15" font-weight="700">REAL ENGINEERING</text>
+  </g>
+
+  <!-- Section title -->
+  <rect x="65" y="355" width="8" height="28" rx="4" fill="#2f84ff"/>
+  <text x="88" y="378" class="cn h2" font-size="27">端到端的工程交付闭环</text>
+  <text x="420" y="378" class="cn small" font-size="17">Human 提需求，负责人把目标变成工程方案，执行者落地，负责人审查，Human 验收</text>
+
+  <!-- Journey cards -->
+  <g transform="translate(54 405)">
+    <!-- smooth journey ribbon -->
+    <path d="M105 122 C235 45 355 45 485 122 S735 198 865 122 S1115 45 1245 122 S1430 182 1510 110" fill="none" stroke="#cde8ff" stroke-width="20" stroke-linecap="round" opacity="0.7"/>
+
+    <!-- 1 Human -->
+    <g transform="translate(0 12)" filter="url(#soft)">
+      <rect width="245" height="220" rx="30" fill="#ffffff" stroke="#dfeeff"/>
+      <circle cx="122" cy="68" r="46" fill="#e9f3ff"/>
+      <circle cx="122" cy="58" r="23" fill="#ffcda7"/>
+      <path d="M82 116 Q122 84 162 116 L166 142 H78 Z" fill="#2d73d6"/>
+      <circle cx="173" cy="44" r="22" fill="#fff2cb"/>
+      <path d="M173 31 v14 M161 43 h24" stroke="#f1a312" stroke-width="4" stroke-linecap="round"/>
+      <text x="24" y="168" class="cn" font-size="15" font-weight="800" fill="#2f84ff">01</text>
+      <text x="58" y="169" class="cn h2" font-size="21">Human</text>
+      <text x="24" y="197" class="cn body" font-size="15">提出需求 / 功能 / 验收期望</text>
+    </g>
+
+    <!-- 2 Owner -->
+    <g transform="translate(270 0)" filter="url(#soft)">
+      <rect width="245" height="232" rx="30" fill="#ffffff" stroke="#dfeeff"/>
+      <circle cx="122" cy="68" r="46" fill="#eef5ff"/>
+      <circle cx="122" cy="58" r="23" fill="#f7c99c"/>
+      <path d="M79 115 Q122 84 165 115 L169 143 H75 Z" fill="#244d7d"/>
+      <rect x="153" y="34" width="46" height="58" rx="9" fill="#ffffff" stroke="#90b7e7" stroke-width="3"/>
+      <line x1="164" y1="50" x2="189" y2="50" stroke="#5b8cc7" stroke-width="3"/>
+      <line x1="164" y1="62" x2="189" y2="62" stroke="#5b8cc7" stroke-width="3"/>
+      <line x1="164" y1="74" x2="182" y2="74" stroke="#5b8cc7" stroke-width="3"/>
+      <text x="24" y="168" class="cn" font-size="15" font-weight="800" fill="#6b65f5">02</text>
+      <text x="58" y="169" class="cn h2" font-size="21">负责人 Owner</text>
+      <text x="24" y="197" class="cn body" font-size="15">理解需求 · 形成方案</text>
+      <text x="24" y="218" class="cn body" font-size="15">分解任务 · 组织执行</text>
+    </g>
+
+    <!-- 3 Executor -->
+    <g transform="translate(540 12)" filter="url(#soft)">
+      <rect width="245" height="220" rx="30" fill="#ffffff" stroke="#dfeeff"/>
+      <circle cx="122" cy="68" r="48" fill="#e7fbf7"/>
+      <rect x="91" y="36" width="62" height="54" rx="21" fill="#ffffff" stroke="#39c4ae" stroke-width="4"/>
+      <circle cx="112" cy="61" r="5" fill="#25a7ff"/>
+      <circle cx="134" cy="61" r="5" fill="#25a7ff"/>
+      <path d="M112 75 Q123 84 135 75" fill="none" stroke="#25a7ff" stroke-width="4" stroke-linecap="round"/>
+      <rect x="89" y="96" width="68" height="38" rx="16" fill="#32c9ae" opacity="0.9"/>
+      <text x="24" y="168" class="cn" font-size="15" font-weight="800" fill="#20b89e">03</text>
+      <text x="58" y="169" class="cn h2" font-size="21">执行者 Executor</text>
+      <text x="24" y="197" class="cn body" font-size="15">实现 / 调试 / 构建 / 测试 / 验证</text>
+    </g>
+
+    <!-- 4 Review -->
+    <g transform="translate(810 0)" filter="url(#soft)">
+      <rect width="245" height="232" rx="30" fill="#ffffff" stroke="#dfeeff"/>
+      <circle cx="122" cy="68" r="46" fill="#fff1e8"/>
+      <circle cx="122" cy="58" r="23" fill="#f7c99c"/>
+      <path d="M79 115 Q122 84 165 115 L169 143 H75 Z" fill="#ff7f3f"/>
+      <circle cx="177" cy="48" r="24" fill="#fff" stroke="#ff9b38" stroke-width="4"/>
+      <path d="M170 48 l6 6 12 -14" fill="none" stroke="#ff7f3f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="24" y="168" class="cn" font-size="15" font-weight="800" fill="#ff7f3f">04</text>
+      <text x="58" y="169" class="cn h2" font-size="21">负责人 Review</text>
+      <text x="24" y="197" class="cn body" font-size="15">审查结果 · 组织 REWORK</text>
+      <text x="24" y="218" class="cn body" font-size="15">必要时触发 HUMAN DECISION</text>
+    </g>
+
+    <!-- 5 Acceptance -->
+    <g transform="translate(1080 12)" filter="url(#soft)">
+      <rect width="245" height="220" rx="30" fill="#ffffff" stroke="#dfeeff"/>
+      <circle cx="122" cy="68" r="46" fill="#ecf9ef"/>
+      <circle cx="122" cy="58" r="23" fill="#ffcda7"/>
+      <path d="M82 116 Q122 84 162 116 L166 142 H78 Z" fill="#36a65e"/>
+      <circle cx="175" cy="44" r="24" fill="#34c36a"/>
+      <path d="M164 44 l7 7 14 -17" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="24" y="168" class="cn" font-size="15" font-weight="800" fill="#36a65e">05</text>
+      <text x="58" y="169" class="cn h2" font-size="21">Human 最终验收</text>
+      <text x="24" y="197" class="cn body" font-size="15">确认真实产品效果</text>
+    </g>
+
+    <!-- 6 Experience -->
+    <g transform="translate(1350 0)" filter="url(#soft)">
+      <rect width="196" height="232" rx="30" fill="#ffffff" stroke="#dfeeff"/>
+      <circle cx="98" cy="72" r="48" fill="#f7f0ff"/>
+      <rect x="65" y="76" width="66" height="16" rx="8" fill="#8a70ff"/>
+      <rect x="72" y="58" width="52" height="16" rx="8" fill="#a58fff"/>
+      <rect x="79" y="40" width="38" height="16" rx="8" fill="#c0b2ff"/>
+      <circle cx="98" cy="27" r="14" fill="#ffd65b"/>
+      <path d="M98 7 v8 M82 15 l6 6 M114 15 l-6 6" stroke="#e7a411" stroke-width="3" stroke-linecap="round"/>
+      <text x="18" y="168" class="cn" font-size="15" font-weight="800" fill="#8a70ff">06</text>
+      <text x="49" y="169" class="cn h2" font-size="20">经验沉淀</text>
+      <text x="18" y="197" class="cn body" font-size="14">形成可复用知识</text>
+      <text x="18" y="218" class="cn body" font-size="14">与专业工程能力</text>
+    </g>
+  </g>
+
+  <!-- Capability foundation -->
+  <rect x="65" y="680" width="1470" height="82" rx="24" fill="#ffffff" stroke="#e0edfa" filter="url(#soft)"/>
+  <text x="92" y="713" class="cn h2" font-size="22">工程能力底座</text>
+  <g class="cn" font-size="15" font-weight="700">
+    <g transform="translate(290 698)"><rect width="150" height="44" rx="22" fill="#edf5ff"/><circle cx="24" cy="22" r="10" fill="#2f84ff"/><text x="43" y="28" class="badgeText">领域知识</text></g>
+    <g transform="translate(455 698)"><rect width="150" height="44" rx="22" fill="#f0edff"/><circle cx="24" cy="22" r="10" fill="#7668ef"/><text x="43" y="28" class="badgeText">专业 Skills</text></g>
+    <g transform="translate(620 698)"><rect width="150" height="44" rx="22" fill="#e9faf6"/><circle cx="24" cy="22" r="10" fill="#27b89d"/><text x="43" y="28" class="badgeText">工程经验</text></g>
+    <g transform="translate(785 698)"><rect width="150" height="44" rx="22" fill="#eef6ff"/><circle cx="24" cy="22" r="10" fill="#4c9af3"/><text x="43" y="28" class="badgeText">项目上下文</text></g>
+    <g transform="translate(950 698)"><rect width="150" height="44" rx="22" fill="#fff3e9"/><circle cx="24" cy="22" r="10" fill="#ff8c38"/><text x="43" y="28" class="badgeText">工具能力</text></g>
+    <g transform="translate(1115 698)"><rect width="168" height="44" rx="22" fill="#edf9ef"/><circle cx="24" cy="22" r="10" fill="#43ad62"/><text x="43" y="28" class="badgeText">验证与证据</text></g>
+  </g>
+
+  <!-- Bottom panels -->
+  <g transform="translate(65 785)" filter="url(#soft)">
+    <rect width="960" height="78" rx="22" fill="#ffffff" stroke="#e1edf9"/>
+    <text x="24" y="30" class="cn h2" font-size="20">适用领域示例</text>
+    <text x="24" y="55" class="cn small" font-size="14">Qt 桌面 · Qt 嵌入式 · Qt 跨平台 · Rockchip 系统开发 · Rockchip 调试 · 数字孪生 · H5/Web</text>
+  </g>
+  <g transform="translate(1045 785)" filter="url(#soft)">
+    <rect width="490" height="78" rx="22" fill="#ffffff" stroke="#e1edf9"/>
+    <text x="24" y="30" class="cn h2" font-size="20">产品价值</text>
+    <text x="24" y="55" class="cn small" font-size="14">更少人工中转 · 更可控执行 · 更可靠验收 · 更强经验复用</text>
+  </g>
+
+  <text x="65" y="888" class="cn" font-size="15" font-weight="700" fill="#2b5a93">HyAgent · 让需求、工程和交付形成真正闭环</text>
+  <text x="1210" y="888" class="cn small" font-size="13" letter-spacing="2">MORE ENGINEERING · MORE POSSIBILITIES</text>
+</svg>
