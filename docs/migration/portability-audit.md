@@ -4,8 +4,9 @@
 > **Execution mode**: READ-ONLY AUDIT
 > **Source**: `skawu/huayan` @ `83400279c97dc90a654419764ed333caf7639f08`
 > **Target (baseline)**: `skawu/ADS` @ `b7a5d642dddc0fe90d7de2c49361f66685a02fb8`
-> **Companion documents**: `docs/migration/huayan-source-inventory.md`（条目清单）、`huayan-extraction-manifest.yaml`（机器可读迁移清单）、`docs/migration/migration-blockers.md`（M1 阻断项）
+> **Companion documents**: `docs/migration/huayan-source-inventory.md`（条目清单）、`migration/huayan-extraction-manifest.yaml`（机器可读迁移清单）、`docs/migration/migration-blockers.md`（M1 阻断项）
 > **Freeze state**: ADS V4.0 尚未 Freeze；本文件是审计结论，不是新的 Core 定义。
+> **Revision**: A4 — 修正 AdmissionFacts fail-closed 语义、marker 命名空间、Human Decisions 投影与抽取集口径。
 
 ---
 
@@ -25,7 +26,7 @@ Huayan 的 ADS 实现**不是"带少量 huayan 字面量的通用内核"**。真
 | 是否存在 `1 Task = 1 PR` 假设 | **是**，且在 registry 中被冻结为机器契约 |
 | 是否存在 Executor 中立性 | **部分**。`Agent 数量/位置/宿主/模型中立` 已显式声明并测试，但执行基座仍假设本地 Windows/PowerShell/Python/git/gh |
 | 是否存在 Qt/CMake 耦合进入 Core Skill | **是**。`coding`/`validation`/`code-review` 三个 Core Skill 正文被强制保留 `build.cmd` 契约 |
-| 总耦合条目 | **56 项**（本文件 PA-* 条目）；其中 **31 项为 P0**，**14 项升级为 M1 阻断**（见 blockers 文档） |
+| 总耦合条目 | **56 项**（本文件 PA-* 条目）；其中 **31 项为 P0**，**14 项升级为 M1 阻断**。A4 起 blocker 按 **M1A / M1B / M1C wave** 分层：**M1A entry blocker = 0**，见 blockers 文档 §2 |
 
 一句话结论：**M1 Core Extraction 在技术上可行，但必须先把"通用语义对象"从"GitHub 对象形状"与"Huayan 项目取值"中物理拆出；在拆出之前直接复制会导致把 GitHub 假设固化为 ADS Core。**
 
@@ -147,7 +148,7 @@ Huayan 的 ADS 实现**不是"带少量 huayan 字面量的通用内核"**。真
 |---|---|
 | **current behavior** | `ready_admission.py:341-445` 的 Ready 准入矩阵直接消费 Project facts；`structural_admission`（`work_control_v2.py:227-295`）把 Project facts 与 Issue 静态声明比对并产出 `SA-*` 码；`GATE168` 要求 `state=ready`。 |
 | **why it is non-generic** | 这使**Project 看板的存在成为进入 ready 的必要条件**。没有 ProjectV2 的 Provider（例如 GitLab + 无 Project 的仓库）在结构上无法通过 Ready 准入。 |
-| **target abstraction** | 把"准入事实"抽象为 `AdmissionFacts`（Provider-neutral）；ProjectV2 只是其中一种 facts source；缺失时允许由其他 source（Issue 字段 / 本地 profile / 无）提供，缺失本身不构成 fail-closed。 |
+| **target abstraction** | 把"准入事实"抽象为 `AdmissionFacts`（Provider-neutral）；ProjectV2 只是其中一种 facts source。**A4-R4 修正**：facts source 可以不存在，但 **required facts 缺失必须 fail-closed**——必须区分 required / optional facts，并定义来源替换链与冲突时的兜底（冲突且无优先级声明 → fail-closed）。完整策略见 `docs/migration/migration-blockers.md` §4。 |
 | **target layer** | `ads-core`（AdmissionFacts 语义）+ `provider-binding`（ProjectV2 facts source） |
 | **migration priority** | **P0** |
 
@@ -209,7 +210,7 @@ Huayan 的 ADS 实现**不是"带少量 huayan 字面量的通用内核"**。真
 
 | 字段 | 内容 |
 |---|---|
-| **current behavior** | 59 个测试文件中 48 个 `import unittest`、6 个 `import pytest`（`ai-governance-smoke.yml:37-63` 显式枚举）。无 `conftest.py`。 |
+| **current behavior** | 58 个 `test_*.py` 中 48 个 `import unittest`、6 个 `import pytest`（`ai-governance-smoke.yml:37-63` 显式枚举）。无 `conftest.py`。 |
 | **why it is non-generic** | 不是"非通用"，而是**Conformance 可携带性缺陷**：Consumer 必须同时具备两套 runner 才可运行 ADS conformance。 |
 | **target abstraction** | 统一单一框架（建议 pytest-only）+ 统一 `validation_tiers` 入口。 |
 | **target layer** | `conformance` |
@@ -372,8 +373,8 @@ Huayan 的 ADS 实现**不是"带少量 huayan 字面量的通用内核"**。真
 | 字段 | 内容 |
 |---|---|
 | **current behavior** | `control_plane_guard.py:17-33`；`workspace_entry.py:113-122,139-217`；`native_v2_workspace.py:21-138`；`local_execution_bootstrap.py:484-548`；`_bootstrap_remote_main_impl.py:82-101,460-461`（`git worktree add`）。 |
-| **why it is non-generic** | `_bootstrap_remote_main_impl.py:460-461` 的 `git worktree add` 与 `workspace_entry.py:307-310` GATE156"repo 内嵌套 worktree 一律禁止"存在**潜在冲突**（一个创建 worktree，一个禁止嵌套）。这是移植前必须裁决的设计问题（见 blockers）。 |
-| **target abstraction** | 统一 `GitExecutor` 契约；worktree 生命周期由单一模块拥有；明确"外部 worktree 允许、嵌套禁止"的判据。 |
+| **why it is non-generic** | `_bootstrap_remote_main_impl.py:460-461` 的 `git worktree add` 与 `workspace_entry.py:307-310` GATE156"repo 内嵌套 worktree 一律禁止"存在**潜在冲突**。**HD-02 = DECIDED**（`skawu/ADS#4`）：V4/M1 **不把 external worktree 声明为 Generic execution workspace**；`bootstrap_remote_main.py` 的 worktree 行为**不进入 M1A**。 |
+| **target abstraction** | Generic Core 只定义 **Workspace Contract**（工作区身份、单一 source writer、repo 内禁止嵌套 worktree 的判据），不规定工作区实现方式；统一 `GitExecutor` 契约；worktree 生命周期未来作为 **Workspace Provider / Capability implementation** 再评估。 |
 | **target layer** | `ads-core` |
 | **migration priority** | P1 |
 
@@ -479,7 +480,7 @@ Huayan 的 ADS 实现**不是"带少量 huayan 字面量的通用内核"**。真
 |---|---|
 | **current behavior** | `huayan-work-control:v2` / `huayan_work_control_v2`（`work_control_v2.py:22-23`）；`huayan-claim:v2`（`check_claim_arbitration.py:386-387`）；`huayan-acceptance:v2`（`acceptance_decision.py:22-23`）；`huayan-execution:v1`（`agent_result.py:24,67-72`）；`huayan-local-executor-identity.json` + schema（`workspace_entry.py:414-415`）；`HUAYAN-MANAGED:`（`adapter_render.py:77`）；`<!-- huayan:owner-gate-wecom-notified:v1 -->`（`scripts/ai/update_owner_gate_audit.py:11`）。 |
 | **why it is non-generic** | marker 是**跨版本兼容锚点**，一旦 Consumer 数据中已有 `huayan-*` marker，改名会产生 schema 迁移成本。因此**必须在 M1 抽取前决定命名策略**，而不是抽取后再改。 |
-| **target abstraction** | `ads-*` 命名 + **显式别名接受表**（读取时同时接受 `huayan-*` 与 `ads-*`，写入只写 `ads-*`）；迁移机制记入 Version/Compatibility。 |
+| **target abstraction** | **A4-R5 修正**：canonical write marker = `hyagent-*`；legacy read alias = `huayan-*`；**禁止把 `ads-*` 作为新的长期 canonical**（ADS 是阶段名，不是协议名）。显式别名接受表 + schema/version（`hyagent-marker-namespace/v1`）；迁移机制记入 Version/Compatibility。见 `docs/migration/migration-blockers.md` §5。 |
 | **target layer** | `ads-core`（命名与别名契约）+ `conformance` |
 | **migration priority** | **P0** |
 
@@ -585,7 +586,7 @@ Huayan 的 ADS 实现**不是"带少量 huayan 字面量的通用内核"**。真
 | **why it is non-generic** | 一个文件同时声明"我已重定向"与"我是唯一权威"，属于**两个互相冲突的 canonical 定义**（Stop Condition 之一）。这直接影响 M1：无法判定 Work Closure 语义应从哪里抽取。 |
 | **target abstraction** | 拆分：`rule.work-closure`（Core，权威）+ `rule.autonomous-execution`（LEGACY，纯 redirect）。 |
 | **target layer** | `ads-core`（拆分后） |
-| **migration priority** | **P0** → **需要 Human Decision** |
+| **migration priority** | P0 —— **HD-01 = DECIDED**（`skawu/ADS#4`）：拆出独立 `rule.work-closure`，`autonomous-execution.md` 降级为纯 compatibility redirect；`max_rounds` 属 Work Contract / Goal Envelope；V4 保留 `CLOSING/CLOSED`；state 语义名不得由 Project Profile 重定义。剩余为 M1B 实现工作。 |
 
 ### PA-KB-006 — 文档治理双轨（产品文档 vs Agent 资产）
 
@@ -625,7 +626,7 @@ Huayan 的 ADS 实现**不是"带少量 huayan 字面量的通用内核"**。真
 
 | 字段 | 内容 |
 |---|---|
-| **current behavior** | `tools/ai-governance/tests/` 无 `conftest.py`；59 个测试文件中 48 个导入 `unittest`、6 个直接导入 `pytest`，靠 `ai-governance-smoke.yml:37-63` 两段显式枚举运行。 |
+| **current behavior** | `tools/ai-governance/tests/` 无 `conftest.py`；58 个 `test_*.py` 中 48 个导入 `unittest`、6 个导入 `pytest`（另有 `__init__.py`，目录共 59 个 `.py`），靠 `ai-governance-smoke.yml:37-63` 两段显式枚举运行。 |
 | **why it is non-generic** | Consumer 无法用单一命令运行 ADS conformance。 |
 | **target abstraction** | 统一 pytest + `conftest.py` + 单一 `validation_tiers` 入口。 |
 | **target layer** | `conformance` |
@@ -780,15 +781,32 @@ Huayan 的 ADS 实现**不是"带少量 huayan 字面量的通用内核"**。真
 
 **定义**（与 `migration/huayan-extraction-manifest.yaml` 的 `extraction_set_definition` 完全一致，可机器判定）：
 
-1. `status == ready`（无需任何 ADS Core 前置抽象即可抽取）；
+1. `status == ready`（所有 prerequisite 已解决、不存在 unresolved dependency、不依赖未建立的 Schema/Contract/Decision）；
 2. `provenance.confidence == exact`（source_path 在 `source_head` 可精确定位，且已通过存在性校验）；
-3. `target_layer` 不含 `provider-binding` / `project-profile`（即不引入 Provider 或项目假设）。
+3. `normalization == normalized`（**不得**把只能原始留档的知识文件计入）。
 
-**结果：54 条**——`ads-core` 层 **25 条** + `knowledge` 层 **29 条**（详见 `huayan-extraction-manifest.yaml` 中 `summary.minimal_exact`，及 `docs/migration/migration-blockers.md` §4 的逐条列表）。
+**结果：23 条**——全部为 `ads-core` 层（`knowledge` 层 0 条，原因见下）。
 
-按容量估算，最小集约为 `tools/ai-governance/` 中 **约 3,900 行**生产代码（25 条 `ads-core` 条目）+ `.agents/` 中 **29 个知识资产文件**。相较完整 `tools/ai-governance/**`（79 个顶层 Python 文件 + 18 个包模块 + 59 个测试文件），最小集约 **15%** 体量。
+**另一个必须区分的结果：raw capture 集 = 69 条**
+（`raw_capture_ready == true` ∧ `confidence == exact`）——可立即把源文件**逐字留档**到 ADS 的 provenance 区，
+但**不得**成为正式 Knowledge Object，也不计入 minimal_exact。
 
-> **口径修正说明**：本节初稿曾写作"34 条 + 21 个知识资产文件"。按上述可机器判定口径重算后为 **54 条 + 29 个知识资产文件**；`huayan-source-inventory.md` §15 / §17 与 `docs/migration/migration-blockers.md` §4 已同步。该修正**不改变 ADS V4.0 closure scope**，只修正统计口径。
+> **口径修正说明（A4）**：本节在 A1/A2 写作"34 条"、在 A3 写作"54 条"，两者都建立在"只要没有 `bl:*` 即算 ready"的宽松口径上。
+> A4 按 dependency closure 重算后为 **23 条**。**29 个知识资产 unit 全部降级为 `ready-raw`**，原因是它们依赖尚未建立的
+> Knowledge Object 统一 Schema（BL-10）——可以先留档，但不能成为一等对象。该修正**不改变 ADS V4.0 closure scope**。
+
+**由 `ready` 降级的 unit（A3 → A4）**：
+
+| unit | 降级原因 |
+|---|---|
+| `HY-EC-007`（`agent_governance/context.py`） | 依赖 `schema:knowledge-registry`（Context 装配消费 registry 的 route/scope） |
+| `HY-EV-011`（`agent_governance/observable_process.py`） | 依赖 `profile:executor`（可执行/壳层约束依赖尚未建立的 Executor Profile 键） |
+
+**29 个 `ready-raw` 的来源**：A3 中 27 个 `ready` 的 KNOWLEDGE unit + `HY-EV-013` + `HY-GL-008`。
+
+**最小集不包含**（必须等 M1 重构后再抽取，或永不迁移）：
+
+**规模估算**：minimal_exact 的 23 个 unit 全部落在 `ads-core` 层，对应源文件为 `tools/ai-governance/` 中的纯函数 / 模型 / 契约片段（按 manifest `source_selector` 区间累计）；raw capture 集的 69 个 knowledge unit 对应 `.agents/` 下的知识资产文件，仅做逐字留档，不计入体量估算。
 
 **最小集不包含**（必须等 M1 重构后再抽取，或永不迁移）：
 
@@ -827,13 +845,15 @@ Huayan 的 ADS 实现**不是"带少量 huayan 字面量的通用内核"**。真
 | 停止条件 | 是否触发 | 说明 |
 |---|---|---|
 | 无法确定某项是否属于 ADS Core，且错误分类会影响未来架构 | **否**（记录为 UNKNOWN 后继续） | 12 项 UNKNOWN，均不影响"哪些能抽取"的判断，只影响"怎么拆" |
-| 发现两个互相冲突的 canonical definitions | **是（1 项）** | PA-KB-005：`rules/autonomous-execution.md` 同时自述 "redirected compatibility rule" 与"Work Closure 唯一事实源"。→ 已列为 Human Decision（`docs/migration/migration-blockers.md` §5 HD-01） |
+| 发现两个互相冲突的 canonical definitions | **是（1 项，已裁决）** | PA-KB-005：`rules/autonomous-execution.md` 同时自述 "redirected compatibility rule" 与"Work Closure 唯一事实源"。→ **HD-01 = DECIDED**（`skawu/ADS#4`），见 `docs/migration/migration-blockers.md` §6 |
 | 需要改变当前 ADS V4.0 closure scope | **否** | 本审计未发现需要扩大或缩小 closure scope 的证据 |
 | 需要写入或修改 Huayan canonical state | **否** | 全程只读 |
 
-另发现 1 项需要 Human Decision 的**潜在冲突**（非 canonical definition 冲突）：
+另发现 1 项**潜在冲突**，已一并裁决：
 
-- **HD-02**：`_bootstrap_remote_main_impl.py:460-461` 创建 `git worktree` 与 `workspace_entry.py:307-310` GATE156"禁止 repo 内嵌套 worktree"之间需要确认边界（是否允许外部 worktree、嵌套如何判定）。此项影响 PA-EX-004 的抽取方式。
+- **HD-02 = DECIDED**（`skawu/ADS#4`）：V4/M1 不把 external worktree 声明为 Generic execution workspace；`bootstrap_remote_main.py` 的 worktree 行为不进入 M1A；Generic Core 只定义 Workspace Contract；worktree 未来作为 Workspace Provider / Capability 再评估。见 `docs/migration/migration-blockers.md` §6.2。
+
+**A4 结论：本审计已无未决 Human Decision。**
 
 ---
 

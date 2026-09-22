@@ -8,6 +8,7 @@
 > **Target head (audit baseline)**: `b7a5d642dddc0fe90d7de2c49361f66685a02fb8` （branch `main`，2026-09-22 10:04:34 +0800）
 > **Audit date**: 2026-09-22
 > **Freeze state**: Huayan 中 ADS V4.0 **尚未 Freeze**。本文件只是**清单**，不是新的 ADS Core Source of Truth。
+> **Revision**: A4 — 引入 source_object / migration_unit 两层模型；**HD-01 = DECIDED**、**HD-02 = DECIDED**（decision source = `skawu/ADS#4`）。
 
 ---
 
@@ -60,6 +61,36 @@
 `acceptance_decision.py`、`bootstrap_remote_main.py`、`check_atomic_issue.py`、`check_claim_arbitration.py`、`check_execution_contract.py`、`check_git_delivery_boundaries.py`、`check_policy_enforcement_coverage.py`、`discover_agent_results.py`、`local_execution_adapter.py`、`local_execution_bootstrap.py`、`native_v2*.py`、`owner_*.py`、`prepare_ready*.py`、`publish_agent_result.py`、`self_discovery*.py`、`sync_project_options.py`、`task_evaluation.py`、`temp_workspace_guard.py`、`validation_runner.py`、`validation_tiers.py` 等。
 
 机器可读的完整仓库相对路径见 `migration/huayan-extraction-manifest.yaml` 的 `items[].source_path`（247 条，已全部通过 source_head 存在性校验）。
+
+### 0.3 两个层级：source_object 与 migration_unit（A4-R1）
+
+本清单的条目是**审计层**记录。机器可执行的迁移粒度定义在
+`migration/huayan-extraction-manifest.yaml`，两者必须分开：
+
+| 层级 | 载体 | 字段 | 用途 |
+|---|---|---|---|
+| **source_object** | manifest `source_objects[]` | `source_path` + 多值 `facet_classifications` / `facet_target_layers` | 审计统计；回答"仓库里有哪些 ADS 相关对象" |
+| **migration_unit** | manifest `migration_units[]` | 单一 `primary_classification` + 单一 `primary_target_layer` + 单一 `migration_mode`（其它语义记入只读 `facets`） | 执行；回答"这一块具体怎么迁移" |
+
+**规则**：
+1. 混合源对象必须已按职责拆成多个 unit（同一 `source_object` 对应多个 unit，以 `source_selector` 区分），
+   或以 `primary_classification` + `primary_target_layer` + `facets` + `source_selector` 表达；
+2. **多值 `classification` 不得被当作可执行 extraction unit**；
+3. source-object 级统计与 migration-unit 级统计必须分别汇报（见 §15）。
+
+**规模**：source object **185** 个（按 `source_path` 去重，含目录型对象）；migration unit **247** 个；
+其中 **75** 个 unit 带 `facets`（多语义 facet 记录）；**35** 个 source object 被拆成 2 个及以上 unit。
+
+### 0.4 wire marker 命名空间（A4-R5）
+
+| 项 | 值 |
+|---|---|
+| canonical write marker | `hyagent-*` |
+| legacy read aliases | `huayan-*` |
+| 禁止作为新长期 canonical | `ads-*` |
+
+理由：`ADS` 是当前阶段项目名，不是长期协议名。`hyagent-*` 是**协议命名空间**，ADS 阶段即按此写入，
+以免未来再做一次全量 marker 迁移。详见 `docs/migration/migration-blockers.md` §5。
 
 ---
 
@@ -296,7 +327,7 @@ huayan/
 | HY-PV-006 | `prepare_ready_v2.py:33-50, 93-121, 167-207` | ProjectV2 ID-based 写适配（`--field-id` + `--single-select-option-id`）+ `addSubIssue` mutation | PROVIDER_BINDING | `gh` 2.92+、ProjectV2 GraphQL | Binding | HEAD `83400279` | 版本敏感的适配层（#2385/#2395） |
 | HY-PV-007 | `sync_project_options.py:23-46, 151-230, 239-249` | ProjectV2 单选选项演进（仅 `WorkType` / `ProductStage`），`updateProjectV2Field` mutation | PROVIDER_BINDING | ProjectV2 | Binding | HEAD `83400279` | 选项演化无 ADS 状态映射语义 |
 | HY-PV-008 | `owner_v2.py` / `native_v2.py` / `native_v2_owner.py` 中的 `gh api` 调用点 | live-fact 适配器 | PROVIDER_BINDING | `gh` | Binding | HEAD `83400279` | `owner_v2.py:91` 用 `pull_request` 键判定 PR；`native_v2.py:128-162` 用 `search/issues` 自由文本查询 |
-| HY-PV-009 | `bootstrap_remote_main.py` / `_bootstrap_remote_main_impl.py:82-131, 316-461` | remote-main bootstrap（`git ls-remote origin refs/heads/main`、`git fetch`、`git worktree add`、`sys.executable` 子进程） | ADS_CORE + PROJECT_PROFILE | git、`origin`、`main`、Python | Core + Profile | HEAD `83400279` | 使用 `git worktree`，与 workspace_entry GATE156 的禁嵌套 worktree 需交叉核对 |
+| HY-PV-009 | `bootstrap_remote_main.py`（49 行 facade）/ `_bootstrap_remote_main_impl.py:82-131, 316-461`（真实承载文件） | remote-main bootstrap（`git ls-remote origin refs/heads/main`、`git fetch`、`git worktree add`、`sys.executable` 子进程） | ADS_CORE + PROJECT_PROFILE | git、`origin`、`main`、Python | Core + Profile | HEAD `83400279` | 使用 `git worktree`，与 workspace_entry GATE156 的禁嵌套 worktree 需交叉核对 |
 | HY-PV-010 | `.github/workflows/ai-governance-check.yml` | PR 治理字段门禁（关联 Issue/变更范围/DoD Gate/Owner Review Gate/验证命令/验证结果） | ADS_CORE（字段契约）+ PROVIDER_BINDING（Actions） | GitHub Actions | Core：PR contract；Binding：Actions | HEAD `83400279` | `:22-77` |
 | HY-PV-011 | `.github/workflows/ai-governance-smoke.yml`（10.5KB） | governance 冒烟：unittest discover + 显式 pytest 列表 + 40+ `check_*.py` + fail-closed 汇总 | CONFORMANCE + PROVIDER_BINDING | GitHub Actions、Python | Conformance：套件定义；Binding：Actions runner | HEAD `83400279` | `:37` PYTHONPATH；`:39` discover；`:53-63` pytest 列表；`:71-254` checker 链与汇总 |
 | HY-PV-012 | `.github/workflows/project-state-sync.yml` | Project 状态汇总（pwsh + `Sync-ProjectState.ps1`） | PROVIDER_BINDING + HUAYAN_ONLY | `gh`、pwsh | Binding 或废弃 | HEAD `83400279` | `:22` `shell: pwsh` |
@@ -334,7 +365,7 @@ huayan/
 | HY-KB-010 | `rules/huayan-project-rules.md` | 项目身份（模型驱动工业平台）、架构目录边界、产品事实读取链 | HUAYAN_ONLY | — | Profile（`rules.project`） | HEAD `83400279` | `status: needs-review`，无 active executor（纯 Prompt） |
 | HY-KB-011 | `rules/qt-cmake-qml-rules.md` | Qt/QML/CMake 规则；`build.cmd` 唯一构建入口 | HUAYAN_ONLY | Qt 6.8.3、CMake | Profile（`rules.toolchain`） | HEAD `83400279` | 构建入口契约被 `check_core_skill_boundaries.py` CSB090 强制 |
 | HY-KB-012 | `rules/documentation-rules.md` | 旧式文档规则（YAML frontmatter、`_EN/_CN` 双语） | LEGACY | — | 不迁移 | HEAD `83400279` | `status: needs-review`；与 manifest/tools-docs 契约格式不一致 |
-| HY-KB-013 | `rules/autonomous-execution.md` | 自述"redirected compatibility rule"，但同时是 Work Closure A~D 的唯一事实源（Max Rounds=5、`CLOSING→CLOSED`、退出态含 `needs-decision`） | 混合：LEGACY（自述 redirect）+ ADS_CORE（Work Closure 语义） | — | Core：`rule.work-closure`（需先拆分身份冲突） | HEAD `83400279` | `:3` 声明旧自治语义失效；`check_agent_root_contract.py:134-163` 以 28 个 marker 冻结 |
+| HY-KB-013 | `rules/autonomous-execution.md` | 自述"redirected compatibility rule"，但同时是 Work Closure A~D 的唯一事实源（Max Rounds=5、`CLOSING→CLOSED`、退出态含 `needs-decision`） | 混合：LEGACY（自述 redirect）+ ADS_CORE（Work Closure 语义） | — | Core：`rule.work-closure`（需先拆分身份冲突） | HEAD `83400279` | `:3` 声明旧自治语义失效；`check_agent_root_contract.py:134-163` 以 28 个 marker 冻结。**HD-01 = DECIDED**（`skawu/ADS#4`）：拆出独立 `rule.work-closure`，本文件降级为纯 compatibility redirect；`max_rounds` 属 Work Contract / Goal Envelope；V4 保留 `CLOSING/CLOSED` |
 
 ### 12.2 Skills（`.agents/skills/`，35 个）
 
@@ -440,7 +471,7 @@ huayan/
 
 | ID | scope | classification | migration destination | notes |
 |---|---|---|---|---|
-| HY-TS-001 | `tests/test_work_control_v2.py`、`test_claim_arbitration.py`、`test_execution_contract.py`、`test_ready_admission.py`、`test_runtime_action_gate.py`、`test_machine_authority_receipt.py`、`test_mandatory_evidence.py`、`test_agent_result.py`、`test_result_rebind.py`、`test_convergence_correction.py`、`test_convergence_correction.py`、`test_owner_delegation_gate.py`、`test_owner_intake_bounds.py`、`test_packet_precheck.py`、`test_task_evaluation.py`、`test_domain_contract_single_definition.py`（16 个） | CONFORMANCE（generic） | Conformance：`ads-core` 主套件 | 注入 fixture、逻辑/契约断言 |
+| HY-TS-001 | `tests/test_work_control_v2.py`、`test_claim_arbitration.py`、`test_execution_contract.py`、`test_ready_admission.py`、`test_runtime_action_gate.py`、`test_machine_authority_receipt.py`、`test_mandatory_evidence.py`、`test_agent_result.py`、`test_result_rebind.py`、`test_convergence_correction.py`、`test_owner_delegation_gate.py`、`test_owner_intake_bounds.py`、`test_packet_precheck.py`、`test_task_evaluation.py`、`test_agent_collaboration.py`、`test_domain_contract_single_definition.py`（16 个；自 source HEAD 重算的唯一集合，五组互斥并集 = 58） | CONFORMANCE（generic） | Conformance：`ads-core` 主套件 | 注入 fixture、逻辑/契约断言 |
 | HY-TS-002 | `tests/test_github_store.py`、`test_github_store_transcript_isolation.py`、`test_bootstrap_remote_main.py`、`test_prepare_ready.py`、`test_prepare_ready_v2.py`（5 个） | CONFORMANCE（Provider） | Conformance：`provider-github` | 确定性 fake transport |
 | HY-TS-003 | `tests/test_private_repo_ci_status_policy.py`、`test_sync_project_options.py`、`test_governance.py`、`test_preflight_registry.py`、`test_agent_root_contract.py`、`test_agent_phase_loading.py`、`test_agent_skill_lifecycle.py`、`test_agent_context.py`、`test_agent_projection.py`、`test_agent_adapter_render.py`、`test_core_skill_boundaries.py`、`test_git_delivery_boundaries.py`、`test_instruction_scopes.py`、`test_policy_enforcement_coverage.py`、`test_wbs_governance_contracts.py`、`test_developer_generic_trigger.py`（约 16 个） | CONFORMANCE（Huayan-frozen） | 部分重写为 generic；冻结矩阵部分保留在 Huayan | 断言 `.agents/` 冻结矩阵 / AT-0x / registry / 项目板 |
 | HY-TS-004 | `tests/test_workspace_entry.py`、`test_local_execution_adapter.py`、`test_local_execution_bootstrap.py`、`test_local_workspace_authority.py`、`test_local_workspace_contract.py`、`test_main_completion_baseline.py`、`test_developer_work_session.py`、`test_observable_process.py`、`test_observable_progress_contract.py`、`test_control_plane_guard.py`、`test_repository_profile.py`、`test_role_authority_neutrality.py`、`test_project_planning_route.py`（13 个） | CONFORMANCE（generic） | Conformance：`ads-core` / `executor-local` | — |
@@ -448,7 +479,7 @@ huayan/
 | HY-TS-006 | `tests/fixtures/stage_aware_local_bootstrap_cases.json` | CONFORMANCE（fixture） | Conformance | 41 行 |
 | HY-TS-007 | `.github/workflows/ai-governance-smoke.yml:37-254` | CONFORMANCE（runner 编排） | Conformance：CI binding | 两条独立路径：runner（`validation_tiers`/`validation_runner`）与 workflow discover |
 | HY-TS-008 | `tools/validation/**`、`tools/architecture/test_*.py`、`tools/ci/test_*.py`、`tools/docs/test_*.py` | HUAYAN_ONLY（产品 CI/文档治理） | 不迁移 | 根 `tests/`（123 个 Qt/C++ 文件）无任何 AI/ADS 测试 |
-| HY-TS-009 | `tools/ai-governance/tests/*`（59 个文件，无 `conftest.py`；48 个导入 `unittest`、6 个直接导入 `pytest`） | 见 HY-TS-001..005 拆分 | — | 双框架并行是迁移期负担 |
+| HY-TS-009 | `tools/ai-governance/tests/*`（59 个 `.py` = 58 个 `test_*.py` + `__init__.py`；无 `conftest.py`；48 个导入 `unittest`、6 个导入 `pytest`；HY-TS-001..005 分组已按 source HEAD 重算，互斥且完整覆盖 58 个文件） | 见 HY-TS-001..005 拆分 | — | 双框架并行是迁移期负担 |
 
 ---
 
@@ -480,7 +511,7 @@ huayan/
 | HY-DP-001 | `rules/documentation-rules.md` | `registry.json` 中 `status: needs-review`；`_EN.md`/`_CN.md` 约定与 `docs/manifest.yaml` + `tools/docs/rules.json` frontmatter 契约不一致 | 删除或明确降级 |
 | HY-DP-002 | `rules/huayan-project-rules.md` | `status: needs-review`，无 active executor | 降级为 Project Profile 数据 |
 | HY-DP-003 | `.github/ISSUE_TEMPLATE/product_task.yml:70-76` | 引用 `docs/ai-governance/PROJECT_CONTEXT.md`（历史 AI OS 路径，非现行事实源） | 修复死链 |
-| HY-DP-004 | `rules/autonomous-execution.md` | `:3` 自述 redirect，但 `check_agent_root_contract.py:134-163` 把它当 Work Closure 唯一事实源 | 拆分身份，保留 Work Closure |
+| HY-DP-004 | `rules/autonomous-execution.md` | `:3` 自述 redirect，但 `check_agent_root_contract.py:134-163` 把它当 Work Closure 唯一事实源 | **HD-01 = DECIDED**：拆分身份，Work Closure 移入独立 Core Rule，本文件仅保留 redirect |
 | HY-DP-005 | `archive/schemas-legacy/ai-governance/merge-gate-report.schema.json` | 含 `ci_status` 字段，与私仓 CI 政策（`AGENTS.md:72`）冲突 | 保持隔离，不得复用 |
 | HY-DP-006 | `templates/openspec-change.md` | openspec 已被降级为 non-canonical | 删除或标记 |
 
@@ -526,16 +557,63 @@ huayan/
 
 | 统计口径 | 数量 |
 |---|---|
-| 审计覆盖的源对象 | 247 条清单条目；其中 32 条引用同一 source object（以 `dup-of:` 标注） |
+| 审计覆盖的 **source object** | **185**（manifest `source_objects[]`，按 `source_path` 去重，含目录型对象） |
+| 审计覆盖的 **migration unit** | **247**（manifest `migration_units[]`；每条单一 `primary_classification` / `primary_target_layer` / `migration_mode`） |
+| 其中：同一 source object 对应的多 unit | **35** 个 source object 被拆出 2 个及以上 unit（`runtime_gate.py` 拆出 11 个，`work_control_v2.py` 拆出 8 个，`tools/ai-governance/tests/` 拆出 9 个） |
+| 带 `facets` 的 unit（多语义 facet 记录） | **75** |
 | `tools/ai-governance/**` 生产 Python 文件 | 18（包）+ 79（顶层，含 39 个 `check_*.py`）= 97 |
 | `.agents/**` 知识资产文件 | 约 120（13 Rule + 35 Skill + 17 Template + 5 Command + 5 Memory + 10 Example + 3 Adapter + 2 External + registry/README + scripts） |
 | `.github/**` ADS 相关文件 | 约 35（9 个 ADS 承载 workflow：6 个 `ai-*.yml` + `project-state-sync` / `owner-gate-wecom-notify` / `text-encoding-check`；+ 5 ai-governance + 11 Issue Template + PR template + CODEOWNERS + adr-registry + documentation-restructuring 14） |
 | `scripts/ai/**` | 4 |
-| 测试文件 | 59 |
+| 测试文件 | **58** 个 `test_*.py`（+ `__init__.py` 共 59 个 `.py`） |
 | 仅作为"排除项"记录的非 ADS 对象 | 18 类目录（§2 表） |
 | 判定为 LEGACY 的 dry-run skeleton | 7 |
 | 判定为 DEPRECATED 的冲突对象 | 6 |
 | UNKNOWN | 12 |
+
+按 **migration unit** 统计（A4 重算，`primary_*` 单值口径）：
+
+| primary_classification | count |
+|---|---|
+| ADS_CORE | 74 |
+| KNOWLEDGE | 67 |
+| LEGACY | 36 |
+| HUAYAN_ONLY | 23 |
+| PROVIDER_BINDING | 12 |
+| CONFORMANCE | 12 |
+| UNKNOWN | 12 |
+| DEPRECATED | 6 |
+| PROJECT_PROFILE | 5 |
+| **合计** | **247** |
+
+| primary_target_layer | count |
+|---|---|
+| ads-core | 79 |
+| knowledge | 70 |
+| excluded | 48 |
+| project-profile | 22 |
+| conformance | 16 |
+| provider-binding | 12 |
+| **合计** | **247** |
+
+| status | count |
+|---|---|
+| ready（normalized） | 23 |
+| ready-raw（仅原始留档） | 29 |
+| blocked | 85 |
+| deferred | 26 |
+| profile-only | 21 |
+| excluded | 47 |
+| unknown | 16 |
+| **合计** | **247** |
+
+| wave | count |
+|---|---|
+| M1A | 52 |
+| M1B | 80 |
+| M1C | 31 |
+| none | 84 |
+| **合计** | **247** |
 
 ---
 
@@ -559,6 +637,8 @@ huayan/
 | 通知渠道 = 企业微信 | `scripts/ai/notify_wecom_owner_gate.py` | PA-ORG-001 |
 | `.agents/` 为知识资产根 | `registry.py:12` | PA-SEM-004 |
 | Huayan 产品版本 = Issue 文本声明的版本（≠ CMake 版本） | `ready_admission.py:61,156` | PA-TS-001 |
+| marker 命名空间 = 项目名（`huayan-*`） | `work_control_v2.py:22-23`、`check_claim_arbitration.py:386-387`、`acceptance_decision.py:22-23`、`workspace_entry.py:414-415` | PA-SEM-002（A4-R5：canonical 改为 `hyagent-*`） |
+| "source object = migration unit" | 清单层条目粒度不统一 | PA-SEM-001（A4-R1：两层模型分离） |
 
 ---
 
@@ -571,4 +651,4 @@ huayan/
 - 不新增 LLM / Agent Runtime；
 - 不改变 ADS V4.0 closure scope。
 
-**Freeze 之后的最小 Exact Provenance Extraction 集**见 `docs/migration/huayan-extraction-manifest.yaml` 中 `status: ready` 且 `provenance.provenance_confidence: exact` 的条目（共 **54** 条，见 `docs/migration/migration-blockers.md` §4）。
+**Freeze 之后的最小 Exact Provenance Extraction 集（normalized）**见 `migration/huayan-extraction-manifest.yaml` 中 `status: ready` ∧ `provenance.confidence: exact` ∧ `normalization: normalized` 的条目（共 **23** 条）；另有 **69** 条 `raw_capture_ready: true` 的 unit 可立即**原始 provenance 留档**，但不得成为正式 Knowledge Object。两组定义与逐条列表见 `docs/migration/migration-blockers.md` §7。
