@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "report_id": "HYREQ-VALIDATION-V1-2026-09-23",
+  "validation_gate": "PASS",
+  "top_level_owner_gate": "PENDING_SEMANTIC_REVIEW",
+  "requirements_baseline_id": "HYREQ-V1-CANDIDATE-2026-09-23",
+  "manifest_git_blob_sha": "f4174ac24c7bed754dc9d7aaf68eb39940579d01",
+  "execution": {
+    "validator": "tools/requirements/validate_product_requirements.py",
+    "mode": "Owner deterministic run using normalized registry plus fresh GitHub blob-sha readback; repository checkout can reproduce with the same validator.",
+    "prd_heading_inventory_verified": true,
+    "artifact_sha_readback_verified": true
+  },
+  "counts": {
+    "requirements_total": 97,
+    "p0_total": 83,
+    "accepted_total": 60,
+    "candidate_total": 37,
+    "p0_accepted": 57,
+    "p0_candidate": 26
+  },
+  "counters": {
+    "duplicate_requirement_id": 0,
+    "missing_p0_provenance": 0,
+    "missing_p0_lifecycle": 0,
+    "missing_p0_acceptance": 0,
+    "invalid_priority": 0,
+    "unmapped_p0_requirement": 0,
+    "unknown_provenance_ref": 0,
+    "missing_registry_id_in_prd": 0,
+    "unregistered_prd_requirement": 0,
+    "stale_mapping": 0
+  },
+  "notes": [
+    "Candidate requirement is not treated as Accepted. The 26 P0 Candidate requirements are intentionally surfaced for Human Requirements/Product acceptance.",
+    "Mixed prose priorities are normalized by the machine registry: PR-FORM-006=P0 core, PR-UX-005=P0 core, PR-CAP-001=P1, PR-LTE-005=P2; advanced multi-window detail stays PR-UX-004=P1.",
+    "Architecture, Technology Selection, Technical Detailed Design and Implementation WBS remain HOLD."
+  ]
+}
