@@ -1,8 +1,9 @@
 # HyAgent 用户态产品架构 V1
 
-> 状态：**P0 产品设计补充 / ACTIVE**  
+> 状态：**P0 产品设计补充 / HUMAN_DECISION ON PRODUCT FORM FACTOR**  
 > 目的：从用户使用方式出发，定义 HyAgent 的产品表面、用户工作区、责任关系和与真实工程环境的连接方式。  
-> 注意：本文是**用户态产品架构**，不是内部服务架构。
+> 产品形态决策：`product-form-factor-and-runtime-topology.md`  
+> 注意：本文是**用户态产品架构**，不是内部服务架构；Web / Desktop / Local Runtime / Shared Server 的正式边界必须先由 Human Product Decision 关闭。
 
 ![HyAgent 用户使用环境](../assets/marketing/hyagent-user-operating-environment-v1.svg)
 
@@ -22,15 +23,30 @@
 
 因此用户态产品架构不是后台模块图，而是一个围绕 Goal 的工程工作空间。
 
+当前产品形态推荐不是纯 SaaS，也不是纯桌面单机应用，而是：
+
+> **Web Workspace + Local Runtime + Team/Enterprise 可选 Shared Server。**
+
+含义是：浏览器承担主要用户工作面；真实源码、Build/Test、设备和本地工具由 Local Runtime 承担；Local 模式不要求中央服务器；Team/Enterprise 再增加共享后台。Desktop Shell 可以后续作为相同 Web Workspace 的增强入口，但不形成第二套产品。
+
+该结论等待 Human 正式确认。
+
 ---
 
 ## 2. 用户态总体架构
+
+推荐产品形态下：
 
 ```mermaid
 flowchart LR
     H[Human\n产品负责人 / 技术负责人 / 工程师]
 
-    subgraph W[HyAgent Engineering Workspace]
+    subgraph UI[主要用户界面]
+      B[浏览器\nHyAgent Web Workspace]
+      DS[Desktop Shell\n可选增强入口]
+    end
+
+    subgraph W[HyAgent Workspace]
       HOME[首页\n需要我决定 / 等待我验收 / 正在推进]
       P[Project Workspace\n项目 / Slice / Project Facts]
       G[Goal Workspace\n原始需求 / 当前理解 / 场景 / Design Baseline]
@@ -39,29 +55,35 @@ flowchart LR
       E[Engineering Drill-down\nWork / Action / Execution / Validation / Evidence]
     end
 
-    subgraph R[真实工程环境]
+    subgraph LOCAL[工程机器]
+      LR[HyAgent Local Runtime]
       SRC[源码 / 文档]
-      CI[Build / Test / CI]
+      CI[Build / Test]
       DEV[设备 / Runtime / Deployment]
-      EXT[GitHub / GitLab / 外部工程系统]
-      EXEC[Human Engineer / Agent / Worker]
     end
 
-    H <--> HOME
-    HOME --> P
-    P --> G
-    G --> D
-    G --> A
-    G --> E
-    E <--> R
+    S[Shared HyAgent Server\nTeam / Enterprise 可选]
+
+    H <--> B
+    H -.可选.-> DS
+    B <--> W
+    DS <--> W
+    W <--> LR
+    LR <--> SRC
+    LR <--> CI
+    LR <--> DEV
+    W <-.团队模式.-> S
+    S <-.共享语义 / Evidence.-> LR
 ```
 
-这张图的重点不是箭头，而是用户认知边界：
+这张图的重点是用户与运行环境边界：
 
-- Human 默认停留在 Workspace；
-- 真实工程动作发生在右侧工程环境；
-- HyAgent 负责把真实工程结果重新组织回 Goal；
-- Human 只有需要时才下钻 Engineering Detail。
+- Human 的主要工作入口是 Web Workspace；
+- Local Runtime 负责访问真实工程环境；
+- Browser 关闭不应导致已授权工程工作停止；
+- Local 用户不需要部署中央 Server；
+- Team/Enterprise 才引入 Shared Server；
+- Desktop Shell 即使存在，也复用相同 Workspace，不创造第二套 Goal/Decision/Delivery 产品。
 
 ---
 
@@ -343,25 +365,46 @@ Goal
 
 用户感觉：
 
-> “HyAgent 就在我的开发机上，能理解项目、操作本地源码和设备。”
+> “我安装 HyAgent 后，本机 Runtime 连接我的源码、Build 和设备；主要工作空间通过浏览器打开；不需要中央 Server。”
+
+浏览器关闭后，已经授权的后台工程工作仍可继续。
 
 ### Team
 
 用户感觉：
 
-> “团队共享 Goal / Design / Decision / Review，但每个人的本地源码和设备环境可以独立。”
+> “团队通过浏览器共享 Goal / Design / Decision / Review；工程师机器上的 Local Runtime 保留源码和设备环境；共享 Server 聚合必要工程语义和结果。”
+
+不需要源码/设备访问的产品负责人可以只用浏览器。
 
 ### Enterprise
 
 用户感觉：
 
-> “仍然是同一套 Workspace，但组织策略、身份、隔离和远程执行由企业环境统一管理。”
+> “仍然是同一套 Web Workspace，但组织策略、身份、隔离、私有模型和远程执行由企业环境统一管理。”
 
 不应该变成三个完全不同的产品。
 
 ---
 
-## 13. 用户态产品架构对内部架构的硬约束
+## 13. 桌面端的产品定位
+
+如果后续提供 HyAgent Desktop，它不是另一套用户态产品，而是相同 Web Workspace 的桌面壳。
+
+它可以解决：
+
+- 一键启动 Local Runtime；
+- 托盘和系统通知；
+- Deep Link；
+- 文件/目录选择；
+- 自动更新；
+- 更自然的桌面窗口体验。
+
+但 Home / Project / Goal / Decision / Delivery 的语义和页面不能因为桌面壳重新设计一套。
+
+---
+
+## 14. 用户态产品架构对内部架构的硬约束
 
 后续内部技术架构必须接受下面的产品约束：
 
@@ -374,16 +417,26 @@ Goal
 7. 完整 Delivery 必须能直接体验；
 8. 底层工程事实必须可下钻追溯；
 9. Local source 不出网时产品仍可用；
-10. Owner / Agent / Model 切换不能改变用户体验；
-11. Team/Enterprise 不得重新定义 Goal/Acceptance 使用方式；
-12. 内部组件如果不能支持这些体验，就没有资格成为核心架构组件。
+10. Browser/Workspace 关闭后已经授权的工程工作仍能继续；
+11. Local 模式不依赖中央 Server；
+12. Team Human 可以 Browser-only；
+13. Team/Enterprise 不得重新定义 Goal/Acceptance 使用方式；
+14. Desktop Shell 不得形成第二套产品语义；
+15. 内部组件如果不能支持这些体验，就没有资格成为核心架构组件。
 
 ---
 
-## 14. 设计结论
+## 15. 设计结论与当前 Gate
 
 HyAgent 用户态产品架构可以用一句话概括：
 
-> **以 Project 为长期环境，以 Goal 为工作中心，以 Design Baseline 保持理解一致，以 Decision 控制 Human 打断，以 Delivery 完成真实产品验收，以 Engineering Drill-down 保证专业可追溯。**
+> **以 Web Workspace 承载主要 Human 交互，以 Project 为长期环境，以 Goal 为工作中心，以 Design Baseline 保持理解一致，以 Local Runtime 接入真实工程环境，以 Decision 控制 Human 打断，以 Delivery 完成真实产品验收；Team/Enterprise 再增加可选 Shared Server。**
 
-在这套用户态产品架构明确之前，内部技术架构只能作为候选，不应进入 Human Architecture Gate。
+但这句话当前仍是**负责人推荐方案**，等待 Human 正式决定。
+
+在 Product Form-factor Decision 关闭前：
+
+- User Usage Gate = `HUMAN_DECISION`；
+- 视频 V2 不作为最终产品视觉基线；
+- 内部 Architecture Gate 继续 HOLD；
+- Technology Selection 继续 HOLD。
