@@ -61,18 +61,18 @@ Local 不依赖中央 Server；Team/Enterprise 可以增加 Shared Service，但
 
 ## 3. 当前状态
 
-| Gate | 当前 |
-| --- | --- |
-| G1 Desktop Identity | PASS CANDIDATE |
-| G2 Workbench over Chat | PASS CANDIDATE |
-| G3 Local Project Integration | PASS CANDIDATE |
-| G4 Requirement → Design | PASS CANDIDATE |
-| G5 Engineering Continuity | PASS CANDIDATE / 待 Motion |
-| G6 High-value Decision | PASS CANDIDATE |
-| G7 Real Delivery | PASS CANDIDATE |
-| G8 Background Continuity | REWORK / 待 Motion |
-| G9 Desktop-native Productivity | REWORK / 待 Multi-window Motion |
-| G10 Local / Team Consistency | PASS CANDIDATE / 待 Reference Case |
+| Gate | 当前 | 已有证据 |
+| --- | --- | --- |
+| G1 Desktop Identity | PASS CANDIDATE | 原生 Desktop shell、Local Runtime 状态、Activity Rail、Workbench |
+| G2 Workbench over Chat | PASS CANDIDATE | Chat 固定在 Context/Assistant；主区域属于 Goal/Design/Engineering/Delivery |
+| G3 Local Project Integration | PASS CANDIDATE | Desktop Onboarding + local Qt/CMake/Ninja/Device discovery |
+| G4 Requirement → Design | PASS CANDIDATE | Human 原始需求 → Current Understanding → Design Baseline Motion |
+| G5 Engineering Continuity | PASS CANDIDATE | Build FAIL → Owner REWORK → Build/Test PASS，未打断 Human |
+| G6 High-value Decision | PASS CANDIDATE | Schema compatibility Decision + Design/Acceptance Context |
+| G7 Real Delivery | PASS CANDIDATE / Preview 真实性待加强 | Delivery 先显示 Target Product Preview，再显示 Engineering Evidence |
+| G8 Background Continuity | PASS CANDIDATE | Close Window → Background Continue → Notification → Restore 已进入 Motion |
+| G9 Desktop-native Productivity | REWORK | Multi-window/双屏已有视觉，但尚未进入连续 Motion |
+| G10 Local / Team Consistency | REWORK | Local 已验证；Team Desktop 协作尚未进入 Reference Motion |
 
 综合：**REWORK**。
 
@@ -80,16 +80,28 @@ Local 不依赖中央 Server；Team/Enterprise 可以增加 Shared Service，但
 
 ## 4. 进入 Human Desktop Review 前剩余 P0
 
-1. Background Continuity Motion；
-2. Multi-window / multi-monitor Motion；
-3. Huayan Feature 完整 Motion walkthrough；
-4. HyRemoteView Bug/Diagnosis 完整 Motion walkthrough；
-5. Desktop 页面的视觉一致性、信息密度和状态语义复审；
-6. V3 宣传视频只能在本 Gate 通过后制作。
+1. Multi-window / multi-monitor 连续 Motion；
+2. Team Desktop Reference Motion；
+3. Huayan Delivery 使用更真实的 Designer 高保真 Preview；
+4. HyRemoteView Bug/Diagnosis 完整 Desktop walkthrough；
+5. 把 Main Workbench 从“卡片页面”进一步收敛为 Desktop Split / Dock / Tab 工作方式；
+6. 重新检查 1920×1080 下的信息密度和层级；
+7. 宣传视频 V3 只能在本 Gate 达到 PASS CANDIDATE 后制作。
 
 ---
 
-## 5. 架构阶段关系
+## 5. 当前已经不再阻塞的问题
+
+- Desktop 还是 Web：已由 Human 决策为 Desktop-first；
+- Onboarding：已有高保真工作面；
+- Decision：已有高保真工作面；
+- Background Continuity：已有真实 Motion；
+- ordinary REWORK：Motion 已证明不会错误打断 Human；
+- Delivery：产品方向成立，但 Preview 真实性仍需增强。
+
+---
+
+## 6. 架构阶段关系
 
 在 Desktop Usage Gate PASS 前：
 
@@ -100,7 +112,8 @@ Local 不依赖中央 Server；Team/Enterprise 可以增加 Shared Service，但
 
 可以继续做：
 
-- Desktop prototype；
+- Desktop prototype rework；
 - Motion prototype；
-- user walkthrough；
-- product semantics rework。
+- user/reference walkthrough；
+- product semantics rework；
+- target-product preview refinement。
