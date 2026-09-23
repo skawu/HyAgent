@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "manifest_id": "HYREQ-MANIFEST-V1-2026-09-23",
+  "status": "CANDIDATE",
+  "requirements_baseline_id": "HYREQ-V1-CANDIDATE-2026-09-23",
+  "binding_policy": "Any git_blob_sha mismatch makes traceability stale and validator returns REWORK.",
+  "artifacts": [
+    {"role":"human_prd","path":"docs/product/hyagent-product-requirements-v1.md","git_blob_sha":"91bca197546a29f46bfea1dc26c0ada25d7df8bb"},
+    {"role":"product_design","path":"docs/product/hyagent-product-design-v2.md","git_blob_sha":"ceabf54f5d3f9ea8e89b1939fc286bb34d348ba5"},
+    {"role":"human_traceability","path":"docs/product/requirements-to-product-architecture-design-traceability.md","git_blob_sha":"4c7ef7ad210d2953eb6261715d7a8e9ca910bca2"},
+    {"role":"evidence_ledger_human","path":"docs/product/requirements/requirement-evidence-ledger-v1.md","git_blob_sha":"f87f50c2116cf5e048527669cd486466cb7f2abc"},
+    {"role":"evidence_ledger_machine","path":"docs/product/requirements/requirement-evidence-ledger-v1.json","git_blob_sha":"355b2402f34c6bdd457940361b02aad7ff2988c2"},
+    {"role":"requirements_registry_index","path":"docs/product/requirements/product-requirements-registry-v1.json","git_blob_sha":"0f7bc1ca9008b2383bb96bf17f4a5f846505fe2a"},
+    {"role":"registry_part","path":"docs/product/requirements/registry/01-strategy-users-jobs.json","git_blob_sha":"5aff50574cfddb149b484d67f362378443f1d733"},
+    {"role":"registry_part","path":"docs/product/requirements/registry/02-product-form.json","git_blob_sha":"dc5f91c34cdd7c7a94e945e835842c8f50d4a041"},
+    {"role":"registry_part","path":"docs/product/requirements/registry/03-project.json","git_blob_sha":"b09b2efbc5c6778aed6f2e8c46d95c1247cfee52"},
+    {"role":"registry_part","path":"docs/product/requirements/registry/04-goal-requirement.json","git_blob_sha":"8a9829211a0ee318133894757a84ed86ddb7ac73"},
+    {"role":"registry_part","path":"docs/product/requirements/registry/05-design-role.json","git_blob_sha":"572600a94a54337d73b2d28ef9d6474aaf31942c"},
+    {"role":"registry_part","path":"docs/product/requirements/registry/06-engineering-validation.json","git_blob_sha":"1b2695fc098acef900697ebbb8881d2aff7f48c7"},
+    {"role":"registry_part","path":"docs/product/requirements/registry/07-decision-delivery.json","git_blob_sha":"723117dafcfe1a004dca374972edf9f7d6c7a519"},
+    {"role":"registry_part","path":"docs/product/requirements/registry/08-capability-ux.json","git_blob_sha":"6108c6e436b8a4f3cd7ac76c30ffab0d0b082958"},
+    {"role":"registry_part","path":"docs/product/requirements/registry/09-local-team-enterprise.json","git_blob_sha":"e6fb34124e8ff004767d8d8d89d3ff2aef718af2"},
+    {"role":"registry_part","path":"docs/product/requirements/registry/10-nfr.json","git_blob_sha":"6a0aa0762c6641565f3e9281152985f335a23a47"},
+    {"role":"product_design_mapping","path":"docs/product/requirements/product-design-traceability-v1.json","git_blob_sha":"149bdf653c237e6f0c8cf9a32e3201d9e0040c15"},
+    {"role":"validator","path":"tools/requirements/validate_product_requirements.py","git_blob_sha":"d005104582732519bba793f080063e100432a25f"}
+  ]
+}
