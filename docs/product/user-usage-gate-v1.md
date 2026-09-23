@@ -1,6 +1,6 @@
 # HyAgent 用户态 Usage Gate V1
 
-> 状态：ACTIVE / P0  
+> 状态：**PASS CANDIDATE / READY FOR HUMAN USAGE REVIEW**  
 > 目的：在内部技术架构进入 Human Gate 前，先验证 HyAgent 作为产品是否已经回答清楚“用户怎么用”。
 
 ## 1. Gate 原则
@@ -19,17 +19,13 @@
 - Local / Team / Enterprise 是否保持同一用户心智；
 - Chat 是否只是入口，而不是事实数据库。
 
-当前：**REWORK / USER-STATE DESIGN ACTIVE**。
+当前综合结论：**PASS CANDIDATE**。
 
 ---
 
-## 2. Entry Gate
-
-### 目标
+## 2. Entry Gate — PASS CANDIDATE
 
 用户第一次打开 HyAgent，不面对一块空白聊天窗。
-
-### 当前设计
 
 Home 优先展示：
 
@@ -37,46 +33,42 @@ Home 优先展示：
 - 等待我验收；
 - 正在推进的 Goal；
 - 最近交付；
-- 项目风险。
+- 项目风险；
+- “提出新需求 / 新问题”入口。
 
-并提供“提出新需求 / 新问题”入口。
-
-### 状态
-
-PASS CANDIDATE。
+默认不展示全量 Task、Worker、日志和聊天历史。
 
 ---
 
-## 3. Project Onboarding Gate
+## 3. Project Onboarding Gate — PASS CANDIDATE
 
-### 目标
+Project Onboarding 已补充完整用户路径：
 
-接入项目时，用户只提供不能可靠自动发现的高价值信息。
+- 打开本地项目；
+- 连接代码托管；
+- 加入团队已有 Project；
+- 从已有文档/资料创建。
 
-HyAgent 主动发现 Project Facts，并把高影响 Unknown 提给 Human。
+产品原则：
 
-### 当前状态
+> **自动发现优先，Human 只确认高影响未知项；渐进理解优先，不要求一次把项目配置完整。**
 
-REWORK。
+已明确：
 
-仍需后续细化：
+- 自动发现哪些 Product / Repo / Build / Test / Device / Governance facts；
+- 如何展示“已发现 / 需要确认 / 以后再补”；
+- source/security boundary 怎样用用户语言设置；
+- 专业能力怎样自动建议；
+- 接入完成后直接进入 Project Workspace；
+- Provider/Device 部分不可用时允许部分接入。
 
-- 第一次接入的页面状态；
-- Candidate Project Facts 怎样让用户快速确认；
-- source/security boundary 怎样用用户可理解方式设置；
-- 项目接入完成后的摘要页。
-
-这些属于 P0 使用体验，但不影响已经通过的产品定位。
+专项设计：`project-onboarding-user-experience.md`。
 
 ---
 
-## 4. Goal Creation Gate
-
-### 目标
+## 4. Goal Creation Gate — PASS CANDIDATE
 
 Human 可以直接表达真实需求，而不先写 PRD 或技术 Task。
-
-### 当前设计
 
 Goal Workspace 首先显示：
 
@@ -90,89 +82,76 @@ Goal Workspace 首先显示：
 - Human Acceptance；
 - 高影响 Unknown。
 
-### 状态
-
-PASS CANDIDATE。
+系统先形成 Requirement Evidence 和 Design Baseline，再进入工程执行。
 
 ---
 
-## 5. Design Visibility Gate
-
-### 目标
+## 5. Design Visibility Gate — PASS CANDIDATE
 
 Human 可以随时知道负责人现在“把我的需求理解成了什么”。
-
-### 当前设计
 
 固定对照：
 
 `原始需求 / 当前理解 / Current Design Baseline / 当前交付状态`
 
-### 状态
-
-PASS CANDIDATE。
+Human 发现偏差时可以直接补充或纠正，不需要等到最终交付才发现方向错误。
 
 ---
 
-## 6. Human Intervention Gate
-
-### 目标
+## 6. Human Intervention Gate — PASS CANDIDATE
 
 Human 不成为 continue button。
 
-### 当前设计
+只有真正的：
 
-只有真正的产品范围、架构、安全、高风险不可逆、Acceptance 冲突等进入 Decision Center。
+- 产品范围；
+- 架构取舍；
+- 安全；
+- 高风险不可逆动作；
+- Acceptance 冲突；
+- 无法恢复的关键业务事实；
+
+进入 Decision Center。
 
 普通 retry、build failure、test failure、局部 REWORK 不打断 Human。
 
-### 状态
-
-PASS CANDIDATE。
-
 ---
 
-## 7. Progress Gate
-
-### 目标
+## 7. Progress Gate — PASS CANDIDATE
 
 Human 不看 Task 也能知道是否接近做成。
 
-### 当前设计
+默认按完整用户场景展示进展，例如：
 
-默认按完整用户场景展示进展；Task / Execution 仅作为下钻。
+- 已完成；
+- 验证中；
+- REWORK；
+- 阻塞；
+- 等待 Decision。
 
-### 状态
-
-PASS CANDIDATE。
+Task / Execution 作为工程下钻，不作为默认产品进度语言。
 
 ---
 
-## 8. Engineering Drill-down Gate
-
-### 目标
+## 8. Engineering Drill-down Gate — PASS CANDIDATE
 
 产品不是黑盒。
-
-### 当前设计
 
 专业用户可以：
 
 `Goal → Work → Action → Execution → Change / Validation / Observation / Evidence → Review`
 
-### 状态
+满足技术负责人、一线工程师、诊断人员和平台管理员的追溯要求。
 
-PASS CANDIDATE。
+原则：
+
+> **复杂度默认折叠，真实性不能隐藏。**
 
 ---
 
-## 9. Delivery & Acceptance Gate
+## 9. Delivery & Acceptance Gate — PASS CANDIDATE
 
-### 目标
-
-Human 最后看真实产品结果，而不是工程状态集合。
-
-### 当前设计
+Human 最后先看真实产品结果，而不是工程状态集合。
 
 Delivery 顺序：
 
@@ -183,19 +162,13 @@ Delivery 顺序：
 5. 已知限制 / 风险；
 6. Accept / Reject / Scope Change / Postpone。
 
-### 状态
-
-PASS CANDIDATE。
+Reject 后由负责人重新判断需求、设计、实现、Scope 或 Acceptance 问题，不把 Human 原话直接转给 Executor。
 
 ---
 
-## 10. Environment Consistency Gate
-
-### 目标
+## 10. Environment Consistency Gate — PASS CANDIDATE
 
 Local、Team、Enterprise 不是三套产品。
-
-### 当前设计
 
 三者保持相同用户对象：
 
@@ -206,44 +179,75 @@ Local、Team、Enterprise 不是三套产品。
 - Delivery；
 - Acceptance。
 
-差异只在共享、执行、权限、安全和规模。
-
-### 状态
-
-PASS CANDIDATE。
+差异只在共享方式、执行位置、权限、安全和规模。
 
 ---
 
-## 11. Chat Boundary Gate
+## 11. Role Journey Gate — PASS CANDIDATE
 
-### 目标
+已经分别回放：
 
-Chat 易用，但不吞掉正式工程结构。
+- 产品/项目负责人；
+- 技术/架构负责人；
+- 一线开发工程师；
+- 调试/现场工程师；
+- Domain/Skill 维护者；
+- 平台管理员；
+- Human Owner。
 
-### 当前设计
+同一个产品模型可以覆盖不同 Persona，不需要为每个角色复制一套系统。
+
+专项设计：`role-based-user-journeys.md`。
+
+---
+
+## 12. Workspace Page Gate — PASS CANDIDATE
+
+V1 用户态已经具体到页面蓝图。
+
+核心工作面：
+
+1. Home；
+2. Project Onboarding；
+3. Project Workspace；
+4. Goal Workspace；
+5. Decision Center；
+6. Delivery & Acceptance；
+7. Engineering Drill-down。
+
+辅助：Professional Capability、Administration。
+
+Slice 0 可以进一步合并为 4 个主要页面，但用户心智保持稳定。
+
+专项设计：`workspace-page-blueprint-v1.md`。
+
+---
+
+## 13. Chat Boundary Gate — PASS CANDIDATE
 
 Chat 用于：
 
 - 需求输入；
 - 背景补充；
 - 解释方案；
-- 追问 Decision / Evidence。
+- 追问 Decision / Evidence；
+- 临时探索。
 
 正式 Goal / Design / Decision / Evidence / Acceptance 进入 Workspace 和项目事实。
 
-### 状态
+核心结论：
 
-PASS CANDIDATE。
+> **Chat 是入口和交互层，Workspace 才是工程产品。**
 
 ---
 
-## 12. Slice 0 Usage Gate
+## 14. Slice 0 Usage Gate — PASS CANDIDATE / IMPLEMENTATION PROOF REQUIRED
 
-Slice 0 必须真实证明一次：
+Slice 0 产品必须真实跑通：
 
 `进入项目 → 提 Goal → 看理解 → 看 Design → 系统持续推进 → 普通 REWORK 不打断 Human → Human Decision（若有）→ Delivery → 真实验收`
 
-并至少覆盖：
+至少覆盖：
 
 - 一个 Feature；
 - 一个 Bug/诊断；
@@ -251,22 +255,28 @@ Slice 0 必须真实证明一次：
 - 一次 Owner/Model/Session 切换；
 - 一次 Reject 或 REWORK。
 
-### 当前状态
-
-CANDIDATE，待后续交互原型/实现验证。
+当前设计层已经具备完整路径，真正 Usable 仍需要后续交互原型和实现证明。
 
 ---
 
-## 13. 当前综合结论
+## 15. 当前综合结论
 
-当前用户态总体模型已经形成，但 **Project Onboarding 仍是 P0 产品使用缺口**。
+用户态产品形态已经从抽象原则收敛为：
 
-因此：
+> **HyAgent 是一个以 Project 为长期环境、以 Goal 为工作中心的智能软件工程 Workspace。Human 默认说目标、看理解、做关键决定、验收完整结果；负责人和执行者的复杂工程过程在背后持续运转，并且所有关键事实都可按需下钻。**
+
+当前状态：
 
 - 产品定位：PASS；
+- 用户态使用环境：PASS CANDIDATE；
+- Project Onboarding：PASS CANDIDATE；
 - 用户态产品架构：PASS CANDIDATE；
-- Project Onboarding：REWORK；
-- 内部 Architecture Gate：暂缓；
+- 角色 Journey：PASS CANDIDATE；
+- 页面蓝图：PASS CANDIDATE；
+- Slice 0 真实可用性：后续实现证明；
+- 内部 Architecture Gate：**可以恢复，但必须先让 Human 审查当前用户态方向**；
 - 技术选型：HOLD。
 
-下一步先完成 Project Onboarding 的用户态设计和典型用户 Journey，再重新判断 Usage Gate。
+本 Gate 的 Human Review 只需要判断：
+
+> **这是不是你希望 HyAgent 用户真正看到和使用的产品？**
