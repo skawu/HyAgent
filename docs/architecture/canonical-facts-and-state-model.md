@@ -1,38 +1,59 @@
 # HyAgent Canonical Facts 与状态模型
 
-> 状态：Architecture Design V1 / ACTIVE  
-> 目的：解决 HyAgent 当前最关键的递归问题——“什么是真的、谁拥有这个事实、当前是哪一版、谁有权改变它、换一个 Agent/Provider 后还能不能恢复”。
+> 状态：Architecture Design V1 / TARGET-FIRST REWORK  
+> 上游：`docs/product/hyagent-product-design-v1.md`  
+> 约束：`target-first-architecture-charter.md`  
+> 目的：解决 HyAgent 最关键的可靠性问题——“什么是真的、谁对语义负责、当前是哪一版、谁有权改变、换一个 Agent / Provider / 部署形态后还能不能恢复”。
 
 ---
 
-## 1. 为什么必须单独设计事实架构
+## 1. Canonical 的含义
 
-HyAgent 的历史经验已经证明，如果以下内容混在一起，系统很快会失去可靠性：
+在 HyAgent 中，`canonical` 表示：
 
-- Human 说过的话；
-- Owner 推断；
+> **某个对象的语义、当前有效版本、生命周期和改变规则有明确 Authority。**
+
+它不等于：
+
+- 所有数据必须存进同一个数据库；
+- 所有 payload 必须复制到 HyAgent；
+- 所有对象必须拥有完全相同的 metadata；
+- GitHub / GitLab / 某个 Provider 不能拥有原生事实；
+- 所有状态都必须通过一个中心状态机改变。
+
+目标架构允许事实分布在不同存储和系统中，但必须能够可靠解析“谁拥有、当前是什么、来自哪里、是否 stale、是否 superseded”。
+
+---
+
+## 2. 为什么必须单独设计事实架构
+
+如果以下内容混在一起，系统很快会失去可靠性：
+
+- Human 原始表达；
+- 负责人推断；
 - 当前 Accepted 设计；
 - Candidate 方案；
 - Provider 状态；
 - Agent 自报；
-- UI 缓存；
-- 运行日志；
+- UI projection；
+- Cache；
+- runtime telemetry；
 - GitHub Issue / PR；
-- Task 状态。
+- Task / Execution 状态。
 
-因此 HyAgent 必须明确：
+因此 HyAgent 需要稳定保持：
 
-> **事实不是“某个地方有一段文本”，而是有 identity、owner、source、version、lifecycle、provenance 和 authority 的工程对象。**
+`Fact ownership != storage location != presentation != telemetry`
 
 ---
 
-## 2. 五类数据必须分离
+## 3. 五类信息边界
 
-### 2.1 Canonical Fact
+### 3.1 HyAgent-owned Semantic Fact
 
-HyAgent 自己对其语义和生命周期负责的正式事实。
+HyAgent 对对象语义和生命周期负责。
 
-典型对象：
+典型：
 
 - Project；
 - Goal；
@@ -40,105 +61,139 @@ HyAgent 自己对其语义和生命周期负责的正式事实。
 - Design Baseline；
 - Decision；
 - Task；
-- Execution Contract；
-- Owner Review；
+- Owner Assignment / Stewardship state；
+- Review；
 - Acceptance；
 - Delivery metadata；
 - Knowledge lifecycle state。
 
-### 2.2 External Fact
+它们的 payload 可以引用外部对象，但当前语义不能只靠外部平台字段推断。
 
-事实由外部系统拥有，HyAgent 保存引用、快照、readback 与 provenance。
+### 3.2 External-owned Fact
 
-典型对象：
+原生事实由外部系统拥有，HyAgent 保存 binding、readback、snapshot 或 provenance。
+
+典型：
 
 - Git commit；
 - PR / MR；
 - CI Run；
 - Build Artifact；
 - Device Observation；
-- external provider permission。
+- Deployment State；
+- external account permission；
+- model response。
 
-### 2.3 Projection
+### 3.3 Projection / Index
 
-为了查询、展示和搜索而生成的可重建结果。
+为了查询、页面、搜索、聚合生成的可重建视图。
 
 例如：
 
 - Human Dashboard；
-- Owner Ready Task View；
+- Owner Ready Work View；
 - Project Health Summary；
-- “当前等待验收的 Goal”。
+- 当前等待验收的 Goal；
+- 当前 Goal 简化状态。
 
-Projection 不能产生新 Authority。
+Projection 自己不产生新的 Authority。
 
-### 2.4 Cache
+### 3.4 Cache
 
-纯性能优化，可以丢弃并重建。
+纯性能优化，可丢弃、可重建。
 
-Cache 永远不能被用来决定：
+Cache 不能决定：
 
-- 是否允许 mutation；
-- 当前 Accepted Baseline；
-- 当前 Authority；
-- 是否完成 Acceptance。
+- mutation 是否允许；
+- current Accepted Baseline；
+- current Authority；
+- Human Acceptance；
+- completion。
 
-### 2.5 Telemetry
+### 3.5 Telemetry / Observation
 
-运行观察数据。
+表示运行时实际观察。
 
-必须标明来源：
+需要标明来源，例如：
 
 - runtime observed；
 - tool observed；
 - provider observed；
+- device observed；
 - agent self-reported；
 - human observed。
 
-Telemetry 可以帮助诊断，但不能自动升级为业务事实。
+Observation 可以转化为 Evidence 或新的 Fact，但不能因为“出现了一条日志”就自动获得业务 Authority。
 
 ---
 
-## 3. Canonical Fact 最小元数据
+## 4. Fact、Intent、Observation 不得混淆
 
-所有关键 canonical object 至少需要以下概念字段：
+内部架构使用三个通用语义类别帮助隔离系统责任。
 
-```text
-FactIdentity
-- id
-- object_type
-- project_id
-- scope_id(optional)
-- version / generation
-- created_at
-- created_by_principal
-- source_refs[]
-- lifecycle_state
-- supersedes(optional)
-- superseded_by(optional)
-- authority_ref
-- provenance
-- integrity_ref(optional)
-```
+### Fact
 
-这不是最终数据库 Schema，只是架构语义要求。
+当前可以被引用的事实。
+
+### Intent
+
+某个 Principal 希望发生什么。
+
+例如：修改源码、运行构建、刷写设备、接受 Delivery。
+
+### Observation
+
+系统实际观察到发生了什么。
+
+例如：commit created、build passed、device rebooted、Human accepted。
+
+稳定关系：
+
+`Intent != Authorized Action != Observation != Evidence != Acceptance`
+
+这样可以避免把 Agent “准备做”“已经做”“认为做成功”混成一个状态。
 
 ---
 
-## 4. Fact lifecycle 与业务 lifecycle 分开
+## 5. 事实对象的共同语义，而不是统一 Schema
 
-一个对象有“业务状态”，也可能有“事实生命周期”。两者不能混成一个字段。
+关键对象通常需要以下能力，但不要求所有对象拥有完全一致字段：
 
-例如一个 Design Baseline：
+- stable identity；
+- semantic owner；
+- project / scope；
+- current version 或 currentness；
+- source / provenance；
+- lifecycle；
+- authority reference；
+- freshness（需要时）；
+- supersession（需要时）；
+- integrity reference（需要时）。
 
-### 业务含义
+例如：
 
-- current design；
-- pending Human Decision；
-- valid for engineering；
+- Design Baseline 强依赖 version / supersession；
+- runtime observation 更关注 observed_at / source；
+- immutable Evidence 可能不需要 supersedes；
+- Lease 如果未来存在，只属于具体并发机制，不进入 universal fact metadata。
+
+因此 Architecture V1 只稳定语义，不提前形成一个“所有对象都必须继承的万能数据库表”。
+
+---
+
+## 6. 业务生命周期与事实生命周期分离
+
+对象“现在处于哪个业务阶段”和“这份事实是不是 current”是不同问题。
+
+### 6.1 Design Baseline
+
+业务含义可能包括：
+
+- 当前工程可用设计；
+- 等待 Human Decision；
 - historical reference。
 
-### 事实生命周期
+事实生命周期可以表达：
 
 - DRAFT；
 - CANDIDATE；
@@ -146,23 +201,30 @@ FactIdentity
 - SUPERSEDED；
 - REJECTED。
 
-再例如一个 Skill：
+### 6.2 Skill / Experience
 
-- LOCAL；
-- CANDIDATE；
-- ACCEPTED；
-- DEPRECATED；
-- REJECTED。
+可以使用：
 
-不同对象可以有不同 lifecycle，但必须共享“current / candidate / superseded 不能混淆”的治理原则。
+`LOCAL → CANDIDATE → ACCEPTED → DEPRECATED`
+
+并允许 `REJECTED`。
+
+### 6.3 不要求统一生命周期字面值
+
+不同对象可以拥有不同业务生命周期，但必须共享几条治理语义：
+
+- Candidate 不自动覆盖 Accepted；
+- Superseded 不再进入 current context；
+- currentness 可可靠解析；
+- 冲突的 current accepted facts 必须被发现。
 
 ---
 
-## 5. Goal 不是总状态机
+## 7. Goal 不是总状态机
 
-Goal 需要 Human 可理解的聚合状态，但不能把所有底层流程压成一个 state enum。
+Goal 需要 Human 可理解的聚合状态，但不能吞掉所有底层生命周期。
 
-Goal 可以投影出：
+Human 可以看到：
 
 - 正在理解；
 - 正在设计；
@@ -174,320 +236,271 @@ Goal 可以投影出：
 - 已完成；
 - 已取消。
 
-但底层真实事实来自：
+但这些来自多个事实的 projection：
 
-- Design Baseline state；
-- Task states；
-- active Executions；
-- Review result；
-- Decision state；
+- current Design Baseline；
+- Task / work state；
+- active execution / action；
+- Review；
+- Decision；
 - Engineering Acceptance；
 - Human Acceptance。
 
-因此 Goal Status 是一个**业务投影**，不是所有动作的唯一 Authority。
+Goal projection 方便 Human 理解，不成为所有 mutation 的唯一 Authority。
 
 ---
 
-## 6. 多生命周期关系
+## 8. 多生命周期最小边界
 
-### 6.1 Goal lifecycle
+Architecture V1 至少保持以下生命周期分离：
 
-关注 Human 最终价值：
+### Goal
 
-`Intent → Understood → Planned → Executing → Engineering Accepted → Human Acceptance → Completed`
+关注 Human 最终价值。
 
-允许 REWORK / DECISION / BLOCKED / CANCELLED。
+### Design
 
-### 6.2 Design Baseline lifecycle
+关注 current Design Baseline、Candidate、supersession。
 
-关注当前设计事实：
+### Task / Work
 
-`Draft → Candidate → Accepted → Superseded`
+关注负责人已经定义的可交付工程工作。
 
-高影响变化可能需要 Human Decision 后才 Accepted。
+### Execution / Action
 
-### 6.3 Task lifecycle
+关注一次真实执行尝试或受控动作。
 
-关注可执行工作单元：
+### Change
 
-`Defined → Admitted → Ready → Active → Reviewable → Accepted / Rework / Cancelled`
+关注实际工程变更，不限定 Git change。
 
-不要求具体技术实现使用这些字面状态。
+### Validation
 
-### 6.4 Execution lifecycle
+关注怎样验证真实结果。
 
-关注一次实际尝试：
+### Review
 
-`Prepared → Assigned → Running → Result Submitted → Validated → Terminal`
+关注负责人语义判断。
 
-失败、timeout、cancel、stale 分支独立表达。
+### Acceptance
 
-### 6.5 Change lifecycle
+至少区分 Engineering Acceptance 与 Human Product Acceptance。
 
-关注工程变更：
+### Knowledge
 
-`Created → Updated → Proposed → Reviewed → Integrated / Rejected / Abandoned`
+关注专业能力与经验的生命周期。
 
-Provider PR/MR 只是 Binding。
-
-### 6.6 Validation lifecycle
-
-`Requested → Running → Observed → Evaluated`
-
-Machine PASS 只是 Validation Result，不等于 Owner Acceptance。
-
-### 6.7 Review lifecycle
-
-`Requested → In Review → PASS / REWORK / HUMAN_DECISION`
-
-顶层 Review 结果保持少而稳定。
-
-### 6.8 Acceptance lifecycle
-
-至少分：
-
-- Task Engineering Acceptance；
-- Goal Engineering Acceptance；
-- Human Product Acceptance。
-
-### 6.9 Knowledge lifecycle
-
-`LOCAL → CANDIDATE → ACCEPTED → DEPRECATED`
-
-允许 REJECTED。
+具体状态字面值后续在对象设计中单独决定，不在这里冻结统一状态机。
 
 ---
 
-## 7. Supersession 规则
+## 9. Supersession
 
-HyAgent 必须支持“旧结论不再有效”，不能无限追加补充说明。
+HyAgent 必须允许明确表达“旧结论已经失效”。
 
-### 7.1 基本原则
+基本规则：
 
-- 新 Baseline Accepted 后，旧 Baseline 显式 Superseded；
-- Superseded 事实保留审计和 provenance，但不进入 current context；
+- 新 Baseline accepted 后，旧 Baseline 明确 superseded；
+- Superseded 保留 provenance / audit，但不进入 current context；
 - Candidate 不替换 Accepted；
-- Draft 不应被 Executor 当成正式 Contract 来源；
-- 如果两个 Accepted 对同一 scope 冲突，系统必须 fail-closed 并要求解决冲突。
+- Draft 不能静默成为受控执行依据；
+- 如果同一 scope 出现互相冲突的 current accepted facts，相关高影响动作 fail-closed。
 
-### 7.2 新 Human 输入
+Human 新输入到来时：
 
-新输入进入 Requirement Evidence 后：
-
-1. 先判断影响；
-2. 形成 Candidate 设计变化；
-3. 低风险变化可由 Owner Authority Accept；
-4. 高影响变化进入 Human Decision；
+1. 形成 Requirement Evidence；
+2. 判断影响；
+3. 形成 Candidate 变化；
+4. 按 Authority / impact 决定是否需要 Human Decision；
 5. 新 Baseline Accepted；
 6. 旧 Baseline Superseded；
-7. 受影响 Task/Contract 重新评估。
+7. 受影响 Task / execution boundary 重新评估。
 
 ---
 
-## 8. Freshness 与 Staleness
+## 10. Freshness 与 Staleness
 
-并非所有事实都同样容易过期。
+事实的新鲜度不是统一 TTL。
 
-建议架构支持 freshness class：
+不同事实具有不同变化速度。
 
 ### Stable
 
-例如：
-
-- Project identity；
-- Accepted ADR；
-- stable product positioning。
+例如 Project identity、长期产品定位、Accepted ADR。
 
 ### Version-bound
 
-例如：
-
-- module map；
-- build command；
-- technology version；
-- accepted design baseline。
+例如 module map、build rule、Design Baseline、technology version。
 
 ### Runtime-fresh
 
-例如：
-
-- branch head；
-- CI status；
-- active lease；
-- device connection；
-- worker availability。
+例如 source head、CI state、device connection、active execution target state。
 
 ### Ephemeral
 
-例如：
+例如 progress、temporary stdout、streaming model output。
 
-- current progress；
-- streaming model output；
-- temporary tool stdout。
-
-高影响动作必须根据 fact class 决定是否需要 readback / refresh。
+高影响动作需要按事实类型判断是否必须 refresh / readback。
 
 ---
 
-## 9. Provenance 模型
+## 11. Provenance
 
-每条高影响事实至少要能回答：
+高影响事实至少需要回答：
 
 - 来源是谁；
 - 来源系统是什么；
-- 什么时候观测；
-- 对应哪个 version / commit / run / message；
-- 是原始事实、推断、总结还是投影；
-- 当前是否仍 fresh；
-- 谁把它提升为 Accepted。
+- 什么时候被观察或确认；
+- 对应哪个 version / commit / run / document；
+- 是原始事实、推断、解释、总结还是 projection；
+- 当前是否 fresh；
+- 谁有 Authority 让它成为 current / accepted。
 
-### Provenance 类型示例
+可能的来源类别包括：
 
 - HUMAN_CONFIRMED；
 - PROJECT_ACCEPTED；
 - PROVIDER_OBSERVED；
 - TOOL_OBSERVED；
+- DEVICE_OBSERVED；
 - RUNTIME_OBSERVED；
 - OWNER_INFERRED；
 - AGENT_SELF_REPORTED；
 - DERIVED_PROJECTION。
 
-具体字段名后续技术设计再确定，但语义必须保留。
+具体字段和编码后续技术选型再决定。
 
 ---
 
-## 10. Evidence 事实模型
+## 12. Evidence
 
-Evidence 是 Review 的输入，不是 Review 的结论。
+Evidence 是 Review 的输入，不是 Review 结论。
 
-### Evidence metadata
+Evidence 至少需要可解析：
 
-至少需要：
-
-- evidence id；
-- evidence type；
-- producer principal；
-- source system；
-- source reference；
+- identity；
+- type；
+- producer / observer；
+- source；
+- related Goal / Task / execution/action；
 - observed_at；
-- related execution / task / goal；
-- integrity information；
+- integrity information（需要时）；
 - retention / availability；
 - visibility / sensitivity；
-- interpretation(optional)。
+- interpretation（可选）。
 
-原始 payload 可以：
+Evidence payload 可以留在：
 
-- 存在 HyAgent；
-- 存在 Provider；
-- 存在本地 workspace；
-- 存在外部 artifact store。
+- HyAgent；
+- local workspace；
+- CI；
+- Provider；
+- device；
+- object storage；
+- external artifact system。
 
-但 metadata / provenance 需要可恢复。
+HyAgent 必须能解析引用和 provenance，不要求统一复制 payload。
 
 ---
 
-## 11. Delivery 是聚合视图，不是复制数据库
+## 13. Delivery 不形成第二套事实
 
-Delivery 应引用：
+Delivery 面向 Human 聚合：
 
-- current accepted Goal / Baseline；
-- accepted Review；
+- current Goal；
+- current accepted Design Baseline；
+- relevant actual changes；
+- accepted Validation / Review；
 - Engineering Acceptance；
-- relevant Evidence；
-- artifact / environment entry；
+- available demo / artifact / environment entry；
 - known limitations；
 - Human Acceptance question。
 
-不要把所有 Task 状态和 Evidence 内容复制一份到 Delivery 中。
+它以引用为主，不复制所有 Task / Evidence / Provider state。
 
-否则一旦底层事实更新，会出现“交付报告 PASS，但真实 Validation 已失效”的双重事实。
+否则底层事实变化后会出现两套互相冲突的“真相”。
 
 ---
 
-## 12. Provider Fact 与 HyAgent Fact 的关系
+## 14. External Fact 与 HyAgent Fact
 
-### 12.1 Example: Pull Request
+以代码托管为例：
 
-HyAgent Core：
+HyAgent 负责：
 
-- ChangeSet identity；
-- ChangeRequest semantic；
-- Owner / Task relationship；
-- Review requirement；
-- Acceptance requirement。
+- Goal / Task / Change semantic identity；
+- responsibility；
+- Review / Acceptance requirements；
+- current product state。
 
-GitHub：
+Provider 负责：
 
-- PR number；
-- base/head；
-- merge status；
+- commit；
+- branch；
+- PR/MR；
 - checks；
-- review comments。
+- native permission；
+- provider timestamps。
 
-Binding：
+Binding 负责二者关联。
 
-把二者关联。
+Provider 暂时不可用时：
 
-GitHub PR 被关闭并不自动意味着 HyAgent Goal Completed。
-
-### 12.2 Provider unavailable
-
-如果 GitHub 暂时不可用：
-
-- 已有 Goal / Task identity 仍存在；
-- 当前 Provider projection 标记 stale；
-- 依赖最新 PR 状态的 merge/acceptance 动作 fail-closed；
-- 不依赖该 Provider 的 Requirement Design 工作可以继续；
-- 不需要默认请求 Human。
+- HyAgent-owned Goal / Design / Task identity 仍然存在；
+- provider snapshot 可以标记 stale；
+- 依赖 current provider state 的 mutation fail-closed；
+- 不依赖该 Provider 的 Requirement / Design /其他工程工作仍可继续；
+- 不默认请求 Human。
 
 ---
 
-## 13. Owner continuity 需要的最小事实
+## 15. Owner continuity 所需的事实
 
-新的 Owner runtime 接管时，不需要上一会话的 chain-of-thought，但必须能恢复：
+新的 Goal Stewardship 运行实例接管时，不需要恢复上一会话的 chain-of-thought，但必须能够恢复：
 
 - Goal identity / intent；
 - current Accepted Design Baseline；
 - active Decisions；
 - current Engineering Solution；
-- current Task graph；
-- active Executions；
+- current Task / Work graph；
+- active Executions / Actions；
 - latest Review / REWORK；
 - current Risks / Unknowns；
-- Human Acceptance；
+- Human Acceptance expectations；
 - current Authority；
 - current Slice；
-- important project facts freshness。
+- important Project Facts freshness；
+- next responsibility。
 
-这套事实是 Owner continuity 的最低契约。
+这套事实是 Owner continuity 的架构契约。
 
 ---
 
-## 14. Projection 设计原则
+## 16. Projection 设计原则
 
 UI、search、dashboard 可以自由生成 projection，但必须满足：
 
-1. 可从 canonical/external facts 重建；
-2. projection 自己没有 mutation authority；
-3. 显示 currentness / stale 状态；
-4. Human-facing 可中文化；
-5. 内部 canonical identifier 不因 UI 文案改变；
-6. projection bug 不能改变底层 lifecycle。
+1. 能从 authoritative facts / external facts 重建；
+2. projection 自己不拥有 mutation authority；
+3. 可以显示 stale / current 状态；
+4. Human-facing 可以中文化；
+5. canonical identifier 不因 UI 文案变化；
+6. projection bug 不改变底层 lifecycle。
 
 ---
 
-## 15. 架构 Gate 检查项
+## 17. Architecture Gate
 
 Canonical Facts 设计进入 PASS 前，必须证明：
 
-- Candidate 不会自动覆盖 Accepted；
-- Superseded 不再进入 current context；
-- Provider state 与 Core state 不会混为一体；
+- Candidate 不会静默覆盖 Accepted；
+- Superseded 不进入 current context；
+- External Provider Fact 与 HyAgent Semantic Fact 不混为一体；
 - Agent self-report 不能单独产生 Acceptance；
-- UI cache 不能产生 Authority；
-- Owner 切换后可以从 durable facts 恢复；
-- Goal 聚合状态不会吞掉 Task / Execution / Review 独立事实；
-- Evidence source 可追溯；
+- UI cache/projection 不能产生 Authority；
+- Owner / Goal Stewardship 切换后可以从 durable facts 恢复；
+- Goal 聚合状态不会吞掉 Task / Execution / Review 等独立事实；
+- Evidence source / availability / integrity 可解析；
 - Delivery 不形成第二套事实；
-- Provider outage 有明确 stale/degraded 规则。
+- Provider outage 有明确 stale / degraded 规则；
+- canonical semantic 不依赖“必须单一中心数据库”的假设。
