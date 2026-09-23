@@ -1,92 +1,148 @@
 # HyAgent 产品设计文档主次与事实状态映射
 
 > 状态：ACTIVE  
-> 目的：解决产品设计文档逐步增多后可能出现的“多份文档同时自称主基线”问题，固定 Human 主入口、专项文档边界和验证材料状态。
+> 当前阶段：PRODUCT DESIGN V2 HUMAN REVIEW CANDIDATE  
+> 目的：保证 Desktop-first 决策后的产品事实只有一个集成主基线，避免主文档、Desktop 专项、宣传材料和历史产品设计长期并列成为“多套 HyAgent”。
 
-## 1. 唯一主产品设计
+## 1. 当前唯一集成产品设计主基线
 
-当前唯一产品设计主基线：
+当前主基线：
 
-- `docs/product/hyagent-product-design-v1.md`
+- `docs/product/hyagent-product-design-v2.md`
 
-它承担以下职责：
+V2 负责完整回答：
 
-- 对 Human 完整说明 HyAgent 是什么、为谁服务、怎样工作、为什么采用这种产品模型；
-- 承载当前稳定产品定位、责任模型、核心工作区、交付闭环、ADS 内核边界、领域能力、产品切片和下一阶段架构输入；
-- 作为后续 UX、技术架构和实现分解的上位产品事实；
-- 作为 Human Product Design Gate 的正式验收对象。
+- HyAgent 是什么产品、解决什么问题；
+- Desktop-first 产品形态；
+- 用户安装以后如何开始、每天如何工作；
+- Project / Goal / Design / Engineering / Decision / Delivery 工作模型；
+- Human / Owner / Executor 责任边界；
+- Requirement Evidence / Design Baseline；
+- Task / Execution / Validation / Evidence / Review / REWORK / Acceptance；
+- Local Background Continuity；
+- Domain / Skill / Experience；
+- Local / Team / Enterprise；
+- 产品对象、Lifecycle、异常、降级、安全、通知和产品切片；
+- 后续内部技术架构的硬约束。
 
-任何 supporting 文档与主文档冲突时，优先视为 supporting 文档需要整改，不允许长期保留两套并列定义。
+专项文档允许比 V2 更详细，但不得形成第二套产品定位、第二套用户工作方式或第二套核心对象语义。
 
-## 2. Human 入口文档
-
-| 文档 | 状态 | 用途 |
-| --- | --- | --- |
-| `hyagent-product-design-v1.md` | CANONICAL | 完整产品设计主文档 |
-| `product-overview.md` | HUMAN SUMMARY | 面向首次阅读者的短产品概览，不新增独立产品事实 |
-| `README.md` | NAVIGATION | 产品设计入口和文档导航 |
-
-## 3. 专项产品设计
-
-以下文档只展开一个主题，不拥有上位产品定义权。
-
-| 文档 | 状态 | 专项职责 |
-| --- | --- | --- |
-| `requirement-understanding-and-design-synthesis.md` | SUPPORTING | 需求理解方法与设计综合规则 |
-| `requirement-evidence-and-design-baseline.md` | SUPPORTING | 需求证据、来源分层、Design Baseline 与影响协调 |
-| `requirement-and-design-workspace.md` | SUPPORTING | 需求与设计工作区详细产品行为 |
-| `hyagent-owner-capability.md` | SUPPORTING | HyAgent 负责人能力与连续性 |
-| `user-and-responsibility-model.md` | SUPPORTING | Persona 与 Human / Owner / Executor 责任边界 |
-| `business-operating-model.md` | SUPPORTING | 主责任链在具体运行过程中的展开 |
-| `goal-delivery-lifecycle.md` | SUPPORTING | Goal 业务生命周期与回退条件 |
-| `delivery-and-human-acceptance.md` | SUPPORTING | Delivery 与 Human 最终验收 |
-| `business-rules-and-acceptance.md` | SUPPORTING | 准入、Scope、Review、Evidence、Acceptance 等业务规则 |
-| `business-capability-and-object-model.md` | SUPPORTING | 业务能力与对象边界 |
-| `domain-solution-model.md` | SUPPORTING | Domain × Scenario × Project × Task 专业能力组合 |
-| `workspace-information-architecture.md` | SUPPORTING | Engineering Workspace 信息架构 |
-| `product-slices-and-business-metrics.md` | SUPPORTING | 产品切片、阶段 Gate 与业务指标 |
-| `ads-heritage-and-hyagent-absorption.md` | SUPPORTING / HERITAGE | ADS 设计遗产、复用边界与架构输入 |
-
-专项文档允许比主文档更详细，但不得重新定义另一套产品定位、另一套责任模型或另一套核心对象含义。
-
-## 4. 退役的旧主基线
-
-`business-functional-design.md` 已完成其阶段使命。当前应视为：
-
-- `SUPERSEDED_BY_PRODUCT_DESIGN_V1`
-
-原因不是其中内容全部失效，而是其中已经成熟的事实已被《HyAgent 产品设计文档 V1》吸收。后续不再允许它继续以“唯一业务设计主基线”身份演进。
-
-## 5. 验证与 Review 材料
-
-以下文件是产品设计形成过程的 Evidence，不等同于产品设计本身：
+## 2. Human 入口
 
 | 文档 | 状态 | 用途 |
 | --- | --- | --- |
-| `product-design-validation-round-1.md` | VALIDATION EVIDENCE | 第一轮三案例回放 |
-| `product-design-validation-round-2.md` | VALIDATION EVIDENCE | 第二轮回放与 P0 缺口发现 |
-| `self-recursive-validation.md` | VALIDATION EVIDENCE | HyAgent 自身递归验证 |
-| `business-design-semantic-review-v1.md` | REVIEW EVIDENCE | 业务设计语义审查 |
-| `business-design-rework-plan.md` | WORKING PLAN | REWORK 计划，不定义产品 |
-| `product-design-gap-tracker.md` | WORKING STATUS | 只跟踪阻塞 Human Gate 的剩余 Gap |
-| `design-quality-gate.md` | QUALITY RULE | 设计质量 Gate 规则 |
+| `hyagent-product-design-v2.md` | **CURRENT INTEGRATED BASELINE / HUMAN REVIEW CANDIDATE** | 系统性、详细产品设计主文档 |
+| `desktop-usage-review-summary.md` | HUMAN SUMMARY / SUPPORTING | 快速理解 Desktop-first 使用方式 |
+| `product-overview.md` | HISTORICAL SUMMARY | V1 阶段概览；不新增当前产品事实 |
+| `README.md` | NAVIGATION | 当前产品设计入口与阶段状态 |
 
-验证文档可以记录历史问题和已失效结论，但不能被误读为当前产品事实。
+## 3. V1 的事实地位
 
-## 6. 规范文档
+`hyagent-product-design-v1.md` 已完成“平台产品模型”阶段使命。
 
-以下文件定义“文档怎样写、内容怎样给 Human 呈现”，不定义 HyAgent 业务能力：
+当前状态：
 
-- `design-writing-standard.md`
-- `business-glossary.md`
-- `../language-and-content-policy.md`
-- `../assets/marketing/README.md`
+- `SUPERSEDED_BY_PRODUCT_DESIGN_V2`
 
-## 7. 文档变更规则
+V1 中仍有效的产品愿景、ADS 治理语义、Owner、Requirement / Design、Delivery、Domain / Skill、Slice 等内容已经被 V2 吸收。
 
-1. 新的产品级结论优先进入 `hyagent-product-design-v1.md`；
-2. 需要详细展开时，再同步专项文档；
-3. 新 Human 输入如果改变已有设计，直接修改当前有效设计，不新增“补充说明 2”“V1.1 临时说明”长期并存；
-4. 专项文档发现与主设计冲突时，必须在当前产品设计周期内完成收敛；
-5. Validation / Review 文件只能记录事实、发现和 Gate，不得反向成为第二套产品定义；
-6. Human 正式验收只针对当前主产品设计及其 Review Summary，不要求 Human 遍历全部 supporting 文档。
+V1 不再作为 Desktop-first 之后的当前完整产品定义，因为它早于正式 Desktop 产品形态、Local Background Runtime、Workbench、Multi-window 和 Local/Team 用户态收敛。
+
+## 4. Desktop 专项设计
+
+| 文档 | 状态 | 职责 |
+| --- | --- | --- |
+| `product-form-factor-and-runtime-topology.md` | ACCEPTED PRODUCT DECISION / SUPPORTING | Desktop-first、Local Runtime、Optional Shared Service |
+| `hyagent-desktop-product-design-v1.md` | SUPPORTING | Desktop 产品工作面详细设计 |
+| `hyagent-desktop-workbench-v2.md` | SUPPORTING | Workbench / Dock / Split / Inspector / Engineering Panel |
+| `product-usage-architecture.md` | SUPPORTING | 用户态产品架构 |
+| `workspace-page-blueprint-v1.md` | SUPPORTING | 页面级蓝图 |
+| `hyagent-desktop-motion-prototype-v1.md` | PROTOTYPE EVIDENCE | Desktop 动态交互证据 |
+| `desktop-motion-review-v2.md` | REVIEW EVIDENCE | Desktop Motion Review |
+| `desktop-usage-gate-v1.md` | GATE EVIDENCE | Desktop Usage Gate |
+| `desktop-usage-review-summary.md` | HUMAN SUMMARY | Desktop-first 用户态审查摘要 |
+
+Desktop 专项文档发现与 V2 冲突时，必须回到 V2 做 Impact Reconciliation，不能自行演进成第二套产品。
+
+## 5. 需求、负责人、交付专项
+
+以下继续作为 V2 的专项展开：
+
+- `requirement-understanding-and-design-synthesis.md`
+- `requirement-evidence-and-design-baseline.md`
+- `requirement-and-design-workspace.md`
+- `hyagent-owner-capability.md`
+- `user-and-responsibility-model.md`
+- `business-operating-model.md`
+- `goal-delivery-lifecycle.md`
+- `delivery-and-human-acceptance.md`
+- `business-rules-and-acceptance.md`
+- `business-capability-and-object-model.md`
+- `domain-solution-model.md`
+- `workspace-information-architecture.md`
+- `project-onboarding-user-experience.md`
+- `role-based-user-journeys.md`
+- `user-scenarios-and-workflows.md`
+- `product-slices-and-business-metrics.md`
+
+## 6. ADS Heritage
+
+以下文档只负责设计遗产、语义映射和复用边界，不得把历史实现反向升级成当前产品要求：
+
+- `ads-heritage-and-hyagent-absorption.md`
+- `ads-core-object-semantic-mapping.md`
+
+稳定规则：
+
+`产品目标 → 产品责任 → 后续架构能力 → 再判断 ADS 实现 REUSE / ADAPT / REWRITE / REFERENCE / RETIRE`
+
+不允许：
+
+`ADS 以前有 X → HyAgent 产品必须有 X`
+
+## 7. Reference Case / Validation Evidence
+
+以下用于证明设计，而不是定义产品：
+
+- `reference-case-huayan-desktop-walkthrough-v1.md`
+- `reference-case-hyremoteview-desktop-walkthrough-v1.md`
+- `desktop-reference-walkthroughs-v1.md`
+- `reference-project-walkthroughs.md`
+- `product-design-validation-round-1.md`
+- `product-design-validation-round-2.md`
+- `product-design-validation-round-3.md`
+- `self-recursive-validation.md`
+- `business-design-semantic-review-v1.md`
+- `product-design-quality-gate-final.md`
+
+Validation 文件可以记录历史问题、旧 Gate 和已经失效的结论，但不能覆盖 V2 current facts。
+
+## 8. 宣传 / 视频资产的事实地位
+
+宣传材料必须消费产品设计，不拥有产品定义权。
+
+- V3.1 产品演示片：展示“HyAgent 怎么用”；
+- V4 品牌宣传片：表达“为什么 HyAgent 值得关注”；
+- 宣传主张“HyAgent 持续对工程结果负责”只有在 V2 产品闭环中真实成立时才有效。
+
+任何宣传视频为了视觉效果发明的新功能，都不得自动进入产品基线。
+
+## 9. 退役旧文档
+
+`business-functional-design.md` 继续保持历史退役状态。
+
+当前链路：
+
+`business-functional-design.md → hyagent-product-design-v1.md → hyagent-product-design-v2.md`
+
+退役不是删除历史，而是防止旧文档继续被误用为 Current Design。
+
+## 10. 文档变更规则
+
+1. 新的产品级结论优先进入 `hyagent-product-design-v2.md`；
+2. 需要深入时，再同步专项文档；
+3. Human correction 到来后执行 Impact Reconciliation，不采用“补充说明”长期堆叠；
+4. 旧结论被取代必须 rewrite / supersede；
+5. 原型、宣传、Validation、Review 都不能反向成为第二套产品事实；
+6. Human 正式产品审查优先针对 V2；专项文档只在需要下钻时阅读；
+7. 在 V2 Human Review 完成前，Internal Architecture / Technology Selection / Implementation WBS 继续 HOLD。
