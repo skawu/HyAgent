@@ -1,9 +1,16 @@
 {
   "schema_version": 1,
   "baseline_id": "HYREQ-V1-CANDIDATE-2026-09-23",
-  "status": "REWORK",
-  "gate": "REWORK",
+  "status": "HUMAN_REVIEW_CANDIDATE",
+  "gate": "PASS",
+  "gate_scope": "OWNER_SEMANTIC_REVIEW",
+  "next_responsibility": "HUMAN_REQUIREMENTS_PRODUCT_JOINT_ACCEPTANCE",
   "requirements_total": 97,
+  "accepted_total": 60,
+  "candidate_total": 37,
+  "p0_total": 83,
+  "p0_accepted": 57,
+  "p0_candidate": 26,
   "parts": [
     "docs/product/requirements/registry/01-strategy-users-jobs.json",
     "docs/product/requirements/registry/02-product-form.json",
