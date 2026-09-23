@@ -1,62 +1,165 @@
 # HyAgent Requirement Evidence Ledger V1
 
-> 状态：ACTIVE / ADS REWORK
-> 关联：#82
-> 目的：为 Product Requirements 提供稳定、可追溯的 L0 Evidence Identity。Evidence 只证明来源事实，不自动等于 Requirement Acceptance。
+> 状态：ACTIVE  
+> 目的：保存影响 HyAgent 产品需求、产品设计、阶段顺序和治理结论的原始 Evidence。Evidence 证明“谁说了什么/项目发生了什么”，不自动等于 Product Requirement。
 
-## 1. 规则
+---
 
-- `RE-*` 是 Evidence Identity，不是 Product Requirement；
-- Human 原始表达、Accepted Decision、Accepted Artifact、ADS Validated Semantics、Owner Synthesis 必须区分；
-- `OWNER_SYNTHESIS` 默认只支持 Candidate Requirement，不能冒充 Human Accepted；
-- 新 Evidence 若推翻旧 Evidence，必须通过 supersession 明确记录；
-- Product Requirement 必须通过 machine-readable registry 引用这些 `RE-*`。
+## Human Evidence
 
-## 2. Evidence Ledger
+### RE-HUM-001 — 目标优先，历史实现可以全部重来
 
-| ID | Type | State | Source | Locator | Summary |
-| --- | --- | --- | --- | --- | --- |
-| RE-HUM-001 | HUMAN_EXPLICIT | CAPTURED | https://github.com/skawu/HyAgent/issues/82#issuecomment-5792464760 | RE-HUM-001 | 目标优先；历史实现可全部重来，但目标和产品愿景不能变。 |
-| RE-HUM-002 | HUMAN_EXPLICIT | CAPTURED | https://github.com/skawu/HyAgent/issues/82#issuecomment-5792464760 | RE-HUM-002 | 先明确用户怎么用，再讨论内部技术架构。 |
-| RE-HUM-003 | HUMAN_EXPLICIT | CAPTURED | https://github.com/skawu/HyAgent/issues/82#issuecomment-5792464760 | RE-HUM-003 | 正式用户入口采用 Desktop-first；Web 更适合聊天，不适合作为专业工作入口。 |
-| RE-HUM-004 | HUMAN_EXPLICIT | CAPTURED | https://github.com/skawu/HyAgent/issues/82#issuecomment-5792464760 | RE-HUM-004 | 回到系统性详细产品设计。 |
-| RE-HUM-005 | HUMAN_EXPLICIT | CAPTURED | https://github.com/skawu/HyAgent/issues/82#issuecomment-5792464760 | RE-HUM-005 | 补齐产品需求文档，并形成需求→产品→技术架构→设计的事实对照。 |
-| RE-HUM-006 | HUMAN_EXPLICIT | CAPTURED | https://github.com/skawu/HyAgent/issues/82#issuecomment-5792464760 | RE-HUM-006 | 按照 ADS 规范复盘已完成工作并审查下一步。 |
-| RE-HUM-007 | HUMAN_EXPLICIT | CAPTURED | https://github.com/skawu/HyAgent/issues/82#issuecomment-5792464760 | RE-HUM-007 | 授权按复盘后的 ADS REWORK 连续推进。 |
-| RE-HUM-008 | HUMAN_EXPLICIT | CAPTURED | https://github.com/skawu/HyAgent/issues/82#issuecomment-5792464760 | RE-HUM-008 | 宣传视频服务产品表达，不应反向定义产品事实。 |
-| RE-DEC-001 | HUMAN_ACCEPTED_DECISION | ACCEPTED | https://github.com/skawu/HyAgent/issues/30 | Final state / Accepted product loop | Human 选择 C：Product Design V1 PASS + P1 continuation；Accepted product loop 固定。 |
-| RE-DES-001 | ACCEPTED_ARTIFACT | ACCEPTED | https://github.com/skawu/HyAgent/blob/1a89a4b49c73e98e7984920c9ae3a957af757e83/docs/product/hyagent-product-design-v1.md | blob 860ccf97546cabc70f86af57a2466b5637fcdb6e | Human Gate 后合并的 Product Design V1 artifact；Authority 来自 RE-DEC-001。 |
-| RE-ADS-001 | ADS_VALIDATED_SEMANTICS | ACCEPTED | https://github.com/skawu/HyAgent/blob/docs/hyagent-architecture-design-v1/docs/product/ads-heritage-and-hyagent-absorption.md | blob 94866a40bd3b268c5b8181222cab2f92507a0bc1; accepted heritage scope via RE-DEC-001 | Authority/Capability、Task/Execution、Result/Acceptance、Evidence、Provider-neutral、Knowledge lifecycle 等 ADS 已验证治理语义。 |
-| RE-OWN-001 | OWNER_SYNTHESIS | CANDIDATE | https://github.com/skawu/HyAgent/blob/docs/hyagent-architecture-design-v1/docs/product/hyagent-product-design-v2.md | blob ceabf54f5d3f9ea8e89b1939fc286bb34d348ba5; target users / user journeys / desktop workspace | Owner 根据 accepted V1 + Human Desktop 决策综合出的目标用户、JTBD 与 Desktop 用户工作方式；待 Human 联合 Gate。 |
-| RE-OWN-002 | OWNER_SYNTHESIS | CANDIDATE | https://github.com/skawu/HyAgent/blob/docs/hyagent-architecture-design-v1/docs/product/product-form-factor-and-runtime-topology.md | blob f697b9c4b1225662b9101852804d3c6e71bc2cae; Local runtime/background/security implications | 从 Desktop-first 推导出的 Local Background Runtime、Local no-central-server、native integration、安全边界等 Candidate 产品要求。 |
-| RE-OWN-003 | OWNER_SYNTHESIS | CANDIDATE | https://github.com/skawu/HyAgent/issues/33 | Team/Enterprise optional shared service section | Team/Enterprise 产品形态及语义连续性 Candidate；未单独获得 Human Acceptance。 |
-| RE-OWN-004 | OWNER_SYNTHESIS | CANDIDATE | https://github.com/skawu/HyAgent/blob/docs/hyagent-architecture-design-v1/docs/product/hyagent-product-design-v2.md | blob ceabf54f5d3f9ea8e89b1939fc286bb34d348ba5; professional capability sections | Domain/Scenario/Skill/Failure Signature 等专业能力细节 Candidate；核心治理边界受 ADS accepted semantics 约束。 |
+Human 原始表达：
 
-## 3. Human 原始输入的 Durable Capture
+> “继续下一步，但不要有负担，要以HyAgent和ADS的最终目标设计，不要被历史记忆带偏，全部都可以重新来，但目标和产品愿景不能变”
 
-`RE-HUM-001 ~ RE-HUM-008` 的逐字摘录已经固化在：
+影响：目标和产品愿景高于历史实现；ADS 现有模块、Worker/Claim/Lease、GitHub 工作流等不能反向定义 HyAgent。
 
-- https://github.com/skawu/HyAgent/issues/82#issuecomment-5792464760
+### RE-HUM-002 — 先明确用户怎么用，再谈内部技术架构
 
-该评论是当前对话 Evidence 的 GitHub durable capture。它不自动扩大 Human Authority；Owner 从这些输入推导的产品要求仍需以 `CANDIDATE` 标记，直到 Human Gate 明确接受。
+Human 原始表达：
 
-## 4. Accepted Product Baseline Evidence
+> “我还没看到你的架构图和基于HyAgent产品愿景推到出的用户态使用环境与使用方式，先明确设计的产品用户怎么用、如何用再说内部技术架构”
 
-`RE-DEC-001` 记录 Human 对 Product Design V1 的正式 PASS：
+影响：用户态产品设计先于内部技术架构。
 
-- Issue #30：`PASS WITH P1 CONTINUATION / PRODUCT BASELINE FROZEN`
+### RE-HUM-003 — Desktop-first 正式入口
 
-它可以作为 V1 已明确包含的 Goal-first、Owner responsibility、Requirement/Design、Review/REWORK、Delivery/Human Acceptance 等产品原则的 Accepted provenance。
+Human 原始表达：
 
-Desktop-first 使用独立 Human Evidence `RE-HUM-003`，不通过 V1 反向推导。
+> “不赞同你的方案，我觉得应该是纯桌面客户端，至少用户入口是桌面客户端，这样可以做很多功能与优化，web适合聊天，不适合工作”
 
-## 5. Owner Synthesis
+影响：HyAgent 正式用户入口采用 Desktop-first；Web 不能定义专业工程工作空间上限。
 
-`RE-OWN-*` 是 Owner 综合证据，只支持 Candidate Requirement：
+### RE-HUM-004 — 回到系统性产品设计
 
-- `RE-OWN-001`：目标用户 / JTBD / Desktop 用户工作方式；
-- `RE-OWN-002`：Local Background Runtime、Local no-central-server、Desktop-native integration、安全边界；
-- `RE-OWN-003`：Team/Enterprise Shared Service 与语义连续性；
-- `RE-OWN-004`：Professional Capability 的细节扩展。
+Human 原始表达：
 
-这些内容可以进入 Human Requirements/Product 联合 Review，但在 Human PASS 前不得标记为 `ACCEPTED`。
+> “从宣传视频的制作重新切换回HyAgent产品的设计，形成系统性的详细的产品设计文档”
+
+影响：宣传片/原型是表达与验证资产，不拥有产品定义 Authority。
+
+### RE-HUM-005 — 建立需求到设计的完整事实对照
+
+Human 原始表达：
+
+> “在下一步开始前我还希望你能将产品的需求文档也写一下，从需求到产品再到技术架构再到设计要形成完整的事实对照”
+
+影响：建立 Product Requirements 层，以及 Requirement → Product → Architecture → Detailed Design → Validation/Acceptance 的正式追溯。
+
+### RE-HUM-006 — 按 ADS 规范复盘
+
+Human 原始表达：
+
+> “按照ADS规范，复盘审查一下你完成的工作，然后再对下一步工作进行审查”
+
+影响：不能把“文档完成”当 Gate；必须检查 provenance、Accepted/Candidate、Review、Validation、Task Admission。
+
+### RE-HUM-007 — 按复盘结果执行下一步
+
+Human 原始表达：
+
+> “根据复盘，按照ADS规范进行下一步工作”
+
+影响：授权 Owner 按 bounded REWORK Contract 连续推进，除非出现真正 HUMAN_DECISION。
+
+### RE-HUM-008 — 宣传片不能替代产品事实
+
+Human 原始表达：
+
+> “宣传视频！！！宣传视频应该具备哪些特点？如何体现产品的核心价值？如何抓住用户的眼球？”
+
+随后明确：
+
+> “从宣传视频的制作重新切换回HyAgent产品的设计，形成系统性的详细的产品设计文档”
+
+影响：宣传资产可以帮助验证产品价值是否容易理解，但不能为了镜头效果发明新的产品事实。
+
+### RE-HUM-009 — Product Requirements 必须面向长期目标，而不是当前 Slice
+
+Human 原始表达：
+
+> “REWORK，产品需求设计按照长远发展规划，不是只局限于眼前”
+
+影响：
+
+- 当前 Human Joint Gate 结论为 `REWORK`；
+- Product Requirements 的定义域必须从“Slice 0 当前可做什么”提升为“HyAgent 长期目标产品必须成为什么”；
+- `Priority / Requirement Truth` 与 `Release / Slice Sequencing` 必须分离；
+- Slice 0/1/2/3 只能描述实现顺序、验证顺序和阶段性最小兑现，不得反向削弱长期 Requirement；
+- Local、Team、Enterprise、Professional Capability、Multi-project、Distributed Execution、Organization Governance、Ecosystem/Integration 等长期产品责任必须在 Product Requirements 层有明确位置，即使当前阶段不实现；
+- Product Design 必须同时表达 Target Product Model 与 staged realization，不能把 Slice 0 的 UI/能力边界误写成产品终态；
+- Internal Architecture 继续 HOLD，直到长周期 Requirements / Product Design 完成新的 ADS Review 和 Human Gate。
+
+---
+
+## Accepted Project / Decision Evidence
+
+### RE-DEC-001 — Product Design V1 Human Gate
+
+来源：GitHub Issue #30 / merge commit `1a89a4b49c73e98e7984920c9ae3a957af757e83`。
+
+已 Accepted 的核心包括：
+
+- Goal-first；
+- Human / Owner / Executor；
+- Human 不做普通调度；
+- Design Baseline；
+- Goal / Task / Execution 分离；
+- Validation / Evidence / Review / REWORK；
+- Engineering Acceptance / Human Product Acceptance；
+- Owner Continuity；
+- Domain × Scenario × Project × Task；
+- real-use-driven vertical slice；
+- Provider-neutral。
+
+### RE-ADS-001 — ADS 已验证治理语义
+
+来源：`docs/product/ads-heritage-and-hyagent-absorption.md` 及关联 ADS Self-Hosting/Governance facts。
+
+可作为 Requirement provenance 的稳定治理语义包括：
+
+- Authority != Capability；
+- Goal != Task != Execution；
+- Result != Acceptance；
+- Machine PASS != Semantic PASS；
+- Executor self-report != Evidence；
+- PASS / REWORK / HUMAN_DECISION；
+- Accepted / Candidate / Superseded；
+- exact provenance；
+- fail-closed；
+- Provider-neutral；
+- Knowledge/Skill/Experience lifecycle。
+
+---
+
+## Owner-derived Evidence
+
+Owner-derived evidence 只代表经过综合分析得到的 Candidate，不拥有 Human Authority。
+
+### RE-OWN-001 — Desktop 用户角色与 JTBD 综合
+
+来自 Product Design V2、Desktop Usage Reference Cases、Huayan Feature 和 HyRemoteView Diagnosis 等综合设计。
+
+### RE-OWN-002 — Desktop Local 产品边界综合
+
+包括 Local no-central-server、background continuity、workspace recovery、native engineering workbench、restricted-egress 等目标产品假设。受 `RE-HUM-009` 影响：这些内容不能只按 Slice 0 是否需要判断，必须重新放入长期产品模型判断其终态价值。
+
+### RE-OWN-003 — Team / Enterprise 演进综合
+
+包括 shared semantic、remote executor、organization policy、audit、identity、HA 等。受 `RE-HUM-009` 影响：不得再因为“非 Slice 0”而降低其作为长期产品需求的完整性；实现优先级与产品需求重要性必须分开表达。
+
+### RE-OWN-004 — Professional Capability 扩展综合
+
+包括 Failure Signature、Capability Maintenance、Experience Promotion 等。受 `RE-HUM-009` 影响：长期领域解决方案能力必须进入 Target Product Requirements，而不是被放在 P1/P2 后置区后失去产品终态约束力。
+
+---
+
+## Evidence 规则
+
+1. Evidence 不是 Requirement；
+2. Human correction 优先于 Owner inference；
+3. 新 Evidence 若推翻旧 Evidence，必须显式 supersede；
+4. Requirement 必须引用稳定 `RE-*` provenance；
+5. Product Requirement 是否属于当前 Release，与它是否属于长期目标产品，是两个独立维度；
+6. 宣传片、Architecture Draft、Implementation convenience 不得反向创造 Requirement。
