@@ -1,10 +1,12 @@
 {
   "schema_version": 1,
   "mapping_id": "HYREQ-PD-MAP-V1-2026-09-23",
-  "status": "REWORK",
+  "status": "HUMAN_REVIEW_CANDIDATE",
+  "owner_gate": "PASS",
   "requirements_baseline_id": "HYREQ-V1-CANDIDATE-2026-09-23",
   "product_design_path": "docs/product/hyagent-product-design-v2.md",
   "product_design_git_blob_sha": "ceabf54f5d3f9ea8e89b1939fc286bb34d348ba5",
   "mapping_source": "Each requirement registry record carries product_design_refs; validator requires every P0 requirement to have at least one mapping.",
-  "stale_rule": "If Product Design blob SHA, registry part blob SHA, evidence ledger blob SHA or PRD blob SHA differs from the baseline manifest, mapping is STALE and Gate is REWORK."
+  "stale_rule": "If Product Design blob SHA, registry part blob SHA, evidence ledger blob SHA or PRD blob SHA differs from the baseline manifest, mapping is STALE and Gate is REWORK.",
+  "next_responsibility": "HUMAN_REQUIREMENTS_PRODUCT_JOINT_ACCEPTANCE"
 }
