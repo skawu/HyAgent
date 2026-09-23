@@ -1,41 +1,54 @@
 # HyAgent 产品需求与产品设计
 
-> 当前阶段：**PRODUCT REQUIREMENTS + PRODUCT DESIGN V2 HUMAN REVIEW CANDIDATE**  
+> 当前阶段：**REQUIREMENT BASELINE GOVERNANCE REWORK**  
 > 正式产品形态：**DESKTOP-FIRST**  
+> Product Design V2：CANDIDATE / BLOCKED BY REQUIREMENT REWORK  
 > Internal Architecture：HOLD  
 > Technology Selection：HOLD  
 > Implementation WBS：HOLD
 
-当前正式事实链：
+当前目标事实链：
 
 `Requirement Evidence → Product Requirements → Product Design → Technical Architecture → Detailed Design → Implementation → Validation / Evidence → Acceptance`
 
-当前上位需求与产品主基线分别为：
+当前主文件：
 
-- [HyAgent 产品需求文档 V1](hyagent-product-requirements-v1.md)：**正式产品需求基线**；
-- [HyAgent 产品设计文档 V2](hyagent-product-design-v2.md)：**当前集成产品设计主基线**；
-- [需求—产品—架构—设计端到端事实追溯矩阵](requirements-to-product-architecture-design-traceability.md)：建立跨层事实对照，并明确未进入阶段的 `HOLD / TBD / CANDIDATE`。
+- [HyAgent 产品需求文档 V1](hyagent-product-requirements-v1.md)：**CANDIDATE / REWORK**；
+- [HyAgent 产品设计文档 V2](hyagent-product-design-v2.md)：**CANDIDATE / BLOCKED**；
+- [需求—产品—架构—设计端到端事实追溯矩阵](requirements-to-product-architecture-design-traceability.md)：**CANDIDATE / REWORK**；
+- [ADS 治理复盘 V1](ads-governance-review-requirements-product-v1.md)：当前顶层 Gate 与 REWORK Contract；
+- [Requirements ↔ Product Design 一致性 Review](requirements-product-consistency-review-v1.md)：当前顶层结论 **REWORK**。
 
 当前不再把宣传视频、Desktop 原型、旧 V1 产品设计或历史 ADS 实现当作上位产品事实；它们只能作为 supporting、validation 或 heritage evidence。
 
 ---
 
-## Human 当前主入口
+## 当前先做什么
 
-建议按以下顺序阅读：
+当前**不提交 Human Requirements/Product Acceptance**。
 
-1. [HyAgent 产品需求文档 V1](hyagent-product-requirements-v1.md)：先判断“为什么做、谁需要、必须具备什么、什么结果算满足”；
-2. [HyAgent 产品设计文档 V2](hyagent-product-design-v2.md)：再判断“这个产品应该怎样让用户工作”；
-3. [端到端事实追溯矩阵](requirements-to-product-architecture-design-traceability.md)：检查每条需求如何进入产品，以及后续 Architecture / Detailed Design 必须满足什么；
-4. [产品设计文档状态映射](product-design-document-map.md)：需要下钻时查看 supporting / validation / historical 文档的事实地位。
+按照 ADS Review，先完成 #82 Requirement Baseline Governance REWORK：
 
-当前联合 Review 的重点不是逐项确认 UI，而是判断：
+1. Requirement Evidence Ledger；
+2. exact provenance；
+3. Accepted / Candidate / Superseded 逐项分离；
+4. canonical priority normalization；
+5. P0 Requirement Acceptance Contract；
+6. Traceability baseline/version binding；
+7. deterministic validator；
+8. Owner Semantic Review。
 
-> HyAgent 是否真的解决“现有 Agent 只完成局部任务，而完整工程 Goal 的持续责任仍由 Human 承担”的问题；以及 Desktop-first、Project/Goal、Owner、Design、Engineering、Decision、Delivery 这套产品是否完整满足需求基线。
+完成后 Owner 顶层 Review 只允许：
+
+- `PASS` → 再提交 Human Requirements + Product Design 联合 Acceptance；
+- `REWORK` → 继续内部修正；
+- `HUMAN_DECISION` → 仅当产品取舍超出当前 Authority。
 
 ---
 
-## 当前产品定义
+## 当前产品方向
+
+尽管 Requirement Governance 处于 REWORK，当前没有发现需要推翻以下产品方向的 P0 冲突：
 
 > **HyAgent Desktop 是一个持续对完整软件工程 Goal 负责的智能工程工作台。**
 
@@ -46,8 +59,6 @@
 产品价值可以简洁表达为：
 
 > **普通 Agent 完成一次任务；HyAgent 持续对工程结果负责。**
-
-这句话只有在 PRD 与 V2 的完整产品闭环中真实成立时才有效。
 
 ---
 
@@ -141,8 +152,11 @@ Reference Case、原型和宣传视频用于验证/表达设计，不拥有产�
 
 ## 当前 Gate 纪律
 
-在 Product Requirements V1 与 Product Design V2 完成联合 Human Review 前：
+当前顶层 Gate：**REWORK**。
 
+在 Owner Review 给出 `PASS` 前：
+
+- Human Requirements/Product Acceptance：HOLD；
 - Internal Architecture Gate：HOLD；
 - Technology Selection：HOLD；
 - Technical Detailed Design：HOLD；
