@@ -1,9 +1,10 @@
 # HyAgent 用户态使用环境与使用方式设计 V1
 
-> 状态：**P0 产品设计补充 / ACTIVE**  
+> 状态：**P0 产品设计补充 / HUMAN_DECISION ON PRODUCT FORM FACTOR**  
 > 上游产品定位：`hyagent-product-design-v1.md`  
+> 产品形态决策：`product-form-factor-and-runtime-topology.md`  
 > 目的：先回答“用户在哪里使用 HyAgent、打开产品以后看到什么、从一句需求开始怎样使用、什么时候需要介入、最后怎样验收”，再继续内部技术架构设计。  
-> 原则：本文描述**用户态产品形态**，不决定后端服务、数据库、Agent 框架或部署技术。
+> 原则：本文描述**用户态产品形态**；Web / Desktop / Local Runtime / Shared Server 的正式边界在产品形态决策关闭后冻结。
 
 ![HyAgent 用户使用环境](../assets/marketing/hyagent-user-operating-environment-v1.svg)
 
@@ -51,7 +52,11 @@ HyAgent 面向真实软件工程项目，用户通常同时处于三类环境中
 - 最终验收；
 - 必要时下钻 Task、Evidence、Change 和执行细节。
 
-Workspace 可以未来以桌面端、Web 或两者组合实现，但用户心智保持一致。
+当前产品形态候选明确建议：
+
+> **Workspace 以 Web 为主要用户界面；Local Runtime 负责真实工程访问；Local 模式无需中央服务器，Team / Enterprise 再增加共享 Server；Desktop Shell 仅作为后续增强入口。**
+
+该结论尚待 Human Product Form-factor Decision 正式关闭，因此本文其余用户旅程继续描述稳定产品心智，不提前进入技术选型。
 
 ### 2.2 工程工作环境
 
@@ -102,13 +107,15 @@ HyAgent 根据当前项目和 Goal 组合：
 
 使用方式：
 
-- HyAgent 工作空间运行在本机或访问本地 Runtime；
+- HyAgent Workspace 面向当前 Project / Goal；
+- 工程执行能力运行在本机，可访问源码、构建环境和设备；
 - 源码、构建环境、设备凭证可以完全留在本地；
 - 可以使用本地模型，也可以按策略调用外部模型；
-- 真实执行可以直接作用于本地项目、构建工具和设备；
-- 用户仍然通过 Goal / Decision / Delivery 使用产品，而不是通过底层 Worker 控制台。
+- 用户仍然通过 Goal / Decision / Delivery 使用产品，而不是通过底层 Worker 控制台；
+- 浏览器/前台 Workspace 关闭后，已经授权的后台工程工作不应因此停止；
+- Local 模式不应依赖中央 HyAgent Server 才能工作。
 
-这应该是 Slice 0 最优先支持的环境。
+这是 Slice 0 最优先支持的环境。
 
 ### 3.2 团队协作环境
 
@@ -120,7 +127,8 @@ HyAgent 根据当前项目和 Goal 组合：
 - 不同工程师或本地 Executor 可以保留自己的源码和设备环境；
 - 一个负责人持续组织完整 Goal；
 - Human 可以看到谁在做什么，但不需要充当任务调度员；
-- Team Workspace 聚合各本地环境提交的真实 Evidence 和结果。
+- Team Workspace 聚合各本地环境提交的真实 Evidence 和结果；
+- 不需要访问源码或设备的产品/技术负责人，应能够只通过 Workspace 处理 Decision 和 Acceptance。
 
 重点不是“把所有源码上传中央”，而是共享必要的工程语义和可验证结果。
 
@@ -550,7 +558,7 @@ Reject 后，反馈重新进入 Requirement Evidence，由负责人重新判断�
 
 ### 09:10
 
-用户打开 HyAgent。
+用户打开 HyAgent Workspace。
 
 首页显示：
 
@@ -677,6 +685,8 @@ Domain / Skill / Experience 可以有维护工作区，但不应占据普通 Hum
 | 不看 Task 也知道是否做成 | Goal-level Review + Delivery |
 | 可以追溯底层证据 | Evidence / Validation / Observation |
 | 本地源码不出网也能用 | local execution + context/data boundary |
+| 前台关闭后工程仍能继续 | independent background Host / Runtime |
+| Team Human 可以只用 Workspace | shared Goal/Design/Decision/Delivery semantics |
 | 最后直接体验结果 | Delivery / Human Acceptance |
 
 如果某项内部架构不能解释它服务哪一种用户体验，就不应该因为“架构完整”而存在。
@@ -698,23 +708,22 @@ Slice 0 的成功不是“后端接口都能调用”。
 7. 如果出现真正 Decision，Human 在 Decision Center 处理；
 8. 最终收到完整 Delivery；
 9. Human 在真实产品/设备/运行环境中体验；
-10. Accept 或 Reject；
-11. 应用重启/模型切换后 Goal 仍然继续。
-
-只有这条路径真正可用，Slice 0 才算产品成立。
+10. Human Accept 或 Reject；
+11. 关闭并重新进入 Workspace 后，Goal 仍可恢复。
 
 ---
 
-## 19. 当前产品设计结论
+## 19. 当前 Gate
 
-HyAgent 的默认用户态不应该是“一个超级 Chat 窗口”，而应该是：
+用户态核心工作方式已经明确，但**产品主入口形态仍属于 P0 Product Decision**。
 
-> **一个以 Project 和 Goal 为中心的智能软件工程工作空间。**
+当前推荐：
 
-Human 的默认工作方式是：
+> **Web Workspace + Local Runtime + Team/Enterprise 可选 Shared Server；Desktop Shell 后置为增强入口。**
 
-> **说目标、看理解、做关键决定、验收完整结果。**
+在 Human 明确接受/否决该产品形态前：
 
-负责人和执行者的复杂工程过程被组织在 Workspace 背后，但所有关键事实和 Evidence 又能够按需下钻。
-
-这是后续内部技术架构必须服从的产品形态。
+- User Usage Gate = `HUMAN_DECISION`；
+- 宣传视频 V2 不作为最终产品视觉基线；
+- 内部 Architecture Gate 继续 HOLD；
+- Technology Selection 继续 HOLD。
