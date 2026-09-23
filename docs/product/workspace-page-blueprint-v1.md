@@ -1,542 +1,476 @@
-# HyAgent Engineering Workspace 页面蓝图 V1
+# HyAgent Desktop Workspace 页面蓝图 V1
 
-> 状态：P0 / CANDIDATE  
-> 目的：把“用户怎么用”落到实际产品页面层级，作为后续交互原型与内部技术架构的共同输入。  
-> 说明：本文不决定视觉风格和前端框架，只定义页面责任、主要信息和关键操作。
-
----
-
-## 1. 页面总数与层级
-
-V1 产品主路径建议控制在 **7 个核心工作面 + 2 个辅助工作面**。
-
-### 核心工作面
-
-1. Home
-2. Project Onboarding
-3. Project Workspace
-4. Goal Workspace
-5. Decision Center
-6. Delivery & Acceptance
-7. Engineering Drill-down
-
-### 辅助工作面
-
-8. Professional Capability
-9. Administration
-
-核心用户不需要在 9 个页面之间反复切换。大多数日常工作发生在：
-
-`Home → Project → Goal → Decision / Delivery`
-
-Engineering Drill-down 仅在需要深入工程事实时打开。
+> 状态：P0 / DESKTOP-FIRST / ACTIVE  
+> 上游：`product-form-factor-and-runtime-topology.md`、`hyagent-desktop-product-design-v1.md`  
+> 目的：把 HyAgent Desktop 的产品责任落到真实工作面、Dock、Panel、Window 和 Background Interaction。  
+> 注意：这不是 Web 页面清单，也不是内部服务模块图。
 
 ---
 
-## 2. 页面关系
+## 1. 桌面产品不是“9 个页面”
 
-```mermaid
-flowchart LR
-    HOME[Home]
-    ONB[Project Onboarding]
-    PROJ[Project Workspace]
-    GOAL[Goal Workspace]
-    DEC[Decision Center]
-    DEL[Delivery & Acceptance]
-    ENG[Engineering Drill-down]
-    CAP[Professional Capability]
-    ADM[Administration]
+Desktop-first 后，HyAgent 不再按传统 Web 导航理解为一组彼此独立页面。
 
-    HOME --> ONB
-    HOME --> PROJ
-    PROJ --> GOAL
-    GOAL --> DEC
-    GOAL --> DEL
-    GOAL --> ENG
-    PROJ --> CAP
-    HOME --> ADM
+用户面对的是一个可持续、可恢复的 **Engineering Workbench**。
+
+核心组成：
+
+- Activity Rail；
+- Project / Context Tree；
+- Main Workbench；
+- Context / Assistant；
+- Bottom Engineering Panel；
+- Secondary Windows；
+- Background Runtime / Tray / Notification。
+
+产品责任面仍然包括：
+
+- Home；
+- Project Onboarding；
+- Project；
+- Goal / Design；
+- Decision；
+- Delivery / Acceptance；
+- Engineering；
+- Professional Capability；
+- Administration。
+
+但这些责任面可以作为 Tab、Dock、Drawer、Panel 或独立窗口存在，不应机械变成 9 个 Web 页面。
+
+---
+
+## 2. 主窗口布局
+
+```text
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ Native Title Bar / Project / Goal / Command / Background / Notification     │
+├──────┬───────────────┬───────────────────────────────────────┬───────────────┤
+│ Rail │ Project Tree  │               Main Workbench          │ Context /     │
+│      │               │                                       │ Assistant     │
+│ Home │ Goals         │ Goal / Design / Decision / Delivery   │ Chat          │
+│ Proj │ Facts         │ Preview / Diff / Review               │ Facts         │
+│ Goal │ Files         │                                       │ Skills        │
+│ Dec. │ Devices       │                                       │ Evidence      │
+│ Del. │               │                                       │               │
+├──────┴───────────────┴───────────────────────────────────────┴───────────────┤
+│ Terminal | Build | Test | Device | Logs | Evidence | Background Tasks       │
+└──────────────────────────────────────────────────────────────────────────────┘
 ```
 
-用户主心智是项目和 Goal，不是模块菜单。
+布局可以被用户调整和保存，但责任边界不因布局改变。
 
 ---
 
-## 3. Home
+## 3. Home Workbench
 
-### 用户进入 Home 时应该在 5 秒内知道
+用户打开 HyAgent Desktop 后，5 秒内应知道：
 
-- 哪些事现在需要我处理；
-- 哪些结果可以验收；
-- 当前最重要的 Goal 在做什么；
-- 有没有风险；
-- 我怎样提出新需求。
+- 哪些事情真正需要自己决定；
+- 哪些结果已经可以验收；
+- 哪些 Goal 正在推进；
+- 后台是否存在重要异常；
+- 如何提出新 Goal 或打开项目。
 
-### 页面结构
-
-**顶部操作区**
-
-- 提出新需求 / 新问题；
-- 打开项目；
-- 接入项目。
-
-**需要我处理**
-
-- Human Decision；
-- Waiting Acceptance。
-
-**正在推进**
-
-Goal 卡片显示：
-
-- Goal 标题；
-- Project；
-- 当前用户场景；
-- 当前阶段；
-- 风险；
-- 下一个里程碑。
-
-**最近交付**
-
-显示最近 Human Accepted / Rejected 的 Delivery。
-
-### 不默认显示
+默认不展示：
 
 - 全量 Task backlog；
-- Agent 对话历史；
-- Worker 在线列表；
-- 每次 build 输出。
+- Worker/Agent 在线列表；
+- 每次 Build 输出；
+- Chat 历史流。
+
+Primary Action：`提出新目标`。
+
+Desktop-specific：
+
+- 最近本地项目；
+- Local Runtime 状态；
+- Toolchain / Device 摘要；
+- Background Tasks；
+- 系统通知入口。
+
+视觉基线：`docs/assets/prototype/desktop/hyagent-desktop-home-v1.svg`
 
 ---
 
-## 4. Project Onboarding
+## 4. Project Onboarding Workbench
 
-### 页面目标
+### 4.1 入口
 
-让用户以最低认知成本把一个真实项目交给 HyAgent 理解。
+- 打开本地目录；
+- 拖入工程目录；
+- Clone from Provider；
+- 加入团队 Project 并关联本地工作副本。
 
-### 页面结构
+### 4.2 自动发现
 
-**入口方式**
+Desktop 后台发现：
 
-- 打开本地项目；
-- 连接代码托管；
-- 加入团队项目；
-- 从文档/资料创建。
+- Product / docs；
+- Repositories / modules；
+- Build / Test；
+- local toolchain；
+- IDE / editor；
+- Runtime / Device；
+- credential/provider capability；
+- accepted rules / decisions；
+- security / source egress boundary。
 
-**自动发现进度**
+### 4.3 Human 只确认高影响 Unknown
 
-不是技术日志，而是产品化阶段：
+例如：
 
-- 正在识别产品与文档；
-- 正在识别源码和模块；
-- 正在识别构建与验证；
-- 正在识别执行环境；
-- 正在识别安全和项目规则。
+- 哪个分支代表 current development truth；
+- 源码是否允许外发；
+- 设备是否允许写操作；
+- 两份冲突设计哪个是 current。
 
-**理解预览**
+不会让 Human 手工填写可以从本地工程可靠发现的字段。
 
-分三列：
+Primary Action：`进入项目并开始工作`。
 
-- 已确认 / 高可信发现；
-- 需要确认；
-- 可以以后再补。
-
-**边界设置**
-
-用用户语言表达：
-
-- 源码能否发送到外部模型；
-- HyAgent 是否可以修改源码；
-- 设备允许哪些动作；
-- 哪些高风险动作必须人工确认。
-
-**完成按钮**
-
-不是“保存配置”，而是：
-
-> `进入项目并开始工作`
+视觉基线：`hyagent-desktop-onboarding-v1.svg`
 
 ---
 
 ## 5. Project Workspace
 
-### 页面目标
+Project 是长期工程环境，不是 Repository 列表。
 
-回答：
+主工作面展示：
 
-> “这个项目是什么，以及当前最重要的事情是什么？”
+- 产品定位；
+- current Slice / Version；
+- active Goals；
+- Project Facts health；
+- Architecture / Modules；
+- Build / Test / Runtime / Device；
+- accepted Decisions / ADR；
+- security/source boundary；
+- Professional Capabilities；
+- known failures / risks。
 
-### 顶部 Project Header
-
-- Project Name；
-- 产品一句话定位；
-- 当前 Slice / Version；
-- 当前风险；
-- 当前待处理 Decision；
-- 项目事实健康状态。
-
-### 主区域
-
-**当前 Goals**
-
-按用户价值而非 Issue 排序。
-
-**Current Slice**
-
-- Target User；
-- User Value；
-- End-to-end Scenario；
-- Non-goals；
-- Usage Feedback。
-
-**Project Understanding**
-
-- 主要模块；
-- Build/Test；
-- Runtime/Device；
-- Provider；
-- accepted ADR；
-- source/security boundary。
-
-**专业能力**
-
-只显示当前项目启用能力摘要。
+Project Tree 可以切换到 Files / Devices / Facts，但不强制用户始终看文件树。
 
 ---
 
-## 6. Goal Workspace
+## 6. Goal / Design Workbench
 
-这是 V1 最重要的页面。
+这是 HyAgent Desktop 最重要的产品面。
 
-### 顶部
+第一屏固定建立四类对照：
 
-- Goal；
-- Project；
-- Accountable Owner；
-- 当前阶段；
-- 当前风险；
-- Delivery readiness。
+1. Human 原始需求；
+2. HyAgent 当前理解；
+3. Current Design Baseline；
+4. 当前真实交付/场景状态。
 
-### 第一屏：目标理解
+### 6.1 Human 原始需求
 
-采用左右对照：
+保留原始表达、Screenshot、File、Prototype 和后续修正。
 
-**左：Human 原始需求**
-
-保留原始表达和关键补充。
-
-**右：HyAgent 当前理解**
-
-- 真正问题；
-- Target User；
-- Desired State；
-- Success Criteria。
-
-Human 可以直接点击：
-
-- “理解有偏差”；
-- “补充需求”；
-- “查看变化”。
-
-### 第二屏：用户场景与范围
-
-- 主场景；
-- 关键异常；
-- Scope；
-- Non-goals；
-- Constraints；
-- Human Acceptance。
-
-### 第三屏：Current Design Baseline
+### 6.2 Current Understanding
 
 展示：
 
-- 当前产品行为；
-- 关键设计；
-- 重要取舍；
-- 影响范围；
-- 兼容性；
-- Open Unknown / Decision。
+- 真正问题；
+- Target User；
+- Current / Desired State；
+- Success Criteria；
+- Constraints。
 
-不是技术实现文档全文。
+### 6.3 Design Baseline
 
-### 第四屏：工程推进
+结构化展示：
 
-按用户场景显示：
+- 用户场景；
+- Scope / Non-goals；
+- 关键行为；
+- 关键对象；
+- compatibility；
+- Acceptance；
+- Open Decision / Unknown。
 
-- 已完成；
-- 验证中；
+### 6.4 场景级 Progress
+
+采用：
+
+- Completed；
+- Validating；
 - REWORK；
-- 阻塞；
-- 等待 Decision。
+- Blocked；
+- Waiting Decision。
 
-下面有“查看工程细节”入口。
+不以 `17 / 23 Tasks` 作为 Human 主进度。
 
-### 底部固定区域
-
-- Decision；
-- Delivery readiness；
-- 最近 Review。
+视觉基线：`hyagent-desktop-goal-design-v1.svg`
 
 ---
 
-## 7. Decision Center
+## 7. Engineering Workbench
 
-### 页面目标
+Engineering 是 Goal 的下钻工作面，不是另一个独立 IDE 产品。
 
-让 Human 快速做真正需要自己的判断。
+典型结构：
 
-### Decision 卡片
+- 左：Work / Action / Execution；
+- 中：Diff / Source Reference / Validation / Preview；
+- 右：Boundary / Context / Evidence；
+- 下：Terminal / Build / Test / Device / Logs / Background。
 
-固定结构：
+关键行为：
 
-**决策问题**
+- Build/Test failure 先走 Owner Review / REWORK；
+- Human 默认不被普通失败打断；
+- 可以 `Open in IDE`；
+- 外部 IDE 的真实结果重新回到当前 Work / Goal；
+- Evidence 可以下钻到 tool/provider/device observation；
+- Action Boundary 明确允许/禁止修改范围。
 
-一句话可判断。
-
-**为什么现在要决定**
-
-说明阻塞的用户场景或风险。
-
-**选项**
-
-每个选项展示：
-
-- 对用户的影响；
-- 对 Scope 的影响；
-- 对架构/兼容的影响；
-- 风险；
-- 时间/资源级别（如果已知）。
-
-**负责人建议**
-
-明确推荐一个选项，并写出理由。
-
-**操作**
-
-- 选择 A / B / C；
-- 要求补充信息；
-- 暂缓。
-
-普通错误不会出现在这里。
+视觉基线：`hyagent-desktop-engineering-v1.svg`
 
 ---
 
-## 8. Delivery & Acceptance
+## 8. Decision Workbench
 
-### 页面目标
+Decision Center 只承载真正需要 Human 的判断。
 
-Human 能不看 Task 也判断“做成没有”。
+每个 Decision 必须同时显示：
 
-### 第一屏：真实结果
+- 决策问题；
+- 为什么现在必须决定；
+- 受影响场景；
+- 选项；
+- 用户影响；
+- Scope / compatibility / risk；
+- Owner Recommendation；
+- 相关 Design / Preview / Evidence。
 
-优先显示：
+Desktop 优势：Decision 可以与 Design / Preview 并排，不需要在 Chat 中靠文字想象差异。
 
-- Live Demo；
+普通 Build/Test/Retry/REWORK 不进入 Decision Center。
+
+视觉基线：`hyagent-desktop-decision-v1.svg`
+
+---
+
+## 9. Delivery / Acceptance Workbench
+
+Human 首先看真实结果。
+
+Result Surface 可以是：
+
+- 本地应用 Preview；
+- 目标应用窗口；
+- Device / Remote Screen；
 - Screenshot / Video；
 - Before / After；
-- Device Test Entry；
-- 可下载 Artifact；
-- Runtime Environment。
+- Performance / Diagnostic result。
 
-### 第二屏：Goal 对照
+然后再看：
 
-- 原始目标；
-- 最终理解；
-- 完成范围；
-- 已完成用户场景；
-- Non-goals。
-
-### 第三屏：工程可信度
-
+- Original Goal；
+- Current Accepted Design；
+- completed scenarios；
+- Non-goals；
+- known limitations；
+- remaining risk；
 - Engineering Acceptance；
-- 关键 Validation；
+- Evidence summary。
+
+Primary Actions：
+
+- `验收通过`；
+- `不通过并反馈`。
+
+视觉基线：`hyagent-desktop-delivery-v1.svg`
+
+---
+
+## 10. Context / Assistant
+
+Chat 的正式位置在这里。
+
+它用于：
+
+- 补充需求；
+- 解释为什么这样理解/设计；
+- 解释 Evidence；
+- 询问当前 Goal；
+- 临时探索方案。
+
+它不能成为：
+
+- 项目唯一状态；
+- Task 数据库；
+- Decision 唯一载体；
+- Evidence 仓库；
+- Handoff 文档；
+- Acceptance 记录。
+
+Context 区还可以展示：
+
+- selected Project Facts；
+- Skills / Patterns；
+- Evidence refs；
+- Design changes。
+
+---
+
+## 11. Bottom Engineering Panel
+
+按需展开：
+
+- Terminal；
+- Build；
+- Test；
+- Device；
+- Logs；
 - Evidence；
-- Known Limitation；
-- Remaining Risk。
+- Problems；
+- Background Tasks。
 
-### Human 操作
+产品负责人 Preset 默认收起；工程师 Preset 可以固定展开。
 
-主按钮：
-
-- `验收通过`
-- `不通过并反馈`
-
-次要：
-
-- `提出范围变更`
-- `暂不验收`
-
-Reject 后不直接跳到 Task 页面，而回到 Goal，由负责人重新分类。
+Panel 的重点不是“把 IDE 复制过来”，而是把真实工程观察和当前 Goal 绑定。
 
 ---
 
-## 9. Engineering Drill-down
+## 12. Secondary Window / Multi-monitor
 
-### 页面目标
+可以独立弹出：
 
-满足技术负责人和工程师的专业追溯需求。
-
-### 结构
-
-左侧层级：
-
-`Work → Action → Execution`
-
-右侧 Tabs：
-
-- Scope / Boundary；
-- Change；
-- Validation；
-- Evidence；
-- Observation / Logs；
-- Review；
-- Provider / Device Readback。
-
-### 设计原则
-
-- 真实工程细节完整；
-- 默认不暴露给普通 Human；
-- 日志折叠但不丢失；
-- 自由文本 summary 不能替代 Evidence。
-
----
-
-## 10. Professional Capability
-
-主要服务 Domain/Skill 维护者和高级 Owner。
-
-页面展示：
-
-- Domain；
-- Scenario；
-- Skill；
-- Pattern；
-- Validation Recipe；
-- Failure Signature；
-- Experience Candidate。
-
-普通 Human 最多在 Goal 中看到“当前使用了哪些能力”和来源，不需要进入该页面。
-
----
-
-## 11. Administration
-
-平台管理员使用：
-
-- Project；
-- Principal / Authority；
-- Provider；
-- Tool；
-- Executor capability；
-- Security / Egress；
-- Audit；
-- Team / Enterprise settings。
-
-不能把这些后台设置混入普通 Goal 使用路径。
-
----
-
-## 12. 全局交互模式
-
-### 全局输入框
-
-可以存在一个“告诉 HyAgent 你想做什么”的输入入口。
-
-但提交后要落到：
-
-- 新 Goal；
-- 当前 Goal Requirement Evidence；
-- Decision clarification；
-- 解释请求；
-
-而不是形成一条无法追踪的聊天消息。
-
-### Command Palette
-
-专业用户可以快速：
-
-- 打开 Goal；
-- 创建 Work；
-- 查看 Project Fact；
-- 运行 Validation；
-- 打开 Evidence；
-
-但 Command Palette 是效率工具，不是产品主结构。
-
-### Notification
-
-通知只关注：
-
-- Human Decision；
-- Waiting Acceptance；
-- 重大风险；
-- Goal blocked；
-- 特别关注 Goal 的重要里程碑。
-
-不发送所有 Task 进度。
-
----
-
-## 13. Slice 0 页面范围
-
-Slice 0 不需要一次性实现全部 9 个独立页面。
-
-可以收敛成：
-
-### 页面 A：Home / Project
-
-支持：
-
-- 项目；
-- Goal 列表；
+- Design Document；
+- Preview / Target App；
+- Diff / Review；
+- Device Screen；
+- Terminal / Logs；
 - Decision；
-- Waiting Acceptance。
+- Delivery。
 
-### 页面 B：Goal Workspace
+窗口之间共享同一 Project / Goal Context。
 
-支持：
+典型双屏：
 
-- Requirement；
-- Current Understanding；
-- Scenarios；
-- Design Baseline；
-- Progress；
-- Review / Decision / Delivery entry。
+- 主屏：Goal / Design / Engineering；
+- 副屏：真实产品 / Device / Runtime Preview。
 
-### 页面 C：Engineering Detail
-
-支持：
-
-- Work / Action / Execution；
-- Validation / Evidence。
-
-### 页面 D：Delivery
-
-支持：
-
-- 真实结果；
-- Engineering Summary；
-- Accept / Reject。
-
-Project Onboarding 可以作为 Home 前的引导层。
-
-这样 Slice 0 仍然是一个真正可用产品，而不是后台管理控制台。
+视觉基线：`hyagent-desktop-multiwindow-v1.svg`
 
 ---
 
-## 14. 页面蓝图对内部架构的要求
+## 13. Background Runtime / Tray / Notification
 
-后续架构必须能直接解释：
+主窗口关闭时，如果仍有运行任务，用户明确选择：
 
-- Home 的数据从哪里来；
-- Goal current understanding 怎样持久化；
-- Design Baseline 怎样 current/superseded；
-- 场景进度怎样从 Work/Review 聚合；
-- Decision 为什么不会泛滥；
-- Delivery 怎样引用真实工程结果而不复制第二套事实；
-- Engineering Drill-down 怎样拿到可追溯 Evidence；
-- Local source 不上传时 Workspace 如何展示必要信息；
-- 模型/Owner 切换后页面为什么仍然保持连续。
+- 继续后台运行；
+- 完成当前安全步骤后暂停；
+- 停止全部。
 
-这就是内部技术架构真正应该服务的对象。
+Tray 只显示高价值状态：
+
+- Local Runtime health；
+- running Goals；
+- Human Decision；
+- Delivery Ready；
+- high-risk failure。
+
+普通 retry 不通知 Human。
+
+再次打开 Desktop：
+
+- 恢复上次 Project / Goal；
+- 恢复 Workspace Layout；
+- 显示后台期间关键变化；
+- 不要求 Human 读 Chat summary。
+
+视觉基线：`hyagent-desktop-background-continuity-v1.svg`
+
+---
+
+## 14. Command Palette
+
+专业高频操作可以通过 Command Palette 完成：
+
+- Open Project；
+- New Goal；
+- Switch Goal；
+- Add Requirement Evidence；
+- Show Design Changes；
+- Open Decision；
+- Open Engineering Panel；
+- Run Validation；
+- Open in IDE；
+- Attach File / Screenshot / Log；
+- Show Background Tasks；
+- Open Delivery。
+
+Command Palette 是效率工具，不改变产品对象和 Authority。
+
+---
+
+## 15. Workspace Preset
+
+### Product / Project Lead
+
+突出 Goal、Decision、Delivery、Acceptance。
+
+### Technical / Architecture Lead
+
+突出 Design、Decision、Review、Diff、Evidence。
+
+### Engineer
+
+突出 Work、Terminal、Build/Test、Device、Change、Evidence。
+
+Preset 只改变默认布局，不改变责任和 Authority。
+
+---
+
+## 16. Slice 0 最小 Desktop 工作面
+
+物理上可以收敛为四个主面：
+
+1. Home / Project；
+2. Goal / Design；
+3. Engineering；
+4. Delivery / Acceptance。
+
+Decision 可以作为独立 Workbench / Drawer；Assistant 与 Bottom Panel 贯穿。
+
+不可省：
+
+- Project 长期存在；
+- Goal != Chat Session；
+- Current Understanding；
+- Current Design Baseline；
+- Background Continuity；
+- ordinary REWORK 不打断 Human；
+- Evidence 可追溯；
+- real Delivery；
+- Human Product Acceptance。
+
+---
+
+## 17. 当前 Prototype
+
+正式高保真工作面目录：
+
+`docs/assets/prototype/desktop/`
+
+当前包含：
+
+- Home；
+- Onboarding；
+- Goal / Design；
+- Engineering；
+- Decision；
+- Delivery；
+- Background Continuity；
+- Multi-window；
+- Interactive Motion Prototype source。
+
+Motion 设计：`hyagent-desktop-motion-prototype-v1.md`。
+
+Desktop Usage Gate：`desktop-usage-gate-v1.md`。
+
+在该 Gate PASS 前，内部技术架构继续 HOLD。
