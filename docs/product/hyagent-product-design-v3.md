@@ -1,0 +1,955 @@
+# HyAgent 产品设计文档 V3 — 长期目标产品
+
+> 状态：**REWORK / TARGET PRODUCT DESIGN CANDIDATE**  
+> 上游：`hyagent-product-requirements-v2.md`  
+> Roadmap：`product-realization-roadmap-v1.md`  
+> Human Correction：`RE-HUM-009`  
+> Internal Architecture：HOLD  
+> Technology / Detailed Design / WBS：HOLD
+
+---
+
+# 0. 设计目的
+
+本文设计的是 **HyAgent 最终长期产品形态**，不是当前 Slice 0 的功能说明。
+
+核心问题是：
+
+> 如果 HyAgent 的产品愿景真正实现，未来一个个人开发者、专业研发团队、企业研发组织每天会如何使用它？HyAgent 怎样从一台工程机上的 Desktop 工作台，演进成仍然保持相同产品心智的团队/组织级智能软件工程平台？
+
+本文先设计完整目标产品，再用独立 Roadmap 决定先实现什么。
+
+不允许再采用：
+
+`当前最容易实现什么 → 把它写成产品终态`
+
+---
+
+# 1. 最终产品定义
+
+HyAgent 是一个 **Desktop-first、Goal-driven、Owner-led、Evidence-based** 的智能软件工程平台。
+
+对用户最直接的定义：
+
+> **HyAgent 是持续对完整软件工程 Goal 负责的智能工程工作台。**
+
+长期产品不是一个聊天机器人，也不是一个 Coding Agent 集合，而是一套把以下责任真正连接起来的软件工程产品：
+
+`Project Intelligence → Goal → Requirement / Design → Engineering → Validation / Evidence → Review / REWORK → Decision → Delivery → Human Acceptance → Experience`
+
+产品核心价值不是“AI 会不会写代码”，而是：
+
+> **让 Human 不再承担大量工程中间协调，同时不失去对产品目标、关键取舍和最终结果的控制。**
+
+---
+
+# 2. 长期产品心智
+
+未来无论 Local、Team 还是 Enterprise，用户主心智保持：
+
+`Project → Goal → Design → Engineering → Decision → Delivery`
+
+规模扩大后可以增加：
+
+- Portfolio；
+- Program；
+- Organization；
+- Capability；
+- Policy；
+- Audit；
+- Remote Execution；
+- Integration。
+
+但这些都不能改变普通用户最核心的工作方式。
+
+---
+
+# 3. 用户看到的 HyAgent
+
+## 3.1 Desktop 是正式专业入口
+
+用户安装并打开 **HyAgent Desktop**。
+
+它不是 Web Chat 的桌面壳，而是长期工程 Workspace：
+
+```text
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ HyAgent Desktop   Project / Goal / Branch of Work / Background / Identity   │
+├──────────────┬────────────────────────────────────────┬─────────────────────┤
+│ Navigator    │ Main Workbench                         │ Context / Assistant │
+│              │                                        │                     │
+│ Home         │ Goal / Design / Engineering            │ Current Facts       │
+│ Projects     │ Decision / Review / Delivery            │ Assistant / Chat    │
+│ Goals        │ Portfolio / Program（按角色）           │ Skill / Evidence    │
+│ Decisions    │                                        │                     │
+│ Delivery     │                                        │                     │
+│ Capability   │                                        │                     │
+├──────────────┴────────────────────────────────────────┴─────────────────────┤
+│ Terminal | Build | Test | Device | Logs | Diff | Preview | Background       │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+这是产品责任布局，不锁死最终视觉。
+
+## 3.2 Chat 的位置
+
+Chat 是：
+
+- 提出 Goal；
+- 补充 Evidence；
+- 解释当前设计；
+- 询问为什么；
+- 探索候选方案；
+- 快速执行低风险辅助动作。
+
+Chat 不是：
+
+- Project database；
+- Goal lifecycle；
+- Design Baseline；
+- Decision system；
+- Evidence store；
+- Acceptance state。
+
+---
+
+# 4. 用户与角色
+
+## 4.1 产品 / 项目负责人
+
+默认关注：
+
+- Goal 是否符合产品目标；
+- 哪些 Decision 需要自己；
+- 当前风险；
+- 什么已经可以验收；
+- Portfolio / Program 的整体状态。
+
+## 4.2 技术 / 架构负责人
+
+默认关注：
+
+- Current Understanding；
+- Design / Architecture Decision；
+- Compatibility；
+- 技术风险；
+- Evidence；
+- 长期演进影响。
+
+## 4.3 一线工程师
+
+默认关注：
+
+- 当前 Work；
+- 源码 / IDE；
+- Build / Test；
+- Logs / Diff；
+- Device / Runtime；
+- REWORK；
+- Evidence。
+
+## 4.4 Domain / Capability Maintainer
+
+维护：
+
+- Domain；
+- Scenario；
+- Skill；
+- Pattern；
+- Validation Recipe；
+- Failure Signature；
+- Experience；
+- Compatibility。
+
+## 4.5 Organization Admin / Auditor
+
+管理：
+
+- identity；
+- project membership；
+- organization policy；
+- data egress；
+- providers；
+- remote execution；
+- audit / retention；
+- organization private capability。
+
+一个 Human 可以承担多个角色，但产品责任不能因此混成一个对象。
+
+---
+
+# 5. Home：Human Attention Center
+
+Home 长期不是 Dashboard 大屏，而是用户当天真正需要处理的入口。
+
+默认优先级：
+
+1. **需要我决定**；
+2. **等待我验收**；
+3. **异常需要接管**；
+4. **我负责/关注的 Goal**；
+5. **Program / Project 风险变化**；
+6. **最近完成 Delivery**；
+7. 后台工程状态。
+
+普通 Build/Test fail 如果 Owner 能处理，不进入 Human 首页高优先级。
+
+---
+
+# 6. Project：长期工程环境
+
+Project 是 HyAgent 最重要的长期边界之一。
+
+它不仅有 Repository，还包括：
+
+- 产品定义；
+- 用户与业务范围；
+- Repositories；
+- docs / ADR / designs；
+- build / test / CI；
+- environments；
+- runtime / device；
+- deployment；
+- rules / conventions；
+- provider bindings；
+- security / data policy；
+- enabled domains / skills；
+- project templates；
+- decisions；
+- known failures；
+- compatibility；
+- releases；
+- current Goal / Program。
+
+## 6.1 Project Onboarding
+
+长期支持：
+
+- Local folder / repo；
+- GitHub / GitLab / enterprise source host；
+- docs / knowledge source；
+- CI；
+- device / runtime；
+- deployment system；
+- existing project import；
+- project template。
+
+原则：**自动发现优先，Human 只确认高影响 Unknown。**
+
+## 6.2 多 Project / Portfolio
+
+长期用户可以：
+
+- 同时维护多个 Project；
+- 查看跨 Project Goal；
+- 管理 shared capability；
+- 查看 organization-level risks；
+- 复用 Project Profile/Template；
+- 区分 project-specific facts 与 cross-project experience。
+
+---
+
+# 7. Goal：产品工作的基本单元
+
+Goal 表达 Human 真正希望完成的结果。
+
+Goal 可以是：
+
+- Feature；
+- Bug；
+- Diagnosis；
+- Refactor；
+- Migration；
+- Upgrade；
+- Release；
+- Performance；
+- Security；
+- Device/Runtime Investigation；
+- Documentation / Design Change；
+- Operations / Deployment Goal。
+
+Goal 长期保留：
+
+- original intent；
+- corrections；
+- target users；
+- current understanding；
+- current design；
+- acceptance；
+- risks；
+- decisions；
+- work / execution；
+- evidence；
+- review；
+- delivery；
+- experience output。
+
+## 7.1 Program / Initiative
+
+大型产品交付可以由多个 Goal 组成 Program。
+
+Program 用于：
+
+- 跨 Goal scope；
+- dependencies；
+- shared milestones；
+- release readiness；
+- product-level risks。
+
+但不把多个 Goal 压成一个大状态机。
+
+---
+
+# 8. Requirement & Design Workspace
+
+## 8.1 原始 Evidence
+
+Human 输入、截图、录屏、日志、Issue、设备现象、Project Fact、运行结果都进入 Requirement Evidence。
+
+## 8.2 Current Understanding
+
+Human 默认看到：
+
+- 我最初说了什么；
+- HyAgent 现在理解什么；
+- 谁是用户；
+- 当前怎样工作；
+- 目标怎样工作；
+- Scope / Non-goals；
+- 关键规则；
+- Acceptance；
+- Unknown / Assumption；
+- 新输入改变了什么。
+
+## 8.3 Design Baseline
+
+复杂 Goal 的 Design Baseline 至少包括：
+
+- core scenarios；
+- object model；
+- workflow；
+- rules；
+- boundaries；
+- exceptional flows；
+- compatibility；
+- scope / non-goals；
+- decisions；
+- engineering constraints；
+- acceptance；
+- risks / unknowns。
+
+## 8.4 Design 多形态同源
+
+未来 Design 可能有：
+
+- structured facts；
+- document；
+- diagram；
+- prototype；
+- screen flow；
+- architecture view；
+- acceptance checklist。
+
+这些不是几套不同事实，而是同一 Design Baseline 的不同 representation。
+
+---
+
+# 9. Owner：持续负责人能力
+
+HyAgent Owner 是核心产品能力，不是一个聊天 Persona。
+
+Owner 长期负责：
+
+- fresh-read；
+- requirement synthesis；
+- design；
+- professional capability composition；
+- engineering solution；
+- work breakdown；
+- executor selection；
+- execution coordination；
+- review / rework；
+- decision escalation；
+- engineering acceptance；
+- delivery synthesis；
+- experience proposal。
+
+## 9.1 Owner Continuity
+
+切换：
+
+- Model；
+- Agent；
+- Session；
+- Process；
+- Machine；
+- Human Owner；
+
+都不能让 Goal 责任消失。
+
+## 9.2 Handoff / Delegation
+
+长期支持：
+
+- AI Owner → Human Owner；
+- Human Owner → AI Owner；
+- Owner → Specialist Reviewer；
+- Owner → Engineer takeover；
+- Owner → other authorized runtime。
+
+Handoff 改变责任承载者，不改变 Goal identity。
+
+---
+
+# 10. Engineering Workbench
+
+Engineering 是 Goal 的真实工程现场。
+
+长期一等能力包括：
+
+- source / file；
+- IDE integration；
+- terminal；
+- build；
+- test；
+- static analysis；
+- logs；
+- diff；
+- runtime；
+- device；
+- CI；
+- provider；
+- preview；
+- deployment；
+- performance；
+- security；
+- evidence capture。
+
+HyAgent 不必重做所有 IDE 功能，但这些真实工程过程不能被产品当作“外部人工步骤”。
+
+## 10.1 Work / Task
+
+描述：要交付什么工程结果。
+
+## 10.2 Execution
+
+描述：某个 Executor 的一次实际尝试。
+
+## 10.3 Executor
+
+可能是：
+
+- Owner Direct；
+- Human Engineer；
+- Coding Agent；
+- Local Agent；
+- CI / Builder / Tester；
+- Device Worker；
+- Deployment Worker；
+- Remote Executor；
+- specialized tool。
+
+## 10.4 并行与隔离
+
+长期允许非冲突 Work 并行，冲突 mutation 必须隔离。
+
+产品不把 universal one-writer、branch、lease 作为 Human-facing 概念。
+
+---
+
+# 11. Validation / Evidence
+
+Validation 回答：
+
+> 怎么证明结果满足要求？
+
+Evidence 回答：
+
+> 实际观察到了什么？
+
+长期支持 Evidence：
+
+- source diff / commit；
+- build result；
+- test report；
+- static analysis；
+- screenshot / video；
+- runtime trace；
+- performance data；
+- device telemetry；
+- deployment state；
+- provider readback；
+- Human observation；
+- external certification / compliance result。
+
+Agent Summary 永远只是解释，不代替 Evidence。
+
+---
+
+# 12. Owner Review / REWORK
+
+Owner Review 面向完整 Goal 和用户场景，而不是只看单个执行是否成功。
+
+顶层：
+
+- PASS；
+- REWORK；
+- HUMAN_DECISION。
+
+REWORK 返回：
+
+- failed condition；
+- evidence；
+- impact；
+- correction expectation；
+- next validation。
+
+普通 REWORK 不打扰 Human。
+
+---
+
+# 13. Decision Center
+
+Decision Center 只承载 Human 真正值得参与的取舍。
+
+每个 Decision 必须显示：
+
+- 问题；
+- 为什么现在必须决定；
+- 影响范围；
+- 选项；
+- Evidence / Preview；
+- Owner Recommendation；
+- 不做决定的后果；
+- Authority；
+- conclusion。
+
+长期还要支持：
+
+- organization approver；
+- security/compliance approval；
+- multi-role review；
+- expiration/revisit；
+- Decision supersession。
+
+---
+
+# 14. Delivery & Acceptance
+
+Delivery 是 Human 面对完整结果的地方。
+
+优先展示：
+
+1. 可操作 Product / Runtime / Device / Preview；
+2. 原始 Goal；
+3. Accepted Design；
+4. 完成场景；
+5. Before / After；
+6. Known Limitations；
+7. Remaining Risks；
+8. Evidence；
+9. Owner Engineering Acceptance。
+
+Human 最后选择：
+
+- Accept；
+- Reject；
+- Scope Change；
+- New Requirement；
+- Defer。
+
+Reject 后必须判断返回 Requirement、Design、Engineering、Decision 还是新 Goal。
+
+---
+
+# 15. Professional Capability
+
+这是 HyAgent 从“通用 Agent 产品”走向“专业软件工程解决方案平台”的关键。
+
+长期组织：
+
+`Domain × Scenario × Project × Work`
+
+对象：
+
+- Domain；
+- Scenario；
+- Skill；
+- Pattern；
+- Validation Recipe；
+- Failure Signature；
+- Experience。
+
+## 15.1 Capability Center
+
+长期用户可：
+
+- 查看已安装/启用能力；
+- 理解适用范围；
+- 查看来源和版本；
+- 查看兼容性；
+- 查看验证状态；
+- 管理组织私有能力；
+- 升级/回退；
+- 提交 Candidate Experience。
+
+## 15.2 Experience Growth
+
+真实 Goal 中成功或失败后：
+
+`Observation → Candidate Experience → Replay / Validation → Review → Accepted Capability`
+
+一次成功不自动成为组织经验。
+
+## 15.3 Capability Distribution
+
+长期可演进到：
+
+- built-in capability；
+- organization private package；
+- partner package；
+- marketplace-ready distribution。
+
+但所有能力必须遵守 Authority、Provenance、Compatibility 和 Validation。
+
+---
+
+# 16. Local 产品形态
+
+Local 不是 Demo，而是长期正式产品形态。
+
+用户拥有：
+
+- HyAgent Desktop；
+- Local Project Facts；
+- Local source/build/test/device；
+- optional local model；
+- optional external model/provider；
+- background engineering capability；
+- local credentials/security boundary。
+
+Local 可以独立完成核心 Goal 工作，不要求中央服务才能存在。
+
+---
+
+# 17. Team 产品形态
+
+Team 不是把 Desktop 替换成 Web。
+
+每个用户仍使用 Desktop，但增加共享能力：
+
+- shared Project / Goal / Design；
+- shared Decision；
+- Review / Approval；
+- Delivery；
+- shared Evidence metadata；
+- team identity；
+- team policy；
+- remote execution；
+- collaboration / handoff；
+- project templates；
+- private capability packages。
+
+源码和设备可以仍然留在每个工程师本地。
+
+---
+
+# 18. Enterprise 产品形态
+
+Enterprise 在 Team 上增加：
+
+- organization / department / project hierarchy；
+- enterprise identity；
+- organization policy；
+- audit / retention；
+- private/isolated model access；
+- remote executor pools；
+- centralized service where needed；
+- HA / DR；
+- project isolation；
+- enterprise provider integration；
+- compliance extension；
+- organization capability governance；
+- portfolio/program governance。
+
+Enterprise 的复杂度不进入普通工程师主界面。
+
+---
+
+# 19. Provider / Model / Tool Ecosystem
+
+HyAgent 长期不是封闭工具箱。
+
+它需要稳定连接：
+
+- VCS；
+- GitHub / GitLab；
+- CI；
+- artifact；
+- IDE；
+- issue system；
+- model provider；
+- local model；
+- build toolchain；
+- test framework；
+- device；
+- deployment platform；
+- observability；
+- docs / knowledge；
+- enterprise systems。
+
+原则：
+
+`External Capability != HyAgent Authority`
+
+`External Object != HyAgent Product Object`
+
+未来 API / Plugin / Connector SDK 可以扩展生态，但不能绕开治理。
+
+---
+
+# 20. Security / Privacy / Trust
+
+Project 可以定义：
+
+- source 是否出网；
+- external model 可见什么；
+- secret handling；
+- device data egress；
+- evidence storage；
+- provider mutation；
+- production deploy authority；
+- destructive action approval。
+
+产品长期支持：
+
+- Local-only；
+- Restricted-egress；
+- Team shared；
+- Enterprise isolated；
+- Hybrid。
+
+安全不能等企业版才补，因为 Local 的源码和凭证同样重要。
+
+---
+
+# 21. Reliability / Background / Recovery
+
+长期用户不应该因为：
+
+- Desktop 重启；
+- Agent crash；
+- Model 切换；
+- Network interruption；
+- Provider outage；
+- remote executor loss；
+
+就失去正式 Goal 和 Design。
+
+用户必须能区分：
+
+- close window；
+- minimize/background；
+- pause work；
+- cancel work；
+- stop runtime；
+- disconnect provider；
+- offline mode。
+
+恢复后继续的是正式事实，不是旧聊天文字。
+
+---
+
+# 22. Offline / Degraded Mode
+
+Local 产品长期允许：
+
+- offline project browsing；
+- local design work；
+- local build/test；
+- local agent/model（如果可用）；
+- local device；
+- queued/suspended provider work。
+
+当 optional provider/model 失败时，产品应说明：
+
+- 什么仍可继续；
+- 什么因为缺 fresh fact 暂停；
+- 什么需要重新授权；
+- 是否需要 Human。
+
+局部故障不自动升级为整个 Goal 的 Human Decision。
+
+---
+
+# 23. Portfolio / Program / Organization View
+
+长期团队负责人可以从 Portfolio 层看到：
+
+- Project health；
+- active Programs；
+- important Goals；
+- Decision backlog；
+- Delivery readiness；
+- major risks；
+- capability gaps；
+- recurring failure signatures；
+- organization policy violations。
+
+Portfolio 是聚合视图，不成为所有项目的统一大状态机。
+
+---
+
+# 24. Product Ownership / Portability
+
+长期用户应该拥有自己的工程事实。
+
+需要支持：
+
+- export；
+- backup；
+- restore；
+- migrate；
+- provider rebinding；
+- model replacement；
+- project relocation；
+- capability package backup；
+- audit export。
+
+HyAgent 不能把项目价值锁在不可迁移的云端聊天记录里。
+
+---
+
+# 25. Product Upgrade / Compatibility
+
+HyAgent 自身版本升级需要保护：
+
+- Project；
+- Goal；
+- Requirement Evidence；
+- Design；
+- Decision；
+- Evidence refs；
+- Experience；
+- Skill packages；
+- Provider bindings。
+
+必须支持：
+
+- schema/version evolution；
+- migration；
+- compatibility warning；
+- rollback where practical。
+
+---
+
+# 26. 长期核心对象
+
+最终产品至少稳定以下对象：
+
+- Organization；
+- User / Principal；
+- Project；
+- Portfolio；
+- Program；
+- Goal；
+- Requirement Evidence；
+- Product Requirement；
+- Design Baseline；
+- Decision；
+- Work / Task；
+- Execution / Action；
+- Change；
+- Validation；
+- Evidence；
+- Review；
+- Engineering Acceptance；
+- Delivery；
+- Human Product Acceptance；
+- Domain；
+- Scenario；
+- Skill；
+- Pattern；
+- Validation Recipe；
+- Failure Signature；
+- Experience；
+- Project Profile；
+- Policy；
+- Provider Binding；
+- Executor Capability。
+
+并保持：
+
+`Goal != Task != Execution`
+
+`Requirement Evidence != Product Requirement`
+
+`Design != Decision`
+
+`Validation != Evidence`
+
+`Review != Acceptance`
+
+`Engineering Acceptance != Human Product Acceptance`
+
+`Skill != Prompt`
+
+`Experience != Chat History`
+
+---
+
+# 27. 目标产品与实现阶段分离
+
+Product Design V3 不再写“这个不是 Slice 0 所以先不算产品能力”。
+
+相反：
+
+- 目标产品先完整定义；
+- Roadmap 再确定成熟顺序；
+- Architecture 从一开始保护已 Accepted 长期不变量；
+- Slice 只实现必要最小能力；
+- 每个 Slice 用真实使用决定下一步成熟度。
+
+例如：
+
+- Team 是长期产品要求，但 Slice 0 可以 `NONE`；
+- Professional Capability 是长期战略能力，Slice 0 只需 `MINIMUM`；
+- Owner Continuity 是长期核心不变量，Slice 0 必须 `USABLE`；
+- Enterprise HA 属于 SCALE，Slice 0 可以 `NONE`；
+- API/Marketplace 属于 ECOSYSTEM，但 Core semantic 不能阻断未来扩展。
+
+---
+
+# 28. 对后续 Internal Architecture 的约束
+
+Architecture 恢复后必须证明：
+
+- 可以同时支撑 Local / Team / Enterprise；
+- Desktop 是正式入口但 Owner continuity 不依赖 UI Session；
+- Project 可多 repo、多 device、多 provider；
+- Goal 可长运行、可跨 Executor；
+- Design / Evidence / Decision 可 durable；
+- local-only/restricted-egress 可成立；
+- Provider/Model 可替换；
+- Remote/Distributed execution 可后置增加；
+- Capability package / experience lifecycle 可增长；
+- Product facts 可迁移/备份；
+- 不需要用当前 Slice 的实现捷径推翻长期产品模型。
+
+每个核心 Architecture Boundary 必须 `satisfies: [PR-*]`。
+
+---
+
+# 29. 当前 REWORK Gate
+
+Product Design V3 当前仍不是 Human Review Candidate。
+
+Owner 下一步继续：
+
+1. 建 machine-readable Long-term Requirement Registry V2；
+2. 建 `Target Requirement ↔ Product Design V3 ↔ Realization Profile` traceability；
+3. 用五类 Reference Case 验证：Local Individual、Team Collaboration、Enterprise Governance、Professional Capability Reuse、Distributed/Remote Engineering；
+4. 检查是否仍有 Slice 0 反向限制；
+5. deterministic validation；
+6. Owner Semantic Review；
+7. 只有 PASS 后再请求 Human 判断长期产品方向。
