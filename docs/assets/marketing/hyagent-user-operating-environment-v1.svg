@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0f172a"/>
+      <stop offset="1" stop-color="#111827"/>
+    </linearGradient>
+    <linearGradient id="blue" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2563eb"/>
+      <stop offset="1" stop-color="#06b6d4"/>
+    </linearGradient>
+    <linearGradient id="violet" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7c3aed"/>
+      <stop offset="1" stop-color="#4f46e5"/>
+    </linearGradient>
+    <linearGradient id="green" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#059669"/>
+      <stop offset="1" stop-color="#14b8a6"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="18" stdDeviation="22" flood-color="#020617" flood-opacity="0.32"/>
+    </filter>
+  </defs>
+
+  <rect width="1600" height="900" fill="url(#bg)"/>
+  <circle cx="1430" cy="120" r="180" fill="#1d4ed8" opacity="0.10"/>
+  <circle cx="180" cy="780" r="220" fill="#7c3aed" opacity="0.08"/>
+
+  <text x="90" y="95" fill="#f8fafc" font-size="46" font-weight="700" font-family="Arial, Microsoft YaHei, sans-serif">HyAgent 用户使用环境</text>
+  <text x="90" y="140" fill="#94a3b8" font-size="24" font-family="Arial, Microsoft YaHei, sans-serif">Human 只需要说目标、看理解、做关键决定、验收完整结果</text>
+
+  <!-- Human -->
+  <g filter="url(#shadow)">
+    <rect x="85" y="225" rx="28" ry="28" width="330" height="500" fill="#172033" stroke="#334155"/>
+    <circle cx="250" cy="305" r="44" fill="url(#violet)"/>
+    <path d="M230 302a20 20 0 1 0 40 0a20 20 0 1 0-40 0M213 353c9-24 24-36 37-36s29 12 38 36" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/>
+    <text x="250" y="395" text-anchor="middle" fill="#f8fafc" font-size="31" font-weight="700" font-family="Arial, Microsoft YaHei, sans-serif">Human</text>
+    <text x="250" y="438" text-anchor="middle" fill="#cbd5e1" font-size="20" font-family="Arial, Microsoft YaHei, sans-serif">产品负责人 / 技术负责人 / 工程师</text>
+
+    <rect x="125" y="485" width="250" height="54" rx="14" fill="#221f3b"/>
+    <text x="250" y="519" text-anchor="middle" fill="#ddd6fe" font-size="20" font-family="Arial, Microsoft YaHei, sans-serif">说需求与目标</text>
+    <rect x="125" y="553" width="250" height="54" rx="14" fill="#221f3b"/>
+    <text x="250" y="587" text-anchor="middle" fill="#ddd6fe" font-size="20" font-family="Arial, Microsoft YaHei, sans-serif">处理关键 Decision</text>
+    <rect x="125" y="621" width="250" height="54" rx="14" fill="#221f3b"/>
+    <text x="250" y="655" text-anchor="middle" fill="#ddd6fe" font-size="20" font-family="Arial, Microsoft YaHei, sans-serif">体验与最终验收</text>
+  </g>
+
+  <!-- HyAgent workspace -->
+  <g filter="url(#shadow)">
+    <rect x="500" y="190" rx="32" ry="32" width="590" height="585" fill="#f8fafc"/>
+    <rect x="500" y="190" rx="32" ry="32" width="590" height="92" fill="url(#blue)"/>
+    <text x="545" y="246" fill="#fff" font-size="34" font-weight="700" font-family="Arial, Microsoft YaHei, sans-serif">HyAgent Engineering Workspace</text>
+
+    <rect x="545" y="325" width="500" height="76" rx="18" fill="#eff6ff" stroke="#bfdbfe"/>
+    <text x="575" y="358" fill="#1e3a8a" font-size="22" font-weight="700" font-family="Arial, Microsoft YaHei, sans-serif">当前 Goal</text>
+    <text x="575" y="385" fill="#475569" font-size="18" font-family="Arial, Microsoft YaHei, sans-serif">原始需求 · 当前理解 · 用户场景 · Design Baseline</text>
+
+    <rect x="545" y="425" width="240" height="120" rx="18" fill="#faf5ff" stroke="#ddd6fe"/>
+    <text x="570" y="463" fill="#5b21b6" font-size="21" font-weight="700" font-family="Arial, Microsoft YaHei, sans-serif">需要我决定</text>
+    <text x="570" y="495" fill="#64748b" font-size="17" font-family="Arial, Microsoft YaHei, sans-serif">只保留真正影响产品</text>
+    <text x="570" y="520" fill="#64748b" font-size="17" font-family="Arial, Microsoft YaHei, sans-serif">范围、架构与风险的事项</text>
+
+    <rect x="805" y="425" width="240" height="120" rx="18" fill="#ecfdf5" stroke="#a7f3d0"/>
+    <text x="830" y="463" fill="#065f46" font-size="21" font-weight="700" font-family="Arial, Microsoft YaHei, sans-serif">等待我验收</text>
+    <text x="830" y="495" fill="#64748b" font-size="17" font-family="Arial, Microsoft YaHei, sans-serif">完整 Delivery</text>
+    <text x="830" y="520" fill="#64748b" font-size="17" font-family="Arial, Microsoft YaHei, sans-serif">真实产品 / 设备 / Demo</text>
+
+    <rect x="545" y="570" width="500" height="158" rx="18" fill="#f1f5f9"/>
+    <text x="575" y="608" fill="#0f172a" font-size="21" font-weight="700" font-family="Arial, Microsoft YaHei, sans-serif">负责人持续推进，Human 默认不做 Dispatcher</text>
+    <text x="575" y="643" fill="#475569" font-size="17" font-family="Arial, Microsoft YaHei, sans-serif">需求理解 → 设计 → 工程方案 → 执行 → Evidence → Review / REWORK</text>
+    <text x="575" y="674" fill="#475569" font-size="17" font-family="Arial, Microsoft YaHei, sans-serif">普通失败和返工在系统内部闭环，需要时可下钻 Task / Change / Validation</text>
+    <text x="575" y="705" fill="#2563eb" font-size="17" font-weight="700" font-family="Arial, Microsoft YaHei, sans-serif">Chat 是入口和解释方式，Workspace 才是产品</text>
+  </g>
+
+  <!-- Engineering environment -->
+  <g filter="url(#shadow)">
+    <rect x="1170" y="225" rx="28" ry="28" width="345" height="500" fill="#14231f" stroke="#275a4a"/>
+    <circle cx="1342" cy="305" r="44" fill="url(#green)"/>
+    <path d="M1318 304h48M1342 280v48M1324 330h36" stroke="#fff" stroke-width="7" stroke-linecap="round"/>
+    <text x="1342" y="395" text-anchor="middle" fill="#f8fafc" font-size="30" font-weight="700" font-family="Arial, Microsoft YaHei, sans-serif">真实工程环境</text>
+    <text x="1342" y="435" text-anchor="middle" fill="#a7f3d0" font-size="18" font-family="Arial, Microsoft YaHei, sans-serif">工作真实发生，而不是只停留在对话里</text>
+
+    <g font-family="Arial, Microsoft YaHei, sans-serif" font-size="19">
+      <rect x="1210" y="482" width="125" height="58" rx="14" fill="#17382f"/>
+      <text x="1272" y="518" text-anchor="middle" fill="#d1fae5">源码 / IDE</text>
+      <rect x="1350" y="482" width="125" height="58" rx="14" fill="#17382f"/>
+      <text x="1412" y="518" text-anchor="middle" fill="#d1fae5">Build / Test</text>
+      <rect x="1210" y="554" width="125" height="58" rx="14" fill="#17382f"/>
+      <text x="1272" y="590" text-anchor="middle" fill="#d1fae5">Git / CI</text>
+      <rect x="1350" y="554" width="125" height="58" rx="14" fill="#17382f"/>
+      <text x="1412" y="590" text-anchor="middle" fill="#d1fae5">设备 / Runtime</text>
+      <rect x="1210" y="626" width="265" height="58" rx="14" fill="#17382f"/>
+      <text x="1342" y="662" text-anchor="middle" fill="#d1fae5">本地 Agent / CI / Worker / Human Engineer</text>
+    </g>
+  </g>
+
+  <!-- soft arrows -->
+  <path d="M420 470 C455 430 470 430 495 430" fill="none" stroke="#8b5cf6" stroke-width="8" stroke-linecap="round" opacity="0.9"/>
+  <path d="M1095 470 C1120 430 1135 430 1165 430" fill="none" stroke="#10b981" stroke-width="8" stroke-linecap="round" opacity="0.9"/>
+  <path d="M1165 520 C1135 560 1120 560 1095 560" fill="none" stroke="#38bdf8" stroke-width="6" stroke-linecap="round" opacity="0.75"/>
+
+  <text x="455" y="410" fill="#c4b5fd" font-size="16" text-anchor="middle" font-family="Arial, Microsoft YaHei, sans-serif">意图 / 反馈</text>
+  <text x="1130" y="410" fill="#86efac" font-size="16" text-anchor="middle" font-family="Arial, Microsoft YaHei, sans-serif">有界执行</text>
+  <text x="1130" y="595" fill="#7dd3fc" font-size="16" text-anchor="middle" font-family="Arial, Microsoft YaHei, sans-serif">Evidence / 真实结果</text>
+
+  <text x="800" y="840" text-anchor="middle" fill="#94a3b8" font-size="20" font-family="Arial, Microsoft YaHei, sans-serif">个人本地 · 团队协作 · 企业隔离环境，共享同一套 Goal / Decision / Delivery 用户心智</text>
+</svg>
