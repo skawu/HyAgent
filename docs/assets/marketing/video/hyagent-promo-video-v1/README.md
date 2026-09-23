@@ -41,7 +41,11 @@
 
 ## 交付方式
 
-GitHub Actions 会生成 `HyAgent-product-promo-v1.mp4` 并作为 workflow artifact 保存。视频文件不直接提交到 Git 历史，避免仓库被大二进制文件长期膨胀；正式视频仍由 GitHub 构建、保存和下载。
+正式目标是由 GitHub Actions 生成 `HyAgent-product-promo-v1.mp4` 并保存为 workflow artifact，避免把大二进制视频直接写入 Git 历史。
+
+当前 Actions 已触发 Run `35809212400` 与 `35809495434`，但两个 job 均在 runner 分配前失败，表现为 `steps=[]`、`runner_id=0`。因此正式 GitHub artifact **尚未生成**，该基础设施问题由 #34 跟踪。
+
+本地确定性渲染已经成功，用于当前 Human 视频 Review；不能将其冒充为 GitHub CI PASS。
 
 ## 验收标准
 
@@ -53,4 +57,5 @@ GitHub Actions 会生成 `HyAgent-product-promo-v1.mp4` 并作为 workflow artif
 - 不贬低具体竞争产品，只解释产品工作方式差异；
 - Human 看完后能够说明 Project / Goal / Design / Decision / Delivery 的核心心智；
 - 中文旁白清晰，Human-facing 文案中文为主；
-- 所有画面和旁白源文件在 GitHub 可追溯、可重建。
+- 所有画面、旁白、字幕与渲染脚本在 GitHub 可追溯、可重建；
+- 正式 GitHub artifact 生成后再关闭 #34。
