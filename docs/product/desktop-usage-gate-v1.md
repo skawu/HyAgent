@@ -1,6 +1,6 @@
 # HyAgent Desktop Usage Gate V1
 
-> 状态：ACTIVE / P0  
+> 状态：**PASS CANDIDATE / READY FOR HUMAN DESKTOP USAGE REVIEW**  
 > 目的：在内部技术架构重新启动之前，先证明 Desktop-first 产品形态本身成立。
 
 ---
@@ -59,61 +59,131 @@ Local 不依赖中央 Server；Team/Enterprise 可以增加 Shared Service，但
 
 ---
 
-## 3. 当前状态
+## 3. Gate 结果
 
-| Gate | 当前 | 已有证据 |
+| Gate | 结论 | 证据 |
 | --- | --- | --- |
-| G1 Desktop Identity | PASS CANDIDATE | 原生 Desktop shell、Local Runtime 状态、Activity Rail、Workbench |
-| G2 Workbench over Chat | PASS CANDIDATE | Chat 固定在 Context/Assistant；主区域属于 Goal/Design/Engineering/Delivery |
-| G3 Local Project Integration | PASS CANDIDATE | Desktop Onboarding + local Qt/CMake/Ninja/Device discovery |
-| G4 Requirement → Design | PASS CANDIDATE | Human 原始需求 → Current Understanding → Design Baseline Motion |
-| G5 Engineering Continuity | PASS CANDIDATE | Build FAIL → Owner REWORK → Build/Test PASS，未打断 Human |
-| G6 High-value Decision | PASS CANDIDATE | Schema compatibility Decision + Design/Acceptance Context |
-| G7 Real Delivery | PASS CANDIDATE / Preview 真实性待加强 | Delivery 先显示 Target Product Preview，再显示 Engineering Evidence |
-| G8 Background Continuity | PASS CANDIDATE | Close Window → Background Continue → Notification → Restore 已进入 Motion |
-| G9 Desktop-native Productivity | REWORK | Multi-window/双屏已有视觉，但尚未进入连续 Motion |
-| G10 Local / Team Consistency | REWORK | Local 已验证；Team Desktop 协作尚未进入 Reference Motion |
+| G1 Desktop Identity | PASS CANDIDATE | 原生 Desktop shell、长期 Project/Goal Context、Local Runtime、Background 状态 |
+| G2 Workbench over Chat | PASS CANDIDATE | Chat 固定为 Context/Assistant；Workbench 属于 Goal/Design/Engineering/Delivery |
+| G3 Local Project Integration | PASS CANDIDATE | 本地目录/拖拽、Qt/CMake/Ninja/IDE/Device discovery、安全边界 |
+| G4 Requirement → Design | PASS CANDIDATE | Human Intent → Current Understanding → Design Baseline；不直接跳 Task |
+| G5 Engineering Continuity | PASS CANDIDATE | Build FAIL → Owner REWORK → Build/Test PASS，普通失败不打断 Human |
+| G6 High-value Decision | PASS CANDIDATE | D-11 Compatibility Decision + Design/Preview/Recommendation，同屏判断 |
+| G7 Real Delivery | PASS CANDIDATE | Delivery 优先 Target Product/Device Preview；Huayan Designer Target Preview 已达到产品原型级 |
+| G8 Background Continuity | PASS CANDIDATE | Close Window → Background Continue → Notification → Restore 已实际进入 Motion |
+| G9 Desktop-native Productivity | PASS CANDIDATE | Detached Preview / 双屏视觉与 Motion、Bottom Panel、Tray、Local engineering environment |
+| G10 Local / Team Consistency | PASS CANDIDATE | Team 双 Desktop + Local Runtime + Optional Shared Service Motion / Reference Walkthrough |
 
-综合：**REWORK**。
+综合：**PASS CANDIDATE**。
 
----
-
-## 4. 进入 Human Desktop Review 前剩余 P0
-
-1. Multi-window / multi-monitor 连续 Motion；
-2. Team Desktop Reference Motion；
-3. Huayan Delivery 使用更真实的 Designer 高保真 Preview；
-4. HyRemoteView Bug/Diagnosis 完整 Desktop walkthrough；
-5. 把 Main Workbench 从“卡片页面”进一步收敛为 Desktop Split / Dock / Tab 工作方式；
-6. 重新检查 1920×1080 下的信息密度和层级；
-7. 宣传视频 V3 只能在本 Gate 达到 PASS CANDIDATE 后制作。
+这里的 `PASS CANDIDATE` 是提交 Human 用户态产品验收的 readiness，不引入新的顶层治理 Gate 语义。Human 正式判断仍然是 `PASS / REWORK / HUMAN_DECISION`。
 
 ---
 
-## 5. 当前已经不再阻塞的问题
+## 4. 本轮已完成的 P0 证据
 
-- Desktop 还是 Web：已由 Human 决策为 Desktop-first；
-- Onboarding：已有高保真工作面；
-- Decision：已有高保真工作面；
-- Background Continuity：已有真实 Motion；
-- ordinary REWORK：Motion 已证明不会错误打断 Human；
-- Delivery：产品方向成立，但 Preview 真实性仍需增强。
+### 4.1 Desktop Workbench V2
+
+已从 V1 大卡片/页面切换进一步收敛为：
+
+- Workbench Tab Strip；
+- Context Navigator；
+- Main Document / Work Surface；
+- Inspector；
+- Split / Dock；
+- Bottom Engineering Panel；
+- Detached Preview；
+- Secondary Window。
+
+正式设计：`hyagent-desktop-workbench-v2.md`。
+
+视觉：`hyagent-desktop-goal-design-v2.svg`。
+
+Motion：`hyagent-desktop-workbench-v2-motion.html`。
+
+### 4.2 Huayan Target Product Preview
+
+已建立比 V1 抽象白框更可信的 Huayan Designer 目标产品原型：
+
+`hyagent-huayan-designer-target-preview-v1.svg`
+
+它明确展示：
+
+- 模型组件；
+- Designer canvas；
+- 实例；
+- 默认 binding；
+- 默认 action；
+- 自动结果可见、可编辑、可撤销；
+- Goal Acceptance context。
+
+### 4.3 HyRemoteView Diagnosis
+
+已形成专门 Diagnosis Workbench 和 Motion：
+
+- symptom；
+- reproduction；
+- hypotheses；
+- evidence；
+- ruled out；
+- candidate fix；
+- target device；
+- long-run validation。
+
+验证 HyAgent Desktop 不只是 Feature/Coding 产品。
+
+### 4.4 Team Collaboration
+
+已形成：
+
+- 产品/技术负责人 Desktop；
+- 工程师 Desktop + Local Runtime；
+- Evidence Sync；
+- Optional Shared Service；
+- source/build/device 继续留工程师本机。
+
+没有发现 Team 场景要求正式用户入口回退 Web-first。
 
 ---
 
-## 6. 架构阶段关系
+## 5. 仍继续的 P1 产品深化
 
-在 Desktop Usage Gate PASS 前：
+这些事项影响产品品质，但当前没有证据表明它们会改变 Desktop-first 核心工作方式：
+
+- HyAgent 自有 icon / visual language；
+- 更成熟的 panel resize / docking detail；
+- Command Palette 具体命令和快捷键；
+- Accessibility；
+- Enterprise identity / policy UX；
+- Advanced team presence / collaboration；
+- 更多真实 target-product preview；
+- Project Onboarding 的大型多仓/多设备体验。
+
+它们继续并行，但不重新打开 Product Form Factor。
+
+---
+
+## 6. Human Review 前最后交付形式
+
+Human 不需要逐个审查本目录全部静态图。
+
+正式 Review 以两项为主：
+
+1. **HyAgent Desktop 产品宣传/产品演示视频 V3**：带中文讲解、动态展示真实 Desktop 工作方式；
+2. **Desktop Usage Review Summary**：只总结产品形态、用户怎么用、和普通 Agent 的差异、已知边界。
+
+视频必须使用本 Gate 已验证的产品工作面，不得另造一套宣传 UI，不得夸张宣传“完全自动研发”“无人值守”等未定义能力。
+
+---
+
+## 7. 阶段关系
+
+在 Human 对 Desktop Usage 做正式 PASS 之前：
 
 - Internal Architecture Gate：HOLD；
 - Technology Selection：HOLD；
-- Implementation WBS：HOLD；
-- Promo Video V3 final render：HOLD。
+- Implementation WBS：HOLD。
 
-可以继续做：
+当前唯一 P0 下一步：
 
-- Desktop prototype rework；
-- Motion prototype；
-- user/reference walkthrough；
-- product semantics rework；
-- target-product preview refinement。
+> **制作与正式 Desktop 产品形态完全一致的动态中文讲解视频 V3，并提交 Human Desktop Usage Review。**
