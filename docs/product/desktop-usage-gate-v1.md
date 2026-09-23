@@ -60,24 +60,54 @@ Motion 已覆盖主窗口关闭后后台继续、重新打开恢复 Goal/Facts/L
 
 ---
 
-## 4. Human Review 输入
+## 4. 动态产品演示 V3.1
 
-正式 Review 使用：
+Human Review Build 已完成：**HyAgent Desktop 产品演示宣传视频 V3.1**。
 
-1. `hyagent-desktop-usage-review-summary-v1.md`；
-2. `hyagent-desktop-promo-video-v3.md` 对应的动态中文产品演示候选片。
+总时长：140 秒。
 
-视频必须使用正式 Desktop 产品工作面，动态展示真实操作与状态变化，明确是目标产品形态 / 产品设计演示，不夸张宣传，不发明宣传专用 UI。
+动态顺序：
+
+`Home → Project Onboarding → Goal / Design → Engineering FAIL / REWORK / PASS → Decision → Delivery → Background Continue / Restore → Multi-window / Team → Ordinary Agent vs HyAgent → Human Role`
+
+视频主体使用正式 Desktop 动态原型和真实状态变化，不以静态图片轮播替代产品操作。结尾对比使用 Motion Graphic 做概念收束，并明确是目标产品形态表达，不冒充当前已发布版本。
+
+旁白、字幕、时间轴、QC 和交付文件校验记录：
+
+`docs/assets/marketing/video/hyagent-promo-video-v3/README.md`
+
+本轮抽帧 QC 已确认画面主题与旁白时段对应：Desktop/Home、Onboarding、Goal、Engineering、Decision、Delivery、Background、Multi-window/Team、Agent 差异、Human 角色均按预期出现。
 
 ---
 
-## 5. P1 继续项
+## 5. Human Review 输入
+
+正式 Review 优先使用：
+
+1. `desktop-usage-review-summary.md`；
+2. `HyAgent Desktop 产品演示宣传视频 V3.1`。
+
+Human 要判断的是工作方式，而不是单个控件：
+
+- Desktop 是否应该成为正式用户入口；
+- Project 是否应该成为长期工程环境；
+- Goal 是否应该成为用户工作中心；
+- Design 是否应在执行前形成并持续可见；
+- Human 是否应退出普通任务调度；
+- Decision 是否只承载真正的高价值取舍；
+- Delivery 是否应回到真实产品 / 设备 / Runtime 结果；
+- Local Background Runtime 是否应支撑后台连续工程工作；
+- Team/Enterprise 是否应该在不改变 Desktop / Goal / Acceptance 心智的前提下增加共享服务。
+
+---
+
+## 6. P1 继续项
 
 HyAgent 专属视觉语言 / icon、panel resize/docking 微交互、Command Palette / Keyboard-first、Accessibility、Open in IDE 深化、Enterprise identity/policy UX、Team presence/conflict UX、更多 Target Product Preview、大型多仓/多设备 Onboarding、Notification/quiet mode 继续深化，但不重新打开 Desktop-first 核心方向。
 
 ---
 
-## 6. 阶段关系
+## 7. 阶段关系
 
 在 Human 对 Desktop Usage 正式 PASS 前：
 
@@ -85,6 +115,8 @@ HyAgent 专属视觉语言 / icon、panel resize/docking 微交互、Command Pal
 - Technology Selection：HOLD；
 - Implementation WBS：HOLD。
 
-当前 P0 下一步只有一个：
+当前已经没有新的 P0 用户态补写任务。
 
-> **提交动态 V3 候选片给 Human，审查用户怎么用 HyAgent；不先讨论内部架构。**
+下一步只有一个：
+
+> **Human 观看 V3.1 动态产品演示，并对“用户将怎样真正使用 HyAgent”做 Desktop Usage Gate。**
