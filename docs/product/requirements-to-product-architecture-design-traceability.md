@@ -1,8 +1,9 @@
 # HyAgent 需求—产品—架构—设计端到端事实追溯矩阵
 
-> 状态：**ACTIVE TRACEABILITY BASELINE / PRODUCT REQUIREMENTS HUMAN REVIEW CANDIDATE**  
+> 状态：**REWORK / TRACEABILITY CANDIDATE**  
 > 上游：`hyagent-product-requirements-v1.md`  
 > 当前产品设计：`hyagent-product-design-v2.md`  
+> ADS 复盘：`ads-governance-review-requirements-product-v1.md`  
 > Internal Architecture：**HOLD**  
 > Technical Detailed Design：**HOLD**  
 > 关联：#82
@@ -11,11 +12,15 @@
 
 ## 1. 目的
 
-本文建立 HyAgent 的正式事实链：
+本文建立 HyAgent 的正式目标事实链：
 
 `Requirement Evidence → Product Requirement → Product Design → Technical Architecture → Detailed Design → Implementation → Validation / Evidence → Acceptance`
 
-它解决四个问题：
+当前 ADS 复盘发现：L1→L2 及 downstream obligation 映射已形成，但 L0 `Requirement Evidence → Product Requirement` 的 exact provenance 还未闭合，同时缺少 baseline/version binding 与 deterministic stale detection。
+
+因此本文当前是有效 Candidate Traceability Artifact，但不是已经通过的完整端到端 Traceability Baseline。
+
+它解决并继续完善四个问题：
 
 1. 每一个产品能力为什么存在；
 2. 每一个产品设计对应哪条正式需求；
@@ -32,15 +37,15 @@
 
 | Level | 正式对象 | Authority / 当前主文件 | 当前状态 |
 | --- | --- | --- | --- |
-| L0 | Requirement Evidence | Human 输入、Project Facts、Accepted Decisions、真实 Observation | 持续进入 |
-| L1 | Product Requirements | `hyagent-product-requirements-v1.md` | HUMAN REVIEW CANDIDATE |
-| L2 | Product Design | `hyagent-product-design-v2.md` | HUMAN REVIEW CANDIDATE |
+| L0 | Requirement Evidence | Human 输入、Project Facts、Accepted Decisions、真实 Observation；后续落 `Requirement Evidence Ledger` | **REWORK：exact provenance 待闭合** |
+| L1 | Product Requirements | `hyagent-product-requirements-v1.md` | CANDIDATE / REWORK |
+| L2 | Product Design | `hyagent-product-design-v2.md` | CANDIDATE / blocked by L1 REWORK |
 | L2.5 | Product/UX Detailed Design | Desktop/Workbench/Onboarding/Workspace 等专项文档 | SUPPORTING / CANDIDATE |
 | L3 | Internal Technical Architecture | 后续 Architecture Baseline | HOLD |
 | L4 | Technical Detailed Design | 后续 subsystem/interface/data/runtime design | HOLD |
 | L5 | Implementation | source/config/runtime/device | HOLD |
 | L6 | Validation / Evidence | build/test/device/demo/evidence | 仅已有产品原型/历史验证，不代表实现完成 |
-| L7 | Acceptance | Engineering Acceptance / Human Product Acceptance | 产品需求与设计待 Human Review |
+| L7 | Acceptance | Engineering Acceptance / Human Product Acceptance | HOLD |
 
 ### 2.1 核心规则
 
@@ -49,7 +54,9 @@
 - 一个 P0 Requirement 如果没有 Product Design 映射，Product Design Gate 不得 PASS；
 - 一个 P0 Requirement 如果未来没有 Architecture / Detailed Design / Validation 映射，Release Gate 不得 PASS；
 - Candidate 不能覆盖 Accepted；
-- 宣传片、原型、Chat、Issue 评论只能提供 Evidence / Validation，不拥有独立产品定义权。
+- 宣传片、原型、Chat、Issue 评论只能提供 Evidence / Validation，不拥有独立产品定义权；
+- `MAPPED != VALIDATED != ACCEPTED`；
+- current mapping 必须绑定明确 baseline/version，后续 Requirement 更新时必须能够发现 stale mapping。
 
 ---
 
@@ -57,7 +64,7 @@
 
 | 标记 | 含义 |
 | --- | --- |
-| `MAPPED` | 已有当前层正式映射 |
+| `MAPPED` | 已有当前层语义映射；不等于 Validation/Acceptance |
 | `CANDIDATE` | 已有候选设计，但未通过对应 Gate |
 | `HOLD` | 当前阶段明确不设计/不冻结 |
 | `TBD` | 后续必须补齐 |
@@ -118,80 +125,80 @@
 | PR-REQ-001 Conversation 是 Evidence | Requirement & Design | conversation storage/transport cannot be sole canonical design state | Requirement Evidence view | MAPPED |
 | PR-REQ-002 Current Understanding 可见 | Goal / Design Workbench | current synthesized understanding must be durable/projectable | understanding panel | MAPPED |
 | PR-REQ-003 整体综合而非补丁 | Impact Reconciliation | change impact graph / affected facts mechanism required | Design change UX | MAPPED |
-| PR-REQ-004 区分事实/推断/Assumption/Unknown | Requirement model | provenance/type/authority metadata | fact badges / assumption/unknown UX | MAPPED |
-| PR-REQ-005 Human Correction 优先 | Impact Reconciliation | supersession + authority precedence | correction / design diff | MAPPED |
+| PR-REQ-004 事实/推断/Assumption/Unknown 区分 | Requirement & Design | provenance/confidence/source type | facts/unknowns inspector | MAPPED |
+| PR-REQ-005 Human Correction 优先 | Impact Reconciliation | authority/supersession rule | correction flow | MAPPED |
 
-## 9. Design Baseline
+## 9. Design
 
 | Requirement | Product Design V2 对应 | Architecture Obligation（HOLD） | Detailed Design | 状态 |
 | --- | --- | --- | --- | --- |
-| PR-DES-001 Current Design Baseline | Requirement & Design / Goal | versioned design fact with current pointer | Design Workbench | MAPPED |
-| PR-DES-002 Candidate/Accepted/Superseded | Design lifecycle | lifecycle integrity / supersession | design history/diff | MAPPED |
-| PR-DES-003 原始需求→理解→设计→交付对照 | Goal Workspace / Delivery | trace graph across evidence/design/delivery | comparison UX | MAPPED |
-| PR-DES-004 Workbench 与正式文档同源 | Design representation | one semantic source, multiple projections | Design document generation TBD | MAPPED / P1 |
-| PR-DES-005 Work 可追溯到 Design | Engineering | work boundary references design version | Work Inspector | MAPPED |
+| PR-DES-001 Current Design Baseline | Requirement & Design | versioned current baseline identity | design workbench | MAPPED |
+| PR-DES-002 Candidate/Accepted/Superseded | Design lifecycle | explicit lifecycle/supersession | design version UX | MAPPED |
+| PR-DES-003 原需求/理解/设计/交付对照 | Goal/Design/Delivery | stable refs among facts | compare view | MAPPED |
+| PR-DES-004 Workbench/Document 同源 | Design workspace | one semantic source / multiple representations | export/render detail TBD | MAPPED / P1 |
+| PR-DES-005 下游基于 Design | Engineering / Review / Delivery | baseline refs on work/review/delivery | product detail TBD | MAPPED |
 
 ---
 
-# 第三部分：责任与执行追溯
+# 第三部分：责任与 Engineering 追溯
 
-## 10. Human / Owner / Executor
+## 10. Roles
 
 | Requirement | Product Design V2 | Architecture Obligation（HOLD） | Detailed Design | 状态 |
 | --- | --- | --- | --- | --- |
-| PR-ROLE-001 Human 负责价值与验收 | Responsibility Model | Human authority objects / acceptance boundary | Decision / Delivery UX | MAPPED |
-| PR-ROLE-002 HyAgent 默认 Owner | Owner Capability | owner assignment + stewardship execution model | Owner status / next responsibility | MAPPED |
-| PR-ROLE-003 Owner ≠ Agent Instance | Owner Continuity | responsibility identity separated from runtime/model/session | handoff/recovery design TBD | MAPPED |
-| PR-ROLE-004 Executor 有界 | Engineering / ADS semantics | action authorization / execution boundary | Work/Action Inspector | MAPPED |
-| PR-ROLE-005 Human 可接管 Owner | Responsibility Model | owner reassignment without losing goal facts | takeover UX TBD | MAPPED / P1 |
+| PR-ROLE-001 Human 责任 | Roles / Decision / Acceptance | Human authority source / product acceptance boundary | Human workspace | MAPPED |
+| PR-ROLE-002 HyAgent Owner | Owner capability | Goal stewardship / owner continuity | owner workspace/behavior | MAPPED |
+| PR-ROLE-003 Owner≠Agent/Session | Owner continuity | responsibility identity separated from runtime instance | handoff/restore TBD | MAPPED |
+| PR-ROLE-004 Executor bounded | Engineering | authorization/action boundary | execution detail TBD | MAPPED |
+| PR-ROLE-005 Human Owner takeover | Roles | owner assignment/handoff extensible | takeover UX P1 | MAPPED / P1 |
 
 ## 11. Engineering
 
 | Requirement | Product Design V2 | Architecture Obligation（HOLD） | Detailed Design | 状态 |
 | --- | --- | --- | --- | --- |
-| PR-ENG-001 Task ≠ Execution | Object model | independent identity/lifecycle | Engineering Panel | MAPPED |
-| PR-ENG-002 Goal ≠ Task 集合 | Goal/Review/Delivery | goal completion derived from acceptance, not task count | scenario progress / Goal Review | MAPPED |
-| PR-ENG-003 受控执行 | Engineering / ADS kernel | bounded action: target/scope/allowed/validation/evidence/stop | action contract detailed design TBD | MAPPED / Architecture HOLD |
-| PR-ENG-004 多类 Executor | Executor model | capability/authority separated; target-neutral execution | executor selector/details TBD | MAPPED |
-| PR-ENG-005 真实工程工具一等集成 | Engineering Panel | native tool/provider/device integration boundary | Terminal/Build/Test/Device panel | MAPPED |
-| PR-ENG-006 普通失败自动闭环 | Review/REWORK | retry/rework orchestration without Human gate | failure→rework motion/prototype | MAPPED |
-| PR-ENG-007 人工接管/IDE | Desktop engineering | external IDE/manual execution binding + result readback | Open in IDE / manual takeover TBD | MAPPED / P1 |
+| PR-ENG-001 Task ≠ Execution | Engineering object model | separate identity/lifecycle | engineering detail TBD | MAPPED |
+| PR-ENG-002 Goal ≠ Task set | Goal/Engineering Acceptance | goal review independent from task closure | review/delivery | MAPPED |
+| PR-ENG-003 bounded execution | Engineering governance | action target/scope/validation/evidence/stop contract | execution contract TBD | MAPPED |
+| PR-ENG-004 多 Executor | Executor model | capability/authority separate from executor runtime | executor adapter TBD | MAPPED |
+| PR-ENG-005 工程工具一等集成 | Engineering Panel | local tool/device/build observation/action boundary | Desktop engineering panel | MAPPED |
+| PR-ENG-006 普通失败内部闭环 | REWORK | retry/rework owner loop | REWORK interaction | MAPPED |
+| PR-ENG-007 人工/IDE 接管 | Engineering | handoff + evidence recapture | Open in IDE / takeover P1 | MAPPED / P1 |
 
 ## 12. Validation / Evidence / Review
 
 | Requirement | Product Design V2 | Architecture Obligation（HOLD） | Detailed Design | 状态 |
 | --- | --- | --- | --- | --- |
-| PR-VER-001 Result ≠ Acceptance | Review model | result/evidence/review/acceptance separate facts | Review workspace | MAPPED |
-| PR-VER-002 Machine PASS ≠ Semantic PASS | Review / Engineering Acceptance | machine validation cannot mutate semantic acceptance directly | validation + owner review | MAPPED |
-| PR-VER-003 Evidence 有来源 | Evidence | evidence identity/provenance/availability/integrity metadata | Evidence panel | MAPPED |
-| PR-VER-004 PASS/REWORK/HUMAN_DECISION | Review | governed review transition | Review UX | MAPPED |
-| PR-VER-005 REWORK 可执行 | REWORK | successor work/action linked to failed conditions/evidence | Problems/REWORK panel | MAPPED |
+| PR-VER-001 Result≠Acceptance | Review / Acceptance | result lifecycle separate | review workflow | MAPPED |
+| PR-VER-002 Machine≠Semantic PASS | Validation/Review | deterministic validation + semantic owner review | validator/review TBD | MAPPED |
+| PR-VER-003 Evidence provenance | Evidence | evidence identity/source/integrity/availability | evidence model TBD | MAPPED |
+| PR-VER-004 Review Gate stable | Review | PASS/REWORK/HUMAN_DECISION | review UX | MAPPED |
+| PR-VER-005 REWORK actionable | REWORK | rework contract | rework UX | MAPPED |
 
 ---
 
-# 第四部分：Human Decision / Delivery 追溯
+# 第四部分：Decision / Delivery 追溯
 
 ## 13. Decision
 
 | Requirement | Product Design V2 | Architecture Obligation（HOLD） | Detailed Design | 状态 |
 | --- | --- | --- | --- | --- |
-| PR-DEC-001 Decision 稀缺 | Decision model | decision admission criteria / authority | Decision Center | MAPPED |
-| PR-DEC-002 决策上下文完整 | Decision Center | option/impact/evidence/recommendation fact refs | decision compare UI | MAPPED |
-| PR-DEC-003 决定后回到 Goal | Goal lifecycle | decision outcome reconciles affected design/work | return-to-goal UX | MAPPED |
+| PR-DEC-001 Decision 稀缺 | Decision | decision admission / interruption policy | Decision Center | MAPPED |
+| PR-DEC-002 完整上下文 | Decision | decision object refs/options/evidence/recommendation | Decision detail | MAPPED |
+| PR-DEC-003 回到原 Goal | Goal/Decision | impact reconcile + resume responsibility | Decision close flow | MAPPED |
 
 ## 14. Delivery / Acceptance
 
 | Requirement | Product Design V2 | Architecture Obligation（HOLD） | Detailed Design | 状态 |
 | --- | --- | --- | --- | --- |
-| PR-DEL-001 Delivery 是完整交付视图 | Delivery | delivery aggregation from accepted facts | Delivery Workbench | MAPPED |
-| PR-DEL-002 真实结果优先 | Delivery | runtime/device/demo/evidence references accessible | Target Preview / Device view | MAPPED |
-| PR-DEL-003 对照原始 Goal | Delivery | trace from goal/evidence/design to delivered scenarios | acceptance compare view | MAPPED |
-| PR-DEL-004 两层 Acceptance | Acceptance | engineering vs human authority separate | Engineering status + Human actions | MAPPED |
-| PR-DEL-005 Human Reject 正确回退 | Acceptance lifecycle | reject classification/reconciliation | reject flow | MAPPED |
+| PR-DEL-001 Delivery 完整视图 | Delivery | aggregate refs / no second truth | Delivery workbench | MAPPED |
+| PR-DEL-002 真实结果优先 | Delivery | preview/runtime/device/evidence binding | delivery preview | MAPPED |
+| PR-DEL-003 对照 Goal | Delivery | requirement/design/scenario/evidence refs | acceptance checklist | MAPPED |
+| PR-DEL-004 两层 Acceptance | Acceptance | engineering vs human authority/state | acceptance flow | MAPPED |
+| PR-DEL-005 Reject 分类回退 | Reject/Impact reconcile | typed reject + affected lifecycle | reject UX | MAPPED |
 
 ---
 
-# 第五部分：专业能力、桌面体验与部署演进
+# 第五部分：Professional Capability / Desktop / Deployment 追溯
 
 ## 15. Professional Capability
 
@@ -418,22 +425,28 @@ EVIDENCE-77 restart trace + UI recovery
 
 ## 28. Requirements-to-Product Gate
 
-当前必须先证明：
+ADS 复盘后的顶层结论：
 
-- 所有 P0 PRD Requirement 均在 Product Design V2 中有语义覆盖；
-- Product Design V2 不存在无法追溯到需求或产品原则的核心能力；
-- Desktop-first、Local-first、Owner continuity、Human attention、real Delivery 等 Human 已确认结论没有遗漏；
-- Product Detailed Design 不与 V2/PRD 冲突；
-- Architecture/Technical Design 未通过部分全部标记 HOLD/CANDIDATE；
-- 不因为已有 ADS/Architecture 历史文档而把实现假设反写入需求。
+> **REWORK**
 
-当前状态：
+当前已完成语义映射，但尚未完成：
 
-`L1 Product Requirements = HUMAN REVIEW CANDIDATE`  
-`L2 Product Design V2 = HUMAN REVIEW CANDIDATE`  
+- L0 Requirement Evidence exact provenance；
+- 每条 P0 Requirement status/lifecycle/acceptance contract；
+- canonical priority normalization；
+- baseline/version binding；
+- stale mapping detection；
+- deterministic coverage validator。
+
+Required REWORK：
+
+- `ads-governance-review-requirements-product-v1.md`
+
+在 Owner Review `PASS` 前：
+
+`L1 Product Requirements = CANDIDATE / REWORK`  
+`L2 Product Design V2 = CANDIDATE / BLOCKED`  
 `L2.5 Product Detailed Design = SUPPORTING / CANDIDATE`  
 `L3 Internal Architecture = HOLD`  
 `L4 Technical Detailed Design = HOLD`  
 `L5 Implementation WBS = HOLD`
-
-下一步应先完成 **PRD ↔ Product Design V2 一致性 Review**，再提交 Human 做需求/产品联合 Gate，而不是直接进入内部技术架构。
