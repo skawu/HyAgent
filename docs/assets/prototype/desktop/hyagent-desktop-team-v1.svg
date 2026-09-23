@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <defs><style>.ui{font-family:'Segoe UI','Microsoft YaHei',sans-serif}.t{fill:#172033}.m{fill:#6f7d95}.sm{font-size:13px}.b{font-size:16px}.h2{font-size:24px;font-weight:700}.h1{font-size:30px;font-weight:700}</style></defs>
+  <rect width="1920" height="1080" fill="#e5ebf3"/>
+  <text x="60" y="62" class="ui t h1">HyAgent Desktop · Team 协作</text><text x="60" y="98" class="ui m b">正式用户仍然使用 Desktop；共享的是 Project / Goal / Design / Decision / Delivery，而不是强制把所有源码上传中央。</text>
+  <!-- lead desktop -->
+  <rect x="58" y="144" width="840" height="708" rx="18" fill="#172131"/><rect x="74" y="160" width="808" height="676" rx="12" fill="#f5f8fb"/>
+  <rect x="74" y="160" width="808" height="34" rx="12" fill="#172131"/><text x="94" y="183" class="ui" font-size="12" fill="#fff">HyAgent Desktop — 产品/技术负责人</text>
+  <rect x="74" y="194" width="58" height="642" fill="#172131"/><text x="94" y="252" class="ui" font-size="18" fill="#fff">◎</text><text x="94" y="320" class="ui" font-size="18" fill="#9fb0c5">◇</text><text x="94" y="388" class="ui" font-size="18" fill="#9fb0c5">✓</text>
+  <text x="160" y="236" class="ui m sm">TEAM PROJECT · HUAYAN</text><text x="160" y="272" class="ui t h2">Goal G-42 · 模型组件默认行为</text>
+  <rect x="160" y="304" width="682" height="130" rx="12" fill="#fff" stroke="#e1e7f0"/><text x="184" y="334" class="ui t b" font-weight="700">Shared Goal / Design</text><text x="184" y="370" class="ui m sm">Current Design v7 · accepted</text><text x="184" y="400" class="ui m sm">Engineer A 正在执行兼容验证 · source 保留在本机</text>
+  <rect x="160" y="456" width="682" height="148" rx="12" fill="#fff8ed" stroke="#f1d6a5"/><text x="184" y="486" class="ui t b" font-weight="700">Decision D-11</text><text x="184" y="520" class="ui t b">旧工程首次打开是否允许自动升级 Schema？</text><text x="184" y="554" class="ui m sm">Owner 推荐：保持旧 Schema + 兼容层</text><rect x="654" y="538" width="160" height="42" rx="9" fill="#2563eb"/><text x="697" y="565" class="ui" font-size="14" fill="#fff" font-weight="700">选择推荐项</text>
+  <rect x="160" y="626" width="682" height="146" rx="12" fill="#e8f7f1" stroke="#c7e6d9"/><text x="184" y="656" class="ui t b" font-weight="700">团队共享状态</text><text x="184" y="692" class="ui m sm">Goal / Design / Decision / Review / Delivery：已同步</text><text x="184" y="722" class="ui m sm">Engineer A Local Runtime：在线 · Source local</text><text x="184" y="752" class="ui m sm">Engineer B Local Runtime：离线 · 不影响当前 Goal</text>
+  <!-- engineer desktop -->
+  <rect x="1022" y="144" width="840" height="708" rx="18" fill="#172131"/><rect x="1038" y="160" width="808" height="676" rx="12" fill="#f5f8fb"/>
+  <rect x="1038" y="160" width="808" height="34" rx="12" fill="#172131"/><text x="1058" y="183" class="ui" font-size="12" fill="#fff">HyAgent Desktop — 工程师 A</text>
+  <rect x="1038" y="194" width="58" height="642" fill="#172131"/><text x="1058" y="252" class="ui" font-size="18" fill="#9fb0c5">◎</text><text x="1058" y="320" class="ui" font-size="18" fill="#fff">⌘</text>
+  <text x="1122" y="236" class="ui m sm">LOCAL ENGINEERING · SAME GOAL G-42</text><text x="1122" y="272" class="ui t h2">Work W-17 · 旧工程兼容</text>
+  <rect x="1122" y="304" width="684" height="122" rx="12" fill="#fff" stroke="#e1e7f0"/><text x="1146" y="334" class="ui t b" font-weight="700">Local Runtime</text><text x="1146" y="368" class="ui m sm">F:/workspace/scada/vscode/huayan</text><text x="1146" y="398" class="ui m sm">Qt 6.8 / CMake / Ninja / source egress blocked</text>
+  <rect x="1122" y="448" width="684" height="184" rx="12" fill="#111923"/><text x="1146" y="480" class="ui" font-size="13" fill="#d6e1ef">TERMINAL / BUILD</text><text x="1146" y="518" class="ui" font-size="13" fill="#78d3a7">[PASS] legacy_schema_open</text><text x="1146" y="548" class="ui" font-size="13" fill="#78d3a7">[PASS] legacy_schema_undo</text><text x="1146" y="578" class="ui" font-size="13" fill="#78d3a7">[PASS] runtime_contract_regression</text><text x="1146" y="608" class="ui" font-size="13" fill="#8aa0bc">Evidence E-1001..E-1003 published to shared Goal</text>
+  <rect x="1122" y="656" width="684" height="116" rx="12" fill="#eef4fb" stroke="#cddcf0"/><text x="1146" y="686" class="ui t b" font-weight="700">共享的是 Evidence 与工程语义</text><text x="1146" y="718" class="ui m sm">源码仍在工程师本机；负责人 Desktop 已看到 Review-ready 状态。</text><text x="1146" y="748" class="ui m sm">无需 Human 在两个 Desktop 之间复制日志或消息。</text>
+  <!-- shared semantics strip -->
+  <rect x="310" y="890" width="1300" height="112" rx="18" fill="#233247"/>
+  <text x="350" y="924" class="ui" font-size="18" fill="#fff" font-weight="700">Optional Team Shared Service</text><text x="350" y="958" class="ui" font-size="16" fill="#aebed1">Project · Goal · Design · Decision · Review · Delivery · Evidence metadata · Authority / Audit</text><text x="350" y="986" class="ui" font-size="15" fill="#7fd3ba">不要求集中托管所有本地源码 / Toolchain / Device</text>
+  <line x1="480" y1="852" x2="620" y2="890" stroke="#3d7edb" stroke-width="3"/><line x1="1440" y1="852" x2="1300" y2="890" stroke="#3d7edb" stroke-width="3"/>
+</svg>
