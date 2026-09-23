@@ -1,496 +1,315 @@
 # HyAgent 安全、信任与部署边界
 
-> 状态：Architecture Design V1 / ACTIVE  
-> 目的：在不提前绑定具体安全产品和部署平台的前提下，明确 HyAgent 的 principal、authority、数据边界、源码外发、Worker/Tool/Model/Provider 信任以及 Local → Team → Enterprise 演进原则。
+> 状态：Architecture Design V1 / TARGET-FIRST REWORK  
+> 上游：`hyagent-technical-architecture-v1.md`  
+> 约束：`target-first-architecture-charter.md`  
+> 目的：从 HyAgent 最终产品责任重新定义身份、Authority、数据外发、执行隔离、审计和部署演进；不把 ADS 历史 workspace / worker 机制直接提升为长期安全架构。
 
 ---
 
-## 1. 基本原则
+## 1. 安全目标
 
-HyAgent 的安全设计首先保护的是：
+HyAgent 的安全目标不是“把所有动作都禁止”，而是：
 
-- Human 的产品决策权；
-- Project 的源码、设计、密钥和设备数据；
-- Owner / Executor 的 Authority 边界；
-- Engineering Facts 的真实性；
-- 外部模型、工具、Provider 不能绕过 ADS Governance；
-- 某个执行环境失陷不能自动扩展为整个项目的 Authority。
-
-核心原则：
-
-> **Capability 不是 Authority，位置不是 Authority，模型能力不是 Authority，工具安装也不是 Authority。**
+- Human 能知道哪些高风险动作真正需要自己决定；
+- 负责人能在合法 Authority 内持续推进普通工程工作；
+- Executor 只能在当前受控边界内 mutation；
+- source、secret、device data 可以按 Project policy 控制外发；
+- 外部模型、Tool、Provider、Worker 都被视为有能力但不天然可信的参与者；
+- stale/ambiguous facts 不能继续驱动高风险 mutation；
+- 审计能够回答谁、基于什么 Authority、对什么 Target 做了什么；
+- Local → Team → Enterprise 演进时，不重写产品语义。
 
 ---
 
-## 2. Principal 模型
+## 2. Principal 与责任不能混淆
 
-架构至少要能够表达以下 principal：
+架构至少区分：
 
-| Principal | 说明 | 典型 Authority |
-| --- | --- | --- |
-| Human | 产品/项目真实人员 | Product Decision、Human Acceptance、授权 |
-| HyAgent Owner Runtime | 当前 Goal 的负责人运行实体 | 在授权范围内设计、规划、Review、REWORK |
-| Human Owner | 人工负责人 | 与项目策略一致的 Owner Authority |
-| Executor / Worker | 执行具体 Task 的实体 | bounded mutation / build / test / device action |
-| CI / Build principal | 自动构建验证主体 | validation / artifact generation |
-| Device principal | 目标设备或设备代理 | device observation / bounded device action |
-| Provider principal | GitHub/GitLab 等外部平台身份 | provider-native actions |
-| Service principal | HyAgent 内部服务 | internal fact / projection / runtime actions |
+- Human Principal；
+- Owner responsibility；
+- Owner runtime instance；
+- Executor / Agent / Worker Principal；
+- CI / Build / Device Principal；
+- HyAgent service Principal；
+- External Provider Principal。
 
-一个主体可以承担多个角色，但 Authority 必须显式解析，不能仅根据“这是 Owner Agent”推断。
+同一个 Human 可以同时承担 Human + Owner responsibility。
 
----
+同一个 Agent instance 也可能在不同 Goal 中承担不同责任。
 
-## 3. Authority 层次
-
-Authority 需要至少按以下层次组合：
-
-`Organization Policy → Project Policy → Goal / Slice Authority → Task / Execution Contract → Provider Capability`
-
-### 3.1 高层规则可以收紧
-
-例如组织规定：
-
-- 源码禁止发送到外部模型；
-- Production device mutation 必须 Human Decision；
-- 某类 repo 不允许 Agent merge。
-
-Project / Task 不得静默放宽这些规则。
-
-### 3.2 Provider permission 不等于 HyAgent Authority
-
-一个 Token 可能有 push 权限，但当前 Task Contract 仍然可以只允许 read-only。
-
-系统必须同时满足：
-
-- external capability exists；
-- HyAgent authority allows；
-- current contract allows。
+Authority 来自当前项目和 Goal 的正式授权，不来自模型名称、运行位置或“本地 Agent”标签。
 
 ---
 
-## 4. 信任区
+## 3. Authority 与 Capability
 
-建议长期架构至少区分以下 trust zone：
+必须持续保持：
 
-```mermaid
-flowchart LR
-    H[Human Device / Browser]
-    C[HyAgent Trusted Core]
-    L[Local Source / Build Zone]
-    W[Executor / Worker Zone]
-    M[External Model Zone]
-    P[External Engineering Provider]
-    D[Device / Runtime Zone]
-    K[External Knowledge / Tool Zone]
+`Authority != Capability`
 
-    H <--> C
-    C <--> L
-    C <--> W
-    C <--> M
-    C <--> P
-    W <--> L
-    W <--> D
-    C <--> K
-```
+例如：
 
-不同部署形态可以合并物理边界，但逻辑 trust boundary 不能消失。
+- Agent 能修改文件，不代表可以修改所有目录；
+- Provider token 能 merge PR，不代表当前 Goal 授权 merge；
+- Device Worker 能刷写，不代表当前任务允许升级固件；
+- Owner 能形成工程方案，不代表有权修改 Human Acceptance；
+- External model 能读文本，不代表 Project policy 允许把源码发给它。
+
+Capability 描述“能做什么”；Authority 描述“当前允许做什么”。
 
 ---
 
-## 5. 源码与敏感信息边界
+## 4. Trust Zones
 
-### 5.1 Project Data Class
+长期至少存在以下信任区：
 
-架构应允许项目给数据分类，例如：
+1. Human / Workspace；
+2. HyAgent Product & Governance trusted boundary；
+3. Project Facts / Knowledge / Evidence metadata；
+4. Local source / build environment；
+5. Executor / Agent / Worker；
+6. External model provider；
+7. External engineering provider；
+8. Device / runtime / deployment environment；
+9. External tool / plugin / knowledge source。
 
-- PUBLIC；
-- INTERNAL；
-- SOURCE_CONFIDENTIAL；
-- SECRET；
-- DEVICE_SENSITIVE；
-- CUSTOMER_DATA。
-
-具体枚举后续可调整，但必须能驱动 Context 和 Tool policy。
-
-### 5.2 External Model Egress
-
-调用外部模型前必须根据：
-
-- Project policy；
-- data class；
-- model/provider locality；
-- current Task scope；
-- required context；
-
-生成允许发送的 Context Snapshot。
-
-源码不允许外发时，可以采用：
-
-- local model；
-- local analysis tool；
-- derived metadata；
-- symbol/interface summary；
-- Human/Owner 手工批准的有限片段。
-
-不能以“模型需要上下文”为理由绕过项目边界。
-
-### 5.3 Secret
-
-密钥、Token、密码、私钥等：
-
-- 不进入普通 model context；
-- 不记录在 Evidence 文本；
-- Tool Runtime 通过受控 credential binding 使用；
-- log / telemetry 需要 redaction；
-- Executor 不因为拿到 credential 就获得超出 Contract 的 Authority。
+这些区域可以部署在同一台机器，也可能跨网络。Trust Boundary 不等于 Network Boundary。
 
 ---
 
-## 6. Model Trust
+## 5. 数据分类与外发
 
-外部或本地模型都视为概率性、不完全可信的推理组件。
+Project policy 至少需要表达以下数据类别：
 
-模型可以：
+- public / unrestricted；
+- internal project facts；
+- source code；
+- confidential docs；
+- secret / credentials；
+- device/runtime telemetry；
+- production data；
+- Evidence payload；
+- Human-provided sensitive content。
 
-- 提出设计；
-- 提出 Task；
-- 生成代码；
-- 解释 Evidence；
-- 提出 Tool Action。
+需要定义：
 
-模型不能直接：
-
-- 产生 Authority；
-- 跳过 Execution Contract；
-- 把 self-report 变成 Evidence；
-- 自动完成 Human Acceptance；
-- 自动晋升 Experience Accepted；
-- 修改 Project security policy。
-
-模型输出需要通过产品或 ADS Gate 转成正式事实/动作。
+- 哪些可以发给 external model；
+- 哪些只能本地处理；
+- 哪些只允许摘要/脱敏；
+- 哪些绝不能进入模型 Context；
+- 哪些 Evidence 只保存 local reference；
+- 哪些 provider mutation 需要额外 approval。
 
 ---
 
-## 7. Tool / Plugin Trust
+## 6. Tool / Plugin / Connector Trust
 
-Tool Runtime 中每个工具至少需要：
+Tool 已经安装不代表获得 mutation Authority。
+
+每个可执行能力至少需要：
 
 - tool identity；
-- capability declaration；
-- risk class；
-- project allow/deny；
-- required credential class；
-- local / remote locality；
-- output provenance；
-- mutation readback capability。
+- declared capability；
+- target type；
+- project allow/deny policy；
+- current action boundary；
+- observed result；
+- high-risk readback（需要时）。
 
-### Tool risk class 示例
-
-仅作为架构语义，不是最终枚举：
-
-- R0：pure read；
-- R1：local reversible mutation；
-- R2：repository/provider mutation；
-- R3：device/runtime mutation；
-- R4：production/security/irreversible action。
-
-Risk class 决定：
-
-- 是否需要 explicit Contract；
-- 是否需要 readback；
-- 是否需要 Owner / Human Decision；
-- 是否允许自动 retry。
+不把 Tool calling capability 当作产品 Authority。
 
 ---
 
-## 8. Worker Trust
+## 7. Model Trust
 
-Worker 可以在本地、局域网、云端或设备侧运行。
+Model 是概率性推理能力，不是事实源和 Authority 源。
 
-架构不能假设 Worker 天然可信。
+目标架构要求：
 
-Worker 至少需要：
-
-- stable identity；
-- capability profile；
-- workspace identity；
-- current assignment；
-- allowed tool set；
-- credential scope；
-- heartbeat / health；
-- result signing/integrity mechanism（具体实现后置）。
-
-### Worker compromise containment
-
-一个 Worker 即使异常，也不应该：
-
-- 扫描其他项目 backlog；
-- 获取未分配 repo 的凭据；
-- 修改 Goal / Acceptance；
-- 提交无 provenance 的 Result；
-- 让 stale generation 覆盖 current execution。
+- model identity / capability 可解析；
+- data egress policy 可判断；
+- model output 默认是 proposal / interpretation；
+- 关键事实需要 tool/provider/human/accepted-process 支撑；
+- model failure 可以 retry / alternate / takeover；
+- 模型切换不改变 Owner responsibility；
+- 模型私有 chain-of-thought 不作为项目事实。
 
 ---
 
-## 9. Workspace / Source Trust
+## 8. Execution Safety
 
-### 9.1 Workspace identity
+### 8.1 Execution Target
 
-所有会产生真实 mutation 的 execution workspace 必须可识别。
+mutation 前必须解析真实目标：source、document、provider、device、runtime、deployment 等。
 
-需要防止：
+### 8.2 Mutation Isolation
 
-- wrong repo；
-- wrong worktree；
-- wrong branch；
-- stale source；
-- parallel writer；
-- untracked local mutation 污染结果。
+冲突 mutation 必须被隔离。
 
-### 9.2 One Writer
+可以按 Target 使用：
 
-默认原则：
+- exclusive writer；
+- isolated workspace；
+- branch/worktree；
+- optimistic version；
+- resource lock；
+- device partition；
+- compare-and-swap；
+- idempotency key。
 
-> 一个 physical mutable workspace 同一时间只有一个 active writer owner。
+不规定全局 one-writer。
 
-多 Executor 并行时，应通过：
+### 8.3 Stale Guard
 
-- separate worktree/workspace；
-- provider-side isolated change；
-- serialized mutation；
+高风险 action 需要确认相关 current facts 仍有效，例如：
 
-避免同一工作树并发写。
+- current Design Baseline；
+- current source/version；
+- current target identity；
+- current Authority；
+- destructive operation precondition。
 
-具体隔离实现后续选型。
-
----
-
-## 10. Provider Trust
-
-Provider 是 external source of truth for provider-native facts，但也可能：
-
-- outage；
-- stale API response；
-- permission drift；
-- webhook delay；
-- rate limit；
-- partial failure。
-
-因此：
-
-- high-impact mutation 需要 readback；
-- provider fact 保存 observed_at；
-- provider projection 可标记 stale；
-- webhook 只是 signal，不天然等于最终 fact；
-- Provider 不可用时根据动作依赖决定 degrade / fail-close。
+具体使用 generation、etag、version、hash 或 transaction 在技术选型阶段决定。
 
 ---
 
-## 11. Device / Runtime Trust
+## 9. Fail-closed 与 Degraded Mode
 
-对 Embedded / Industrial / Remote Access 等项目，设备环境是重要事实源。
+### Fail-closed
 
-需要表达：
+- Authority 无法解析；
+- current accepted design 无法确定；
+- execution target 不明确；
+- destructive operation 缺少 required readback/recovery；
+- mutation isolation 失败；
+- secret/security boundary 无法保证；
+- high-impact provider state stale 且动作依赖它。
 
-- device identity；
-- hardware / firmware / software version；
-- environment profile；
-- current connectivity；
-- test fixture；
-- destructive action permission；
-- safety guard；
-- observed evidence。
+### Degraded but continue
 
-对生产设备：
+- optional external model unavailable；
+- optional index stale；
+- dashboard projection error；
+- optional Experience mining unavailable；
+- 某个 Provider outage，但当前工作与其无关；
+- 非关键 telemetry 暂时不可用。
 
-- 写操作与只读诊断必须分离；
-- 自动化必须有 project policy；
-- 高风险动作可以强制 Human Decision；
-- offline / partial connectivity 需要明确 Result 状态。
-
----
-
-## 12. Audit Boundary
-
-所有高影响动作至少要能够追溯：
-
-- principal；
-- authority source；
-- goal/task/execution；
-- contract version；
-- source baseline；
-- tool/provider/device；
-- action；
-- result；
-- evidence；
-- readback；
-- related decision；
-- timestamp。
-
-Audit 是安全和责任事实，不等同普通 debug log。
+目标是“阻止危险动作”，不是“任何局部故障都让 Human 接管”。
 
 ---
 
-## 13. Local All-in-One 部署
+## 10. Audit 与 Provenance
 
-### 目标
+Audit 必须能够回答：
 
-尽快形成真实可用 Slice 0，同时满足源码本地化、设备访问和低部署成本。
+- 哪个 Principal；
+- 在什么 Authority 下；
+- 基于哪个 current Design / Decision / Work；
+- 对哪个 Target；
+- 发起了什么 Intent；
+- 实际发生了什么 Observation；
+- 产生哪些 Evidence；
+- 谁做 Review / Acceptance。
 
-逻辑上仍保留：
+Provenance 需要区分：
 
-- Workspace；
-- Owner Runtime；
-- ADS Core；
-- Facts；
-- Context/Knowledge；
-- Tool Runtime；
-- Provider Adapter；
-- Model Gateway。
-
-物理上可以合并部署。
-
-### 边界
-
-即使同进程，也不能：
-
-- UI 内存直接成为 Authority；
-- Model session 直接写 canonical state；
-- Tool action 绕过 Contract；
-- cache 与 canonical fact 混用。
+- Human confirmed；
+- Project accepted；
+- Provider observed；
+- Tool observed；
+- Device observed；
+- Runtime observed；
+- Owner inferred；
+- Agent self-reported；
+- Derived projection。
 
 ---
 
-## 14. Team Server 部署
+## 11. Local 部署
 
-当多个用户/Worker 共享项目时，需要新增：
+Local 形态的目标是：
 
-- central canonical fact service；
-- shared identity / policy；
-- shared knowledge；
-- remote worker registration；
-- project isolation；
+- 源码可以完全留在本地；
+- Project Facts / Goal / Design / Review 等可以恢复；
+- external model 可选；
+- local model / no-model degraded mode 可存在；
+- 一个真实 execution path 可以访问本地 source/build/device；
+- 不要求 Kubernetes、分布式 scheduler、remote worker pool。
+
+逻辑边界存在，但可以同进程部署。
+
+---
+
+## 12. Team 部署
+
+团队形态增加：
+
+- shared canonical semantics；
+- shared project / knowledge；
+- multiple Human / Owner / Executor；
+- remote execution；
+- organization policy；
 - centralized audit；
-- concurrent Owner/Executor coordination。
+- collaboration / handoff。
 
-Local source workspace 可以继续留在工程师机器，Team Server 不要求所有源码上云。
+需要重点解决：
+
+- identity；
+- concurrent mutation isolation；
+- remote executor trust；
+- local-only source boundary；
+- shared vs local facts；
+- provider credential isolation。
 
 ---
 
-## 15. Enterprise Distributed 部署
+## 13. Enterprise 部署
 
-只在真实需求出现后引入：
+企业形态按真实规模增加：
 
-- HA；
-- tenant / business unit isolation；
-- region boundary；
 - enterprise identity federation；
-- model gateway isolation；
-- large worker fleet；
+- HA；
+- network/region isolation；
+- tenant/project isolation；
 - policy federation；
-- disaster recovery；
-- regulated audit retention。
+- centralized/isolated model access；
+- distributed executors；
+- enterprise audit / retention；
+- disaster recovery。
 
-这些不能成为 Slice 0 的基础设施前置。
+这些不是 Slice 0 前提。
 
 ---
 
-## 16. Local → Team → Enterprise 不变的 Contract
+## 14. Trust Boundary 的演进原则
 
-无论部署规模，以下语义必须不变：
+Local → Team → Enterprise 允许部署和身份机制变化，但不允许改变以下产品语义：
 
-- Project / Goal / Task / Execution identity；
+- Goal；
 - Owner responsibility；
 - Design Baseline；
-- Execution Contract；
-- Result / Evidence；
-- Review / Acceptance；
-- Provider Binding；
-- Authority / Capability；
-- Knowledge lifecycle；
+- Work / Execution boundary；
+- Evidence；
+- Review；
+- Engineering Acceptance；
 - Human Product Acceptance。
 
-如果 Team 版本需要重写这些语义，说明 Local 架构边界设计错误。
+如果扩展到 Team/Enterprise 需要重新定义这些对象，说明 Local 架构设计错误。
 
 ---
 
-## 17. Degraded Mode
+## 15. Architecture Gate
 
-### 外部模型不可用
+安全与部署边界进入 PASS 前必须证明：
 
-可以：
-
-- 切换 allowed model；
-- Human Owner 接管；
-- 继续 machine validation；
-- 继续 read-only Workspace。
-
-不能伪造 Owner output。
-
-### Git Provider 不可用
-
-可以：
-
-- 继续需求/设计；
-- 查看 last known provider projection；
-- 在 local workspace 继续允许的准备工作（取决于 Contract）。
-
-不能：
-
-- 声称 PR 已创建/已 merge；
-- 执行依赖最新 readback 的 destructive mutation。
-
-### Worker 不可用
-
-Owner 可以：
-
-- 重新选择 Executor；
-- 等待；
-- Human Owner 直接执行（有 capability/authority 时）。
-
-不需要默认升级 Human Decision。
-
-### canonical fact service 不可用
-
-高影响 mutation 默认 fail-closed。
-
-因为无法确认 current Authority / Baseline / Contract。
-
----
-
-## 18. Threat / Failure Scenarios
-
-Architecture Review 至少验证：
-
-1. Agent 试图扩大 Scope；
-2. Worker 拿到过期 Contract；
-3. Provider webhook 比 API readback 早/晚；
-4. 两个 Executor 同时写同一 workspace；
-5. Human 修改 Acceptance 后旧 Execution 仍运行；
-6. External model 收到不应外发源码；
-7. Tool output 注入错误“已成功”文本；
-8. Provider merge succeeded 但 HyAgent readback timeout；
-9. Owner session 崩溃后切换模型；
-10. Device 断线后部分动作完成；
-11. cache 显示 stale Goal state；
-12. Candidate Skill 被错误当 Accepted 使用。
-
-每个场景需要明确：detect / prevent / recover / audit。
-
----
-
-## 19. 架构 Gate 检查
-
-本安全与部署设计在 PASS 前，需要确认：
-
-- Authority 不从 capability 推导；
-- secret / source egress 有 Project policy；
-- Model / Tool / Worker / Provider 均有独立 trust boundary；
-- high-risk mutation 有 readback / audit；
-- one-writer 有明确 architecture path；
-- stale contract/result 不可覆盖 current state；
-- provider outage 与 canonical outage 的处理不同；
-- Local 版本可以安全运行而不依赖云端 central control；
-- Team 版本可共享事实而不要求源码全部上云；
-- Enterprise 扩展不改变 Core semantic。
+- Authority 不从 Capability 推导；
+- model/tool/provider 安装或连接不自动获得 mutation 权限；
+- local source 可以在不外发的情况下完成 Slice 0；
+- secret / credential 不进入普通模型 Context；
+- mutation isolation 不依赖全局 one-writer 假设；
+- stale facts 能阻止高风险 mutation；
+- provider outage 可以按依赖范围 degrade；
+- remote executor 加入后不改变 Work/Evidence/Acceptance 语义；
+- Enterprise 扩展不要求重写产品 Core；
+- audit/provenance 可以解释关键工程动作。
