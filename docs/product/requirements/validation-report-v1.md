@@ -1,14 +1,16 @@
 # HyAgent Product Requirements Deterministic Validation Report V1
 
 > Validation Gate：**PASS**  
-> 顶层 Owner Gate：**PENDING SEMANTIC REVIEW**  
+> 顶层 Owner Gate：**PASS**  
+> 下一责任：**Human Requirements + Product Design Joint Acceptance**  
 > Requirements Baseline：`HYREQ-V1-CANDIDATE-2026-09-23`  
 > Manifest：`requirements-baseline-manifest-v1.json`  
-> Validator：`tools/requirements/validate_product_requirements.py`
+> Validator：`tools/requirements/validate_product_requirements.py`  
+> Owner Review：`owner-semantic-review-v1.md`
 
 ## 1. 本次验证范围
 
-本次只验证 ADS REWORK 中要求的确定性事实，不代替 Owner Semantic Review，也不代替 Human Requirements/Product Acceptance。
+本次验证 ADS REWORK 中要求的确定性事实。Machine Validation 与 Owner Semantic Review 已分开执行；二者均 PASS，但都不替代 Human Requirements/Product Acceptance。
 
 验证对象：
 
@@ -60,7 +62,7 @@ Machine Validation 结论：**PASS**。
 - Slice applicability；
 - Product Design mapping。
 
-因此它们现在是**可提交 Human 判断的 Candidate Requirement**，但仍不是 Accepted Requirement。
+因此它们是**可提交 Human 判断的 Candidate Requirement**，但仍不是 Accepted Requirement。
 
 ## 4. Priority normalization
 
@@ -71,7 +73,7 @@ Machine Validation 结论：**PASS**。
 - `PR-CAP-001`：P1；Slice 0 只保留最小兼容，不将完整 capability resolver 伪装成 P0；
 - `PR-LTE-005`：P2；Enterprise extension 不进入 Slice 0/1 admission。
 
-Machine registry 是当前 canonical metadata；PRD 继续作为 Human-readable narrative。后续 Human Gate 通过后，再统一整理 PRD 表述，避免人为阅读时出现混合 priority。
+Machine registry 是当前 canonical metadata；PRD 继续作为 Human-readable narrative。Human Gate 后统一整理 PRD 表述，不用 mixed priority 作为机器 Authority。
 
 ## 5. Baseline / stale detection
 
@@ -85,18 +87,30 @@ Machine registry 是当前 canonical metadata；PRD 继续作为 Human-readable 
 - Product Design Mapping；
 - Validator。
 
-任何绑定文件内容变化后，其 Git blob SHA 会变化；Validator 将 `stale_mapping > 0` 并返回顶层机器结果 `REWORK`。
+任何绑定文件内容变化后，其 Git blob SHA 会变化；Validator 将 `stale_mapping > 0` 并返回机器结果 `REWORK`。
 
-这解决了之前“Requirement 更新了，旧 Traceability 仍显示 MAPPED”的问题。
+## 6. Owner Semantic Review
 
-## 6. 不代表什么
+`owner-semantic-review-v1.md` 已对 26 条 P0 Candidate 分组审查，检查它们是否：
 
-Machine PASS 不代表：
+- 与 Human / Accepted V1 / ADS Evidence 冲突；
+- 把实现偏好伪装成 Requirement；
+- 重复已有 Accepted Requirement；
+- 需要继续 Owner 内部 REWORK；
+- 可以由 Human 一次性做产品级 Acceptance。
+
+Owner 顶层结论：**PASS**。
+
+其含义仅为：上一轮 Requirement Governance REWORK 已闭合，当前 artifacts 已达到 Human Joint Acceptance 的准入条件。
+
+## 7. 不代表什么
+
+Machine PASS + Owner PASS 不代表：
 
 - 26 条 P0 Candidate 已经被 Human 接受；
-- Product Design V2 已正式 PASS；
+- Product Design V2 已正式 Human PASS；
 - Architecture 可以开始；
 - Slice 0 已实现；
-- Requirement 的产品价值一定正确。
+- Requirement 的实际产品价值已经通过真实使用证明。
 
-下一步必须执行 Owner Semantic Review。Owner 需要判断 Candidate Requirement 是否合理、是否由证据支持、是否有重复/过度设计、是否真的属于 P0，以及 Product Design V2 是否仍与 Requirement Set 一致。
+下一责任现在属于 Human：对 Product Requirements V1 + Product Design V2 做联合 Acceptance。Human PASS 前 Internal Architecture 继续 HOLD。
