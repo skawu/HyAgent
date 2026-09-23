@@ -1,0 +1,21 @@
+HyAgent 的正式入口是桌面客户端。它不是把聊天窗口搬到桌面，而是把真实软件工程，从需求到最终验收，组织成一个可以持续工作的工作台。
+
+Project 是长期工程环境。打开本地工程后，HyAgent 主动发现项目、模块、Qt、CMake、Ninja、构建测试与设备。能可靠发现的问题系统自己解决；只有会改变产品、安全或事实边界的问题，才交给 Human。
+
+Human 直接说真实目标，不需要先拆技术任务。HyAgent 保留原始需求，再形成当前理解、用户场景和 Design Baseline。用户始终能看到：我当初怎么说，系统现在怎么理解，当前产品设计是什么。Chat 只负责补充和解释，不再承担整个项目。
+
+真正的工程工作仍然会失败。构建失败、测试失败和局部返工，不应该把 Human 变成继续按钮。执行者返回真实 Evidence，负责人 Review，普通 REWORK 在工程闭环中继续。直到重新通过验证，Human 才需要看到值得处理的结果。
+
+只有真正改变产品范围、兼容、安全或验收的问题，才进入 Human Decision。HyAgent 同时给出问题、选项、影响、Evidence 和负责人建议。结论确认后，就成为项目正式事实，而不是留在一段聊天里。
+
+最终 Delivery 先回到真实产品。这里，Human 在 Designer 中拖入 Pump 模型，默认实例、绑定和动作真实形成，而且可见、可编辑、可撤销。验收看的不是提交了多少代码，也不是关闭了多少 Task，而是产品到底有没有按目标工作。
+
+负责人责任不依赖一个前台窗口。主窗口关闭后，已经授权的构建、测试、Agent 和设备验证仍可在本地后台继续。重新打开 HyAgent，恢复的是 Project、Goal、Design 和工程事实，而不是一段聊天记录。
+
+HyAgent 也不只是 Feature 生成器。面对偶发故障，它持续组织现象、假设、Evidence、排除路径和长稳验证。一个假设被证伪也是有效进展，不需要 Human 决定下一次再试哪个模块。
+
+桌面形态的价值，不只是多一个窗口。Design、Diff、Terminal、Evidence 和真实产品 Preview 可以分屏、多窗口协同；本地工程能力成为工作台本身。
+
+团队模式下，负责人和工程师仍然使用 HyAgent Desktop。源码、工具链和设备可以留在工程师本机；团队只共享 Project、Goal、Design、Decision、Review、Delivery 和允许共享的 Evidence。
+
+普通 Agent 往往围绕 Session、Prompt 和 Task 工作。HyAgent 围绕 Project、Goal、Design、Engineering、Decision 和 Delivery 工作。它的产品力来自持续负责人、可恢复项目事实、受控执行、真实 Evidence、普通返工闭环和最终 Human 验收。HyAgent Desktop，从真实目标，到可验收的工程结果。
