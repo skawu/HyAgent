@@ -1,56 +1,66 @@
 # HyAgent 用户态使用 Review Summary
 
-> 状态：**HUMAN_DECISION**  
-> 当前主题：产品形态（Web / Desktop / Local Runtime / Shared Server）
+> 状态：**PRODUCT FORM FACTOR PASS / DESKTOP-FIRST / USER-STATE REWORK ACTIVE**  
+> 当前主题：把全部用户态设计、原型和宣传视频收敛到 HyAgent Desktop。
 
-HyAgent 的用户态工作方式已经基本稳定：Human 围绕 Project / Goal / Design / Decision / Delivery 使用产品，而不是围绕 Prompt、Agent 和 Task 管理产品。
+## Human 已确认的产品形态
 
-本轮动态视频 Review 暴露出一个此前没有真正关闭的 P0 问题：
+Human 已明确否决 Web-first 方案，并指出：
 
-> **用户还不知道 HyAgent 到底在哪里打开、是否必须安装客户端、个人使用是否需要中央服务器，以及真实源码/设备能力怎样与 Workspace 连接。**
+> **HyAgent 应该首先是纯桌面客户端，至少正式用户入口必须是桌面客户端；Web 更适合聊天，不适合承担专业工程工作空间。**
 
-这会直接决定后续交互原型、部署方式和内部技术架构，因此不能作为“实现细节”后置。
+因此当前正式产品决策为：
 
-正式方案分析见：
+> **HyAgent Desktop 是唯一正式主工作入口；Chat 是桌面工作台内的辅助交互能力；Local Background Runtime 支撑持续工程工作；Team/Enterprise 可以增加共享后台服务，但不产生第二套 Web 主产品。**
 
-`product-form-factor-and-runtime-topology.md`
+正式分析与运行拓扑：`product-form-factor-and-runtime-topology.md`。
 
-负责人建议采用：
+## 这项决策改变了什么
 
-> **Web Workspace 为主要用户界面 + Local Runtime 为真实工程执行基础 + Team/Enterprise 可选 Shared Server + Desktop Shell 作为后续增强入口。**
+此前的 `Web Workspace + Local Runtime` 推荐已 superseded。
 
-### 为什么不是纯 Web
+新的用户态产品原则是：
 
-纯 Web 最终仍然需要本地桥接来访问源码、Build/Test、设备、IDE 和本地凭证；强依赖中央 Server 也不符合 Local Slice 0 和源码不出网要求。
+- Desktop Workspace，而不是 Browser Workspace；
+- Project / Goal / Design / Decision / Delivery 是主工作对象；
+- Chat 是右侧/辅助面板，不是产品中心；
+- Project Onboarding 从本地 Folder / Repo / Toolchain / Device 开始；
+- Engineering Panel 可以直接承载 Terminal / Build / Test / Device / Logs；
+- 多窗口、多面板、第二屏、快捷键、系统通知、Tray、拖拽、工作区恢复属于正式产品能力空间；
+- Local 模式不依赖中央 Server；
+- Desktop 主窗口关闭后，已授权后台工作可由 Local Runtime 继续；
+- Team/Enterprise 用户仍然以 Desktop 为正式入口，共享 Service 只提供协作、同步、身份、策略和远程执行支撑；
+- Web 如后续存在，只作为 Companion，不能限制 Desktop 体验。
 
-### 为什么不是纯 Desktop
+## 为什么仍然需要后台能力
 
-纯 Desktop 对工程师本地能力友好，但产品负责人、技术负责人、Reviewer 和 Acceptance 用户同样需要团队共享 Goal / Design / Decision / Delivery，最终仍需共享服务；同时会把 HyAgent 产品重心推向“工程师本机 Agent 工具”。
+“纯桌面客户端”描述的是**用户入口和产品工作面**，并不意味着所有运行责任都必须和 UI 进程绑定。
 
-### 推荐形态给用户的直接体验
+HyAgent 为了实现 Goal continuity、长时间 Build/Test/Agent/Device 工作、Evidence 收集、Crash Recovery 和窗口关闭后的持续执行，需要本机后台 Runtime。
 
-- Local：安装 HyAgent，本机 Runtime 启动，浏览器打开 Workspace；源码和设备留本机，不需要中央 Server；
-- Team：浏览器连接共享 Workspace，工程师本机 Runtime 继续提供源码/设备能力；产品负责人可以只用浏览器；
-- Enterprise：同一 Workspace + 私有 Shared Server + 企业身份/策略/隔离/审计；
-- Browser 关闭后，已经授权的后台工程工作继续；重新打开后 Goal 恢复；
-- Desktop Shell 后续可以提供一键启动、托盘、通知和 Deep Link，但不产生第二套 UI。
+Local 用户不需要中央 Server；Team/Enterprise 在真实协作需求出现时增加 Shared Service。
 
-### 对宣传视频的影响
+## 对宣传视频的影响
 
-V2 只证明“动态演示方向正确”，不再作为最终视觉基线。
+V2 已降级为动态方向验证，不再代表最终产品形态。
 
-V3 必须明确表现：
+V3 必须从头按 Desktop-first 重做：
 
-`桌面启动 → Local Runtime Ready → 浏览器 Workspace → Browser 关闭后台继续 → Browser 重新打开恢复 → Team Browser-only Human + Engineer Local Runtime → Delivery / Acceptance`
+`OS 桌面启动 HyAgent Desktop → 打开本地 Project → Goal/Design 多面板工作 → Engineering Panel 执行/REWORK → 关闭窗口后台继续 → 重开恢复 → Decision → Delivery/Preview/Acceptance → Team Desktop Collaboration`
 
-详细计划：`docs/assets/marketing/hyagent-dynamic-promo-video-v3-plan.md`
+V3 在正式渲染前必须先完成高保真 Desktop Workspace 和 motion prototype，不能继续用临时宣传卡片代替真实产品演示。
 
-## 当前需要 Human 判断
+详细计划：`docs/assets/marketing/hyagent-dynamic-promo-video-v3-plan.md`。
 
-- A：纯 Web / 中央 Server 为主；
-- B：纯桌面客户端为主；
-- C：Web Workspace + Local Runtime + 可选 Shared Server。
+## 当前 Gate
 
-负责人建议：**C**。
+- Product Form Factor：**PASS / DESKTOP-FIRST**；
+- User Usage Architecture：**REWORK ACTIVE**；
+- Desktop High-fidelity Prototype：**NEXT P0**；
+- Promo Video V3：**WAIT FOR HIGH-FIDELITY DESKTOP PROTOTYPE**；
+- Internal Architecture Gate：**HOLD**；
+- Technology Selection：**HOLD**。
 
-在该决策关闭前，内部 Architecture Gate 和 Technology Selection 继续 HOLD。
+下一次 Human Review 的重点不再是“Web 还是 Desktop”，而是：
+
+> **HyAgent Desktop 的实际工作台形态是否真的像一款专业软件工程产品，而不是一个换皮的 Agent Chat。**
