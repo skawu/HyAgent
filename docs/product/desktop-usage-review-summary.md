@@ -1,6 +1,6 @@
 # HyAgent Desktop Usage Review Summary
 
-> 状态：**READY FOR HUMAN REVIEW / VIDEO V3 PENDING**  
+> 状态：**READY FOR HUMAN REVIEW / VIDEO V3.1 READY**  
 > 目标：让 Human 在不阅读全部产品与原型文档的情况下，判断 HyAgent Desktop 是否就是希望构建的工作型 Agent 产品。
 
 ---
@@ -11,7 +11,7 @@ HyAgent 的正式用户入口已经确定为：
 
 > **Desktop-first Engineering Workspace + Local Background Runtime + Team/Enterprise Optional Shared Service。**
 
-用户打开的是 HyAgent Desktop，而不是一个浏览器 Chat。
+用户打开的是 HyAgent Desktop，而不是浏览器 Chat。
 
 桌面工作台围绕：
 
@@ -19,7 +19,7 @@ HyAgent 的正式用户入口已经确定为：
 
 组织长期软件工程工作。
 
-Chat 仍然存在，但只负责需求输入、解释、补充上下文和问答；它不再承担项目主页、任务数据库、设计事实、Evidence 或 Acceptance。
+Chat 仍然存在，但只负责需求输入、解释、补充上下文和问答；它不承担项目主页、设计事实、Evidence 或 Acceptance。
 
 ---
 
@@ -34,23 +34,29 @@ Home 首先显示：
 - 正在推进的 Goal；
 - 后台高价值状态。
 
+### 接入项目
+
+Human 打开本地工程。HyAgent 发现 Project、模块、工具链、Build/Test、Device、Security Boundary。
+
+可靠可发现的问题由系统自己处理；只有会改变产品、安全或正式项目事实的问题才请求 Human。
+
 ### 提新需求
 
-Human 直接说业务目标。
+Human 直接说真实业务目标。
 
-Goal 中保留：
+Goal 保留：
 
-- 原始需求；
+- Human 原始需求；
 - HyAgent 当前理解；
 - Current Design Baseline；
 - 用户场景；
 - 当前真实进展。
 
-不会直接把一句需求翻成一批 Task。
+不会把一句需求直接翻译成一批 Task。
 
 ### 系统推进
 
-Build/Test/Agent/Device 工作在本地工程环境真实执行。
+Build/Test/Agent/Device 工作在真实工程环境执行。
 
 普通失败：
 
@@ -62,7 +68,7 @@ Build/Test/Agent/Device 工作在本地工程环境真实执行。
 
 只有产品范围、兼容、长期架构、安全、高风险不可逆操作或 Acceptance 冲突才打断 Human。
 
-Decision 可以与 Design、Preview、Evidence 同屏判断。
+Decision 与 Design、Preview、Evidence 同屏判断。
 
 ### 最终验收
 
@@ -72,7 +78,7 @@ Human 判断的是：
 
 > “这是不是我真正想要的产品结果？”
 
-而不是检查 20 个 Task 是否都关闭。
+而不是检查多少 Task 已关闭。
 
 ---
 
@@ -82,15 +88,14 @@ Desktop 不是视觉偏好，而是工作方式。
 
 HyAgent 需要长期连接：
 
-- 本地源码；
-- 多 Repository；
+- 本地源码 / 多 Repository；
 - IDE / Editor；
 - Terminal；
 - Build / Test；
 - Device / Runtime；
 - Logs；
 - 本地凭证；
-- 拖拽文件、截图、日志；
+- 文件、截图、日志拖拽；
 - 多窗口 / 多显示器；
 - Background Tasks；
 - 系统通知；
@@ -108,7 +113,7 @@ HyAgent 需要长期连接：
 
 Local 模式用户只需要安装 HyAgent，不需要中央 Server。
 
-但 HyAgent Desktop 背后必须存在独立于主窗口生命周期的 Local Background Runtime，用来承担：
+HyAgent Desktop 背后存在独立于主窗口生命周期的 Local Background Runtime，用来承担：
 
 - Goal / Design / Project Facts 恢复；
 - 长时间 Agent / Build / Test / Device；
@@ -117,9 +122,7 @@ Local 模式用户只需要安装 HyAgent，不需要中央 Server。
 - Crash / restart recovery；
 - Notification。
 
-因此用户关闭主窗口后，可以选择让已授权工程工作继续。
-
-重新打开后恢复 Project / Goal / Layout / Facts，而不是恢复一段聊天记录。
+主窗口关闭后，已授权工程工作可以继续；重新打开后恢复 Project / Goal / Design / Evidence / Layout，而不是恢复一段聊天记录。
 
 ---
 
@@ -139,8 +142,6 @@ Team 可以增加 Optional Shared Service，同步：
 - Evidence metadata / allowed evidence。
 
 工程师机器上的 source、toolchain、device 可以继续留在本地。
-
-产品负责人不再充当日志和消息搬运者。
 
 Enterprise 在此基础上增加 identity、policy、isolation、HA、private model 等能力，不重新定义用户怎么使用 Goal / Design / Delivery。
 
@@ -188,7 +189,7 @@ HyAgent 以：
 
 验证：负责人 Desktop + 工程师 Desktop + Local Runtime + Evidence Sync + Optional Shared Service。
 
-三个场景没有发现需要恢复 Web-first、Chat-first 或 Human-as-dispatcher 的 P0 问题。
+这些场景没有发现需要恢复 Web-first、Chat-first 或 Human-as-dispatcher 的 P0 问题。
 
 ---
 
@@ -207,10 +208,38 @@ HyAgent 的目标是把工程责任和工作闭环产品化，而不是承诺模
 
 ---
 
-## 9. Human 正式 Review 的问题
+## 9. Human Review 主材料
 
-最终视频 V3 完成后，Human 只需要判断：
+正式 Review 主材料已经齐备：
 
-> **这套 Desktop-first 工作方式，是否就是你希望用户未来真正使用 HyAgent 的方式？**
+1. `HyAgent Desktop 产品演示宣传视频 V3.1`：140 秒动态中文讲解；
+2. `desktop-usage-gate-v1.md`：10 项 Desktop Usage Gate；
+3. 本 Summary：产品使用方式与 Review 问题。
 
-如果 PASS，后续内部技术架构必须从这里反推；不能再让某个历史 ADS 实现或某个 Web 技术选择反向改变产品使用方式。
+视频基线目录：
+
+`docs/assets/marketing/video/hyagent-promo-video-v3/`
+
+正式 Review Build 已完成同步抽帧 QC，画面顺序与旁白对应：Desktop/Home → Onboarding → Goal/Design → Engineering/REWORK → Decision → Delivery → Background Continuity → Multi-window/Team → Agent 差异 → Human 角色。
+
+---
+
+## 10. Human 正式 Review 的问题
+
+Human 现在只需要判断：
+
+> **这套 Desktop-first 工作方式，是否就是希望用户未来真正使用 HyAgent 的方式？**
+
+重点不是配色和单个控件，而是判断以下产品关系是否正确：
+
+- Desktop 是正式用户入口；
+- Project 是长期工程环境；
+- Goal 是用户工作中心；
+- Design 在执行前形成并持续可见；
+- Human 不负责普通执行调度；
+- Decision 是稀缺、高价值打断；
+- Delivery 回到真实产品结果；
+- Local Runtime 支撑真实本地工程与后台连续性；
+- Team/Enterprise 不改变 Desktop / Goal / Acceptance 心智。
+
+若 Human PASS，内部技术架构才恢复 ACTIVE，并必须从这套用户态反推；不能再让某个历史 ADS 实现或某个 Web 技术选择反向改变产品使用方式。
