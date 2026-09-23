@@ -10,37 +10,15 @@ HyAgent 产品设计的唯一上位产品事实仍为：
 
 - [HyAgent 产品设计文档 V1](hyagent-product-design-v1.md)
 
-当前 Human Review 的主线不是内部技术架构，而是确认：**HyAgent 最终用户是否应该以 Desktop-first 的方式工作。**
+当前主线不是内部技术架构，而是确认：**HyAgent 最终用户是否应该以 Desktop-first 的方式工作。**
 
 ---
 
 ## Human 当前审查入口
 
-### 1. Desktop Usage Review Summary
-
-[HyAgent Desktop Usage Review Summary V1](hyagent-desktop-usage-review-summary-v1.md)
-
-用于快速回答：
-
-- HyAgent 到底是什么形态；
-- 用户打开什么；
-- Local 是否需要服务器；
-- Team/Enterprise 如何演进；
-- Human 日常怎么用；
-- 与普通 Chat/Coding Agent 的差异；
-- 当前已验证和仍未实现的边界。
-
-### 2. Desktop 产品宣传 / 演示视频 V3
-
-[HyAgent Desktop 产品宣传 / 演示视频 V3](hyagent-desktop-promo-video-v3.md)
-
-这是动态产品演示的正式内容基线。视频只能使用通过 Desktop Usage Gate 的真实产品原型，不允许另造宣传 UI 或夸张宣传。
-
-### 3. Desktop Usage Gate
-
-[HyAgent Desktop Usage Gate V1](desktop-usage-gate-v1.md)
-
-当前：`PASS CANDIDATE / READY FOR HUMAN DESKTOP USAGE REVIEW`。
+1. [HyAgent Desktop Usage Review Summary V1](hyagent-desktop-usage-review-summary-v1.md)：快速理解产品形态、用户怎么用、与普通 Agent 的差异和边界；
+2. [HyAgent Desktop 产品宣传 / 演示视频 V3](hyagent-desktop-promo-video-v3.md)：动态中文产品演示的正式内容基线；
+3. [HyAgent Desktop Usage Gate V1](desktop-usage-gate-v1.md)：当前 `PASS CANDIDATE / READY FOR HUMAN DESKTOP USAGE REVIEW`。
 
 ---
 
@@ -77,21 +55,8 @@ Web 不作为当前正式产品入口。
 
 ## Reference Case
 
-### Huayan Feature Goal
-
-[Huayan Feature Goal Desktop Walkthrough](reference-case-huayan-desktop-walkthrough-v1.md)
-
-验证：
-
-`Goal → Understanding → Design → Engineering REWORK → Human Decision → Designer Preview → Human Acceptance`
-
-### HyRemoteView Diagnosis Goal
-
-[HyRemoteView Diagnosis Goal Desktop Walkthrough](reference-case-hyremoteview-desktop-walkthrough-v1.md)
-
-验证：
-
-`Symptom → Evidence → Hypothesis → Experiment → Rule-out / Fix → Long-run → Delivery → Human Acceptance`
+- [Huayan Feature Goal Desktop Walkthrough](reference-case-huayan-desktop-walkthrough-v1.md)：`Goal → Understanding → Design → Engineering REWORK → Human Decision → Designer Preview → Human Acceptance`
+- [HyRemoteView Diagnosis Goal Desktop Walkthrough](reference-case-hyremoteview-desktop-walkthrough-v1.md)：`Symptom → Evidence → Hypothesis → Experiment → Rule-out / Fix → Long-run → Delivery → Human Acceptance`
 
 两个场景都没有发现必须回退 Web-first、Chat-first 或 Human-as-dispatcher 的证据。
 
@@ -103,44 +68,13 @@ Web 不作为当前正式产品入口。
 
 - [`docs/assets/prototype/desktop/README.md`](../assets/prototype/desktop/README.md)
 
-Current Candidate 重点包括：
-
-- Desktop Home；
-- Project Onboarding；
-- Goal / Design Workbench V2；
-- Engineering / REWORK / Evidence；
-- Human Decision；
-- Delivery / Acceptance；
-- Background Continuity；
-- Multi-window / Multi-monitor；
-- HyRemoteView Diagnosis；
-- Huayan Target Product Preview；
-- Desktop Motion。
+Current Candidate 重点包括 Desktop Home、Project Onboarding、Goal / Design Workbench V2、Engineering / REWORK / Evidence、Human Decision、Delivery / Acceptance、Background Continuity、Multi-window / Multi-monitor、HyRemoteView Diagnosis、Huayan Target Product Preview 和 Desktop Motion。
 
 ---
 
 ## 产品设计源文档 / 专项展开
 
-以下文件继续作为产品主文档的来源或专项展开，不得形成第二套产品定义：
-
-- `product-overview.md`
-- `business-functional-design.md`
-- `requirement-understanding-and-design-synthesis.md`
-- `requirement-evidence-and-design-baseline.md`
-- `business-operating-model.md`
-- `business-rules-and-acceptance.md`
-- `business-capability-and-object-model.md`
-- `goal-delivery-lifecycle.md`
-- `user-scenarios-and-workflows.md`
-- `business-glossary.md`
-- `user-and-responsibility-model.md`
-- `domain-solution-model.md`
-- `delivery-and-human-acceptance.md`
-- `product-slices-and-business-metrics.md`
-- `ads-heritage-and-hyagent-absorption.md`
-- `ads-core-object-semantic-mapping.md`
-- `design-writing-standard.md`
-- `design-quality-gate.md`
+其他 `docs/product` 文件继续作为产品主文档的来源或专项展开，不得形成第二套产品定义。
 
 ---
 
