@@ -1,0 +1,23 @@
+{
+  "schema_version": 2,
+  "registry_id": "HYREQ-TARGET-V2",
+  "status": "REWORK",
+  "canonical_source": "docs/product/hyagent-product-requirements-v2.md",
+  "storage_model": "structured_markdown_single_source",
+  "parser_validator": "tools/requirements/validate_long_term_product_requirements.py",
+  "expected_requirement_count": 109,
+  "metadata_contract": {
+    "required": ["id", "title", "state", "product_importance", "target_horizon", "provenance"],
+    "state": ["ACCEPTED", "CANDIDATE", "SUPERSEDED", "REJECTED"],
+    "product_importance": ["CORE", "STRATEGIC", "EXTENSION"],
+    "target_horizon": ["FOUNDATIONAL", "PLATFORM", "SCALE", "ECOSYSTEM"]
+  },
+  "realization_separation": {
+    "rule": "Target Requirement canonical metadata MUST NOT contain release/slice sequencing.",
+    "realization_source": "docs/product/product-realization-roadmap-v1.md",
+    "allowed_maturity": ["NONE", "MINIMUM", "USABLE", "REPEATABLE", "SCALE-READY", "COMPLETE"]
+  },
+  "traceability": "docs/product/requirements/target-requirements-product-design-map-v2.json",
+  "evidence_ledger": "docs/product/requirements/requirement-evidence-ledger-v1.json",
+  "note": "V2 intentionally avoids duplicating 109 requirement records into a second JSON fact store. The structured PRD is the single source; parser/validator materializes machine records deterministically."
+}
