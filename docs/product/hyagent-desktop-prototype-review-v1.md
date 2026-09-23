@@ -1,206 +1,231 @@
 # HyAgent Desktop 高保真原型 Review V1
 
-> 状态：**REWORK / MOTION PROTOTYPE REVIEWED**  
-> 上游：`hyagent-desktop-product-design-v1.md`  
-> 目的：检查 Desktop 高保真工作面和实际 Motion Prototype 是否真实体现 HyAgent 产品愿景，而不是变成“高级 IDE + Chat”或传统 Dashboard。
+> 状态：**PASS CANDIDATE / READY FOR HUMAN DESKTOP USAGE REVIEW**  
+> 上游：`hyagent-desktop-product-design-v1.md`、`hyagent-desktop-workbench-v2.md`  
+> 目的：检查 Desktop 高保真工作面和 Motion Prototype 是否真实体现 HyAgent 产品愿景，而不是变成“高级 IDE + Chat”、传统 Dashboard 或桌面壳。
 
 ---
 
-## 1. 已形成并实际用于 Motion 的工作面
+## 1. Review 结论
 
-目录：`docs/assets/prototype/desktop/`
+本轮 P0 用户态原型已经完成从“概念页面”到“Desktop Workbench”的关键收敛。
 
-- `hyagent-desktop-home-v1.svg`
-- `hyagent-desktop-onboarding-v1.svg`
-- `hyagent-desktop-goal-design-v1.svg`
-- `hyagent-desktop-engineering-v1.svg`
-- `hyagent-desktop-decision-v1.svg`
-- `hyagent-desktop-delivery-v1.svg`
-- `hyagent-desktop-background-continuity-v1.svg`
-- `hyagent-desktop-multiwindow-v1.svg`
-- `hyagent-desktop-motion-v1.html`
+当前结论：
 
-Motion Prototype 已经实际渲染并抽帧复审，覆盖：
+> **PASS CANDIDATE。**
 
-`Home → Onboarding → Goal / Understanding → Design Baseline → Engineering FAIL / REWORK / PASS → Decision → Delivery / Acceptance → Close Window → Background Continue → Notification → Restore`
+这表示当前产品形态已经具备提交 Human 做 Desktop Usage Review 的完整度；不表示视觉系统已经最终定稿，也不表示内部技术架构可以绕过 Human Gate 自动开始。
+
+正式顶层 Gate 仍然只有：`PASS / REWORK / HUMAN_DECISION`。
 
 ---
 
-## 2. Motion 已经证明的产品特征
+## 2. 已验证的核心工作方式
 
-### 2.1 Desktop Identity 成立
+### 2.1 Desktop Identity
 
-从原生窗口标题栏、Project Context、Local Runtime 状态到 Bottom Engineering Panel，第一眼已经可以判断这是桌面工程工作台，而不是浏览器页面。
+HyAgent 的正式用户入口已经稳定为 Desktop-first：
 
-### 2.2 Chat 不再是产品中心
+- 原生桌面主窗口；
+- Project / Goal 长期上下文；
+- Local Runtime 状态；
+- Background Task；
+- Bottom Engineering Panel；
+- 系统通知 / Tray；
+- 多窗口 / 多显示器。
 
-Chat 被限制在 Context / Assistant 区；主工作区始终属于 Project / Goal / Design / Engineering / Decision / Delivery。
+产品不再采用 Web-first 作为正式入口。
 
-这与普通 Agent 产品的差异在画面中已经成立。
+### 2.2 Workbench over Chat
 
-### 2.3 Requirement → Design 成立
+Chat / Assistant 只承担：
 
-Human 原始需求与 HyAgent 当前理解并排出现；Design Baseline 随后形成，没有直接跳转到 Task List。
+- 解释；
+- 补充需求；
+- Context / Evidence 说明；
+- 快速交互。
 
-### 2.4 普通工程失败不会错误打断 Human
+真正工作面属于：
 
-Motion 中实际表现：
+`Project → Goal → Design → Engineering → Decision → Delivery → Acceptance`
+
+Chat 不拥有 Goal / Task / Acceptance 状态。
+
+### 2.3 Requirement → Design
+
+Human 新输入不会直接变成 Task。
+
+用户可以同时看到：
+
+- Human 原始表达；
+- HyAgent 当前理解；
+- Current Design Baseline；
+- 本轮 Impact；
+- 当前 Acceptance。
+
+这保证 Agent / Model / Session 切换后，产品理解不会只存在聊天历史。
+
+### 2.4 Engineering Continuity
+
+Motion 已实际覆盖：
 
 `Build FAIL → Owner REWORK → Build/Test PASS`
 
-期间没有弹出 Human Decision。
+普通失败没有错误升级 Human。
 
-Engineering 工作面能够同时解释：
+Engineering Workbench 展示：
 
-- 为什么返工；
-- 当前允许修改什么；
+- Work / Action；
 - Change / Diff；
 - Validation；
 - Evidence；
-- 为什么这仍属于负责人可以继续处理的普通工程问题。
+- Boundary；
+- REWORK reason。
 
-### 2.5 Decision 的稀缺性成立
+### 2.5 Decision 稀缺性
 
-Motion 中只在“旧工程是否自动升级 Schema”这种真正改变兼容产品策略的问题上请求 Human。
+Human Decision 只用于真正改变：
 
-Decision 与 Design / Acceptance Context 同屏，因此 Human 不需要靠长 Chat 想象选项差异。
+- 产品行为；
+- Scope；
+- Compatibility；
+- Architecture direction；
+- Risk boundary；
+- Acceptance。
 
-### 2.6 Delivery 回到真实产品结果
+Decision 与 Design / Preview / Evidence 保持同一 Goal Context。
 
-Delivery 首先出现 Designer 产品 Preview，然后才出现 Goal 对照、工程 Acceptance 和 Evidence。
+### 2.6 Real Delivery
 
-这证明产品最终对象是“做成什么”，不是“Agent 执行了多少 Task”。
+Delivery 第一优先级是：
 
-### 2.7 Background Continuity 已经可视化成立
+- Target Product Preview；
+- Device Preview；
+- Runtime Result；
+- Before / After；
+- 可直接验收步骤。
 
-实际 Motion 已演示：
+工程摘要和 Evidence 作为可信度下钻，而不是替代真实产品结果。
 
-- 主窗口关闭；
-- HyAgent Background 继续运行；
-- Build/Test/Long-run Validation 继续；
-- 普通 transient error 自动 retry；
-- Delivery Ready 后系统通知；
-- 点击通知重新打开 HyAgent；
-- 回到可验收 Goal，而不是恢复一段 Chat history。
+### 2.7 Background Continuity
 
-这一点是 Desktop-first 与 Session-first Agent 的核心差异之一。
+已验证：
 
----
+- 关闭主窗口；
+- 已授权长任务继续；
+- 普通 transient failure 自动处理；
+- Delivery Ready 后通知；
+- 重开恢复 Project / Goal / Design / Evidence / Layout；
+- 不依赖聊天总结恢复责任。
 
-## 3. 本轮暴露出的真实问题
+### 2.8 Desktop-native Productivity
 
-### P0-1：视觉信息密度仍偏“工程 Dashboard”
+已经进入原型的 Desktop 能力包括：
 
-当前原型已经不是 Chat，但部分页面仍然呈现较多卡片和文本块。
+- Dock / Bottom Panel；
+- Split View；
+- Preview Detach；
+- Secondary Window；
+- 多显示器；
+- Project / Goal Context 继承；
+- Local engineering environment；
+- 系统通知 / Background。
 
-尤其：
-
-- Home；
-- Goal Design；
-- Decision。
-
-下一轮应更多利用 Desktop 工作区能力：
-
-- Tab / Split View；
-- Dock；
-- resizable pane；
-- selected-detail relation；
-- actual Preview / Diff；
-
-减少“大卡片堆叠”的 Web SaaS 感。
-
-### P0-2：页面间转换仍然偏 Demo 跳转
-
-Motion 已经有 Cursor、Build 状态变化、拖拽和 Background，但：
-
-- Home → Onboarding；
-- Onboarding → Goal；
-- Goal → Engineering；
-
-仍然更像状态切换，而不是成熟桌面产品中的 Tab / Dock / Navigation / Pane transition。
-
-下一轮要减少整屏替换。
-
-### P0-3：真实目标产品 Preview 仍然太抽象
-
-当前 Delivery 中的 Huayan Designer Preview 能说明逻辑，但还不像真正准备实现的 Huayan Designer。
-
-宣传视频 V3 前必须：
-
-- 使用更可信的真实目标产品界面；
-- 或明确使用经过产品基线确认的高保真 Target App Prototype。
-
-不能用一个抽象白框代替“真实 Delivery”。
-
-### P0-4：Multi-window 只有静态视觉，尚未进入连续 Motion
-
-多窗口/双屏视觉已经完成，但当前渲染 Motion 尚未演示：
-
-`Detach Preview → 拖到第二显示器 → 主窗口切 Evidence → Preview 保持同一 Goal Context`
-
-G9 仍不能 PASS。
-
-### P0-5：Team 使用方式还未进入 Motion
-
-Desktop-first 已经确定 Team 仍以 Desktop 为正式入口，但当前 Motion 只验证 Local。
-
-需要一个短 Reference Motion 验证：
-
-- 产品/技术负责人 Desktop；
-- 工程师 Desktop + Local Runtime；
-- Optional Shared Service；
-- Project / Goal / Decision / Delivery 共享；
-- source/build/device 可以继续留工程师本机。
-
-### P1-1：品牌与视觉语言仍可继续收敛
-
-当前颜色和控件语言已经统一，但仍比较接近“现代开发工具通用视觉”。
-
-后续可以形成 HyAgent 自己的：
-
-- icon language；
-- Goal/Decision/Delivery 状态视觉；
-- Background / Evidence 表达；
-- selected context highlight；
-- Preview / Engineering transition。
-
-这不阻塞产品形态，但会影响宣传视频最终品质。
+Command Palette、Keyboard-first、Open in IDE 等继续作为 P1 深化，但不再改变 Desktop-first 核心模型。
 
 ---
 
-## 4. 已关闭的上一轮缺口
+## 3. Workbench V2 对 V1 问题的关闭情况
 
-以下问题本轮已不再属于 P0 缺失：
-
-- Onboarding 没有独立视觉：**已完成**；
-- Decision Center 没有完整视觉：**已完成**；
-- Background Continuity 没有可视化：**已完成并进入 Motion**；
-- 高保真工作面不足：**已覆盖核心责任面**。
-
-Multi-window 已有静态视觉，但仍需要 Motion。
-
----
-
-## 5. 下一轮正式 Rework
-
-顺序：
-
-1. 把 Main Workbench 从“卡片页面”进一步重构为 Desktop Split / Dock / Tab 心智；
-2. 做 Multi-window / Multi-monitor 连续 Motion；
-3. 做 Team Desktop Reference Motion；
-4. 用 Huayan 真实 Designer 高保真结果替换当前抽象 Preview；
-5. 用 HyRemoteView Bug/Diagnosis 再走一次完整产品闭环；
-6. 重新跑 Desktop Usage Gate；
-7. 只有达到 PASS CANDIDATE 才进入宣传视频 V3。
+| V1 P0 问题 | 当前结论 |
+| --- | --- |
+| Dashboard / Card 感过强 | **P0 CLOSED**：稳定框架改为 Tab Strip + Context Navigator + Main Work Surface + Inspector + Bottom Panel |
+| 页面切换像 PPT | **P0 CLOSED**：Goal 内 Design / Engineering / Preview / Review / Delivery 共享 Context 与 Tab 模型 |
+| Target Preview 太抽象 | **P0 CLOSED**：建立 Huayan Designer Target Product Preview，并要求 Preview 与正式产品设计一致 |
+| Multi-window 只有静态图 | **P0 CLOSED**：Detach / second-monitor 已进入 Motion 与 Usage Gate 证据 |
+| Team 未验证 | **P0 CLOSED**：双 Desktop + Local Runtime + Optional Shared Service reference 已形成 |
+| HyAgent 只像 Feature/Coding 工具 | **P0 CLOSED**：HyRemoteView Diagnosis Reference Case 已通过 |
 
 ---
 
-## 6. 当前结论
+## 4. Reference Case
 
-**REWORK，但 Desktop-first 方向稳定。**
+### Huayan Feature Goal
 
-没有发现需要回退 Web-first、恢复 Chat-first 或让 Human 管理 Agent/Task 的证据。
+正式文档：`reference-case-huayan-desktop-walkthrough-v1.md`
 
-当前主要问题已经从“产品形态是否正确”收敛为“Desktop 工作方式是否足够成熟、原生和可信”。
+验证闭环：
 
-内部技术架构与技术选型继续 HOLD。
+`Project → Goal → Understanding → Design Baseline → Engineering REWORK → Human Decision → Target Preview → Human Acceptance`
+
+结论：**PASS CANDIDATE**。
+
+### HyRemoteView Diagnosis Goal
+
+正式文档：`reference-case-hyremoteview-desktop-walkthrough-v1.md`
+
+验证闭环：
+
+`现场现象 → Evidence → Hypothesis → Experiment → Rule-out / Fix → Long-run → Delivery → Human Acceptance`
+
+结论：**PASS CANDIDATE**。
+
+---
+
+## 5. 当前仍需继续的 P1
+
+以下内容继续提高产品成熟度，但当前没有证据表明它们会推翻 Desktop-first 工作方式：
+
+- HyAgent 自有 icon / visual language；
+- panel resize / docking 细节；
+- Command Palette；
+- Keyboard-first / Accessibility；
+- Open in IDE / external debugger 深度工作流；
+- Enterprise identity / policy UX；
+- Team presence / conflict UX；
+- 更多真实 Target Product Preview；
+- 大型多仓 / 多设备 Project Onboarding；
+- Notification / quiet mode 细节。
+
+这些继续在 P1 umbrella 中推进，不重新打开 Product Form Factor。
+
+---
+
+## 6. 宣传视频 V3 约束
+
+正式产品宣传 / 演示视频只能消费当前通过 Review 的真实用户态：
+
+- Desktop-first；
+- Project / Goal 中心；
+- Requirement → Design；
+- Owner REWORK；
+-稀缺 Human Decision；
+- Real Delivery；
+- Background Continuity；
+- Multi-window / Team。
+
+不允许：
+
+- 为视频单独发明 UI；
+- 把 Chat 做成产品中心；
+- 宣传“全自动研发”“无人值守”“100% 自动完成”；
+- 把尚未定义的 Agent 能力表现成已实现产品事实。
+
+---
+
+## 7. 当前阶段关系
+
+Desktop Usage Gate 当前为：
+
+`PASS CANDIDATE / READY FOR HUMAN DESKTOP USAGE REVIEW`
+
+在 Human 正式 PASS 前：
+
+- Internal Architecture：HOLD；
+- Technology Selection：HOLD；
+- Implementation WBS：HOLD。
+
+下一步只提交 Human 审查两个东西：
+
+1. 动态中文讲解产品演示视频 V3；
+2. Desktop Usage Review Summary。
