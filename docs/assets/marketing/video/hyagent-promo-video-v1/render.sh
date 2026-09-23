@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/../../../.." && pwd)"
+# render.sh 位于 docs/assets/marketing/video/hyagent-promo-video-v1/，向上五级才是仓库根目录。
+ROOT="$(cd "$(dirname "$0")/../../../../.." && pwd)"
 VIDEO_DIR="$ROOT/docs/assets/marketing/video/hyagent-promo-video-v1"
 ASSET_DIR="$ROOT/docs/assets/marketing"
 WORK="$VIDEO_DIR/.build"
@@ -27,7 +28,7 @@ for i in "${!SVG_SCENES[@]}"; do
   rsvg-convert -w 1600 "${SVG_SCENES[$i]}" > "$WORK/scene${n}.png"
 done
 
-# 中文旁白。GitHub Actions 中使用自然中文 TTS；旁白正文由项目设计维护，不写死在工具 Prompt 中。
+# 中文旁白。旁白正文由项目设计维护，不写死在工具 Prompt 中。
 edge-tts \
   --voice zh-CN-YunxiNeural \
   --rate=-6% \
