@@ -1,12 +1,13 @@
 # HyAgent 产品需求文档 V1
 
-> 文档状态：**PRODUCT REQUIREMENTS BASELINE / HUMAN REVIEW CANDIDATE**  
+> 文档状态：**CANDIDATE PRODUCT REQUIREMENTS BASELINE / REWORK**  
 > 关联：#82  
 > 下游产品设计：`hyagent-product-design-v2.md`  
+> ADS 复盘：`ads-governance-review-requirements-product-v1.md`  
 > Internal Architecture：HOLD  
 > Technology Selection：HOLD  
 > Implementation WBS：HOLD  
-> 事实地位：本文定义 HyAgent 当前正式**产品需求基线**。它回答“为什么做、谁需要、需要什么、什么结果算成功”，不定义内部技术实现。
+> 事实地位：本文定义 HyAgent 当前候选产品需求集合。当前产品方向有效，但 Requirement Evidence provenance、逐项 lifecycle/status、Acceptance Contract 和 deterministic validation 尚需 REWORK；在完成 ADS Gate 前不得视为 Accepted Requirement Baseline。
 
 ---
 
@@ -30,6 +31,8 @@ HyAgent 的正式事实链固定为：
 | Acceptance | Engineering / Human 是否接受 | 不等于单个 Task PASS |
 
 如果下游发现需求不可实现、代价不可接受或存在重大冲突，必须形成 Decision / Impact Reconciliation，再修改上游正式事实；不允许通过实现细节静默改变需求。
+
+> ADS REWORK 注：以下 Requirement 内容继续作为当前候选需求输入，但在 `Requirement Evidence Ledger + metadata normalization + deterministic validator` 完成前，不把整份文档视为 Accepted Baseline。Human 已明确确认的单项产品决策仍保持其原有 Authority，后续将通过逐项 provenance/status 明确记录，而不是被文档整体 Candidate 状态覆盖。
 
 ---
 
@@ -885,11 +888,11 @@ Slice 0 必须是用户真的可以使用的最小产品，而不是基础设施
 
 ## 31. Requirement Lifecycle
 
-正式 Product Requirement 建议采用：
+正式 Product Requirement 使用：
 
 `DRAFT → CANDIDATE → ACCEPTED → SUPERSEDED / REJECTED`
 
-本文当前整体状态为 `HUMAN REVIEW CANDIDATE`。
+当前文档处于治理 REWORK。后续必须逐项标记 Requirement 当前 lifecycle；不能仅靠整份文档状态推断单条 Requirement 是否 Accepted。
 
 Human 明确纠正优先于 Owner inference 和旧 Candidate 设计。
 
@@ -913,22 +916,28 @@ Human 明确纠正优先于 Owner inference 和旧 Candidate 设计。
 
 ## 33. Product Requirements Gate
 
-进入 Product Design V2 正式 Review 前，至少检查：
+ADS 复盘后的顶层结论：
 
-- P0 需求是否覆盖最终产品愿景；
-- 是否遗漏 Desktop-first、Local、Owner Continuity、真实工程环境、Decision、Delivery 等 Human 已确认事实；
-- 是否把技术实现误写成需求；
-- 是否存在互相冲突的 P0 Requirement；
-- 是否为每条 P0 Requirement 建立到 Product Design 的映射；
-- Architecture / Detailed Design 尚未通过的部分是否明确标记 HOLD/TBD；
-- Slice 0 是否能真实验证主要 P0 Requirement。
+> **REWORK**
 
-当前状态：
+进入 Human Requirements + Product Design 联合 Acceptance 前，必须先完成：
 
-`PRODUCT REQUIREMENTS V1 = HUMAN REVIEW CANDIDATE`
+- Requirement Evidence Ledger 与 exact provenance；
+- 每条 P0 Requirement lifecycle/status；
+- 每条 P0 Requirement Acceptance Semantic；
+- canonical priority normalization；
+- Traceability baseline/version binding；
+- deterministic requirement/traceability validation；
+- Owner Semantic Review。
 
-在该 Gate 与 Product Design V2 一致性 Review 完成前：
+详细 REWORK Contract：
 
+- `ads-governance-review-requirements-product-v1.md`
+
+在 Owner Review 给出 `PASS` 前：
+
+- Human Requirements/Product Acceptance：HOLD；
 - Internal Architecture：HOLD；
 - Technology Selection：HOLD；
+- Technical Detailed Design：HOLD；
 - Implementation WBS：HOLD。
