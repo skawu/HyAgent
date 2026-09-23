@@ -1,0 +1,32 @@
+name: Validate long-term product requirements
+
+on:
+  pull_request:
+    paths:
+      - 'docs/product/hyagent-product-requirements-v2.md'
+      - 'docs/product/hyagent-product-design-v3.md'
+      - 'docs/product/product-realization-roadmap-v1.md'
+      - 'docs/product/requirements/requirement-evidence-ledger-v1.json'
+      - 'docs/product/requirements/target-requirements-product-design-map-v2.json'
+      - 'tools/requirements/validate_long_term_product_requirements.py'
+      - '.github/workflows/validate-long-term-product-requirements.yml'
+  push:
+    paths:
+      - 'docs/product/hyagent-product-requirements-v2.md'
+      - 'docs/product/hyagent-product-design-v3.md'
+      - 'docs/product/product-realization-roadmap-v1.md'
+      - 'docs/product/requirements/requirement-evidence-ledger-v1.json'
+      - 'docs/product/requirements/target-requirements-product-design-map-v2.json'
+      - 'tools/requirements/validate_long_term_product_requirements.py'
+      - '.github/workflows/validate-long-term-product-requirements.yml'
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate target product requirements
+        run: python tools/requirements/validate_long_term_product_requirements.py
