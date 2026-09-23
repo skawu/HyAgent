@@ -1,0 +1,764 @@
+# HyAgent 产品需求文档 V2 — 长期目标产品基线
+
+> 文档状态：**REWORK / TARGET PRODUCT REQUIREMENTS CANDIDATE**  
+> Human Correction：`RE-HUM-009`  
+> 上一版：`hyagent-product-requirements-v1.md`（不再作为长期目标 Requirement 主基线）  
+> Product Design：`hyagent-product-design-v2.md`（待按本需求重新协调）  
+> Internal Architecture：HOLD  
+> Technology / Detailed Design / WBS：HOLD
+
+---
+
+# 0. 文档定位
+
+本文回答的是：
+
+> **从长远看，HyAgent 最终必须成为什么产品，才能兑现其产品愿景？**
+
+本文**不回答**：
+
+- 第一个版本具体先做多少；
+- 哪一项必须在 Slice 0 完成；
+- 使用什么框架、数据库、IPC、Agent SDK；
+- 当前已有代码最容易实现什么。
+
+实现阶段、验证阶段和成熟度由独立的 `Product Realization Profile / Roadmap` 管理。
+
+因此正式关系调整为：
+
+`Requirement Evidence → Target Product Requirements → Product Design → Realization Profile → Internal Architecture → Detailed Design → Implementation → Validation / Evidence → Acceptance`
+
+关键规则：
+
+> **长期 Product Requirement 的真值不能被当前 Release 的资源、实现难度或 Slice 0 边界反向削弱。**
+
+---
+
+# 1. 产品使命与长期价值
+
+## PR-G-001 — 从真实 Goal 开始工作
+
+**State：ACCEPTED**  
+**Importance：CORE**  
+**Horizon：FOUNDATIONAL**  
+**Provenance：RE-DEC-001**
+
+Human 应能够直接从真实产品目标、工程问题、诊断现象、约束和期望结果开始，而不是先手工拆成 Agent Task。
+
+**Target Acceptance：** Feature、Bug/Diagnosis、Refactor、Migration、Release、Device/Runtime Investigation 等不同工程类型都可以用 Goal 表达，HyAgent 负责后续工程组织。
+
+## PR-G-002 — 持续对完整工程结果负责
+
+**State：ACCEPTED / CORE / FOUNDATIONAL / RE-DEC-001**
+
+HyAgent 的核心产品责任覆盖 Goal 从理解、设计、执行组织、验证、Review、REWORK、Delivery 到 Human Product Acceptance 的完整过程。
+
+**Target Acceptance：** Goal 可以跨天、跨 Session、跨模型、跨 Executor、跨 Repository、跨设备持续推进，直到合法完成、取消或转交。
+
+## PR-G-003 — Human 从普通调度中退出
+
+**State：ACCEPTED / CORE / FOUNDATIONAL / RE-DEC-001**
+
+Human 不承担普通任务调度、消息搬运、失败后的“继续”按钮、重复上下文补充和多 Executor 结果人工汇总。
+
+## PR-G-004 — 最终回到真实产品结果
+
+**State：ACCEPTED / CORE / FOUNDATIONAL / RE-DEC-001**
+
+HyAgent 的完成度最终以真实产品、设备、Runtime、部署结果和用户场景为中心，而不是 Task 数量、PR Merge、Build PASS 或 Agent 自报。
+
+## PR-G-005 — 从单次 Agent 能力升级为长期工程系统
+
+**State：CANDIDATE / STRATEGIC / PLATFORM / RE-HUM-009**
+
+HyAgent 长期必须支持持续存在的 Project、Goal、Design、Decision、Evidence、Experience 和 Organization Context，不把产品生命周期绑定到某一次聊天或 Agent Session。
+
+## PR-G-006 — 从单项目闭环发展为组织级工程能力
+
+**State：CANDIDATE / STRATEGIC / SCALE / RE-HUM-009**
+
+HyAgent 长期不仅帮助一个 Human 完成一个 Goal，还应支持团队和组织在多个 Project 中复用治理、专业能力、项目经验、工程规则和验证方法。
+
+---
+
+# 2. 目标用户与组织范围
+
+## PR-U-001 — 产品 / 项目负责人
+
+**State：CANDIDATE / CORE / FOUNDATIONAL / RE-OWN-001**
+
+能够从 Goal、Decision、Risk、Delivery、Acceptance 视角理解项目，不要求阅读底层执行日志。
+
+## PR-U-002 — 技术 / 架构负责人
+
+**State：CANDIDATE / CORE / FOUNDATIONAL / RE-OWN-001**
+
+能够审查 Current Understanding、Design Baseline、Architecture Decision、Compatibility、Evidence 与长期技术影响。
+
+## PR-U-003 — 一线工程师
+
+**State：CANDIDATE / CORE / FOUNDATIONAL / RE-OWN-001**
+
+能够在真实工程环境中下钻源码、终端、Build/Test、Device、Runtime、Logs、Diff 和 Evidence，并在需要时人工接管。
+
+## PR-U-004 — Domain / Capability Maintainer
+
+**State：CANDIDATE / STRATEGIC / PLATFORM / RE-OWN-004**
+
+能够维护 Domain、Scenario、Skill、Pattern、Recipe、Failure Signature、Experience 的版本、适用范围、验证和兼容。
+
+## PR-U-005 — Team / Organization Administrator
+
+**State：CANDIDATE / STRATEGIC / SCALE / RE-HUM-009**
+
+能够管理组织身份、Project、Policy、Provider、执行能力、权限、审计、共享专业能力和组织级治理。
+
+## PR-U-006 — Reviewer / Approver / Auditor
+
+**State：CANDIDATE / EXTENSION / SCALE / RE-HUM-009**
+
+长期产品应支持只承担 Review、Approval、Audit 或 Compliance 责任的人，而不要求其成为工程执行者。
+
+---
+
+# 3. 产品形态与用户工作环境
+
+## PR-FORM-001 — Desktop-first 正式入口
+
+**State：ACCEPTED / CORE / FOUNDATIONAL / RE-HUM-003**
+
+HyAgent 的主要专业工作入口是 Desktop 软件工程工作台。
+
+## PR-FORM-002 — Chat 是辅助能力
+
+**State：ACCEPTED / CORE / FOUNDATIONAL / RE-HUM-003 + RE-DEC-001**
+
+Chat 用于表达、解释、探索和补充，不拥有 Project / Goal / Design / Decision / Evidence / Delivery / Acceptance 的唯一事实职责。
+
+## PR-FORM-003 — Desktop 是专业工作台，不是 Web 壳
+
+**State：CANDIDATE / CORE / PLATFORM / RE-HUM-003**
+
+长期 Desktop 应充分利用本地文件、拖拽、快捷键、多窗口、多显示器、Terminal、IDE、Build/Test、Device、系统通知、后台任务、Deep Link、原生凭证和 Workspace 恢复。
+
+## PR-FORM-004 — 前台 UI 与长期工程责任解耦
+
+**State：CANDIDATE / CORE / FOUNDATIONAL / RE-HUM-009**
+
+关闭、崩溃或重开 Desktop 不应导致正式 Goal、Design、Evidence 或已授权长期工作随 UI Session 消失。
+
+## PR-FORM-005 — Web/移动端只作为 Companion
+
+**State：CANDIDATE / EXTENSION / SCALE / RE-HUM-003**
+
+未来可提供轻量 Web/Mobile Companion 用于通知、只读、简化 Decision/Approval 或远程查看，但不能反向限制 Desktop 工作能力，也不能形成第二套产品事实模型。
+
+---
+
+# 4. Project / Portfolio / Organization
+
+## PR-PROJ-001 — Project 是长期工程环境
+
+**State：ACCEPTED / CORE / FOUNDATIONAL / RE-DEC-001**
+
+Project 承载产品定位、代码、资料、架构、Build/Test、Runtime/Device、Rules、Policy、Security、Decision、Domains/Skills、Known Risks 等长期事实，不等于单一 Repository。
+
+## PR-PROJ-002 — 多 Repository / 多资产 / 多环境
+
+**State：CANDIDATE / CORE / PLATFORM / RE-HUM-009**
+
+一个 Project 可关联多个 Repository、文档源、设计资产、CI、设备、Runtime、部署环境和外部 Provider。
+
+## PR-PROJ-003 — Project Intelligence 持续演进
+
+**State：CANDIDATE / CORE / PLATFORM / RE-HUM-009**
+
+Project Facts 必须可发现、修正、失效、版本化、追溯，并能在项目演进中持续维护。
+
+## PR-PROJ-004 — 多 Project Portfolio
+
+**State：CANDIDATE / STRATEGIC / SCALE / RE-HUM-009**
+
+长期用户应能在一个 HyAgent 环境中管理多个 Project，查看跨项目 Goal、Decision、Risk、Release 和共享能力，而不把各 Project 混成一个全局上下文。
+
+## PR-PROJ-005 — Project Template / Profile / Policy 复用
+
+**State：CANDIDATE / STRATEGIC / PLATFORM / RE-HUM-009**
+
+组织可复用项目模板、工程规则、Provider Binding、Security Profile、Build/Test/Validation Profile 和 Domain Capability 配置。
+
+## PR-PROJ-006 — Project Import / Export / Migration
+
+**State：CANDIDATE / STRATEGIC / SCALE / RE-HUM-009**
+
+Project 的核心 facts、bindings、design history、knowledge refs 和 governance metadata 应能备份、迁移和恢复，避免平台锁定。
+
+---
+
+# 5. Goal / Program / Long-running Work
+
+## PR-GOAL-001 — Goal 是 Human 顶层工作对象
+
+**State：ACCEPTED / CORE / FOUNDATIONAL / RE-DEC-001**
+
+Goal 表达 Human 真正关心和最终验收的完整结果。
+
+## PR-GOAL-002 — Goal 保留原始 Intent 和 Correction
+
+**State：ACCEPTED / CORE / FOUNDATIONAL / RE-DEC-001**
+
+Human 原始表达、关键纠正、约束和 Acceptance expectation 必须长期保留。
+
+## PR-GOAL-003 — Goal 跨 Session / Executor / Time 持续
+
+**State：ACCEPTED / CORE / FOUNDATIONAL / RE-DEC-001**
+
+Goal 不依赖一个聊天 Session 或一个 Agent Instance。
+
+## PR-GOAL-004 — Goal 支持不同工程类型
+
+**State：CANDIDATE / CORE / PLATFORM / RE-HUM-009**
+
+至少包括 Feature、Bug/Diagnosis、Refactor、Migration、Upgrade、Release、Performance、Security、Device/Runtime Investigation、Documentation/Design Change 等。
+
+## PR-GOAL-005 — Goal 组合与 Program 视图
+
+**State：CANDIDATE / STRATEGIC / SCALE / RE-HUM-009**
+
+长期大型交付可由多个相关 Goal 构成 Program/Initiative 视图，同时每个 Goal 保持独立责任、Evidence 和 Acceptance。
+
+## PR-GOAL-006 — Goal Dependency / Cross-project Work
+
+**State：CANDIDATE / STRATEGIC / SCALE / RE-HUM-009**
+
+支持 Goal 之间依赖、阻塞、共享 Decision 和跨 Project 协同，但不能退化为 Human 手工搬运状态。
+
+---
+
+# 6. Requirement / Design / Decision
+
+## PR-REQ-001 — Conversation 是 Evidence，不是 Model
+
+**State：ACCEPTED / CORE / FOUNDATIONAL / RE-DEC-001**
+
+聊天、截图、文件、Issue、现场反馈、运行现象都可以成为 Requirement Evidence，但当前产品事实必须经过综合和治理。
+
+## PR-REQ-002 — Current Understanding 可见、可纠正
+
+**State：CANDIDATE / CORE / FOUNDATIONAL / RE-OWN-001**
+
+Human 可以看到系统对目标、用户、现状、目标状态、场景、规则、Scope、Acceptance 的当前理解并及时纠正。
+
+## PR-REQ-003 — Impact Reconciliation
+
+**State：ACCEPTED / CORE / FOUNDATIONAL / RE-DEC-001**
+
+新 Evidence 到来时重新评估受影响的产品定位、场景、对象、规则、Scope、Acceptance、Design 和 Work，不做长期补丁式追加。
+
+## PR-DES-001 — Current Design Baseline
+
+**State：ACCEPTED / CORE / FOUNDATIONAL / RE-DEC-001**
+
+复杂 Goal 必须有当前有效设计基线，表达用户场景、对象、规则、边界、Non-goals、兼容、Acceptance、Decision 和 Unknown。
+
+## PR-DES-002 — Design Version / Candidate / Accepted / Superseded
+
+**State：ACCEPTED / CORE / FOUNDATIONAL / RE-ADS-001**
+
+旧设计失效时必须明确 supersede，不能继续驱动新 Execution。
+
+## PR-DES-003 — 设计资产多形态同源
+
+**State：CANDIDATE / STRATEGIC / PLATFORM / RE-HUM-009**
+
+Workbench Design、正式设计文档、图、Prototype、Decision 和 machine-readable design facts 应保持同源关系，避免多套漂移设计。
+
+## PR-DEC-001 — Human Decision 稀缺
+
+**State：ACCEPTED / CORE / FOUNDATIONAL / RE-DEC-001**
+
+只在产品价值/范围、长期架构、高风险不可逆操作、安全合规、Acceptance 冲突或 Human 保留事项时请求 Human。
+
+## PR-DEC-002 — Decision 可追溯和影响可传播
+
+**State：CANDIDATE / CORE / PLATFORM / RE-HUM-009**
+
+Decision 必须记录问题、上下文、选项、影响、Evidence、Recommendation、Authority、结论，并能更新受影响 Design/Work/Acceptance。
+
+---
+
+# 7. Owner / Responsibility / Collaboration
+
+## PR-ROLE-001 — Human 保留产品价值与最终验收
+
+**State：ACCEPTED / CORE / FOUNDATIONAL / RE-DEC-001**
+
+## PR-ROLE-002 — HyAgent 默认提供 Owner Capability
+
+**State：ACCEPTED / CORE / FOUNDATIONAL / RE-DEC-001**
+
+## PR-ROLE-003 — Owner Responsibility 不等于 Agent Instance
+
+**State：ACCEPTED / CORE / FOUNDATIONAL / RE-DEC-001**
+
+## PR-ROLE-004 — Executor 只能在授权边界执行
+
+**State：ACCEPTED / CORE / FOUNDATIONAL / RE-ADS-001**
+
+## PR-ROLE-005 — Owner Handoff / Delegation
+
+**State：CANDIDATE / STRATEGIC / PLATFORM / RE-HUM-009**
+
+负责人可以在 Human、AI Owner、专业 Reviewer/Engineer 之间显式 Handoff 或 Delegation，责任变化必须可恢复、可追溯。
+
+## PR-COLLAB-001 — 多人协作共享事实而不是共享聊天
+
+**State：CANDIDATE / STRATEGIC / SCALE / RE-HUM-009**
+
+团队成员基于共享 Project/Goal/Design/Decision/Review/Delivery facts 协作，而不是依赖复制聊天和口头同步。
+
+## PR-COLLAB-002 — 评论、Review 与 Approval 不篡改 canonical fact
+
+**State：CANDIDATE / STRATEGIC / SCALE / RE-HUM-009**
+
+Discussion 是输入，正式 Decision/Acceptance 仍需明确 Authority 和生命周期。
+
+---
+
+# 8. Engineering Execution
+
+## PR-ENG-001 — Goal != Task != Execution
+
+**State：ACCEPTED / CORE / FOUNDATIONAL / RE-ADS-001**
+
+## PR-ENG-002 — 受控执行
+
+**State：ACCEPTED / CORE / FOUNDATIONAL / RE-ADS-001**
+
+有副作用的动作必须具有明确 target、scope、allowed/forbidden actions、validation、evidence、stop/escalation conditions。
+
+## PR-ENG-003 — 多 Executor
+
+**State：CANDIDATE / CORE / PLATFORM / RE-HUM-009**
+
+长期支持 Human Engineer、Owner Direct、Coding Agent、Local Agent、CI/Builder/Tester、Device Worker、Deployment Worker、Remote Executor 和 specialized tool。
+
+## PR-ENG-004 — Execution Target 不局限于 Git Repository
+
+**State：CANDIDATE / CORE / PLATFORM / RE-HUM-009**
+
+Execution Target 可以是 source、document、build env、runtime、device、provider object、deployment、diagnostic target 或 composite target。
+
+## PR-ENG-005 — 本地与远程执行并存
+
+**State：CANDIDATE / STRATEGIC / SCALE / RE-HUM-009**
+
+长期允许本地执行、团队远程执行、组织共享执行资源和受控设备/部署执行，且不改变核心 Goal/Review/Acceptance 语义。
+
+## PR-ENG-006 — 并发与 Mutation Isolation
+
+**State：CANDIDATE / STRATEGIC / PLATFORM / RE-ADS-001 + RE-HUM-009**
+
+冲突 mutation 必须隔离；非冲突工作允许并行。具体 one-writer/lock/lease/worktree 不是产品前提。
+
+## PR-ENG-007 — 人工接管和外部 IDE/Tool Handoff
+
+**State：CANDIDATE / STRATEGIC / PLATFORM / RE-HUM-009**
+
+Human Engineer 可接管复杂工程现场，外部 IDE/Tool 结果必须回到 Goal/Evidence/Review。
+
+## PR-ENG-008 — Automation / Trigger / Scheduled Work
+
+**State：CANDIDATE / EXTENSION / SCALE / RE-HUM-009**
+
+长期支持由 CI、Provider Event、Device Event、Schedule、Policy 或 Human Intent 触发受控工程工作，但自动触发不能跳过 Authority。
+
+---
+
+# 9. Validation / Evidence / Review / Delivery / Acceptance
+
+## PR-VER-001 — Result != Acceptance
+
+**State：ACCEPTED / CORE / FOUNDATIONAL / RE-ADS-001**
+
+## PR-VER-002 — Machine PASS != Semantic PASS
+
+**State：ACCEPTED / CORE / FOUNDATIONAL / RE-ADS-001**
+
+## PR-VER-003 — Evidence 有身份、来源和可用性
+
+**State：ACCEPTED / CORE / FOUNDATIONAL / RE-ADS-001**
+
+## PR-VER-004 — Review Gate 稳定
+
+**State：ACCEPTED / CORE / FOUNDATIONAL / RE-ADS-001**
+
+顶层结论保持 `PASS / REWORK / HUMAN_DECISION`。
+
+## PR-VER-005 — 多类型 Validation
+
+**State：CANDIDATE / STRATEGIC / PLATFORM / RE-HUM-009**
+
+长期支持 build/test/static analysis/runtime/device/performance/security/UX/manual observation/provider readback 等验证方式。
+
+## PR-DEL-001 — Delivery 是 Goal 的 Human-facing 交付工作面
+
+**State：ACCEPTED / CORE / FOUNDATIONAL / RE-DEC-001**
+
+## PR-DEL-002 — 真实结果优先
+
+**State：ACCEPTED / CORE / FOUNDATIONAL / RE-DEC-001**
+
+## PR-DEL-003 — Engineering Acceptance 与 Human Product Acceptance 分离
+
+**State：ACCEPTED / CORE / FOUNDATIONAL / RE-DEC-001**
+
+## PR-DEL-004 — Release / Deployment / Acceptance 可关联但不混同
+
+**State：CANDIDATE / STRATEGIC / PLATFORM / RE-HUM-009**
+
+长期产品应能表达 Delivery 已通过但尚未部署、已部署但未 Human Accepted、已 Accepted 但尚未发布等不同状态。
+
+## PR-DEL-005 — Human Reject 返回正确层级
+
+**State：ACCEPTED / CORE / FOUNDATIONAL / RE-DEC-001**
+
+---
+
+# 10. Project Intelligence / Context
+
+## PR-PI-001 — Project Facts 是长期事实，不是 Prompt
+
+**State：ACCEPTED / CORE / FOUNDATIONAL / RE-DEC-001**
+
+## PR-PI-002 — Context 按工作最小充分选择
+
+**State：CANDIDATE / CORE / PLATFORM / RE-HUM-009**
+
+Owner/Executor 只加载当前工作真正需要的 facts、skills、evidence、source refs，并保留 freshness/provenance/sensitivity。
+
+## PR-PI-003 — 自动发现与 Human correction
+
+**State：CANDIDATE / CORE / PLATFORM / RE-HUM-009**
+
+可机器发现的 Project Facts 应自动发现；高影响 unknown 和错误事实允许 Human 纠正。
+
+## PR-PI-004 — Cross-project Knowledge 与 Project-specific Fact 分离
+
+**State：CANDIDATE / STRATEGIC / SCALE / RE-HUM-009**
+
+长期经验可以跨项目复用，但项目事实、安全边界和特定决策不能被错误泛化。
+
+---
+
+# 11. Professional Capability / Experience
+
+## PR-CAP-001 — Domain × Scenario × Project × Work
+
+**State：ACCEPTED / STRATEGIC / PLATFORM / RE-DEC-001**
+
+## PR-CAP-002 — Skill != Prompt
+
+**State：ACCEPTED / STRATEGIC / PLATFORM / RE-ADS-001**
+
+## PR-CAP-003 — Experience Candidate → Accepted 生命周期
+
+**State：ACCEPTED / STRATEGIC / PLATFORM / RE-ADS-001**
+
+## PR-CAP-004 — Failure Signature / Validation Recipe 可复用
+
+**State：CANDIDATE / STRATEGIC / PLATFORM / RE-HUM-009**
+
+## PR-CAP-005 — Capability Package / Version / Compatibility
+
+**State：CANDIDATE / STRATEGIC / SCALE / RE-HUM-009**
+
+长期 Skill/Recipe/Pattern/Domain Solution 需要可版本化、可依赖、可兼容检查、可升级/回退。
+
+## PR-CAP-006 — Organization Private Capability
+
+**State：CANDIDATE / STRATEGIC / SCALE / RE-HUM-009**
+
+组织可以拥有私有 Domain/Skill/Pattern/Experience，不要求上传公共云。
+
+## PR-CAP-007 — Capability Distribution / Marketplace-ready Boundary
+
+**State：CANDIDATE / EXTENSION / ECOSYSTEM / RE-HUM-009**
+
+长期允许受治理的 Capability 分发、发现、安装和更新；是否建设公开 Marketplace 属于后续产品决策，但核心模型不得阻断。
+
+## PR-CAP-008 — Experience 从真实结果中持续增长
+
+**State：CANDIDATE / STRATEGIC / SCALE / RE-HUM-009**
+
+系统应能从真实 Goal 的 Evidence、Review、Failure/Success 中提出 Experience Candidate，经验证后复用。
+
+---
+
+# 12. Local / Team / Enterprise
+
+## PR-LTE-001 — Local 是完整产品形态
+
+**State：CANDIDATE / CORE / FOUNDATIONAL / RE-HUM-009**
+
+个人/单机环境应能使用 HyAgent 的核心工作方式，不要求中央 Server 才“算产品”。
+
+## PR-LTE-002 — Local-sensitive / restricted-egress
+
+**State：CANDIDATE / CORE / FOUNDATIONAL / RE-HUM-009**
+
+源码、secret、设备数据、Evidence payload 可按 Policy 留本地。
+
+## PR-LTE-003 — Team 共享产品事实与协作责任
+
+**State：CANDIDATE / STRATEGIC / SCALE / RE-HUM-009**
+
+Team 模式可共享 Project/Goal/Design/Decision/Review/Delivery、协作状态、Policy 和适当 Evidence，而工程资产可继续分布在本地或远程环境。
+
+## PR-LTE-004 — Enterprise 增加组织能力但不重写核心语义
+
+**State：CANDIDATE / STRATEGIC / SCALE / RE-HUM-009**
+
+企业身份、权限、审计、隔离、HA、私有模型、远程 Executor、组织 Policy 不能要求重新定义 Goal/Design/Evidence/Acceptance。
+
+## PR-LTE-005 — Hybrid / Distributed Engineering
+
+**State：CANDIDATE / STRATEGIC / SCALE / RE-HUM-009**
+
+Desktop、本地 Runtime、共享服务、远程执行环境和设备可以形成混合拓扑，用户仍保持统一 Project/Goal 心智。
+
+---
+
+# 13. Security / Trust / Compliance
+
+## PR-SEC-001 — Authority != Capability
+
+**State：ACCEPTED / CORE / FOUNDATIONAL / RE-ADS-001**
+
+## PR-SEC-002 — Sensitive Data Minimal Egress
+
+**State：CANDIDATE / CORE / FOUNDATIONAL / RE-HUM-009**
+
+## PR-SEC-003 — Secret 不进入普通模型 Context
+
+**State：CANDIDATE / CORE / FOUNDATIONAL / RE-HUM-009**
+
+## PR-SEC-004 — Policy 层级
+
+**State：CANDIDATE / STRATEGIC / SCALE / RE-HUM-009**
+
+长期至少支持 Organization → Project → Goal/Slice → Work/Execution 的策略继承与收紧。
+
+## PR-SEC-005 — Audit / Provenance / Retention
+
+**State：CANDIDATE / STRATEGIC / SCALE / RE-HUM-009**
+
+能够回答谁、基于什么 Authority、对什么 Target、做了什么、产生什么 Evidence、谁 Review/Accepted，并支持组织保留策略。
+
+## PR-SEC-006 — Compliance Extension Boundary
+
+**State：CANDIDATE / EXTENSION / ECOSYSTEM / RE-HUM-009**
+
+长期可以接入行业/组织 Compliance 规则和审批，不把特定合规系统写死在 Core Product Semantic 中。
+
+---
+
+# 14. Provider / Model / Tool / Integration Ecosystem
+
+## PR-ECO-001 — Provider-neutral
+
+**State：ACCEPTED / CORE / FOUNDATIONAL / RE-ADS-001**
+
+## PR-ECO-002 — Model-neutral
+
+**State：ACCEPTED / CORE / FOUNDATIONAL / RE-DEC-001**
+
+## PR-ECO-003 — Tool/Plugin 不天然拥有 Authority
+
+**State：ACCEPTED / CORE / FOUNDATIONAL / RE-ADS-001**
+
+## PR-ECO-004 — Provider Binding 可替换
+
+**State：CANDIDATE / STRATEGIC / PLATFORM / RE-HUM-009**
+
+GitHub/GitLab/CI/Artifact/Device/Deployment/IDE/Model 等通过 Binding 集成，外部 Provider 不拥有 HyAgent Core product object identity。
+
+## PR-ECO-005 — Public Integration API / Automation Boundary
+
+**State：CANDIDATE / STRATEGIC / ECOSYSTEM / RE-HUM-009**
+
+长期应允许企业系统、IDE、CI、DevOps、Device Platform、Knowledge Source 与 HyAgent 通过稳定 API/Event/Plugin Boundary 集成。
+
+## PR-ECO-006 — Custom Tool / Connector SDK-ready
+
+**State：CANDIDATE / EXTENSION / ECOSYSTEM / RE-HUM-009**
+
+未来可让组织扩展自有工具、Provider 和设备能力，但必须遵守 Capability/Authority/Provenance 规则。
+
+---
+
+# 15. Reliability / Continuity / Operations
+
+## PR-NFR-001 — Owner Continuity
+
+**State：ACCEPTED / CORE / FOUNDATIONAL / RE-DEC-001**
+
+## PR-NFR-002 — Crash / Restart Recoverability
+
+**State：CANDIDATE / CORE / FOUNDATIONAL / RE-HUM-009**
+
+## PR-NFR-003 — Background Continuity
+
+**State：CANDIDATE / CORE / FOUNDATIONAL / RE-HUM-009**
+
+## PR-NFR-004 — Degraded Mode
+
+**State：CANDIDATE / CORE / PLATFORM / RE-HUM-009**
+
+局部 Model/Provider/Search/Telemetry/Remote Executor 故障只阻塞依赖它的工作，不无条件阻断整个 Goal。
+
+## PR-NFR-005 — Offline / Intermittent Network Mode
+
+**State：CANDIDATE / STRATEGIC / PLATFORM / RE-HUM-009**
+
+长期应支持本地工程环境在离线或间歇网络下保持可用，并在恢复后进行受控同步。
+
+## PR-OPS-001 — Product Observability
+
+**State：CANDIDATE / STRATEGIC / PLATFORM / RE-HUM-009**
+
+用户和管理员能够理解 Goal/Execution/Provider/Background Runtime 的健康和异常，但 Observability 不替代正式 Evidence/Acceptance。
+
+## PR-OPS-002 — Backup / Restore / Disaster Recovery
+
+**State：CANDIDATE / STRATEGIC / SCALE / RE-HUM-009**
+
+Project、Goal、Design、Decision、Knowledge metadata 等正式事实应具备适当备份、恢复和灾难恢复能力。
+
+## PR-OPS-003 — Upgrade / Migration / Backward Compatibility
+
+**State：CANDIDATE / STRATEGIC / SCALE / RE-HUM-009**
+
+HyAgent 自身升级不得静默破坏 Project、Requirement、Design、Evidence、Skill/Experience 等长期资产。
+
+---
+
+# 16. Human Experience / Attention
+
+## PR-UX-001 — Human Attention 是稀缺资源
+
+**State：ACCEPTED / CORE / FOUNDATIONAL / RE-DEC-001**
+
+## PR-UX-002 — Project / Goal-first，而不是 New Chat-first
+
+**State：CANDIDATE / CORE / FOUNDATIONAL / RE-HUM-003 + RE-HUM-009**
+
+## PR-UX-003 — Goal Context 贯穿主要工作面
+
+**State：CANDIDATE / CORE / FOUNDATIONAL / RE-HUM-009**
+
+## PR-UX-004 — Multi-window / Multi-monitor / Detach
+
+**State：CANDIDATE / STRATEGIC / PLATFORM / RE-HUM-003**
+
+## PR-UX-005 — Workspace 恢复
+
+**State：CANDIDATE / CORE / FOUNDATIONAL / RE-HUM-009**
+
+## PR-UX-006 — Role-aware View / Progressive Disclosure
+
+**State：CANDIDATE / STRATEGIC / PLATFORM / RE-HUM-009**
+
+产品负责人、架构负责人、工程师、管理员看到的默认信息深度不同，但都基于同一事实模型。
+
+## PR-UX-007 — Command / Keyboard / Automation-friendly
+
+**State：CANDIDATE / EXTENSION / PLATFORM / RE-HUM-003**
+
+专业用户可以通过 Command Palette、快捷键、Deep Link、脚本/API 等高效操作，不强迫所有工作走鼠标和 Chat。
+
+---
+
+# 17. Portability / Ownership / No Lock-in
+
+## PR-PORT-001 — 用户拥有自己的工程事实
+
+**State：CANDIDATE / STRATEGIC / SCALE / RE-HUM-009**
+
+核心 Project/Goal/Design/Decision/Knowledge metadata 应支持导出、备份和迁移，避免被单一云服务锁死。
+
+## PR-PORT-002 — Local / Team / Enterprise 语义连续
+
+**State：CANDIDATE / CORE / SCALE / RE-HUM-009**
+
+规模变化不重写核心对象和主闭环。
+
+## PR-PORT-003 — Deployment-neutral Core Semantics
+
+**State：CANDIDATE / STRATEGIC / SCALE / RE-HUM-009**
+
+单机、局域网、企业私有环境、混合部署都应复用核心产品语义。
+
+---
+
+# 18. 长期产品成功标准
+
+HyAgent 长期成功不能只看“代码生成量”或“Agent 调用次数”。
+
+目标指标包括：
+
+- Human 从 Goal 到 Acceptance 的总认知负担是否下降；
+- Human 被普通失败/继续请求打断的次数是否显著减少；
+- Design 与实现偏差是否更早发现；
+- Goal 跨 Session/Executor 的连续性是否可靠；
+- 真实 Delivery 是否更容易验收；
+- 工程 Evidence 是否更可信；
+- Domain/Skill/Experience 是否能跨 Goal/Project 复用；
+- Local/Team/Enterprise 是否共享同一产品心智；
+- Provider/Model 更换是否不破坏产品事实；
+- 组织知识与工程规则是否能稳定积累，而不依赖个人记忆。
+
+---
+
+# 19. Non-goals
+
+HyAgent 长期也不追求：
+
+- 替 Human 做所有产品价值判断；
+- 以无人监督为卖点；
+- 让所有代码和数据必须上传云端；
+- 取代所有 IDE、CI、Git Provider、Device Tool；
+- 把所有工程过程压缩成一个大状态机；
+- 让所有 Domain 使用同一固定 Prompt；
+- 用“自动化”绕过 Authority / Review / Acceptance；
+- 为了实现容易而把长期产品边界锁死在当前 Slice。
+
+---
+
+# 20. Requirement 与 Roadmap 的分离规则
+
+从 V2 开始：
+
+- `CORE / STRATEGIC / EXTENSION` 表示长期产品重要性；
+- `FOUNDATIONAL / PLATFORM / SCALE / ECOSYSTEM` 表示目标成熟层次；
+- `Slice 0 / 1 / 2 / 3+` 只在独立 Realization Profile 中表达首次实现和成熟度；
+- 一个 `STRATEGIC/SCALE` Requirement 可能当前完全未实现，但仍是正式长期产品要求；
+- 一个 `CORE/FOUNDATIONAL` Requirement 也可能先只实现 Minimum，而非一次完成；
+- Architecture 必须兼容 Accepted Target Requirements，即使部分功能后置实现；
+- Implementation 不得用当前 Scope 反向删除长期 Requirement。
+
+---
+
+# 21. 当前 Gate
+
+本 V2 当前仍是 `CANDIDATE / REWORK`。
+
+下一步不是 Human 立即 PASS，而是 Owner 继续：
+
+1. 用本文重审 Product Design V2，补齐 Target Product Model；
+2. 单独建立 Product Realization Profile / Roadmap；
+3. 重建 machine-readable Requirement Registry V2；
+4. 重建 deterministic validator：检查 long-term importance/horizon 与 realization separation；
+5. 做 Reference Case：个人 Local、团队协作、企业/组织、专业能力复用、分布式工程执行；
+6. Owner Semantic Review；
+7. 只有 Owner Gate PASS 后，再向 Human 提交新的长期 Product Requirements + Product Design Gate。
