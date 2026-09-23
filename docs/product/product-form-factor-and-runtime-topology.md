@@ -1,295 +1,360 @@
-# HyAgent 产品形态与运行拓扑决策候选
+# HyAgent 产品形态与运行拓扑
 
-> 状态：**HUMAN_DECISION / P0**  
+> 状态：**PRODUCT DECISION ACCEPTED / DESKTOP-FIRST**  
 > 上游：`hyagent-product-design-v1.md`、`user-operating-environment-and-usage-model.md`  
-> 目的：明确 HyAgent 到底是 Web 产品、桌面产品还是混合产品，以及用户通过什么入口使用、哪些能力运行在本机、什么时候需要共享后台服务器。
+> Human 决策：HyAgent 的正式用户入口采用**桌面客户端**。Web 不作为主工作空间；Chat 可以是产品内的一种交互方式，但不能定义产品形态。  
+> 目的：明确用户从哪里进入 HyAgent、桌面客户端承担什么、本地后台怎样存在、什么时候需要共享服务，以及这一形态怎样体现 HyAgent 与普通 Agent 的差异。
 
 ---
 
-## 1. 为什么这不是一个纯技术选择
+## 1. 决策结论
 
-“Web 还是桌面”直接决定用户如何进入 HyAgent、如何访问本地源码与设备、浏览器关闭后工程工作是否继续、团队如何共享 Goal/Design/Decision/Delivery，以及是否必须部署中央服务器。
+HyAgent 的正式产品形态确定为：
 
-因此它必须先作为**产品形态决策**完成，再进入内部技术架构和技术选型。
-
----
-
-## 2. 从产品愿景反推的硬约束
-
-HyAgent 已通过的产品设计要求同时满足：
-
-- Human 可以在任何合适终端查看 Goal、Decision、Delivery 并完成验收；
-- 工程师需要访问本地源码、构建环境、IDE、设备、Runtime 和凭证；
-- 本地源码可以完全不出网；
-- 浏览器/界面关闭后，长时间 Build/Test/Agent/Device 工作仍可以继续；
-- Team/Enterprise 需要共享 Project、Goal、Design Baseline、Decision、Review、Delivery；
-- 共享协作不能强制所有源码上传中央服务器；
-- Local Slice 0 应该无需企业服务器就能真实使用；
-- Local、Team、Enterprise 应保持同一套用户心智，而不是三套产品。
-
-这组约束使“纯 Web SaaS”和“纯单机桌面应用”都不够完整。
-
----
-
-## 3. 三种候选产品形态
-
-### A. 纯 Web / 中央服务器型
-
-用户通过浏览器访问统一 HyAgent Server。
-
-优点：
-
-- 团队协作自然；
-- 多终端访问简单；
-- Decision / Acceptance 远程处理方便；
-- 更新集中。
-
-根本问题：
-
-- 浏览器不能自然、长期、可信地承担本地源码、构建工具、设备和凭证访问；
-- Local source 不出网场景需要额外本地桥接，最终仍会变成混合架构；
-- 没有中央服务器时产品基本不可用，不符合 Local Slice 0。
-
-**结论：不建议作为 HyAgent 最终产品形态。**
-
-### B. 纯桌面客户端型
-
-所有 Workspace、状态和工程执行主要在本机桌面应用中完成。
-
-优点：
-
-- 本地源码/设备/IDE 集成自然；
-- 离线能力强；
-- 个人工程师使用直接。
-
-根本问题：
-
-- 产品负责人、技术负责人、Reviewer、Acceptance 人员都必须安装桌面客户端；
-- 多人共享 Goal / Design / Decision / Delivery 仍需要共享服务；
-- 团队/企业最终仍要补中央协作后台；
-- 容易把产品重心做成“工程师本机 Agent 工具”，弱化 HyAgent 的长期 Project / Goal 工作空间定位。
-
-**结论：不建议作为唯一主形态。**
-
-### C. Web Workspace + Local Runtime + 可选 Shared Server
-
-这是推荐形态。
-
-用户体验层以 **Web Workspace** 为主；真实工程执行由安装在工程环境中的 **HyAgent Local Runtime** 承担；Local 模式的后台服务运行在本机，Team/Enterprise 再增加共享 **HyAgent Server**。
-
-这不是传统意义上的“纯 Web SaaS”，而是：
-
-> **Web-first presentation，local-first execution，server-optional collaboration。**
+> **Desktop-first Engineering Workspace + Local Background Runtime + Team/Enterprise Optional Shared Service。**
 
 中文表述：
 
-> **浏览器为主要工作界面，本地 Runtime 负责真实工程能力；个人模式不依赖中央服务器，团队/企业模式增加共享后台。**
+> **HyAgent 首先是一个原生桌面软件工程工作台。用户通过桌面客户端进入产品；本机后台 Runtime 承担持续工程执行和恢复；个人模式不依赖中央服务器；团队/企业模式按协作需要增加共享后台服务。**
 
-**结论：推荐作为 HyAgent 正式产品形态。**
+这不是“把 Web 页面套进一个桌面壳”。
+
+桌面客户端本身是正式产品体验，需要充分利用桌面环境对专业工程工作的优势：多窗口、多面板、文件系统、拖拽、快捷键、系统通知、终端、IDE/编辑器、设备、本地凭证、后台任务、离线能力、窗口恢复和本地性能优化。
+
+Web 后续可以作为轻量补充入口，例如远程通知、简化 Decision、Chat 或只读查看，但不进入当前主产品基线，也不能反向限制桌面体验。
 
 ---
 
-## 4. 推荐产品形态的用户视角
+## 2. 为什么桌面形态更符合 HyAgent 产品愿景
 
-### 4.1 Local / 个人模式
+HyAgent 面向的是持续的软件工程工作，不是一次聊天。
 
-用户安装一次 HyAgent。
+Human 和工程师真实工作通常同时涉及：
 
-启动后：
+- 本地源码和多个 Repository；
+- 设计文档和工程文件；
+- IDE / 编辑器；
+- Build / Test；
+- Terminal；
+- Git / Provider；
+- Runtime / Device；
+- 日志、截图、视频、诊断工具；
+- 多个 Goal / Decision / Review / Delivery；
+- 长时间后台执行；
+- 本地敏感数据和凭证。
 
-1. 本机启动 `HyAgent Local Host / Runtime`；
-2. 自动打开浏览器中的 HyAgent Workspace；
-3. 用户通过浏览器使用 Home / Project / Goal / Decision / Delivery；
-4. 本地 Runtime 访问源码、Build/Test、Git、设备和本地模型；
-5. 浏览器关闭后，已经授权的长运行工程工作仍可继续；
-6. 重新打开 Workspace 后，从持久事实恢复当前 Goal 状态。
+这些工作天然需要一个稳定、长期、可恢复、深度连接本机工程环境的工作台。
 
-产品上用户感受到的是“安装 HyAgent 后在本机使用”，而不是要求用户理解本地服务器。
+浏览器更适合轻交互和跨终端访问，但不应该成为 HyAgent 专业工程工作体验的上限。
+
+因此产品原则确定为：
+
+> **Chat 是交互能力；Desktop Workspace 才是工作环境。**
+
+---
+
+## 3. 用户看到的产品是什么
+
+用户安装并打开的是 **HyAgent Desktop**。
+
+主窗口不是空白聊天框，而是一个软件工程 Workspace。
+
+```text
+┌────────────────────────────────────────────────────────────────────────────┐
+│ HyAgent Desktop                                              项目 / 状态   │
+├───────────────┬───────────────────────────────────────┬────────────────────┤
+│ Project       │ 当前主工作区                           │ Context / Assistant│
+│               │                                       │                    │
+│ Home          │ Goal / Design / Decision / Delivery   │ Chat / Explain     │
+│ Goals         │                                       │ Selected Facts     │
+│ Decisions     │ 可切换到：                             │ Skills / Evidence  │
+│ Delivery      │ - Design                               │                    │
+│ Engineering   │ - Engineering Progress                │                    │
+│               │ - Review                              │                    │
+├───────────────┴───────────────────────────────────────┴────────────────────┤
+│ Terminal / Build / Test / Device / Logs / Background Tasks                │
+└────────────────────────────────────────────────────────────────────────────┘
+```
+
+这是产品心智示意，不锁定最终视觉布局。
+
+关键点：
+
+- Project / Goal 是工作对象；
+- Chat 是右侧/辅助交互能力，不是整个产品；
+- 本地工程能力可以成为底部/下钻工作面；
+- Human 默认看产品场景和 Delivery；
+- 工程师可以无缝下钻源码、终端、Build、Test、Device 和 Evidence。
+
+---
+
+## 4. Desktop 能提供 Web 难以替代的产品能力
+
+### 4.1 原生项目工作区
+
+- 直接打开/切换本地 Project；
+- 原生文件/目录选择；
+- 多 Repository 管理；
+- 工作区恢复；
+- 拖拽文件、截图、日志、工程产物进入 Goal；
+- 文件变化和项目状态实时感知。
+
+### 4.2 专业多窗口与多面板工作方式
+
+- Goal 与 Design 并排；
+- Design 与真实产品 Preview 并排；
+- Change / Diff / Evidence 并排；
+- Terminal / Build / Test / Device dock；
+- Secondary Window / Multi-monitor；
+- 用户保存自己的 Workspace Layout。
+
+### 4.3 系统级工作流
+
+- 全局快捷键；
+- Command Palette；
+- 系统通知；
+- Tray / Background status；
+- Deep Link 到 Project / Goal / Decision / Evidence；
+- 文件关联；
+- 本地剪贴板和拖拽；
+- Native credential / secret storage。
+
+### 4.4 本地工程与设备
+
+- 本地 Build/Test；
+- IDE / Editor integration；
+- Toolchain discovery；
+- Device / Serial / USB / Network target；
+- Runtime / log access；
+- Local model；
+- 源码禁止出网时仍完整工作。
+
+这些能力不是“附加插件”，而是 HyAgent 作为专业软件工程产品的核心体验空间。
+
+---
+
+## 5. Desktop UI 与后台 Runtime 必须分离
+
+采用桌面客户端不意味着所有逻辑都塞进一个 UI 进程。
+
+HyAgent 仍然需要**独立于前台窗口生命周期的本机后台能力**。
+
+### 5.1 Local Background Runtime 负责
+
+- Goal / Design Baseline / Project Facts 持久化；
+- Owner continuity；
+- 长时间 Agent / Build / Test / Device 工作；
+- Evidence 收集；
+- Tool / Provider / Device readback；
+- Background REWORK；
+- Project monitoring；
+- crash/restart recovery；
+- 系统通知；
+- 关闭主窗口后的已授权后台执行。
+
+### 5.2 用户不需要理解“本机服务器”
+
+从产品体验上，用户只安装和启动 HyAgent Desktop。
+
+Desktop 与 Local Runtime 可以由同一安装包交付，并由产品自动管理生命周期。
+
+技术上可以是单进程、多进程、daemon/service 或其他形态；本阶段不冻结技术实现。
+
+稳定产品语义只有：
+
+> **前台工作台可以关闭或重启，但已经授权的长期工程责任和可恢复事实不能随窗口一起消失。**
+
+---
+
+## 6. Local / 个人模式
+
+个人模式的完整产品只需要本机安装 HyAgent。
 
 ```mermaid
 flowchart LR
     U[Human]
-    B[浏览器\nHyAgent Workspace]
-    H[本机 HyAgent Host\nGoal / Design / Review / Facts]
-    R[Local Runtime\nAgent / Build / Test / Tool]
-    E[源码 / IDE / Device / Runtime]
-    X[外部 Model / Git Provider\n可选且受策略控制]
+    D[HyAgent Desktop\nProject / Goal / Design / Decision / Delivery]
+    R[Local Background Runtime\nOwner / Agent / Build / Test / Tool]
+    E[Local Engineering Environment\nSource / IDE / Device / Runtime]
+    X[External Model / Git Provider\nOptional, Policy Controlled]
 
-    U <--> B
-    B <--> H
-    H <--> R
+    U <--> D
+    D <--> R
     R <--> E
-    H -.按策略.-> X
     R -.按策略.-> X
 ```
 
-**Local 模式不要求中央 HyAgent Server。**
+Local 模式：
 
-但它仍然存在一个“后台”：只是后台运行在用户本机，用于持久 Goal、Owner continuity、工程执行和恢复。
+- 不要求中央 HyAgent Server；
+- Project / Goal 可以完全存在本机；
+- 源码和设备可以完全留在本机；
+- 外部模型与 Provider 都是可选连接；
+- Desktop 关闭后，按用户设置和任务 Authority，后台 Runtime 可以继续；
+- 再次打开 Desktop 后恢复 Project / Goal / Background Task 状态。
 
 ---
 
-### 4.2 Team / 团队模式
+## 7. Team / 团队模式
 
-团队增加共享 HyAgent Server。
+团队模式仍然以 **HyAgent Desktop** 为每个正式用户的主要入口。
 
-产品负责人可以只用浏览器；需要访问本地源码/设备的工程师安装 Local Runtime。
+不同角色可以看到不同默认工作面，但不引入一套“Web 产品”和一套“Desktop 产品”。
 
 ```mermaid
 flowchart TB
-    PM[产品/技术负责人\nBrowser Only]
-    ENG1[工程师 A\nBrowser]
-    ENG2[工程师 B\nBrowser]
-    S[HyAgent Team Server\nShared Project / Goal / Design / Decision / Review / Delivery]
-    R1[Local Runtime A\n源码 / Build / Device]
-    R2[Local Runtime B\n源码 / Build / Device]
+    D1[产品/技术负责人\nHyAgent Desktop]
+    D2[工程师 A\nHyAgent Desktop]
+    D3[工程师 B\nHyAgent Desktop]
+
+    S[Optional Team Service\nShared Project / Goal / Design / Decision / Review / Delivery]
+
+    R2[Local Runtime A\nSource / Build / Device]
+    R3[Local Runtime B\nSource / Build / Device]
     CI[CI / Remote Executor]
 
-    PM <--> S
-    ENG1 <--> S
-    ENG2 <--> S
-    S <--> R1
+    D1 <--> S
+    D2 <--> S
+    D3 <--> S
+    D2 <--> R2
+    D3 <--> R3
     S <--> R2
+    S <--> R3
     S <--> CI
 ```
 
-共享的是必要工程语义、Evidence 和结果，不要求把所有源码集中上传 HyAgent Server。
+共享后台主要解决：
+
+- 多人共享 Project / Goal / Design Baseline；
+- Decision / Review / Delivery 同步；
+- 远程 Executor 协调；
+- Evidence metadata / provenance；
+- Notification；
+- 权限和审计。
+
+它不要求把所有源码、Build 环境或设备统一上传中央服务器。
 
 ---
 
-### 4.3 Enterprise / 企业模式
+## 8. Enterprise / 企业模式
 
-用户仍通过同一 Web Workspace 使用。
+企业模式仍然使用同一个 Desktop 产品心智。
 
-企业侧可以私有部署 HyAgent Server，并增加：
+增加的主要是后台能力：
 
-- 企业身份；
-- 网络和项目隔离；
-- 组织 Policy；
-- 私有 Model Gateway；
-- Remote Runtime；
-- 审计和高可用。
+- 企业 Identity；
+- Organization Policy；
+- Project isolation；
+- 私有 Model / Gateway；
+- Remote Runtime / Worker；
+- 集中审计；
+- 高可用；
+- 网络区域和数据边界；
+- 组织级 Skill / Experience 管理。
 
-用户心智仍是 Project / Goal / Decision / Delivery。
+Enterprise 不创建第二套用户产品。
 
 ---
 
-## 5. 桌面客户端还要不要做
+## 9. Web 在 HyAgent 中的正确位置
 
-推荐结论：**可以做，但不是独立产品语义，也不是 V1 必须拥有的第二套 UI。**
+当前正式产品基线不把 Web 作为主 Workspace。
 
-后续可以提供 `HyAgent Desktop` 作为 Web Workspace 的桌面壳，主要解决：
+未来如果真实使用证明有价值，可以增加轻量 Web Companion，限定在适合 Web 的场景，例如：
 
-- 一键启动/停止 Local Runtime；
-- 系统托盘；
-- 本地通知；
-- 文件/目录选择；
-- Deep Link；
-- 自动更新；
-- 浏览器外更自然的窗口体验。
+- Chat；
+- Notification；
+- 远程只读 Goal 概览；
+- 简单 Decision；
+- 简单 Acceptance；
+- 组织级 Dashboard。
 
-桌面壳内部仍使用与 Web Workspace 相同的页面和产品语义。
+但它必须满足：
+
+- 不成为专业工作入口；
+- 不要求核心桌面体验迁就浏览器限制；
+- 不形成第二套 Goal / Design / Decision / Delivery 语义；
+- 不作为 Slice 0 前提。
+
+因此当前产品基线可以概括为：
+
+> **Desktop is the product. Web may become a companion.**
+
+---
+
+## 10. HyAgent 是否需要后台服务器
+
+答案仍然分两层。
+
+### 10.1 本地后台：需要
+
+只要 HyAgent 要做到：
+
+- 长任务持续；
+- Owner continuity；
+- UI 关闭后继续；
+- Evidence 持久化；
+- Device / Build / Agent 后台执行；
+- crash recovery；
+
+就需要独立于 Desktop UI 生命周期的 Local Runtime。
+
+### 10.2 中央共享 Server：个人不需要，团队/企业按需需要
+
+- **Local：不需要中央 Server；**
+- **Team：需要共享语义/协作时引入 Team Service；**
+- **Enterprise：通常需要私有 Shared Service / Control Plane。**
+
+所以“纯桌面客户端”在**用户入口和产品工作面**上成立；并不意味着系统内部永远不能有本地后台或共享服务。
+
+---
+
+## 11. 对产品设计的直接影响
+
+从本决策生效起：
+
+1. `Engineering Workspace` 正式改为 **HyAgent Desktop Workspace**；
+2. `Home / Project / Goal / Decision / Delivery / Engineering Drill-down` 都设计成桌面工作台内的一级工作面；
+3. Chat 降为辅助面板/交互方式；
+4. Project Onboarding 优先从本地 Folder / Repo / Device / Toolchain 开始；
+5. Engineering Drill-down 可以直接集成 Terminal / Build / Test / Device / Logs；
+6. Delivery 可以并排展示目标产品、真实 Preview、Evidence 和验收项；
+7. Workspace Layout、Keyboard、Multi-window、Native Notification 进入产品能力；
+8. Local Runtime 不再是“Web 后面的桥接器”，而是 Desktop 产品的工程执行和连续性底座；
+9. Team/Enterprise Shared Service 是协作扩展，不是个人使用前提；
+10. 浏览器不进入 Slice 0 产品主路径。
+
+---
+
+## 12. 对视频 V3 的硬约束
+
+V3 必须完全按 Desktop-first 产品形态重做，不再出现“浏览器是主工作空间”的叙事。
+
+至少演示：
+
+1. Windows/Linux 桌面直接启动 **HyAgent Desktop**；
+2. 进入原生 Home，而不是打开浏览器；
+3. 拖入/打开本地 Project；
+4. Goal Workspace 中自然语言输入只是工作台的一部分；
+5. Design、Project Files、Engineering Progress 可以多面板联动；
+6. Build/Test/REWORK 在底部工程面板和后台任务中心动态推进；
+7. 关闭主窗口后，Tray/Background Runtime 继续已授权工作；
+8. 重新打开 Desktop，Goal 状态完整恢复；
+9. Decision Center 只出现真正高影响 Decision；
+10. Delivery 中真实产品 Preview / Device / Evidence 与验收项并排；
+11. Team 模式展示另一名用户也使用 Desktop，Shared Service 只作为后台协作支撑；
+12. 结尾明确：`Desktop Workspace / Local Runtime / Optional Shared Service`。
+
+---
+
+## 13. 当前 Gate
+
+本轮 Human 已明确否决 Web-first 方案，并确定桌面客户端是正式用户入口。
 
 因此：
 
-> **“有没有 Desktop Shell”是交付体验选择；“HyAgent 的主工作面是不是 Web Workspace”才是产品形态选择。**
-
----
-
-## 6. HyAgent 是否需要后台服务器
-
-答案需要分成“逻辑后台”和“中央服务器”两层。
-
-### 6.1 逻辑后台：需要
-
-HyAgent 不是页面刷新即结束的工具。
-
-以下能力要求存在独立于浏览器页面生命周期的后台能力：
-
-- Goal / Design Baseline 持久化；
-- Owner continuity；
-- 长运行 Build/Test/Agent/Device 工作；
-- Evidence 收集；
-- Provider / Device readback；
-- Background REWORK；
-- Notification；
-- Browser 关闭后的继续执行；
-- Crash/restart recovery。
-
-因此即使最终采用桌面 UI，HyAgent 仍然应该有后台 Runtime，而不是把所有逻辑塞进 UI 进程。
-
-### 6.2 中央共享服务器：Local 不需要，Team/Enterprise 需要
-
-- **Local：** 后台运行在本机，无中央服务依赖；
-- **Team：** 共享 Server 持有团队需要共享的 Project / Goal / Design / Decision / Review / Delivery 语义；
-- **Enterprise：** 私有/企业级 Server 进一步承担身份、策略、审计和高可用。
-
-因此不应把“是否需要后台”理解成 Web/桌面二选一。
-
-真正的架构关系是：
-
-> **UI 可以是浏览器或桌面壳；持续工程责任必须由后台 Host/Runtime 承担；共享协作才需要中央 Server。**
-
----
-
-## 7. 为什么这一形态最符合 HyAgent 与普通 Agent 的差异
-
-普通 Chat/Coding Agent 往往天然围绕一个前台 Session 工作。
-
-HyAgent 强调：
-
-- Project 长期存在；
-- Goal 跨 Session 存在；
-- 负责人责任持续存在；
-- Browser 可以关掉；
-- Executor 可以继续工作；
-- Human 可以稍后从另一台设备打开浏览器处理 Decision 或 Acceptance；
-- 本地源码与设备仍留在工程环境。
-
-这正是 Web Workspace + Local Runtime + Shared Server 可选模式能同时表达的产品力。
-
----
-
-## 8. 对宣传视频 V3 的硬约束
-
-下一版视频必须一眼能看出产品形态，不能再画一个没有宿主环境的“悬浮 Workspace”。
-
-必须明确演示：
-
-1. **Local 模式：** Windows/Linux 桌面启动 HyAgent → Local Runtime ready → 浏览器打开 HyAgent Workspace；
-2. 页面中持续显示 `本地模式` / `源码留在本机`；
-3. Browser 内完成 Project Onboarding、Goal、Decision、Delivery；
-4. Browser 关闭后，后台 Build/Test/REWORK 继续；
-5. 再次打开浏览器，Goal 恢复且进度已更新；
-6. **Team 模式：** 产品负责人从另一台机器只用浏览器处理 Decision/Acceptance；工程师机器的 Local Runtime 继续提供源码/设备能力；
-7. 结尾明确显示三层产品形态：`Web Workspace / Local Runtime / Optional Team Server`；
-8. Desktop Shell 只能作为“可选增强入口”出现，不能与 Web Workspace 形成两套不同产品。
-
----
-
-## 9. Human Decision
-
-### 决策问题
-
-HyAgent 是否正式采用：
-
-> **Web Workspace 为主要用户界面 + Local Runtime 为真实工程执行基础 + Team/Enterprise 可选 Shared Server + Desktop Shell 作为后续增强入口**
-
-### 选项
-
-- **A — 纯 Web / 中央 Server 为主**；
-- **B — 纯桌面客户端为主**；
-- **C — Web Workspace + Local Runtime + 可选 Shared Server（推荐）**。
-
-### 建议
-
-**建议 C。**
-
-它是唯一同时满足本地源码/设备、浏览器易访问、后台长期执行、团队共享、Local 不依赖中央服务器和 Enterprise 演进的产品形态。
-
-在该决策确认前：
-
-- 用户态 Usage Gate 退回 `HUMAN_DECISION`；
-- 宣传视频 V2 视为方向验证，不作为最终视觉基线；
-- 内部技术架构继续 HOLD；
-- 不进入 Web 框架、Desktop 框架、Server 技术栈等技术选型。
+- Product Form Factor：**PASS / DESKTOP-FIRST**；
+- User-state Design：继续 REWORK，使全部 Workspace / Journey / Video 与 Desktop-first 一致；
+- Internal Architecture：继续 HOLD，直到桌面用户态高保真原型和使用路径稳定；
+- Technology Selection：HOLD；
+- Web framework / Desktop framework / IPC / Local Service 技术均暂不选择。
