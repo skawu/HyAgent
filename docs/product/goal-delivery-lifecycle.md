@@ -1,483 +1,304 @@
 # HyAgent Goal 交付生命周期
 
-> 状态：Business Design Draft  
-> 目的：定义一个真实 Goal 从 Human 提出需求到最终验收完成的业务阶段、责任主体、退出条件和回退规则。本文不指定状态机实现方式。
+> 状态：SUPPORTING DESIGN  
+> 上位主设计：[`HyAgent 产品设计文档 V1`](hyagent-product-design-v1.md)  
+> 目的：定义一个真实 Goal 从 Human 提出需求到最终验收完成的业务阶段、责任主体、退出条件和回退规则。本文不指定未来技术状态机实现方式。
 
-## 1. 为什么单独定义 Goal 生命周期
+## 1. 设计原则
 
-HyAgent 的最终交付对象是 Goal，不是 Task、Execution、PR 或某次 Agent 运行。
+HyAgent 的最终交付对象是 Goal，不是 Task、Execution、PR、Build 或某次 Agent 运行。
 
-真实工程中经常出现以下情况：
+Goal 生命周期必须同时容纳需求理解、Design Baseline、工程方案、执行、负责人 Review、Delivery 和 Human 最终验收。
 
-- Task 都完成了，但完整用户场景仍然不能用；
-- PR 已合并，但 Human 认为交互不是自己要的；
-- Executor 自报成功，但缺少足够 Evidence；
-- Owner 工程 Review 已通过，但真实设备结果仍未验收；
-- Human 反馈导致 Goal 需要重新理解，而不是继续原 Task。
+顶层阶段用于帮助用户理解“当前 Goal 走到哪里”，不能把所有内部状态强塞进一个字段。Task、Execution、Change、Review、Decision、Acceptance 等保持各自独立生命周期。
 
-因此 Goal 必须拥有独立于 Task、Execution、Change、Review 的交付生命周期。
+## 2. 正常主链路
 
----
+一个 Goal 的正常业务链路为：
 
-## 2. 生命周期总览
-
-一个 Goal 的正常业务阶段如下：
-
-`Intent Captured -> Understood -> Planned -> Executing -> Owner Review -> Engineering Accepted -> Human Acceptance -> Completed`
+`需求进入 → 需求已理解 → 设计基线成立 → 工程方案就绪 → 执行中 → 负责人审查 → 工程验收通过 → Delivery 就绪 → Human 最终验收 → 完成`
 
 过程中允许进入：
 
-- `REWORK`；
-- `HUMAN_DECISION`；
-- `BLOCKED`；
-- `DEFERRED`；
-- `CANCELLED`。
+- `REWORK`：负责人已经知道问题和修正方向；
+- `HUMAN_DECISION`：现有事实、规则和 Authority 无法合法推导下一步；
+- `BLOCKED`：受环境、权限、外部依赖或必需事实阻塞；
+- `DEFERRED`：当前 Goal 合法延期；
+- `CANCELLED`：Goal 被明确取消。
 
-这些名称表达业务阶段，不要求未来技术实现用一个字段承载全部状态。Task、Execution、Review、Decision 和 Acceptance 应保持各自独立生命周期。
+这些业务状态不等于未来必须使用相同英文枚举。
 
----
+## 3. 需求进入
 
-## 3. Intent Captured
+责任：Human + 负责人。
 
-### 责任主体
+需要保留：
 
-Human + Owner。
-
-### 进入条件
-
-Human 已经表达一个真实需求、问题或目标。
-
-### 必须保留的事实
-
-- 原始需求表达；
+- Human 原始表达；
 - 背景；
-- 已知约束；
-- Human 明确给出的验收期望；
-- 提出时间与来源。
+- 明确约束；
+- 已给出的验收期望；
+- 来源与时间。
 
-### 退出条件
+这一步只表示“需求已进入”，不能直接把 Human 原话当成 Task Contract。
 
-Owner 已经理解到足以形成 Engineering Goal。
+退出条件：负责人已经收集到足够证据，可以开始系统理解，而不是立即进入实现。
 
-### 不允许的捷径
+## 4. 需求已理解
 
-不能把原始 Human Prompt 直接当 Task Contract。
+责任：负责人。
 
----
+负责人至少需要明确：
 
-## 4. Understood
-
-### 责任主体
-
-Owner。
-
-### 核心结果
-
-形成稳定的 Engineering Goal。
-
-至少需要明确：
-
-| 内容 | 要求 |
+| 项目 | 要求 |
 | --- | --- |
-| User Problem | 真实要解决的问题 |
-| Expected Outcome | Human 最终能观察到的变化 |
-| In Scope | 当前 Goal 必须完成什么 |
-| Out of Scope | 当前明确不做什么 |
-| Constraints | 架构、兼容、安全、环境、时间等边界 |
-| Engineering Acceptance | Owner 如何判断工程上做成 |
-| Human Acceptance | Human 最终如何判断产品上做成 |
-| Known Risks | 当前已知不确定性 |
+| 真实问题 | Human 为什么提出这个需求 |
+| 目标用户 | 谁真正使用、谁受影响 |
+| 当前状态 | 用户现在怎样工作、痛点在哪里 |
+| 目标状态 | 做成以后用户怎样工作 |
+| 核心场景 | 至少一个端到端场景 |
+| 当前范围 | 这次必须完成什么 |
+| 非目标 | 当前明确不做什么 |
+| 关键约束 | 兼容、安全、业务、环境等边界 |
+| 工程验收 | 负责人怎样判断工程结果可交付 |
+| Human 验收 | Human 最后怎样判断产品做成 |
+| 风险与未知 | 哪些假设可能改变当前设计 |
 
-### Human 是否需要确认
+Human 可以随时看到当前理解，但不要求所有 Goal 都增加机械“确认理解”步骤。
 
-Owner 应让 Human 能看到当前理解，但不要求所有 Goal 都增加一次机械“确认理解”步骤。
+如果存在会显著改变产品价值、范围、关键行为、长期架构或最终验收的歧义，形成 Human Decision；其他低风险未知项可以作为明确假设继续推进。
 
-如果 Owner 的理解存在会显著改变产品行为、范围或验收标准的歧义，应发起 Human Decision；如果已有事实足够明确，可以继续规划。
+## 5. 设计基线成立
 
-### 退出条件
+责任：负责人。
 
-Owner 可以在不重新猜测目标的情况下形成工程方案。
+Design Baseline 是当前可用于工程方案的有效设计事实，不是聊天摘要。
 
----
+至少包含：
 
-## 5. Planned
+- 当前整体理解；
+- 核心场景；
+- 业务规则与边界；
+- 关键对象；
+- 范围 / 非目标；
+- 工程验收 / Human 验收；
+- Decision；
+- 风险和未知；
+- 对工程方案的约束。
 
-### 责任主体
+新 Human 输入进入后，如果影响这些内容，负责人执行影响协调，形成新的当前 Design Baseline，并让失效结论明确 superseded。
 
-Owner。
+退出条件：剩余未知项不会让当前工程方向失去意义，或者已经有明确验证路径。
 
-### 核心结果
+## 6. 工程方案就绪
+
+责任：负责人。
+
+核心结果：
 
 - 工程方案；
 - 影响范围；
-- 关键设计约束；
+- 复用与新增边界；
+- 兼容与风险；
 - Validation 策略；
 - Task Breakdown；
 - Task 依赖；
-- Task 与当前 Slice 的关系；
+- 与当前 Slice 的关系；
 - 需要的 Executor Capability；
-- 关键风险和 Decision。
+- 必需的 Human Decision。
 
-### 任务准入
+只有满足 Task Admission 要求的 Task 才进入可执行状态。
 
-只有满足 Task Admission 规则的 Task 才进入可执行池。
+退出条件：至少一个当前必须执行的 Task 已经具备执行条件，或者负责人具备能力直接完成下一步。
 
-### 退出条件
+## 7. 执行中
 
-至少一个当前必须执行的 Task 已具备可执行条件，或者 Owner 自己可以直接完成下一步。
+责任：负责人对 Goal 负责；Executor 对当前 Task 负责。
 
----
-
-## 6. Executing
-
-### 责任主体
-
-Owner 对 Goal 负责；Executor 对当前 Task 负责。
-
-### 允许发生的事情
+允许：
 
 - 多个 Task 按依赖执行；
-- 一个 Task 出现多次 Execution；
-- Executor 在 Task 内处理普通可恢复失败；
-- Owner 根据新事实调整后续 Task；
-- 新发现问题被分类为当前必须处理、后续 WorkItem 或明确不处理。
+- 一个 Task 存在多次 Execution；
+- Executor 在 Task 范围内处理普通可恢复失败；
+- 负责人依据新 Evidence 调整后续 Task；
+- 新发现问题被分类为当前必须处理、后续 Goal / WorkItem 或明确不处理。
 
-### 重要约束
+不允许：
 
-Executing 阶段不是“Owner 消失，Executor 自己跑完所有工作”。
+- Executor 因为空闲自行决定 future backlog；
+- Executor 修改 Goal、扩大范围或修改 Human Acceptance；
+- Machine PASS 自动宣布 Goal 完成。
 
-Owner 需要持续掌握：
+退出条件：当前必须完成的 Task 已经达到可以做 Goal 级工程 Review 的程度。
 
-- Goal 是否仍然成立；
-- 当前 Task 是否越界；
-- 新 Evidence 是否改变原方案；
-- 是否出现冲突、阻塞或真实 Decision；
-- 当前工作是否仍服务本 Slice。
+## 8. 负责人审查
 
-### 退出条件
+责任：负责人。
 
-当前需要执行的 Task 已完成到可以做 Goal 级工程 Review 的程度。
+Review 对象不是 Executor 的自然语言自报，而是：
 
----
-
-## 7. Owner Review
-
-### 责任主体
-
-Owner。
-
-### Review 对象
-
-不是 Executor 的文字总结，而是：
-
-- Goal；
-- Solution；
+- 当前 Design Baseline；
+- 工程方案；
 - Task Result；
 - Change；
 - Validation；
 - Evidence；
 - Project Rules；
-- Risk；
+- 风险；
 - 完整用户场景。
 
-### 可能结果
+可能结果：
 
-#### PASS
+### PASS
 
-可以进入 Engineering Accepted。
+工程上达到可交付条件，进入工程验收通过。
 
-#### REWORK
+### REWORK
 
-Owner 已经知道具体哪里不满足要求，并可以形成下一轮明确工作。
+负责人已经知道具体哪里不满足要求，并能够形成明确返工范围与再验证条件。
 
-#### HUMAN_DECISION
+### HUMAN_DECISION
 
-Owner 无法在现有事实、Authority 和规则内决定下一步。
+下一步涉及真正的产品、范围、架构、高风险或验收取舍，负责人无权在现有规则内决定。
 
-### 退出条件
+### BLOCKED
 
-Goal 工程上达到可交付状态，或者进入 REWORK / HUMAN_DECISION / BLOCKED。
+缺少必需事实、权限、环境或外部能力，当前不能继续合法执行。
 
----
+## 9. REWORK
 
-## 8. REWORK
+REWORK 是正常工程循环，不是异常终止。
 
-REWORK 是正常工程过程，不是异常终止。
+负责人需要明确：
 
-### 责任主体
-
-Owner 定义返工；Executor 执行返工。
-
-### REWORK 必须回答
-
-- 哪个 Acceptance 条件不满足；
-- 哪项 Evidence 证明当前结果不够；
+- 哪个验收条件没有满足；
+- 哪项 Evidence 支持这一判断；
 - 需要改什么；
 - 需要补什么 Validation；
-- 是否沿用原 Task；
-- 是否需要重新拆 Task；
-- 是否影响 Goal Scope。
+- 沿用原 Task 还是创建新的 bounded Task；
+- 是否影响 Goal Scope 或 Design Baseline。
 
-### 回到哪里
+如果只是实现缺陷，直接回到执行；如果发现设计本身有问题，回到需求与设计工作区重新形成 Design Baseline；如果涉及高影响取舍，再进入 Human Decision。
 
-- 如果只是 Task 实现问题，回到 Executing；
-- 如果原方案错误，回到 Planned；
-- 如果 Human 对产品目标理解发生变化，可能回到 Understood。
+## 10. 工程验收通过
 
-REWORK 不默认打断 Human。
+责任：负责人。
 
----
+负责人确认：
 
-## 9. HUMAN_DECISION
+- 当前实现符合 Design Baseline；
+- Required Work 已完成；
+- Evidence 可信；
+- Validation 足够；
+- 没有不可接受回归；
+- 完整用户场景达到可交付状态；
+- 已知限制已经明确。
 
-Human Decision 是 Goal 生命周期中的一个受控暂停点，而不是常规步骤。
+工程验收通过仍不等于 Goal 完成，它只是说明“负责人认为现在值得提交 Human 验收”。
 
-### 触发条件
+## 11. Delivery 就绪
 
-- 产品行为存在真实价值取舍；
-- Scope 要实质扩大或缩小；
-- 架构方向存在重大长期差异；
-- 高风险或不可逆操作需要明确授权；
-- 两个 Human Acceptance 条件冲突；
-- 当前项目既有规则无法解决优先级冲突。
+责任：负责人。
 
-### Decision 完成后
+Delivery 是 Goal 提交 Human 最终验收时的完整交付视图，不等于压缩包或构建 Artifact。
 
-Owner 把决策结果写回 Goal / Project Facts，并判断回到：
+至少包含：
 
-- Understood；
-- Planned；
-- Executing；
-- Owner Review。
+- 原始目标；
+- 实际做成了什么；
+- 已成立的用户场景；
+- 可直接体验入口、环境、设备、Demo 或验证步骤；
+- 与原始需求的对应关系；
+- 主要设计决定；
+- 关键验证事实；
+- 已知限制；
+- 剩余风险；
+- Human 最值得检查的验收点。
 
-Human 不负责把 Decision 结果重新翻译成 Executor 指令。
+只有 Delivery 就绪，Human 才不需要自己从底层 Task / PR / Build 中重新拼接产品结果。
 
----
+## 12. Human 最终验收
 
-## 10. BLOCKED
+责任：Human。
 
-BLOCKED 表示当前 Goal 或关键 Task 因外部条件暂时无法推进。
+Human 判断：
 
-典型原因：
+- 这是不是自己真正要的结果；
+- 真实使用方式是否符合预期；
+- 产品价值是否成立；
+- 当前限制是否可以接受；
+- 是否愿意接受进入下一阶段。
 
-- 必需设备不可用；
-- 外部 Provider 不可用；
-- 必需权限缺失；
-- 上游项目依赖未完成；
-- 无法获得必要复现条件；
-- Human Decision 尚未解决。
+可能结果：
 
-BLOCKED 必须记录：
+### ACCEPT
 
-- 阻塞原因；
-- 阻塞对象；
-- 解除条件；
-- 是否有不受影响的工作可以继续。
+Goal 进入 Completed。
 
-不能用 BLOCKED 掩盖“Owner 不知道下一步怎么做”。后者应先重新分析或形成 Decision。
+### REJECT
 
----
+负责人先分类：需求理解错误、设计问题、实现缺陷、Scope 变化、Acceptance 变化或新需求，然后决定回到设计、REWORK 或创建新 Goal。
 
-## 11. Engineering Accepted
+### NEW REQUIREMENT
 
-### 责任主体
+当前 Goal 可以正常完成，新需求作为新的 Requirement Evidence / Goal 候选，不把已经完成的 Delivery 永久保持未完成。
 
-Owner。
+## 13. Human Decision
 
-### 含义
+Human Decision 不是普通 continue button。
 
-Owner 已确认完整 Goal 达到可以提交 Human 真实验收的工程状态。
+只在以下问题出现时中断 Human：
 
-至少要求：
+- 产品定位变化；
+- 用户价值或范围需要取舍；
+- 两个合理方案存在长期架构差异；
+- 高风险或不可逆操作；
+- 安全 / 合规边界；
+- 最终验收标准冲突；
+- Human 明确保留决策权的事项。
 
-- Scope 内工作完成；
-- Goal 级完整场景可以运行；
-- Required Validation 已执行；
-- Evidence 足够；
-- 已知风险已明确；
-- 项目规则和关键架构边界没有被破坏；
-- 需要交付给 Human 的真实结果已经准备好。
+结构化 Decision 至少包含：问题、为什么现在必须决定、选项、各选项影响、负责人建议、不决策的后果。
 
-### 重要边界
+## 14. Goal 与其他生命周期的关系
 
-Engineering Accepted 不等于 Completed。
+Goal 生命周期只表达“完整交付走到哪里”。以下对象不能折叠进 Goal 状态：
 
-这是“工程上可以交付给 Human 看”的状态。
+- Task：可执行工作单元；
+- Execution：某次实际执行；
+- Change：发生的工程变更；
+- Validation：验证过程；
+- Evidence：证据；
+- Review：负责人判断；
+- Delivery：Human 验收前的完整交付视图；
+- Acceptance：工程 / Human 验收事实；
+- Decision：高影响决策事实。
 
----
+稳定边界：
 
-## 12. Human Acceptance
+`Goal != Task != Execution`
 
-### 责任主体
+`Validation != Evidence`
 
-Human。
+`Review != Acceptance`
 
-### Human 应看到什么
+`Delivery != Artifact`
 
-Human 面对的是一个 Goal Delivery，而不是底层任务日志。
+`Engineering Acceptance != Human Product Acceptance`
 
-Delivery 至少应包含：
+`Merge != Completed`
 
-| 内容 | 说明 |
-| --- | --- |
-| Original Intent | Human 最开始想解决什么 |
-| Owner Understanding | 最终如何理解 Goal |
-| Delivered Outcome | 实际交付了什么 |
-| Actual Experience | Demo、界面、设备结果、运行行为等真实效果 |
-| Key Changes | Human 有必要知道的主要变化 |
-| Validation Summary | 做过哪些关键验证 |
-| Known Limits | 还有哪些明确限制 |
-| Remaining Risks | 仍存在什么风险 |
-| Owner Conclusion | 为什么 Owner 认为已经达到工程交付条件 |
+## 15. Slice 0 验证要求
 
-Human 可以继续下钻到 Task、Change、Evidence，但不应该被迫先读这些内容才能验收。
+Slice 0 至少要在真实项目中完整走过：
 
-### Human 的主要动作
+1. Human 创建真实 Goal；
+2. 负责人形成 Design Baseline；
+3. 形成工程方案和至少一个 Task；
+4. Executor 真实执行；
+5. 产生 Validation / Evidence；
+6. 发生一次真实 Owner Review；
+7. 至少一次普通 REWORK 不打断 Human；
+8. 负责人形成 Delivery；
+9. Human 最终验收。
 
-- **Accept**：产品结果满足当前 Goal；
-- **Reject with Feedback**：结果不满足真实需求；
-- **Request Scope Change**：发现需求本身需要调整；
-- **Defer**：暂不决定，但保留当前交付事实。
-
----
-
-## 13. Human Reject 之后怎样处理
-
-Human Reject 不直接生成一个给 Executor 的“修改任务”。
-
-Owner 首先重新理解反馈，判断属于哪一种：
-
-- 当前方案实现错误 -> REWORK；
-- 当前 Engineering Goal 理解错误 -> 回到 Understood；
-- Human 新增了需求 -> 调整 Scope 或建立新 Goal；
-- Human Acceptance 本身改变 -> 重新定义 Acceptance；
-- 当前 Slice 不应继续投入 -> Deferred / Cancelled。
-
-只有 Owner 重新形成清楚的工程定义后，才进入新的 Task Breakdown。
-
----
-
-## 14. Completed
-
-Goal 只有同时满足以下条件才能进入 Completed：
-
-- Owner Engineering Acceptance 已通过；
-- Human Product Acceptance 已通过；
-- 最终 Delivery 已记录；
-- 关键 Evidence 与 Decision 可追溯；
-- Known Limits / Remaining Risks 已记录；
-- 需要形成的后续 WorkItem 已独立记录；
-- Experience Candidate 已生成或明确判断无需生成。
-
-Completed 不等于“以后永远不再变化”。如果 Human 后续提出新需求，应形成新 Goal 或明确重新打开当前 Goal，而不是篡改已完成交付的历史事实。
-
----
-
-## 15. Deferred 与 Cancelled
-
-### Deferred
-
-Goal 仍然有价值，但当前 Slice、资源、依赖或时机不允许继续。
-
-必须记录：
-
-- 为什么延期；
-- 重新进入的触发条件；
-- 当前已有方案和 Evidence 是否仍有效。
-
-### Cancelled
-
-Goal 不再继续，例如：
-
-- 产品方向变化；
-- 需求被替代；
-- 真实使用证明价值不足；
-- 成本/风险不再合理。
-
-取消不是删除。原始 Intent、Decision 和已经发生的执行事实仍应保留。
-
----
-
-## 16. Goal 与 Task / Execution 生命周期的关系
-
-Goal 生命周期只表达完整交付进度。
-
-不能用一个 Goal 状态替代所有底层对象。
-
-例如：
-
-- Goal 处于 Executing；
-- Task A 已通过；
-- Task B 正在第二次 Execution；
-- Task C Blocked；
-- Task D 尚未准入；
-- 一个 Human Decision 已完成；
-- 当前 Goal 仍然属于 Executing。
-
-这类情况很正常。
-
-同样：
-
-- 某个 Task Completed；
-- 某次 Execution Success；
-- 某个 PR Merged；
-
-都不能推出 Goal Completed。
-
----
-
-## 17. Goal Reopen 规则
-
-已经 Completed 的 Goal 只有在需要修改其原始交付事实时才考虑 Reopen。
-
-优先建立新 Goal 的情况：
-
-- 新增功能；
-- 新版本兼容；
-- 后续优化；
-- 新环境适配；
-- 新发现但不属于原 Acceptance 的问题。
-
-可以 Reopen 的情况：
-
-- 原交付事实被证明错误；
-- 原 Acceptance 实际未满足但被误判；
-- 交付后立即发现原 Goal 范围内的阻断性缺陷。
-
-Reopen 必须保留之前的 Acceptance 和重新打开原因，不能覆盖历史。
-
----
-
-## 18. 对 Workspace 的要求
-
-Goal Workspace 必须让用户一眼看到：
-
-- 当前处于哪个交付阶段；
-- 当前 Owner；
-- Human 原始 Intent；
-- 当前 Engineering Goal；
-- 当前 Solution；
-- Task Breakdown；
-- 当前阻塞；
-- 最近一次 Review；
-- 是否存在 Human Decision；
-- 是否已经 Engineering Accepted；
-- 是否等待 Human Acceptance；
-- 最终 Delivery 与 Acceptance 历史。
-
-状态展示应围绕用户理解设计，不要求 Human 理解底层控制平面的所有内部状态。
-
----
-
-## 19. 对后续 Architecture Design 的输入
-
-技术架构必须能够表达：
-
-- Goal、Task、Execution、Review、Decision、Acceptance 的独立生命周期；
-- 生命周期之间的可追溯关系；
-- REWORK 可以回到不同业务阶段；
-- Human Reject 之后先回 Owner 重新理解，而不是直接发给 Executor；
-- Completed 的历史事实不可静默覆盖；
-- Goal Owner 可以交接但责任上下文连续；
-- Human Acceptance 和 Engineering Acceptance 必须独立记录；
-- Delivery 是 Human 验收入口，而不是简单 Task 汇总。
+只有这条链能够重复完成，Goal 生命周期才算产品上成立。
