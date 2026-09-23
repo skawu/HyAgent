@@ -27,11 +27,15 @@ ADS 的历史设计、运行经验和失败记录继续作为高价值输入，�
 | --- | --- |
 | [目标优先架构设计章程](target-first-architecture-charter.md) | **当前架构设计最高优先级原则。** 明确哪些产品目标不可改变、哪些历史实现全部重新开放，以及怎样从最终愿景推导目标架构 |
 | [Clean-sheet Review V1](architecture-clean-sheet-review-v1.md) | 审查当前 Architecture Draft 中仍受 ADS 历史实现影响的部分，并定义 Target-first Rework 顺序 |
-| [HyAgent 技术架构设计 V1](hyagent-technical-architecture-v1.md) | 当前技术架构主文档，处于 Target-first Rework，定义系统边界、逻辑责任、事实架构、运行时、集成、安全、部署与演进 |
+| [Clean-sheet 责任架构](clean-sheet-responsibility-architecture.md) | 从产品主闭环重新推导 Human Experience、Goal Stewardship、Requirement & Design、Governance、Execution、Project Intelligence 等长期责任域 |
+| [HyAgent 技术架构设计 V1](hyagent-technical-architecture-v1.md) | 当前技术架构主文档，按 Target-first 原则重构系统边界、运行时、事实、安全、部署与演进 |
 | [架构需求追溯矩阵](architecture-requirements-traceability.md) | 把已通过产品能力映射到**架构责任**，而不是直接映射到历史模块 |
-| [Canonical Facts 与状态模型](canonical-facts-and-state-model.md) | 定义 canonical fact、external fact、projection、cache、telemetry、provenance 和多生命周期边界 |
-| [运行时与执行架构](runtime-and-execution-architecture.md) | 当前执行架构候选；需要按 Clean-sheet Review 重构 Goal Stewardship、execution target、bounded execution 和 mutation isolation |
-| [安全、信任与部署边界](security-trust-and-deployment-boundaries.md) | 定义 principal、authority、source/model/tool/provider/device 信任边界和 Local/Team/Enterprise 演进 |
+| [Canonical Facts 与状态模型](canonical-facts-and-state-model.md) | 定义 canonical semantic、external fact、projection、cache、observation、provenance 和多生命周期边界 |
+| [运行时与执行架构](runtime-and-execution-architecture.md) | 以 Goal Stewardship、Execution Target、bounded action 和 Mutation Isolation 重新定义运行时与执行边界 |
+| [Goal Stewardship 与负责人交接](goal-stewardship-and-handoff.md) | 定义一个 Goal 的持续负责人责任、Owner Continuity、Handoff、并发和 Human/AI Owner 接管语义 |
+| [安全、信任与部署边界](security-trust-and-deployment-boundaries.md) | 定义 Principal、Authority、data egress、Tool/Model/Provider/Device 信任边界和 Local/Team/Enterprise 演进 |
+| [Reference Case Walkthroughs](architecture-reference-case-walkthroughs.md) | 使用 HyAgent、Huayan、HyRemoteView、Device Worker、Provider Outage、Owner Handoff 等真实场景打架构 |
+| [Architecture Gate V1](architecture-gate-v1.md) | 当前架构质量 Gate、已通过项、P0 Rework 与技术选型解锁条件 |
 
 ---
 
@@ -108,3 +112,22 @@ Architecture Design V1 在 Gate 前不锁定：
 > 如果今天没有这段历史实现，仅从 HyAgent 产品目标出发，我们是否仍然需要这个边界？
 
 回答不清楚，则不进入稳定架构基线。
+
+---
+
+## 当前 Gate
+
+当前 Architecture Gate：**REWORK / TARGET-FIRST**。
+
+Reference Case Round 1 已完成，没有发现必须恢复全局 Worker Loop、Claim、Lease、one-writer、GitHub canonical store、常驻 Owner Agent 等历史假设。
+
+当前 P0 继续收敛：
+
+- Goal Stewardship ownership / handoff；
+- Engineering Governance Kernel 精确边界；
+- bounded Action / Work / Execution 最小契约；
+- Project Intelligence freshness / update ownership；
+- Local / shared facts 与 offline sync；
+- Reference Case Round 2。
+
+Technology Selection 和 Implementation 继续 HOLD。
