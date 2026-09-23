@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <defs><style>.ui{font-family:'Segoe UI','Microsoft YaHei',sans-serif}.t{fill:#172033}.m{fill:#6f7d95}.sm{font-size:13px}.b{font-size:16px}.h2{font-size:24px;font-weight:700}.h1{font-size:30px;font-weight:700}</style></defs>
+  <rect width="1920" height="1080" fill="#dfe6ef"/>
+  <rect x="0" y="0" width="1920" height="1080" fill="#24344a" opacity="0.15"/>
+  <!-- desktop background -->
+  <rect x="0" y="0" width="1920" height="1040" fill="#dce5ef"/><path d="M0 720 C340 620, 420 860, 780 720 S1340 560, 1920 760 L1920 1040 L0 1040 Z" fill="#c9d6e5"/>
+  <text x="54" y="78" class="ui t h1">Windows Desktop</text><text x="54" y="112" class="ui m b">HyAgent 主窗口已关闭 · 后台工作继续</text>
+  <rect x="0" y="1040" width="1920" height="40" fill="#1f2937"/><rect x="854" y="1047" width="52" height="28" rx="6" fill="#334155"/><text x="870" y="1067" class="ui" font-size="13" fill="#fff">⌂</text><text x="1750" y="1066" class="ui" font-size="12" fill="#d8e1ed">11:42</text>
+  <!-- close dialog on left -->
+  <rect x="110" y="204" width="720" height="470" rx="18" fill="#fff" stroke="#d7e0eb"/>
+  <rect x="110" y="204" width="720" height="48" rx="18" fill="#172131"/><text x="138" y="235" class="ui" font-size="14" fill="#fff">HyAgent Desktop</text>
+  <text x="152" y="304" class="ui t h2">有 2 个工程任务正在运行</text><text x="152" y="338" class="ui m b">关闭主窗口不必停止已经授权的 Build/Test/Validation。</text>
+  <rect x="152" y="380" width="636" height="68" rx="12" fill="#eef4fb"/><circle cx="178" cy="414" r="7" fill="#3d7edb"/><text x="198" y="408" class="ui t b" font-weight="700">HyRemoteView · 4h Long-run Validation</text><text x="198" y="432" class="ui m sm">已运行 2h 13m · Device RK3588-LAB-02</text>
+  <rect x="152" y="460" width="636" height="68" rx="12" fill="#eef4fb"/><circle cx="178" cy="494" r="7" fill="#f0b84f"/><text x="198" y="488" class="ui t b" font-weight="700">Huayan · Build #1848</text><text x="198" y="512" class="ui m sm">REWORK 后重新验证 · 1m 42s</text>
+  <rect x="152" y="566" width="192" height="48" rx="10" fill="#2563eb"/><text x="184" y="596" class="ui" font-size="14" fill="#fff" font-weight="700">继续后台运行</text><rect x="360" y="566" width="188" height="48" rx="10" fill="#fff" stroke="#cfd8e5"/><text x="393" y="596" class="ui t sm">安全暂停</text><rect x="564" y="566" width="180" height="48" rx="10" fill="#fff" stroke="#d65d52"/><text x="604" y="596" class="ui" font-size="13" fill="#a6453a">停止全部</text>
+  <!-- tray popover -->
+  <rect x="1090" y="188" width="652" height="522" rx="18" fill="#fff" stroke="#d7e0eb"/>
+  <text x="1124" y="232" class="ui t h2">HyAgent Background</text><circle cx="1658" cy="224" r="7" fill="#21a179"/><text x="1675" y="230" class="ui" font-size="13" fill="#22745f">Running</text>
+  <rect x="1124" y="264" width="584" height="96" rx="12" fill="#eef4fb"/><text x="1148" y="296" class="ui t b" font-weight="700">HyRemoteView · Long-run Validation</text><rect x="1148" y="316" width="410" height="8" rx="4" fill="#d9e3ee"/><rect x="1148" y="316" width="256" height="8" rx="4" fill="#3d7edb"/><text x="1576" y="324" class="ui m sm">2h 13m / 4h</text><text x="1148" y="348" class="ui m sm">1 transient network drop · auto retry · Human not interrupted</text>
+  <rect x="1124" y="378" width="584" height="96" rx="12" fill="#f9fbfd" stroke="#e1e7f0"/><text x="1148" y="410" class="ui t b" font-weight="700">Huayan · Build #1848</text><text x="1148" y="438" class="ui" font-size="13" fill="#22745f">✓ Build PASS · tests running</text><text x="1148" y="462" class="ui m sm">REWORK stays inside current Goal boundary</text>
+  <text x="1124" y="520" class="ui m sm">真正需要 Human 的事情</text><rect x="1124" y="540" width="584" height="72" rx="12" fill="#fff8ed" stroke="#f1d6a5"/><text x="1148" y="570" class="ui t b" font-weight="700">0 个 Decision</text><text x="1148" y="596" class="ui m sm">后台继续推进，不把普通 retry 当通知。</text>
+  <rect x="1124" y="630" width="584" height="50" rx="10" fill="#172131"/><text x="1320" y="661" class="ui" font-size="14" fill="#fff" font-weight="700">重新打开 HyAgent</text>
+  <!-- notification -->
+  <rect x="1218" y="760" width="524" height="142" rx="16" fill="#fff" stroke="#d7e0eb"/><circle cx="1252" cy="794" r="10" fill="#21a179"/><text x="1274" y="800" class="ui t b" font-weight="700">HyRemoteView · Delivery 已可验收</text><text x="1250" y="834" class="ui m sm">4h 18m 长稳验证完成，目标设备未再出现画面冻结。</text><text x="1250" y="866" class="ui" font-size="13" fill="#2563eb">点击恢复 Goal Workspace →</text>
+  <text x="110" y="954" class="ui t h2">Desktop-first 的关键不是“有窗口”</text><text x="110" y="988" class="ui m b">而是工作责任可以离开前台窗口继续存在；重开后恢复 Project / Goal / Layout / Facts，而不是恢复一段 Chat。</text>
+</svg>
