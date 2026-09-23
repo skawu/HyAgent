@@ -1,6 +1,6 @@
 # HyAgent Desktop 产品宣传 / 演示视频 V3
 
-> 状态：HUMAN REVIEW CANDIDATE  
+> 状态：**HUMAN REVIEW CANDIDATE / DYNAMIC RENDER COMPLETED**  
 > 目的：用真实 Desktop 用户态和动态产品操作，让第一次看到 HyAgent 的 Human / 用户理解它与普通 Agent 的区别和产品力。  
 > 约束：不夸张宣传，不为宣传视频发明第二套 UI，不把目标产品形态伪装成已经全部工程实现。
 
@@ -8,17 +8,19 @@
 
 ## 1. 视频定位
 
-V3 不是“概念广告片”，也不是静态截图轮播。
+V3 不是概念广告片，也不是静态截图轮播。
 
 它是：
 
-> **基于当前已通过 Desktop Usage Gate 的目标产品原型制作的动态产品演示宣传视频。**
+> **基于当前 Desktop Usage Gate 已验证目标产品原型制作的动态产品演示宣传视频。**
 
-视频必须让观众在前 20 秒内理解：
+画面使用真实产品原型状态变化：Cursor、Project Onboarding、Goal/Design、Build/Test、Owner REWORK、Decision、Delivery、Background、Notification、Multi-window、Team Desktop。
+
+前 20 秒必须让观众理解：
 
 - HyAgent 是正式桌面产品；
 - Project 是长期工程环境；
-- Local 模式不依赖中央 Server；
+- Local 模式不要求中央 Server；
 - 本地源码 / Build / Test / Device 可以留在工程师机器上；
 - Chat 不是产品中心。
 
@@ -26,48 +28,33 @@ V3 不是“概念广告片”，也不是静态截图轮播。
 
 ## 2. 核心差异
 
-视频只宣传已经进入产品设计基线的差异：
-
 ### 普通 Agent 常见心智
 
 `Session → Prompt → Task → Response`
 
-Human 经常继续承担：
-
-- 解释项目上下文；
-- 拆技术任务；
-- 告诉 Agent 下一步；
-- 在多个工具之间搬运结果；
-- 判断“Task 都完成了为什么产品还不对”。
+Human 经常继续承担：解释项目上下文、拆技术任务、告诉 Agent 下一步、在多个工具之间搬运结果、判断 Task 完成后产品是否真的成立。
 
 ### HyAgent 心智
 
 `Project → Goal → Design → Engineering → Decision → Delivery → Acceptance`
 
-HyAgent 负责人持续承担：
+HyAgent 负责人持续承担：需求理解、Design Baseline、工程方案、Executor 组织、普通 REWORK、Evidence Review、Delivery 综合。
 
-- 需求理解；
-- Design Baseline；
-- 工程方案；
-- Executor 组织；
-- 普通 REWORK；
-- Evidence Review；
-- Delivery 综合。
-
-Human 主要承担：
-
-- 提出真实目标；
-- 纠正理解；
-- 关键取舍；
-- 最终产品验收。
+Human 主要承担：真实目标、纠正理解、关键取舍、最终产品验收。
 
 ---
 
-## 3. 目标时长
+## 3. 视频长度与表达方式
 
-约 2 分 20 秒。
+当前 Human Review Candidate：约 **140 秒 / 1920×1080**。
 
-视频节奏不追求“快剪炫技”，优先保证用户能看清真实工作方式。
+节奏不采用快剪炫技，优先让用户看懂真实软件工作方式。
+
+视频画面必须标识其为：
+
+> **HyAgent 目标产品形态 · 动态产品设计演示**
+
+避免被误解为“所有目标能力已经工程实现”。
 
 ---
 
@@ -75,162 +62,59 @@ Human 主要承担：
 
 ### S1 · Desktop Home
 
-目标：第一眼建立 Desktop-first 产品身份。
+原生 HyAgent Desktop；Project、Decision、Waiting Acceptance、Active Goals、Local Runtime。
 
-画面：
-
-- 原生 HyAgent Desktop 窗口；
-- Project 列表；
-- Decision；
-- Waiting Acceptance；
-- Active Goals；
-- Local Runtime Ready。
-
-旁白重点：
-
-> HyAgent 不是把聊天窗口做得更复杂，而是把软件工程工作本身变成一个持续的桌面工作空间。
+表达：HyAgent 不是更复杂的聊天窗口，而是持续的软件工程桌面工作空间。
 
 ### S2 · Local Project / Onboarding
 
-目标：解释为什么 Desktop 而不是纯 Web。
+打开/拖入本地工程，发现 Repo / Qt / CMake / Ninja / Build / Test / Device / IDE 与安全边界。
 
-画面：
-
-- 打开 / 拖入本地工程；
-- 自动发现 Repo / Qt / CMake / Ninja / Build / Test / Device / IDE；
-- 安全边界；
-- Source stays local；
-- Local Runtime。
-
-旁白重点：
-
-> 本地模式不要求中央服务器，源码也可以始终留在本机。
+表达：Local 不需要中央 Server，源码可以留在本机。
 
 ### S3 · Goal / Understanding / Design Baseline
 
-目标：体现 HyAgent 不是 Prompt → Task。
+Human 原始需求 → Current Understanding → Design Baseline → Scenario / Compatibility / Acceptance。
 
-画面：
-
-- Human 原始需求；
-- Current Understanding；
-- Design Baseline；
-- Scenario / Compatibility / Acceptance。
-
-旁白重点：
-
-> HyAgent 不会立刻生成一串任务，而是先形成可追溯的当前理解和 Design Baseline。
+表达：新需求不直接变 Task。
 
 ### S4 · Engineering / REWORK
 
-目标：体现负责人持续工作，Human 不做 continue button。
+Build/Test → FAIL → Owner REWORK → Diff / Evidence → 再验证 PASS。
 
-画面：
-
-- Engineering Workbench；
-- Build/Test；
-- FAIL；
-- Owner REWORK；
-- Diff；
-- Evidence；
-- 再验证 PASS。
-
-旁白重点：
-
-> 普通工程失败由负责人继续组织 REWORK，不需要 Human 一次次点击继续。
+表达：普通工程失败不打断 Human。
 
 ### S5 · Human Decision
 
-目标：体现 Human 打断是稀缺资源。
+Schema compatibility Decision；Design Impact、Evidence、Owner Recommendation 同屏。
 
-画面：
-
-- Schema compatibility Decision；
-- A / B options；
-- Design impact；
-- Evidence；
-- Owner recommendation。
-
-旁白重点：
-
-> 只有真正改变产品范围、兼容策略、长期架构或风险边界的问题才进入 Decision Center。
+表达：Human 打断是稀缺资源。
 
 ### S6 · Real Delivery / Acceptance
 
-目标：证明 HyAgent 交付的是产品结果，不是 Task summary。
+Huayan Designer Target Preview；实例、Binding、Action、可编辑结果；Goal 对照与 Human Acceptance。
 
-画面：
-
-- Huayan Designer Target Preview；
-- 实例；
-- Binding；
-- Action；
-- 可编辑；
-- Goal 对照；
-- Human Acceptance。
-
-旁白重点：
-
-> Human 先体验真实产品结果，然后再看 Engineering Acceptance 和 Evidence。
+表达：最终交付是用户能实际体验的结果，不是 Task 统计。
 
 ### S7 · Background Continuity
 
-目标：体现责任不依赖窗口 Session。
+关闭主窗口 → Background Action 继续 → transient failure 自动处理 → Delivery Ready 通知 → 重开恢复 Goal / Design / Evidence / Layout。
 
-画面：
-
-- 关闭主窗口；
-- Background Task 继续；
-- transient failure 自动处理；
-- Delivery Ready 通知；
-- 重开恢复 Goal / Design / Evidence / Layout。
-
-旁白重点：
-
-> 恢复的是 Project、Goal、Design、Evidence 和工作区，而不是一段需要重新解释的聊天记录。
+表达：Owner / Goal continuity 不依赖窗口 Session。
 
 ### S8 · Multi-window / Team
 
-目标：解释 Desktop-native 能力和 Team 形态。
+Preview Detach / 第二显示器；主窗口保持 Design / Evidence；Team 两个 Desktop + Local Runtime + Optional Shared Service。
 
-画面：
-
-- Preview Detach；
-- 第二显示器；
-- 主窗口继续 Design / Evidence；
-- Team 两个 Desktop；
-- Engineer Local Runtime；
-- Optional Shared Service。
-
-旁白重点：
-
-> Team 仍以 Desktop 为正式入口；共享服务提供协作，但源码、Build 和设备仍可留在本地。
+表达：Desktop-native 工作能力和 Local/Team 一致用户心智。
 
 ### S9 · Closing Differentiation
 
-最终表达：
-
-> 普通 Agent 往往围绕一次 Session、Prompt 和 Task 工作；HyAgent 围绕长期 Project、完整 Goal、当前 Design、真实 Engineering、关键 Decision 和最终 Delivery 持续负责。
-
-结尾不得宣传“完全自动研发”或“替代工程师”。
+普通 Agent 多围绕一次 Session / Prompt / Task；HyAgent 围绕长期 Project、完整 Goal、当前 Design、真实 Engineering、关键 Decision 和最终 Delivery 持续负责。
 
 ---
 
-## 5. 视觉硬约束
-
-- 画面明确是 Desktop，不出现浏览器地址栏；
-- 正式页面来自当前 Desktop Prototype / Workbench V2；
-- Chat / Assistant 不占主视觉；
-- 状态语义与产品文档一致；
-- Product Preview 必须来自目标产品高保真原型；
-- Motion 来自真实 Tab / Dock / Split / Cursor / Build / Decision / Background / Window 行为；
-- 不允许 PPT 式静态截图依次淡入；
-- 不使用无法证明的自动化率、性能数字或效率倍数；
-- 画面需要标识“目标产品形态 / 产品设计演示”，避免被误解为当前全部能力已实现。
-
----
-
-## 6. 中文旁白正式稿
+## 5. 中文旁白正式稿
 
 > HyAgent，不是把聊天窗口做得更复杂，而是把软件工程工作本身变成一个持续的桌面工作空间。
 >
@@ -250,19 +134,44 @@ Human 主要承担：
 
 ---
 
+## 6. Render Review
+
+当前动态候选片已经完成：
+
+- 1920×1080；
+- 约 140 秒；
+- 无浏览器地址栏；
+- 原生 Desktop 窗口语义；
+- 动态 UI，而非静态图片轮播；
+- 中文字幕；
+- 覆盖 S1–S8 主场景；
+- 画面与当前正式产品原型保持一致。
+
+产品语义 Review：**PASS CANDIDATE**。
+
+当前剩余属于 presentation-quality polish，而不是产品 Gate P0：
+
+- 最终商业级中文旁白音色 / 混音；
+- 片头片尾品牌动效；
+- 少量字体 / 密度 / 镜头节奏优化。
+
+这些不能反向改变已验证产品 UI 或工作方式。
+
+---
+
 ## 7. Gate
 
-V3 只有在满足以下条件时才可以提交 Human Review：
+| 检查 | 结论 |
+| --- | --- |
+| 动态而非静态图片视频 | PASS |
+| Desktop-first 清晰 | PASS |
+| Requirement → Design 清晰 | PASS |
+| 普通 REWORK 不打断 Human | PASS |
+| Decision 原因清晰 | PASS |
+| Delivery 是真实目标结果 | PASS CANDIDATE |
+| Background / Multi-window / Team 动态证明 | PASS CANDIDATE |
+| 中文讲解与画面语义一致 | PASS CANDIDATE |
+| 无夸张宣传 | PASS |
+| 无宣传 UI / 产品 UI 分裂 | PASS |
 
-- 动态而非静态图片视频；
-- Desktop-first 清晰；
-- Requirement → Design 清晰；
-- 普通 REWORK 不打断 Human；
-- Decision 原因清晰；
-- Delivery 是真实目标结果；
-- Background / Multi-window / Team 有动态证明；
-- 中文讲解与画面语义一致；
-- 没有夸张宣传；
-- 没有宣传 UI 与产品 UI 分裂。
-
-当前：**HUMAN REVIEW CANDIDATE**。
+综合：**HUMAN REVIEW CANDIDATE**。
