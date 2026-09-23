@@ -1,600 +1,635 @@
 # HyAgent 运行时与执行架构
 
-> 状态：Architecture Design V1 / ACTIVE  
-> 重点：Owner Runtime、ADS Core、Execution Contract、Executor/Worker、Result/Evidence、REWORK 与 Human Decision 的运行关系。
+> 状态：Architecture Design V1 / TARGET-FIRST REWORK  
+> 上游：`hyagent-technical-architecture-v1.md`  
+> 约束：`target-first-architecture-charter.md`  
+> 重点：Goal Stewardship、Owner Continuity、Engineering Governance、Execution Target、Bounded Action、Mutation Isolation、Evidence、Review、REWORK 与 Human Decision。
 
 ---
 
 ## 1. 运行时设计目标
 
-HyAgent 的运行时不能设计成“一个 Agent 一直在循环调用工具”。
+HyAgent 的运行时不能设计成“一个 Agent 一直循环调用工具”。
 
-它需要同时支持：
+也不能设计成“先造一个全局 Scheduler，再把所有工作塞进去”。
 
-- 持续 Owner responsibility；
-- 多种 Executor；
-- 可恢复执行；
-- 确定性治理；
-- provider readback；
-- ordinary retry / REWORK；
+目标运行时需要同时支持：
+
+- 持续 Goal Stewardship；
+- Owner / Model / Session 切换；
+- Human / Agent / CI / Device 等多种 Executor；
+- 可恢复工作；
+- 受控 mutation；
+- Evidence readback；
+- 普通 retry / replan / REWORK；
 - Human Decision；
-- Local source / device 环境；
-- future worker acquisition；
-- Owner / Executor 可以由不同模型、进程、机器甚至 Human 承担。
+- 本地源码与设备环境；
+- provider degraded mode；
+- 后续可替换的 assignment / scheduling strategy。
 
-因此运行时采用：
+因此运行时从三个稳定责任出发：
 
-> **Owner Runtime 负责持续目标与工程组织；ADS Core 负责确定性治理；Execution Runtime 负责具体有界执行。**
+> **Goal Stewardship 负责完整目标；Engineering Governance 负责允许什么；Engineering Execution 负责真实发生什么。**
 
 ---
 
-## 2. 三层运行责任
+## 2. Goal Stewardship
 
-### 2.1 Owner Runtime
+Goal Stewardship 是持续责任，不预设为常驻进程。
 
-对完整 Goal 负责。
+### 2.1 主要责任
 
-负责：
-
-- current facts refresh；
+- refresh current facts；
 - requirement/design synthesis；
 - engineering solution；
-- task breakdown；
-- task admission；
-- executor selection；
-- execution coordination；
-- evidence interpretation；
+- work breakdown；
+- work admission；
+- choose executor capability；
+- coordinate execution；
+- interpret evidence；
 - review / rework；
-- delivery synthesis。
+- delivery synthesis；
+- decide next responsibility。
 
-### 2.2 ADS Core
+### 2.2 Stewardship Checkpoint
 
-负责：
-
-- authority；
-- task/execution identity；
-- execution contract；
-- assignment；
-- mutation policy；
-- workspace/writer safety；
-- required validation/evidence；
-- review/acceptance authorization；
-- completion integrity。
-
-### 2.3 Executor Runtime
-
-负责：
-
-- 获取当前授权 Execution Contract；
-- 进入合法 workspace/environment；
-- 执行 required work；
-- 运行 required validation；
-- 产生 Evidence；
-- 提交 Result；
-- 在当前 Contract 内处理普通可恢复问题；
-- 触发 stop condition 时停止。
-
----
-
-## 3. Owner Runtime 状态不等于模型 Session
-
-Owner Runtime 需要一套 durable checkpoint。
-
-### 3.1 Owner Checkpoint
-
-概念上至少包含：
+Goal Stewardship 至少需要恢复：
 
 ```text
-OwnerCheckpoint
+StewardshipCheckpoint
 - goal_ref
 - owner_assignment_ref
-- accepted_design_baseline_ref
+- current_design_baseline_ref
 - current_solution_ref
-- open_decisions[]
-- task_graph_ref
-- active_execution_refs[]
+- open_decision_refs[]
+- work_graph_ref
+- active_action_refs[]
 - latest_review_refs[]
-- current_risks[]
-- human_acceptance_ref
+- current_risk_refs[]
+- human_acceptance_expectation_ref
 - project_fact_snapshot_ref
-- selected_capabilities_ref
+- selected_capability_refs[]
+- authority_snapshot_ref
 - next_responsibility
 - checkpoint_version
 ```
 
-具体存储格式后续技术选型决定。
+这是架构语义，不是最终数据库 Schema。
 
-### 3.2 恢复规则
+### 2.3 恢复流程
 
-Owner Runtime 启动 / 切换模型 / 切换 Agent 时：
+新的 Owner 运行实例启动时：
 
-1. resolve current Owner Assignment；
-2. load current Goal；
+1. resolve current owner responsibility；
+2. load Goal；
 3. load current Accepted Design Baseline；
 4. refresh high-impact Project Facts；
-5. load task/execution/review state；
-6. load open Human Decisions；
-7. resolve selected Domain/Skill；
-8. derive next responsibility；
-9. 只有必要时才恢复历史 conversation excerpts。
+5. load active Decisions；
+6. load current work / execution / review facts；
+7. resolve professional capabilities；
+8. resolve current Authority；
+9. derive next responsibility；
+10. 只有必要时才引用历史 conversation excerpts。
 
-Conversation history 是辅助 Evidence，不是 Owner continuity 的主载体。
+Conversation 是 Evidence，不是 continuity 主载体。
 
 ---
 
-## 4. Planning 与 Task Admission
+## 3. Engineering Governance 在运行时中的位置
 
-Owner 可以提出多个 Task，但 Task 只有经过 Admission 才进入可执行状态。
+Governance 不负责“怎么做”，只负责“当前动作是否合法、边界是什么、需要怎样证明”。
+
+### 3.1 Governance 输入
+
+典型输入是一个 **Action Intent / Work Intent**：
+
+- 谁发起；
+- 属于哪个 Goal / Work；
+- 想对什么 Target 做什么；
+- 基于哪个 current fact / baseline；
+- 预期结果；
+- 风险级别；
+- 需要的 capability。
+
+### 3.2 Governance 输出
+
+输出可以是：
+
+- ALLOW with boundary；
+- DENY；
+- REQUIRE_ADDITIONAL_FACT；
+- REQUIRE_HUMAN_DECISION；
+- REQUIRE_REVIEW / additional validation。
+
+目标架构不要求这些一定通过一个 RPC 或一个中心服务完成。
+
+---
+
+## 4. Work / Task 与 Execution 分离
+
+### 4.1 Work / Task
+
+描述“需要交付什么工程结果”。
+
+至少包含：
+
+- Goal；
+- scope；
+- expected outcome；
+- constraints；
+- validation expectation；
+- evidence expectation；
+- dependency；
+- responsibility；
+- current baseline refs。
+
+### 4.2 Execution / Action
+
+表示一次真实执行尝试。
+
+一个 Task 可以：
+
+- 不需要单独 Executor，由 Owner/Human 直接完成；
+- 有一次 Execution；
+- 有多次 retry / successor execution；
+- 被拆成多个 target-specific actions；
+- 因 Design Baseline 变化失效。
+
+Task 完成不自动等于 Goal 完成。
+
+---
+
+## 5. Execution Target
+
+HyAgent 不把 repository/workspace 当成唯一执行对象。
+
+### 5.1 Target 类型示例
+
+- source repository；
+- source workspace；
+- document；
+- design asset；
+- build environment；
+- CI pipeline；
+- provider object；
+- runtime service；
+- device；
+- deployment environment；
+- diagnostic target；
+- composite engineering target。
+
+### 5.2 为什么 Target 要独立
+
+同一个 Goal 可能同时涉及：
+
+- 修改代码；
+- 更新文档；
+- 执行构建；
+- 连接设备；
+- 修改 CI；
+- 读取 Provider 状态。
+
+如果运行时默认“一次执行 = 一个 Git branch”，HyAgent 很快会被软件仓库工作流限制。
+
+---
+
+## 6. Bounded Action / Execution Boundary
+
+历史 `Execution Contract` 的核心价值继续保留：受控执行必须有明确边界。
+
+但目标架构先定义最小语义，不强迫所有场景共享历史 Packet 字段。
+
+### 6.1 最小边界
+
+任何具有副作用的 action 至少明确：
+
+```text
+ActionBoundary
+- goal_ref
+- work_ref
+- action_ref
+- responsible_principal
+- executor_requirement / assigned_executor(optional)
+- target_ref
+- current_fact_refs[]
+- allowed_actions[]
+- forbidden_actions[]
+- expected_outcome
+- required_validation[]
+- required_evidence[]
+- security_constraints[]
+- provider/tool constraints(optional)
+- retry_policy(optional)
+- stop_conditions[]
+- escalation_conditions[]
+```
+
+### 6.2 可选扩展
+
+只有场景真正需要时才增加：
+
+- workspace identity；
+- branch/head；
+- lock / lease；
+- timeout；
+- idempotency key；
+- device firmware version；
+- provider precondition；
+- network zone。
+
+这样 Owner Direct、Coding Agent、CI、Device Worker 和 Human Engineer 都可以使用同一稳定语义，而不被 Git/Worker 历史字段绑死。
+
+---
+
+## 7. Work Admission
+
+Goal Stewardship 可以提出 Work，但只有具备执行条件的 Work 才进入可执行集合。
 
 Admission 至少检查：
 
-- Goal current；
-- Design Baseline current；
-- Scope 明确；
-- dependencies 满足或显式 blocked；
+- Goal 仍 current；
+- Design Baseline 仍 current；
+- scope / outcome 清楚；
+- dependencies 满足或明确 blocked；
 - validation 可判断；
-- evidence expectation 明确；
-- owner authority 存在；
-- executor capability 可满足；
-- workspace/environment 可用；
-- 没有未解决的高影响 Human Decision；
-- 不与 active writer / conflicting task 冲突。
+- evidence expectation 清楚；
+- responsibility 存在；
+- required capability 可满足；
+- 高影响 Decision 已解决；
+- execution target 可用；
+- mutation isolation 条件可满足；
+- Authority 不冲突。
 
-Task admission 是 Owner semantic decision + ADS deterministic checks 的组合。
-
----
-
-## 5. Execution Contract
-
-### 5.1 Contract 是执行唯一入口
-
-Executor 不能只根据：
-
-- Issue title；
-- Chat 消息；
-- README；
-- branch name；
-- 上一个 Agent 的自由文本总结；
-
-自行推断可以做什么。
-
-必须存在 current Execution Contract。
-
-### 5.2 Contract 语义
-
-至少覆盖：
-
-```text
-ExecutionContract
-- contract_id
-- contract_version
-- goal_ref
-- task_ref
-- execution_ref
-- owner_ref
-- executor_ref / capability_requirement
-- accepted_baseline_ref
-- workspace_requirement
-- source_baseline
-- scope
-- forbidden_scope
-- required_work
-- allowed_mutation
-- allowed_tools
-- required_validation
-- required_evidence
-- provider_constraints
-- security_constraints
-- lease / timeout(optional)
-- retry_policy
-- stop_conditions
-- human_decision_conditions
-```
-
-### 5.3 Static 与 dynamic facts 分离
-
-Contract 中应区分：
-
-**相对稳定**：scope、required work、validation、forbidden area。
-
-**动态运行事实**：current branch head、active lease、workspace id、provider status。
-
-不能把会变化的事实冻结到 long-lived Contract 后长期不刷新。
+Work Admission 是语义判断 + deterministic guard 的组合。
 
 ---
 
-## 6. Execution Modes
+## 8. Executor Capability
 
-### 6.1 Owner Direct
+Executor 不按固定角色列表设计，而按 capability 描述。
 
-Owner 有 capability 且 policy 允许时直接执行。
+可能能力：
 
-仍需：
-
-- task / execution identity；
-- scope；
-- validation；
-- evidence；
-- review/acceptance separation。
-
-“Owner 自己做”不等于绕过治理。
-
-### 6.2 Bounded Delegated Execution
-
-Owner 因真实 capability gap 把 Task 委派给 Executor。
-
-典型：
-
-- local checkout；
-- local build；
+- local filesystem access；
+- authenticated Git provider mutation；
+- C++/Qt development；
+- build toolchain；
 - device access；
-- authenticated provider action；
-- specialized toolchain。
+- production deploy；
+- read-only diagnostics；
+- browser / enterprise app；
+- high-trust local source handling。
 
-Executor 不扫描全局 backlog，只执行当前 Assignment。
+选择 Executor 时匹配：
 
-这是当前最保守、最容易先落地的外部执行模式。
+`Work Requirement × Project Policy × Available Capability × Trust Boundary`
 
-### 6.3 Worker Acquisition（未来）
-
-当 Worker Loop 正式设计和验证后，可以允许 registered Worker 从 Owner 已准入的 Ready Projection 中机械 acquire。
-
-关键边界：
-
-- Owner 决定哪些 Task admitted；
-- Worker 只做 mechanical acquire；
-- no product/architecture/priority decision；
-- atomic acquisition；
-- unique assignment generation；
-- result/recycle；
-- current contract 必须机器可读。
-
-它是 Execution Mode，不重新定义 Core semantic。
-
-### 6.4 CI / Build / Test Executor
-
-这类 Executor 通常输入固定、authority 较窄。
-
-需要明确：
-
-- trigger source；
-- environment identity；
-- artifact/evidence provenance；
-- result observation；
-- whether rerun is same execution or successor execution。
-
-### 6.5 Device Executor
-
-访问目标硬件、嵌入式设备、远程系统。
-
-额外要求：
-
-- device identity；
-- environment / firmware version；
-- destructive action class；
-- physical / safety constraints；
-- readback；
-- offline/disconnect recovery。
+模型更强不等于 Authority 更高。
 
 ---
 
-## 7. Assignment、Claim、Lease 与 Writer
+## 9. Assignment / Scheduling Strategy
 
-这些概念不是所有 Execution 都强制需要，但语义边界要明确。
+目标架构只稳定 **Assignment** 语义，不提前冻结调度机制。
 
-### Assignment
+### 9.1 Assignment
 
-谁被授权执行哪一个 Execution Contract。
+表示某个 action/execution 由哪个 Principal / Executor 负责。
 
-### Claim
+### 9.2 可选策略
 
-在多 Executor 竞争同一个 Ready Task 时的 acquire 语义。
+- direct invocation；
+- owner push；
+- worker pull；
+- queue；
+- scheduler；
+- CI trigger；
+- provider webhook；
+- Human assignment。
 
-### Lease
+### 9.3 Claim / Lease
 
-防止长运行 Executor 永久占用 assignment / workspace 的时间约束。
+只有出现多 Executor 竞争、长运行占用或 remote worker recovery 时才需要。
 
-### Writer ownership
-
-对一个实际可变 workspace/source tree 的写入所有权。
-
-### 设计原则
-
-- single local workspace 默认只允许一个 active writer；
-- Claim 不等于 Owner Approval；
-- Lease expiration 不自动代表工程失败；
-- workspace mismatch 必须 fail-closed；
-- stale generation 的 Result 不得覆盖 current result。
+它们是调度/一致性机制，不是所有 Task 的核心产品对象。
 
 ---
 
-## 8. Executor 启动流程
+## 10. Mutation Isolation
 
-一个 Executor 接收工作时建议遵循：
+运行时必须避免冲突 mutation 破坏真实工程状态。
 
-1. resolve executor identity；
-2. resolve current assignment；
-3. read current Execution Contract；
-4. verify contract version / generation；
-5. verify workspace / environment identity；
-6. verify source baseline / current head；
-7. verify writer authority；
-8. verify allowed tools / capability；
-9. emit START observability；
-10. execute bounded work；
-11. run required validation；
-12. collect Evidence；
-13. publish Result；
-14. exact readback；
-15. release lease/writer；
-16. stop or obtain next legal assignment depending on execution mode。
+### 10.1 Mutation Domain
 
-这套流程后续应由 maintained runtime/tool 实现，而不是要求 Human/Agent 背长 Prompt。
+Action 在执行前需要确定可能发生冲突的资源域，例如：
+
+- source workspace；
+- branch / change set；
+- config object；
+- device slot；
+- deployment target；
+- project mutable resource。
+
+### 10.2 隔离策略
+
+可以采用：
+
+- exclusive writer；
+- isolated workspace / worktree；
+- optimistic version check；
+- resource lock；
+- compare-and-swap；
+- device partition；
+- idempotency key。
+
+### 10.3 稳定要求
+
+- 冲突 mutation 不允许无保护并行；
+- 不冲突 mutation 允许并行；
+- stale observation/result 不覆盖 current state；
+- destructive action 需要更强 readback 和 recovery；
+- isolation failure 与工程失败区分归因。
 
 ---
 
-## 9. Long-running 与 progress
+## 11. Executor 启动
 
-任何明显长运行步骤都要可观察。
+Executor 启动时不依赖 Human 复制长 Prompt。
 
-目标不是让 Human 看 token stream，而是让系统知道：
+典型流程：
 
-- start；
+1. resolve principal / executor identity；
+2. resolve current assignment / action；
+3. read current Action Boundary；
+4. refresh required current facts；
+5. verify target identity；
+6. verify capability / security constraints；
+7. acquire required isolation（如果需要）；
+8. emit start observation；
+9. execute bounded action；
+10. run required validation；
+11. collect observations / Evidence；
+12. publish structured result；
+13. perform required external readback；
+14. release temporary isolation；
+15. return responsibility to Goal Stewardship 或进入下一个合法 assignment。
+
+具体 transport / daemon / CLI / SDK 后续决定。
+
+---
+
+## 12. Progress 与 Long-running
+
+长运行工作需要可观察，但 Human 不需要看 token stream。
+
+至少记录：
+
+- started；
 - current phase；
-- last real progress；
-- heartbeat；
+- last meaningful progress；
 - blocked reason；
-- terminal result。
+- heartbeat（需要时）；
+- terminal observation。
 
-Executor 可使用：
-
-`START → PHASE / PROGRESS → DONE | FAIL | BLOCKED`
-
-这些属于 telemetry，不直接等于 Task lifecycle。
+这些属于 telemetry/observation，不等于 Task lifecycle。
 
 ---
 
-## 10. Retry、Replan 与 REWORK
+## 13. Retry、Replan、REWORK
 
-### 10.1 Retry
+### Retry
 
-同一 Contract 范围内的可恢复重试，例如：
+在当前边界内处理可恢复瞬时失败，例如网络抖动、flaky test、临时工具错误。
 
-- network transient；
-- flaky test rerun；
-- tool temporary failure。
+### Replan
 
-不改变 Goal / Task / Scope。
+Goal Stewardship 根据新 Evidence 调整后续工程方案或 Work。
 
-### 10.2 Replan
+### REWORK
 
-Owner 根据新 Evidence 调整工程方案或后续 Task。
+负责人 Review 已明确当前结果不满足 Acceptance，需要形成：
 
-可能不需要 Human。
-
-### 10.3 REWORK
-
-Owner Review 已发现当前 Result 不满足 acceptance，需要明确返工。
-
-REWORK 要产生新的事实：
-
-- problem；
-- evidence；
+- failed condition；
+- Evidence；
 - expected correction；
-- affected task / baseline；
+- affected Design/Work；
+- next bounded action；
 - validation requirement。
 
-### 10.4 Human Decision
+### Human Decision
 
-只有超出 Owner 当前 Authority 或存在高影响歧义时才发生。
+只有当前事实、Authority 或产品取舍无法由负责人合法决定时发生。
 
-不能因为 Executor 报错就自动请求 Human。
+不能因为 Executor 失败就自动升级 Human。
 
 ---
 
-## 11. Result Model
+## 14. Result 与 Observation
 
-Result 不是自然语言总结，而是执行事实入口。
+Executor 输出不能只是一句“done”。
 
-概念结构：
+至少要有结构化事实：
 
 ```text
 ExecutionResult
-- execution_ref
-- contract_ref
+- action_ref / execution_ref
+- boundary_ref
 - terminal_status
+- observations[]
 - actual_changes[]
 - validation_results[]
 - evidence_refs[]
 - deviations[]
 - unresolved_issues[]
-- environment_ref
-- provider_readbacks[]
+- target_state_ref(optional)
+- external_readbacks[]
+- producer_principal
 - started_at
 - ended_at
-- producer_principal
-- result_generation
 ```
 
-自由文本 summary 可以存在，但不能代替结构化事实。
+自由文本 summary 用于解释，不替代真实 Evidence。
 
 ---
 
-## 12. Result Acceptance
+## 15. Result 到 Engineering Acceptance
 
-Result 发布后至少经过：
+一个执行结果最多说明“这次 Action/Execution 已经结束”。
 
-1. machine structural validation；
-2. contract conformance；
-3. provider/tool readback（需要时）；
-4. Owner semantic Review；
-5. Task Engineering Acceptance；
+它还需要经过：
+
+1. structural validation；
+2. boundary conformance；
+3. required readback / observation；
+4. Goal Stewardship semantic Review；
+5. Work/Task engineering judgment；
 6. Goal-level combination Review；
 7. Engineering Acceptance；
 8. Delivery；
 9. Human Product Acceptance。
 
-不是所有 Task 都需要走完整 Human 层，但完整 Goal 最终需要 Human Acceptance，除非产品明确把该类 Goal 定义为 non-Human-final。
+不是每个 Work 都需要 Human Review，但完整 Goal 最终仍进入 Human Product Acceptance，除非未来某类 Goal 明确采用其他验收策略。
 
 ---
 
-## 13. Exactly-once 与 Idempotency
+## 16. Idempotency 与 Exactly-once
 
-不应该追求所有操作“全局 exactly once”。成本太高且不必要。
+不追求全局 exactly-once。
 
-需要逐边界判断。
+架构先识别副作用风险。
 
-### 强要求候选
+### 可能需要强唯一性/幂等保护
 
-- unique Assignment generation；
 - Human Acceptance record；
+- destructive device action；
+- production deployment；
+- release / completion transition；
 - Experience Promotion；
-- release/completion transition；
-- destructive external mutation；
-- single-writer workspace grant。
+- resource isolation grant；
+- external payment/license-like side effect（未来若存在）。
 
-### 可 idempotent retry
+### 可以安全重试
 
-- fetch provider state；
-- refresh context；
-- search/index；
+- refresh Provider state；
 - rebuild projection；
 - read-only validation；
-- repeatable build/test（在环境允许时）。
+- search/index；
+- context selection；
+- deterministic build/test（环境允许时）。
 
-后续技术选型应针对这些边界选择 transaction / compare-and-set / idempotency-key 等机制，而不是先选分布式事务框架。
+具体事务/幂等机制后续按技术选型决定。
 
 ---
 
-## 14. Fail-closed 与 Degraded Mode
+## 17. Fail-closed 与 Degraded Mode
 
-### Fail-closed 情况
+### 必须阻止 mutation 的情况
 
-- ambiguous Authority；
-- stale/unknown Execution Contract generation；
-- workspace/source baseline mismatch；
-- conflicting active writer；
-- missing required security capability；
-- destructive mutation readback unavailable；
-- current Accepted Baseline 无法确定。
+- Authority ambiguous；
+- current Design Baseline 无法确定；
+- target identity 不明确；
+- required precondition stale/unknown；
+- mutation isolation 无法保证；
+- destructive action readback/recovery 条件不足；
+- required security capability 缺失。
 
-### Degraded but continue 情况
+### 可以 degraded continue 的情况
 
 - optional model provider unavailable；
-- search index stale；
-- non-critical dashboard projection failure；
-- provider issue metadata 暂时无法刷新，但当前工作不依赖该字段；
-- optional Experience mining unavailable。
+- search/index stale；
+- dashboard projection failure；
+- optional Experience mining unavailable；
+- 某个 Provider 暂时不可用，但当前工作不依赖它；
+- 非关键 telemetry 丢失。
 
-系统必须区分“需要停止 mutation”和“整个 Goal 什么都不能做”。
+系统要停止危险动作，而不是因为任何局部故障把整个 Goal 交回 Human。
 
 ---
 
-## 15. Owner Review Runtime
+## 18. Owner Review Runtime
 
-Owner Review 启动时应 fresh-read：
+Review 启动时 fresh-read：
 
 - current Goal；
-- current Accepted Design Baseline；
-- Task Contract；
-- actual Change；
+- current Design Baseline；
+- current Work boundary；
+- actual changes / observations；
 - Validation；
 - Evidence；
-- provider readback；
-- project rules；
+- external readback（需要时）；
+- Project Facts；
+- accepted Decisions；
 - known risks。
 
-Review 不能只看 Executor summary。
-
-Review output 只使用顶层：
+Review 顶层结果：
 
 - PASS；
 - REWORK；
 - HUMAN_DECISION。
 
-内部 sub-gates 可以更多，但不暴露成并列顶层状态。
+内部可以有更多诊断状态，但 Human-facing 不制造大量并列 Gate。
 
 ---
 
-## 16. Delivery Runtime
+## 19. Delivery Runtime
 
-当 Goal Engineering Acceptance 成立后，Owner Runtime 创建 Delivery projection。
+Goal Engineering Acceptance 成立后，Goal Stewardship 形成 Delivery projection。
 
-Delivery 需要：
+Delivery 引用：
 
-- current accepted Goal intent；
-- current accepted Baseline；
-- accepted changes；
-- important validation/evidence；
-- experiential entry；
+- original goal intent；
+- current accepted Design Baseline；
+- completed user scenarios；
+- relevant actual changes；
+- accepted validation/evidence；
+- demo/artifact/environment/device entry；
 - known limitations；
+- remaining risks；
 - Human acceptance question。
 
-Delivery 不允许把尚未 accepted 的 Task Result 混入“已完成”部分。
+Delivery 不把未 accepted 的结果混入“已完成”。
 
 ---
 
-## 17. Human Reject 流程
+## 20. Human Reject
 
 Human Reject 后：
 
-1. create Acceptance Result = rejected；
-2. Owner 分类：requirement/design/implementation/scope/acceptance/new requirement；
-3. 如果需求/设计问题，进入 Requirement & Design；
-4. 如果实现问题，创建 REWORK；
-5. 如果 Scope/Acceptance 变化，必要时 Human Decision；
-6. 如果是新需求，当前 Goal 可完成，新建后续 Goal 候选；
-7. 新事实全部可追溯到 Human feedback。
-
-不能把 Human 原话直接作为 Executor Task。
+1. 记录 Acceptance = rejected；
+2. Goal Stewardship 分类：requirement misunderstanding / design problem / implementation defect / scope change / acceptance change / new requirement；
+3. 根据分类返回 Design、REWORK、Decision 或新 Goal；
+4. 保留 Human feedback provenance；
+5. 不把 Human 原话直接转成 Executor 指令。
 
 ---
 
-## 18. Slice 0 Reference Sequence
+## 21. Slice 0 Reference Sequence
 
 ```mermaid
 sequenceDiagram
     participant H as Human
-    participant W as Workspace
-    participant O as Owner Runtime
-    participant A as ADS Core
+    participant S as Goal Stewardship
+    participant D as Requirement & Design
+    participant G as Governance Kernel
     participant E as Executor
-    participant P as Provider/Device
+    participant T as Execution Target
+    participant V as Evidence / Review
 
-    H->>W: 提出 Goal
-    W->>O: Requirement Evidence
-    O->>O: 形成 Design Baseline
-    O->>A: 提交 Task / Execution Contract
-    A-->>O: Contract accepted
-    A->>E: Assignment
-    E->>P: 执行修改/构建/测试/设备操作
-    P-->>E: observed facts
-    E->>A: Result + Evidence refs
-    A-->>O: validated execution facts
-    O->>O: Review
+    H->>S: 提出 Goal
+    S->>D: 建立 Requirement Evidence
+    D-->>S: current Design Baseline
+    S->>G: Work / Action Intent
+    G-->>S: Authorized Boundary
+    S->>E: Assignment
+    E->>T: 执行真实工程动作
+    T-->>E: Observations
+    E->>V: Result + Evidence
+    V-->>S: Review inputs
     alt REWORK
-      O->>A: Amendment / successor Task
-      A->>E: new Assignment
-    else PASS
-      O->>W: Delivery
-      W->>H: Human Acceptance
+      S->>G: next bounded work
+    else Engineering PASS
+      S->>H: Delivery
+      H-->>S: Accept / Reject / New Requirement
     end
 ```
 
-该 Sequence 只描述逻辑职责，不预设网络协议或进程边界。
+该 Sequence 不预设网络协议、消息总线、常驻 Owner、Worker Pull 或 Git branch。
 
 ---
 
-## 19. 架构验证重点
+## 22. Architecture Gate
 
-Runtime Architecture 进入 PASS 前，需要用真实案例证明：
+运行时架构进入 PASS 前必须证明：
 
-- Owner 切换 Agent/Session 后继续 Goal；
-- Local Executor 不需要 Human 复制长 Prompt；
-- Executor 只能执行 current assignment；
-- stale Result 不覆盖 current generation；
-- provider outage 能正确 degrade / fail-close；
--普通 build failure 不请求 Human；
-- Task PASS 后 Owner 仍能发现 Goal-level mismatch；
+- Owner/Goal Stewardship 切换 Agent/Session 后能继续；
+- Executor 不需要 Human 复制长 Prompt；
+- Owner Direct、Coding Agent、CI、Device Worker 都能使用同一 bounded action 语义；
+- repository 不是唯一 Execution Target；
+- Claim / Lease 不是所有 Execution 的必需对象；
+- 两个不冲突 mutation 可以隔离并行；
+- stale Result 不覆盖 current state；
+- Provider outage 可以按依赖范围 degraded/fail-closed；
+- 普通 build/test failure 不请求 Human；
+- Task/Work PASS 后负责人仍能发现 Goal-level mismatch；
 - Human Reject 可以返回正确层级；
-- future Worker Loop 可以作为新 mode 插入而不改 Contract semantic。
+- Local → Team 增加 remote executors 时不改变 Goal / Evidence / Acceptance 语义。
