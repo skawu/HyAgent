@@ -1,0 +1,32 @@
+{
+  "schema_version": 2,
+  "status": "CANDIDATE_REWORK",
+  "target_requirements": "docs/product/hyagent-product-requirements-v2.md",
+  "product_design": "docs/product/hyagent-product-design-v3.md",
+  "realization_profile": "docs/product/product-realization-roadmap-v1.md",
+  "mapping_rule": "Every PR-* requirement is mapped by its stable family prefix. Requirement truth is independent from roadmap sequencing.",
+  "families": {
+    "PR-G": {"product_design_sections":["最终产品定义","长期产品心智"],"roadmap_sections":["Slice 0","Slice 1","Slice 2","Slice 3","Slice 4+"]},
+    "PR-U": {"product_design_sections":["用户与角色"],"roadmap_sections":["Slice 0","Slice 1","Slice 2","Slice 3"]},
+    "PR-FORM": {"product_design_sections":["用户看到的 HyAgent","Local 产品形态","Team 产品形态","Enterprise 产品形态"],"roadmap_sections":["Slice 0","Slice 1","Slice 3"]},
+    "PR-PROJ": {"product_design_sections":["Project：长期工程环境","Portfolio / Program / Organization View"],"roadmap_sections":["Slice 0","Slice 1","Slice 2","Slice 3"]},
+    "PR-GOAL": {"product_design_sections":["Goal：产品工作的基本单元","Portfolio / Program / Organization View"],"roadmap_sections":["Slice 0","Slice 1","Slice 3"]},
+    "PR-REQ": {"product_design_sections":["Requirement & Design Workspace"],"roadmap_sections":["Slice 0"]},
+    "PR-DES": {"product_design_sections":["Requirement & Design Workspace"],"roadmap_sections":["Slice 0","Slice 1"]},
+    "PR-DEC": {"product_design_sections":["Decision Center"],"roadmap_sections":["Slice 0","Slice 1","Slice 3"]},
+    "PR-ROLE": {"product_design_sections":["Owner：持续负责人能力","用户与角色"],"roadmap_sections":["Slice 0","Slice 1"]},
+    "PR-COLLAB": {"product_design_sections":["Team 产品形态","Enterprise 产品形态"],"roadmap_sections":["Slice 1","Slice 3"]},
+    "PR-ENG": {"product_design_sections":["Engineering Workbench"],"roadmap_sections":["Slice 0","Slice 1","Slice 3","Slice 4+"]},
+    "PR-VER": {"product_design_sections":["Validation / Evidence","Owner Review / REWORK"],"roadmap_sections":["Slice 0","Slice 1"]},
+    "PR-DEL": {"product_design_sections":["Delivery & Acceptance"],"roadmap_sections":["Slice 0","Slice 1","Slice 3"]},
+    "PR-PI": {"product_design_sections":["Project：长期工程环境","Professional Capability"],"roadmap_sections":["Slice 0","Slice 2"]},
+    "PR-CAP": {"product_design_sections":["Professional Capability"],"roadmap_sections":["Slice 0","Slice 2","Slice 3","Slice 4+"]},
+    "PR-LTE": {"product_design_sections":["Local 产品形态","Team 产品形态","Enterprise 产品形态"],"roadmap_sections":["Slice 0","Slice 1","Slice 3"]},
+    "PR-SEC": {"product_design_sections":["Security / Privacy / Trust"],"roadmap_sections":["Slice 0","Slice 1","Slice 3","Slice 4+"]},
+    "PR-ECO": {"product_design_sections":["Provider / Model / Tool Ecosystem"],"roadmap_sections":["Slice 0","Slice 3","Slice 4+"]},
+    "PR-NFR": {"product_design_sections":["Reliability / Background / Recovery","Offline / Degraded Mode"],"roadmap_sections":["Slice 0","Slice 1","Slice 3"]},
+    "PR-OPS": {"product_design_sections":["Reliability / Background / Recovery","Product Upgrade / Compatibility"],"roadmap_sections":["Slice 1","Slice 3"]},
+    "PR-UX": {"product_design_sections":["Home：Human Attention Center","用户看到的 HyAgent"],"roadmap_sections":["Slice 0","Slice 1"]},
+    "PR-PORT": {"product_design_sections":["Product Ownership / Portability","Product Upgrade / Compatibility"],"roadmap_sections":["Slice 2","Slice 3"]}
+  }
+}
