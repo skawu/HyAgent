@@ -1,7 +1,7 @@
 # HyAgent 产品需求文档 V2 — 长期目标产品基线
 
 > 文档状态：**REWORK / TARGET PRODUCT REQUIREMENTS CANDIDATE**  
-> Human Correction：`RE-HUM-009`、`RE-HUM-010`  
+> Human Correction：`RE-HUM-009`、`RE-HUM-010`、`RE-HUM-011`  
 > 上一版：`hyagent-product-requirements-v1.md`（不再作为长期目标 Requirement 主基线）  
 > Product Design：`hyagent-product-design-v3.md`  
 > Internal Architecture：HOLD  
@@ -26,11 +26,11 @@
 
 因此正式关系调整为：
 
-`Requirement Evidence → Target Product Requirements → Product Design → Realization Profile → Internal Architecture → Detailed Design → Implementation → Validation / Evidence → Acceptance`
+`Requirement Evidence → Requirements Analysis → Target Product Requirements → Product Design → Realization Profile → Internal Architecture → Detailed Design → Implementation → Validation / Evidence → Acceptance`
 
 关键规则：
 
-> **长期 Product Requirement 的真值不能被当前 Release 的资源、实现难度或 Slice 0 边界反向削弱。**
+> **长期 Product Requirement 的真值不能被当前 Release 的资源、实现难度、Slice 边界或某个 Gate blocker 反向削弱。**
 
 ---
 
@@ -232,6 +232,22 @@ Goal 不依赖一个聊天 Session 或一个 Agent Instance。
 **State：CANDIDATE / STRATEGIC / SCALE / RE-HUM-009**
 
 支持 Goal 之间依赖、阻塞、共享 Decision 和跨 Project 协同，但不能退化为 Human 手工搬运状态。
+
+## PR-GOAL-007 — Human-legible Goal Operating View
+
+**State：CANDIDATE / CORE / FOUNDATIONAL / RE-HUM-011 + RE-OWN-001 + RE-DEC-001**
+
+Human 无需下钻 Task / Execution，即可理解原始 Goal、Current Understanding、当前设计/解决路径、场景级 Progress、主要 Risk/Blocker、下一产品事件、Decision 与 Delivery readiness。
+
+**Target Acceptance：** 产品负责人面对 Feature、Diagnosis、Product Design 等不同 Goal 时，都能回答“最初要什么、现在怎样理解、当前怎样解决、做到哪里、下一件有意义的事是什么、是否需要我决定/验收”，而无需先阅读 Agent 日志、Task Pool、PR 或聊天历史。
+
+## PR-GOAL-008 — Goal Type-aware Workspace / Projection
+
+**State：CANDIDATE / CORE / PLATFORM / RE-OWN-001 + RE-HUM-009**
+
+Feature、Diagnosis、Refactor、Migration、Release、Security 等 Goal 共享同一核心生命周期，但应拥有适合该类型的默认 Design / Progress / Validation / Delivery projection，不要求 Human 用同一种工程视图理解所有工作。
+
+**Target Acceptance：** Diagnosis 可自然呈现 Symptom/Hypothesis/Experiment/Root Cause，Feature 可自然呈现 User Scenario/Interaction/Compatibility，Migration 可自然呈现 Current/Target State/Migration/Rollback；这些差异不复制出平行 Goal 模型。
 
 ---
 
@@ -623,6 +639,14 @@ GitHub/GitLab/CI/Artifact/Device/Deployment/IDE/Model 等通过 Binding 集成�
 
 长期应支持本地工程环境在离线或间歇网络下保持可用，并在恢复后进行受控同步。
 
+## PR-NFR-006 — Partial Degradation / Recovery 可理解
+
+**State：CANDIDATE / CORE / PLATFORM / RE-HUM-011 + RE-OWN-002**
+
+局部 Provider、Runner、Device、Network、Executor 或数据源故障时，产品必须明确什么被阻塞、什么仍可继续、哪些事实可能 stale、哪些工作需要重新授权或重新验证；恢复后用户能够理解恢复状态，而不是只看到模糊的“失败/同步异常”。
+
+**Target Acceptance：** 单一支撑能力不可用时不会无条件冻结整个 Goal；Human 能知道影响范围、替代路径和恢复后需要重新完成的工作。
+
 ## PR-OPS-001 — Product Observability
 
 **State：CANDIDATE / STRATEGIC / PLATFORM / RE-HUM-009**
@@ -677,6 +701,22 @@ HyAgent 自身升级不得静默破坏 Project、Requirement、Design、Evidence
 
 专业用户可以通过 Command Palette、快捷键、Deep Link、脚本/API 等高效操作，不强迫所有工作走鼠标和 Chat。
 
+## PR-UX-008 — Human Interruption 必须可解释
+
+**State：CANDIDATE / CORE / FOUNDATIONAL / RE-HUM-011 + RE-DEC-001**
+
+当 HyAgent 主动打断 Human 时，必须说明发生了什么、为什么 Owner/System 不能合法自行继续、需要什么 Authority/Knowledge/Risk acceptance、影响哪个 Goal/Delivery、是否存在合法替代路径，以及暂不处理的后果。
+
+**Target Acceptance：** 普通 Build failure、Agent retry、局部 Provider/Runner failure 或已授权 REWORK 不会被伪装成产品决策；真正需要 Human 的事项具有清晰且可验证的打断理由。
+
+## PR-UX-009 — Human-facing Progress 以结果/场景为中心
+
+**State：CANDIDATE / CORE / FOUNDATIONAL / RE-HUM-011 + RE-OWN-001**
+
+Human 默认进度必须优先表达用户场景、目标结果、Evidence、Risk/Decision 与 Delivery maturity；Task/PR/Agent/CI 状态作为工程下钻事实存在，不成为 Human 判断产品是否做成的主要代理指标。
+
+**Target Acceptance：** Feature、Diagnosis、Migration、Product Design 等 Goal 均能以符合其工作性质的结果成熟度表达进展，而不是统一显示“任务完成百分比”。
+
 ---
 
 # 17. Portability / Ownership / No Lock-in
@@ -709,8 +749,10 @@ HyAgent 长期成功不能只看“代码生成量”或“Agent 调用次数”
 
 - Human 从 Goal 到 Acceptance 的总认知负担是否下降；
 - Human 被普通失败/继续请求打断的次数是否显著减少；
+- Human 能否不依赖 Task/PR/Agent 日志理解 Goal 的真实进展；
 - Design 与实现偏差是否更早发现；
 - Goal 跨 Session/Executor 的连续性是否可靠；
+- 局部能力退化时是否仍能继续不受影响的产品工作；
 - 真实 Delivery 是否更容易验收；
 - 工程 Evidence 是否更可信；
 - Domain/Skill/Experience 是否能跨 Goal/Project 复用；
@@ -731,6 +773,8 @@ HyAgent 长期也不追求：
 - 把所有工程过程压缩成一个大状态机；
 - 让所有 Domain 使用同一固定 Prompt；
 - 用“自动化”绕过 Authority / Review / Acceptance；
+- 用 Task/PR/Agent/CI 状态替代 Goal 的产品进展；
+- 因为某个支撑 Gate blocker 暂不可用而冻结所有仍可合法推进的产品工作；
 - 为了实现容易而把长期产品边界锁死在当前 Slice。
 
 ---
@@ -745,7 +789,8 @@ HyAgent 长期也不追求：
 - 一个 `STRATEGIC/SCALE` Requirement 可能当前完全未实现，但仍是正式长期产品要求；
 - 一个 `CORE/FOUNDATIONAL` Requirement 也可能先只实现 Minimum，而非一次完成；
 - Architecture 必须兼容 Accepted Target Requirements，即使部分功能后置实现；
-- Implementation 不得用当前 Scope 反向删除长期 Requirement。
+- Implementation 不得用当前 Scope 反向删除长期 Requirement；
+- Validation / Gate blocker 只阻塞其证明责任，不自动获得修改 Requirement Truth 或产品主线的 Authority。
 
 ---
 
@@ -822,7 +867,7 @@ Product Learning 的目标不是“自动修改自己”，而是让真实工程
 
 # 22. 当前 Gate
 
-本 V2 当前仍是 `CANDIDATE / REWORK`。
+本 V2 当前仍是 `CANDIDATE / REWORK`，但主线已经回到 Requirements Analysis / Product Design，而不是等待支撑性 Machine Gate。
 
 已完成：
 
@@ -835,13 +880,19 @@ Product Learning 的目标不是“自动修改自己”，而是让真实工程
 7. Registry / Mapping / Validator 恢复单一 canonical main source；
 8. Human Alignment Guard 五类 semantic replay；
 9. Requirement/Product duplicate semantics、provenance、traceability Review；
-10. Main Baseline Physical Consolidation：PASS。
+10. Main Baseline Physical Consolidation：PASS；
+11. `RE-HUM-011` 已进入 Evidence Ledger，明确 support work 不拥有 Product Mainline Authority；
+12. Huayan Feature / HyRemoteView Diagnosis / HyAgent Self-hosting 三类 replay 已验证 Goal Operating View、Goal Type-aware Projection、Human Interruption Explainability、Scenario-first Progress、Partial Degradation / Recovery；
+13. `PR-GOAL-007/008`、`PR-UX-008/009`、`PR-NFR-006` 已作为长期 Candidate Requirement 收敛进主 PRD。
 
-仍未完成的 Gate 条件：
+当前继续推进的 Product Mainline：
 
-1. GitHub Actions Runner 恢复后真正执行 deterministic validators；
-2. 对当前单一主 PRD / Product Design / Roadmap 做最终 Owner Semantic Review；
-3. Guard / Pattern 在 machine + semantic evidence 完整前不 Promotion；
-4. 只有 Overall Owner Gate PASS 后，才再次请求 Human Long-term Product Gate。
+1. 将上述 Requirement 对应的用户态行为物理收敛进 Product Design V3；
+2. 更新 Registry / Traceability，保持单一主基线；
+3. 对产品负责人、技术负责人、工程师/Executor、Capability Maintainer、Reviewer/Admin 做角色化 Journey Review；
+4. 清理 Supporting Product Documents 的旧 V1 / Slice 0 Authority 漂移；
+5. 完成新的 Product Design Semantic Review 后，再判断是否达到 Human Long-term Product Review Candidate。
 
-Internal Architecture、Technology Selection、Detailed Design、Implementation WBS 在此之前继续 HOLD。
+并行但不抢主线：GitHub Actions deterministic validation / Product Learning Promotion。它们可以阻塞最终 Gate Evidence，但不能冻结仍可继续的 Requirements / Product Design 工作。
+
+Internal Architecture、Technology Selection、Detailed Design、Implementation WBS 在 Human Product Gate 前继续 HOLD。
