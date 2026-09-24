@@ -122,6 +122,8 @@ Human 原始表达：
 - Product Learning 必须吸收本次偏航：除了防止 Horizon Collapse，还应防止“Support Work / Gate Blocker 抢占 Product Mainline”的执行偏航；
 - 当前主线重新明确为：`Requirement Evidence → Requirements Analysis → Target Product Requirements → Target Product Design → Human Product Gate`；Architecture/Technology 仍保持 HOLD。
 
+补充校正：Human 本轮再次明确“继续”的语义不是继续处理 GitHub Actions / Runner，而是**回归 HyAgent 需求分析与产品设计主线本身**。因此后续 Owner 在主线仍有合法 Product Discovery / Design Work 时，不得把 support blocker 解释为“当前唯一下一步”。
+
 ---
 
 ## Accepted Project / Decision Evidence
@@ -183,6 +185,14 @@ Owner-derived evidence 只代表经过综合分析得到的 Candidate，不拥�
 ### RE-OWN-004 — Professional Capability 扩展综合
 
 包括 Failure Signature、Capability Maintenance、Experience Promotion 等。受 `RE-HUM-009` 影响：长期领域解决方案能力必须进入 Target Product Requirements，而不是被放在 P1/P2 后置区后失去产品终态约束力。
+
+### RE-OWN-005 — Role Journey Review V1
+
+来源：`docs/product/role-journey-review-v1.md`。
+
+通过产品负责人、技术/架构负责人、一线工程师、Capability Maintainer、Reviewer/Approver、Organization Admin 六类角色，发现 Resume/Change Digest、Goal Intake synthesis-first、Design Impact Lens、Human Takeover Work Package、Capability Promotion Queue、Authority-aware Review Package、Fact Visibility/Ownership、Policy Explainability 八类长期产品细化项。
+
+这些是 Owner-derived Candidate，不拥有 Human Accepted Authority；其价值必须继续通过真实 Project/Goal replay 验证后再收敛为稳定 Requirement/Product Design。
 
 ---
 
