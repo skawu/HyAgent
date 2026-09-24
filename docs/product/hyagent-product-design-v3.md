@@ -310,6 +310,27 @@ Project 不是 Repository 列表，也不是设置页集合。
 
 用户看到的是“已发现 / 需要确认 / 当前不可用 / 以后再补”，而不是把机器可发现事实重新做成表单让 Human 填。
 
+Onboarding 的完整用户旅程是：
+
+`Create / Import Project`
+→ `Connect / Select Sources`
+→ `Automatic Discovery`
+→ `Proposed Project Profile`
+→ `High-impact Unknown / Conflict Review`
+→ `Security / Egress Boundary`
+→ `Usable Project Baseline`
+→ `Start / Resume Goal`
+
+HyAgent 自动发现的事实必须带 provenance、freshness、confidence 与 conflict。Human 只确认会影响项目身份、数据安全、执行边界或后续 Goal 正确性的高影响事项。
+
+`Usable Project Baseline` 的判定不是“配置表单完成”，而是：
+
+- 用户知道这是哪个产品/工程；
+- 主要 source/docs/build-test/environment/device/policy 已发现或明确 unknown；
+- confidence / conflict 可见；
+- Security / Egress Boundary 已建立；
+- 可以开始一个真实 Goal。
+
 ## 6.2 多 Project / Portfolio
 
 长期用户可以：
@@ -396,7 +417,8 @@ Human 进入一个 Goal 后，应能直接回答：
 - 当前阶段；
 - 当前风险；
 - Owner；
-- 是否需要 Human。
+- 是否需要 Human；
+- Since-last-visit meaningful change digest。
 
 ### B. Requirement & Design
 
@@ -409,6 +431,7 @@ Human 进入一个 Goal 后，应能直接回答：
 - acceptance；
 - current Design Baseline；
 - Design diff / history；
+- Design Impact Lens；
 - assumptions / unknowns。
 
 Human Correction 先进入 Impact Reconciliation，不直接变成 Executor Task。
@@ -442,7 +465,7 @@ Progress 不以 Task 完成率、PR 数量、Agent 是否正在跑、CI 是否�
 - device / runtime；
 - CI；
 - Evidence Capture；
-- Human takeover。
+- Human takeover package。
 
 普通 Human 默认只看到场景级结果和异常摘要。
 
@@ -471,7 +494,44 @@ Timeline 只保存有产品/治理意义的事件：
 
 Product Learning 对普通用户默认折叠；只有它影响当前 Goal、需要 Review，或需要更高 Authority Promotion 时才显式出现。
 
-## 7.3 Scenario-first / Outcome-first Progress
+## 7.3 Goal Intake：Synthesis-first
+
+新 Goal 可以来自自然语言、附件、截图、Issue、现场现象或已有 Project Evidence。
+
+默认流程：
+
+`Raw Intent / Evidence`
+→ `Current Understanding`
+→ `high-impact Unknown / Conflict only`
+→ `Design / Solution Path`
+→ `Work`
+
+HyAgent 先综合：目标、用户、现状、目标状态、约束、Scope、Acceptance、重要 Unknown。只有不同解释会改变产品价值、范围、风险或 Acceptance 时才请求 Human。
+
+禁止默认把 Goal Intake 退化为：
+
+`Prompt → Task List → Agents start`
+
+因为 Task 不是 Requirement，也不是 Goal Understanding。
+
+## 7.4 Cognitive Resume / Since-last-visit
+
+Workspace Recovery 解决“窗口回到哪里”；Cognitive Resume 解决“Human 如何重新理解这个持续数天/数周的 Goal”。
+
+用户重新进入 Goal 时，Overview 首先可展示 meaningful change digest：
+
+- 新 Evidence / Human Correction；
+- Current Understanding change；
+- Design Baseline change；
+- 已完成的重要 Validation；
+- Risk / Decision change；
+- blocker resolved/new；
+- Delivery readiness change；
+- Background / Recovery change。
+
+Digest 只聚合有产品/治理意义的变化，不复述全量 Timeline、Agent log 或 Task activity。
+
+## 7.5 Scenario-first / Outcome-first Progress
 
 HyAgent 的 Human-facing Progress 优先表达：
 
@@ -502,7 +562,7 @@ Migration Goal：
 
 底层 Task/Execution 仍完整保留，只是不冒充产品进度。
 
-## 7.4 Goal Type-aware Projection
+## 7.6 Goal Type-aware Projection
 
 Goal Type 不是简单枚举，也不创建不同核心生命周期。
 
@@ -571,6 +631,29 @@ Human 默认看到：
 
 这些不是几套不同事实，而是同一 Design Baseline 的不同 representation。
 
+## 8.5 Design Impact Lens
+
+技术/架构负责人不应通过全文 diff、PR 或聊天自行推断“这次 Design 变化到底影响什么”。
+
+Design Impact Lens 是同一 Design facts 的 projection：
+
+`Design Change`
+→ `Requirement`
+→ `Scenario / Object / Rule`
+→ `Decision / Compatibility`
+→ `Work / Validation`
+→ `Acceptance / Delivery`
+
+同时显示：
+
+- why changed；
+- superseded fact / decision；
+- unresolved Unknown；
+- Evidence source；
+- 需要 Human Authority 的真正 trade-off。
+
+Impact Lens 不创建第二套 Design 数据。
+
 ---
 
 # 9. Owner：持续负责人能力
@@ -593,7 +676,7 @@ Owner 长期负责：
 - delivery synthesis；
 - experience proposal。
 
-Owner 还必须持续维护 Goal 的 Human-facing operating view：不能让底层执行状态、某个 Provider 或某个 Gate blocker取代 Goal 的真正主线。
+Owner 还必须持续维护 Goal 的 Human-facing operating view：不能让底层执行状态、某个 Provider 或某个 Gate blocker 取代 Goal 的真正主线。
 
 ## 9.1 Owner Continuity
 
@@ -687,6 +770,27 @@ HyAgent 不必重做所有 IDE 功能，但这些真实工程过程不能被产�
 
 这不是四套数据模型，而是同一 Goal/Engineering facts 的不同 projection。
 
+## 10.6 Human Takeover Work Package
+
+Human takeover 不是“打开 Terminal”或“把仓库交给工程师”。
+
+当 Human Engineer 被选为 Executor 或主动接管 bounded Work 时，Engineering Workbench 提供 Work Package：
+
+- why now / parent Goal；
+- expected engineering result；
+- relevant Current Design；
+- Scope / Non-goals；
+- Allowed / Forbidden actions；
+- source / environment / device target；
+- required Validation / Evidence；
+- Stop / Escalation condition；
+- blocker / previous attempts；
+- Owner / result return path。
+
+Desktop 可以直接打开正确 source/IDE/terminal/log/device context，并在当前 Work 下捕获 Human mutation、Observation、Screenshot、Test result。
+
+Human takeover 不改变 Goal Owner responsibility，也不要求 Human 成为 Task dispatcher。
+
 ---
 
 # 11. Validation / Evidence
@@ -745,6 +849,25 @@ Owner 必须区分：
 - **Goal blocker**：当前没有合法推进路径；
 - **Work/Validation blocker**：只阻塞一部分责任；
 - **support issue**：影响 Evidence 或效率，但不改变产品主线。
+
+## 12.1 Authority-aware Review Package
+
+Product Acceptance、Technical Review、Security Approval、Compliance Approval 不是同一种 Review。
+
+它们共享 canonical Goal/Design/Evidence facts，但 Reviewer 默认看到按 Authority 裁剪的 Review Package：
+
+- why me / why now；
+- review target；
+- requested authority；
+- scope；
+- evidence；
+- known deviation；
+- impact；
+- allowed conclusions；
+- validity / expiry；
+- downstream effect。
+
+Reviewer 不需要重读完整工程历史。Review REWORK 返回 Owner；Reviewer 不成为修复 dispatcher。
 
 ---
 
@@ -854,7 +977,29 @@ Delivery readiness 来源于场景和 Acceptance 的成立，不等于“所有 
 
 普通 Goal 用户不需要维护完整 Promotion 细节；Capability Maintainer 才进入专业维护视图。
 
-## 15.2 Experience Growth
+## 15.2 Candidate Inbox / Promotion Queue
+
+Capability Maintainer 的专业工作面不是普通 Goal 首页。
+
+Candidate Inbox 默认显示：
+
+- candidate type；
+- source Goal / provenance；
+- root cause；
+- proposed scope；
+- counterexample；
+- replay matrix；
+- deterministic / semantic validation；
+- compatibility；
+- target package / version；
+- promotion authority；
+- later adoption / false positive / deprecation signal。
+
+HyAgent 可以从真实 Goal 自动提出 Candidate、关联既有 Capability、推荐 replay，但不能自动 Promotion。
+
+普通 Goal 用户只看到“本次是否产生可复用 Candidate”以及是否影响当前 Goal。
+
+## 15.3 Experience Growth
 
 真实 Goal 中成功或失败后：
 
@@ -862,7 +1007,7 @@ Delivery readiness 来源于场景和 Acceptance 的成立，不等于“所有 
 
 一次成功不自动成为组织经验。
 
-## 15.3 Capability Distribution
+## 15.4 Capability Distribution
 
 长期可演进到：
 
@@ -950,6 +1095,40 @@ Enterprise 的复杂度不进入普通工程师主界面。
 > “核心工作方式没有变化，只是身份、Policy、Audit、Private Capability、Remote Executor 和组织治理由企业能力支撑。”
 
 普通工程师不应因为进入 Enterprise 版就先学习另一套组织管理 Portal 才能开始 Goal。
+
+## 18.1 Fact Visibility / Ownership
+
+Team / Enterprise 下，重要 Fact/Evidence 必须让用户一眼理解：
+
+- `Project Shared`；
+- `Local-only`；
+- `Private`；
+- `Organization-controlled`；
+- `External/provider-owned`。
+
+同时可理解：
+
+- source of truth；
+- 谁可读 / 谁可写；
+- freshness / provenance；
+- synchronization boundary；
+- export / retention boundary。
+
+这种可见性是同一 Project/Goal facts 的元信息，不创建“本地 facts”和“云端 facts”两套产品模型。
+
+## 18.2 Policy Explainability
+
+当用户 Action、Provider、Data Egress、Model Context、Deployment 或 Evidence Storage 被 Policy 限制时，用户得到：
+
+- 哪条 Policy；
+- 来自 Organization / Project / Goal / Work 哪一层；
+- 为什么当前动作不允许；
+- 真正受影响的 Work / Fact；
+- 是否存在合法 fallback；
+- 是否允许 exception / approval；
+- 谁拥有 Authority。
+
+Policy block 只阻塞真正受影响的责任，不能把整个 Project/Goal 统一标红。
 
 ---
 
@@ -1058,6 +1237,8 @@ Project 可以定义：
 - 不受影响且已经继续推进的工作。
 
 不能用一个模糊“同步失败”把所有状态混在一起。
+
+Recovery summary 与 Goal Cognitive Resume 互相关联但不相同：前者说明系统/工作恢复责任，后者说明 Human 需要理解的产品级 meaningful change。
 
 ---
 
@@ -1183,7 +1364,7 @@ HyAgent 自身版本升级需要保护：
 - Provider Binding；
 - Executor Capability。
 
-`Plan & Progress`、Dashboard、Timeline、Workspace Tab 都是上述正式事实的 projection，不新增第二套 canonical object。
+`Plan & Progress`、Dashboard、Timeline、Workspace Tab、Since-last-visit Digest、Design Impact Lens、Review Package、Takeover Package、Candidate Inbox 都是上述正式事实的 projection / work surface，不新增第二套 canonical object。
 
 并保持：
 
@@ -1384,9 +1565,17 @@ Architecture 恢复后必须证明：
 - 可以同时支撑 Local / Team / Enterprise；
 - Desktop 是正式入口但 Owner continuity 不依赖 UI Session；
 - Project 可多 repo、多 device、多 provider；
+- Project Onboarding 可从自动发现形成 Usable Project Baseline；
 - Goal 可长运行、可跨 Executor；
+- Goal Intake 可 synthesis-first，不需要先拆 Task；
 - Goal Operating View / Plan & Progress 可以由 durable facts 投影，而不是另建不可追溯状态；
+- Goal Cognitive Resume 可由 durable meaningful events / facts 生成；
 - Goal Type-aware Projection 不要求复制多个核心 lifecycle；
+- Design Impact Lens 可从同一 Design/traceability facts 投影；
+- Human takeover package 不要求 Human 接管 Goal responsibility；
+- Authority-aware Review Package 可共享 Evidence 但按 Authority 投影；
+- Fact Visibility / Ownership 和 Policy Explainability 可成立；
+- Capability Candidate Inbox / Promotion Queue 不成为第二套 Experience lifecycle；
 - Design / Evidence / Decision 可 durable；
 - Human interruption classification / explainability 可实现；
 - partial degradation 不把局部故障扩大成全局停止；
@@ -1402,7 +1591,112 @@ Architecture 恢复后必须证明：
 
 ---
 
-# 30. 当前 REWORK Gate
+# 30. Role Journey / User Operating Model Reconciliation
+
+六类角色共享同一产品与生命周期，只是默认 projection 和需要 Human Authority 的位置不同。
+
+## 30.1 产品 / 项目负责人
+
+默认日常路径：
+
+`Open Desktop → Home Attention → Goal Resume → Current Understanding / Scenario Progress → scarce Decision → Delivery → Product Acceptance`
+
+系统静默完成 fresh-read、meaningful change synthesis、普通 REWORK、Background Work 汇总；Human 不需要读 Task/PR/Agent/CI 才知道产品进展。
+
+## 30.2 技术 / 架构负责人
+
+默认路径：
+
+`Goal → Requirement & Design → Design Impact → Compatibility / Risk → Evidence → Technical Decision/Review`
+
+重点是 why changed / impacted what / superseded what / implementation drift，而不是 PR 文件列表。
+
+## 30.3 一线工程师 / Human Executor
+
+默认路径：
+
+`Goal → Engineering → bounded Takeover Package → IDE/Terminal/Device → Validation/Evidence → Result → Owner Review/REWORK`
+
+Human 接管的是 Work，不是整个 Goal coordination。
+
+## 30.4 Capability Maintainer
+
+默认路径：
+
+`Capability → Candidate Inbox → Scope/Root Cause → Replay/Validation → Compatibility → Promotion/Reject/Deprecate`
+
+普通 Goal 用户不承担该治理负担。
+
+## 30.5 Reviewer / Approver
+
+默认路径：
+
+`Attention/Deep Link → Authority-aware Review Package → Evidence/Impact → Approve/Reject/REWORK`
+
+首先回答 why me / why now / what can I decide。
+
+## 30.6 Team / Organization Admin
+
+默认路径：
+
+`Organization/Project Admin → Identity/Policy/Data Boundary/Provider/Executor/Audit/Capability`
+
+Admin 保证平台规则，不替 Goal Owner 判断产品设计与验收。
+
+---
+
+# 31. Desktop-native Working Set
+
+Multi-window / Multi-monitor 不是独立卖点，而是角色真实工作方式：
+
+- 产品负责人：Goal Overview + Delivery Preview / Decision；
+- 架构负责人：Design Baseline + Impact Lens + Evidence；
+- 工程师：Work Package + Source/IDE + Terminal/Logs/Device；
+- Maintainer：Candidate + Replay Matrix + source Goal；
+- Reviewer：Review Package + Evidence/Preview；
+- Admin：Policy + affected Work/Project + Audit。
+
+窗口可以 detach，但共享同一 Project / Goal / Authority Context；切换、关闭、恢复窗口不制造新的 canonical state。
+
+Desktop 需要支持 Deep Link、Workspace Restore、Keyboard/Command、Background Work、External IDE/Tool Handoff，使用户真正把 HyAgent 当工程工作台，而不是聊天容器。
+
+---
+
+# 32. Role Journey Replay
+
+## 32.1 Huayan Feature 类 Goal
+
+- 产品负责人以用户场景/最终体验看 Progress；
+- Human Correction 先进入 Impact Reconciliation；
+- 技术负责人通过 Design Impact Lens 看受影响对象、规则和兼容；
+- Human Engineer 接管 Qt/QML/Runtime 等具体 Work 时只接 bounded package；
+- Delivery 回到可操作产品；
+- Learning Candidate 不抢普通 Goal 主线。
+
+结果：新增 Role Journey 行为与 Feature Goal 相容。
+
+## 32.2 HyRemoteView Diagnosis 类 Goal
+
+- Goal projection 使用 Symptom/Hypothesis/Experiment/Root Cause/Candidate Fix/Regression；
+- 局部 Runner/Device/Provider 故障只阻塞依赖实验；
+- Human Engineer 接管现场诊断有 Work Package；
+- Reviewer 看针对 Root Cause/Fix 的 Evidence Package；
+- Resume 告诉用户哪些假设已排除、哪些 Evidence 改变了判断。
+
+结果：新增 Role Journey 行为与 Diagnosis / Partial Degradation 相容。
+
+## 32.3 HyAgent Self-hosting
+
+- Runner/validator blocker 不拥有 Product Mainline；
+- Role Journey Review 在无 Human Decision 时继续；
+- Resume 必须让 Human 看见当前产品主线，而不是支撑流噪声；
+- RE-HUM-011 仍只是 Product Learning Candidate Evidence，不自动 Promotion。
+
+结果：新增设计没有破坏 Product Learning / Mainline Separation。
+
+---
+
+# 33. 当前 REWORK Gate
 
 Product Design V3 当前仍是 **产品主线 ACTIVE / HUMAN REVIEW NOT YET READY**。
 
@@ -1417,17 +1711,22 @@ Product Design V3 当前仍是 **产品主线 ACTIVE / HUMAN REVIEW NOT YET READ
 7. Requirement/Product duplicate semantics、provenance、traceability Review；
 8. Main Baseline Physical Consolidation：PASS；
 9. `RE-HUM-011` 已触发 Product Mainline Reconciliation；
-10. Huayan Feature / HyRemoteView Diagnosis / HyAgent Self-hosting replay 已验证五项用户态 Gap；
-11. Goal Operating Workspace、Scenario-first Progress、Goal Type-aware Projection、Human Interruption Explainability、Partial Degradation / Recovery 已收敛进长期主 Product Design。
+10. Huayan Feature / HyRemoteView Diagnosis / HyAgent Self-hosting replay 已验证 Goal Operating View、Goal Type-aware Projection、Human Interruption Explainability、Partial Degradation / Recovery；
+11. Goal Operating Workspace、Scenario-first Progress、Goal Type-aware Projection、Human Interruption Explainability、Partial Degradation / Recovery 已收敛进长期主 Product Design；
+12. 六类 Role Journey 已深化为完整 User Operating Model；
+13. Project Onboarding 已从 connector/setup 扩展为 `Usable Project Baseline` journey；
+14. Goal Intake、Cognitive Resume、Design Impact Lens、Human Takeover Work Package、Authority-aware Review Package、Candidate Inbox、Fact Visibility/Ownership、Policy Explainability 已回收长期主 Product Design；
+15. Multi-window / Multi-monitor 已落到各角色真实 Working Set，而不是停留在抽象功能词；
+16. Role Journey 新增行为已通过 Huayan Feature、HyRemoteView Diagnosis、HyAgent Self-hosting 三类语义 replay，当前没有发现新的 Human Product Direction 冲突。
 
 当前 Product Mainline 下一责任：
 
-1. 对产品负责人、技术/架构负责人、工程师/Executor、Capability Maintainer、Reviewer/Admin 做系统化角色 Journey Review；
-2. 检查 Project Onboarding、Goal、Decision、Delivery、Capability、Team/Enterprise 等 Supporting Product Detail 与当前 V3 是否仍有 Authority/语义漂移；
-3. 把稳定用户态行为继续回收主基线，不建立永久平行设计文档；
-4. 完成新的 Requirements/Product Design Semantic Review；
-5. Product Model 与真实使用方式均收敛后，才形成新的 Human Long-term Product Review Candidate。
+1. 更新 Requirement Registry expected count 与 Traceability，保持单一主基线；
+2. 对新增 `PR-PROJ-007`、`PR-REQ-004`、`PR-DES-004`、`PR-ENG-009`、`PR-VER-006`、`PR-CAP-009`、`PR-SEC-007/008`、`PR-UX-010` 做 duplicate / overlap / horizon / authority semantic review；
+3. 检查 Supporting Product Documents 的旧 V1 / Slice 0 Authority 漂移；
+4. 对完整 PRD V2 / Product Design V3 做新的 Owner Semantic Review；
+5. 只有 Product Model、Role Journey、Traceability、Semantic Review 均收敛后，才形成 Human Long-term Product Review Candidate。
 
-并行支撑流：deterministic machine validation / Product Learning Promotion。其阻塞只影响相应 Gate Evidence，不再拥有 Product Mainline 调度权。
+并行支撑流：deterministic machine validation / Product Learning Promotion。其阻塞只影响相应 Gate Evidence，不拥有 Product Mainline 调度权。
 
 Internal Architecture、Technology Selection、Detailed Design、Implementation WBS 在 Human Product Gate 前继续 HOLD。
