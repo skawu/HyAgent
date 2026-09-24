@@ -12,6 +12,8 @@
     {"id":"RE-HUM-007","type":"HUMAN","authority":"HUMAN_CONFIRMED","summary":"根据 ADS 复盘执行下一步 bounded REWORK。"},
     {"id":"RE-HUM-008","type":"HUMAN","authority":"HUMAN_CONFIRMED","summary":"宣传资产不能反向创造产品事实。"},
     {"id":"RE-HUM-009","type":"HUMAN","authority":"HUMAN_CONFIRMED","summary":"REWORK：产品需求设计必须按照长远发展规划，不得只局限于眼前。Target Product Requirement 与当前 Slice/Release 实现计划必须分离。"},
+    {"id":"RE-HUM-010","type":"HUMAN","authority":"HUMAN_CONFIRMED","summary":"HyAgent/ADS 必须从自身开发、Human 沟通纠偏和真实 REWORK 中逐步进化，并把验证后的经验反哺未来 Goal。"},
+    {"id":"RE-HUM-011","type":"HUMAN","authority":"HUMAN_CONFIRMED","summary":"继续必须回归 HyAgent 需求分析与产品设计主线；Runner/validator 等支撑工作不得抢占产品主线。"},
     {"id":"RE-DEC-001","type":"ACCEPTED_DECISION","authority":"PROJECT_ACCEPTED","summary":"Product Design V1 Human Gate accepted core Goal/Owner/Design/Evidence/Delivery semantics."},
     {"id":"RE-ADS-001","type":"ADS_ACCEPTED_FACT","authority":"PROJECT_ACCEPTED","summary":"ADS validated governance semantics: Authority!=Capability, Goal/Task/Execution separation, Evidence, Gate, lifecycle, provenance, provider-neutral."},
     {"id":"RE-OWN-001","type":"OWNER_INFERENCE","authority":"CANDIDATE_ONLY","summary":"Desktop user roles and JTBD synthesis."},
