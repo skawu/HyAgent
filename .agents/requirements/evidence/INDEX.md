@@ -32,6 +32,7 @@
 | HRE-20260924-024 | HyAgent 单机版像 Git，团队协作版像 GitHub/GitLab | `HRE-20260924-024-single-user-like-git-team-like-github-gitlab.md` | ACTIVE |
 | HRE-20260924-025 | 团队版仍以 HyAgent Desktop 为实际开发与 Agent 交付中心 | `HRE-20260924-025-team-version-remains-desktop-centered.md` | ACTIVE |
 | HRE-20260924-026 | 确认 Desktop-first 的团队版开发与 Agent 交付边界 | `HRE-20260924-026-confirm-desktop-centered-team-delivery-boundary.md` | ACTIVE |
+| HRE-20260924-027 | 确认完成、交付与验收方向 | `HRE-20260924-027-confirm-completion-delivery-acceptance-direction.md` | ACTIVE |
 
 ## 当前 dogfooding 发现
 
@@ -40,4 +41,5 @@
 3. 文件命名差异不能改变事实身份；最终 HyAgent 不应依赖文件名本身承担唯一事实身份。
 4. 原始 Evidence 与后续分析、正式需求、产品功能和设计必须保持分层。
 5. Evidence 索引必须随新增事实持续更新，否则“事实已落盘”仍可能无法被可靠恢复。
-6. Evidence ID 分配必须具备原子性或冲突检测；本轮出现 `HRE-20260924-024` 编号碰撞，已保留无效占位审计并将新 Human 事件重新编号为 025。
+6. Evidence ID 分配必须具备原子性或冲突检测；此前出现 `HRE-20260924-024` 编号碰撞，已保留无效占位审计并将新 Human 事件重新编号为 025。
+7. 写入前必须基于最新权威索引或原子序列分配 Evidence ID；本轮再次因使用陈旧编号误建第二个 `HRE-20260924-026` 文件，已将冲突文件标记为 INVALID，并把实际 Human 事件重新记录为 027。
