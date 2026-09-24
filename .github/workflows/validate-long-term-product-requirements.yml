@@ -8,7 +8,10 @@ on:
       - 'docs/product/product-realization-roadmap-v1.md'
       - 'docs/product/requirements/requirement-evidence-ledger-v1.json'
       - 'docs/product/requirements/target-requirements-product-design-map-v2.json'
+      - 'docs/product/requirements/human-alignment-guard-replay-v1.md'
+      - 'docs/product/requirements/human-alignment-guard-replay-fixtures-v1.json'
       - 'tools/requirements/validate_long_term_product_requirements.py'
+      - 'tools/requirements/validate_human_alignment_guard_replays.py'
       - '.github/workflows/validate-long-term-product-requirements.yml'
   push:
     paths:
@@ -17,7 +20,10 @@ on:
       - 'docs/product/product-realization-roadmap-v1.md'
       - 'docs/product/requirements/requirement-evidence-ledger-v1.json'
       - 'docs/product/requirements/target-requirements-product-design-map-v2.json'
+      - 'docs/product/requirements/human-alignment-guard-replay-v1.md'
+      - 'docs/product/requirements/human-alignment-guard-replay-fixtures-v1.json'
       - 'tools/requirements/validate_long_term_product_requirements.py'
+      - 'tools/requirements/validate_human_alignment_guard_replays.py'
       - '.github/workflows/validate-long-term-product-requirements.yml'
 
 jobs:
@@ -30,3 +36,5 @@ jobs:
           python-version: '3.12'
       - name: Validate target product requirements
         run: python tools/requirements/validate_long_term_product_requirements.py
+      - name: Validate Human alignment guard replay coverage
+        run: python tools/requirements/validate_human_alignment_guard_replays.py
