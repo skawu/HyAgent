@@ -43,6 +43,16 @@ Human 原始表达：
 
 ---
 
+## HRE-20260924-004 — HyAgent 工作空间应初始化 ADS 工作上下文
+
+Human 原始表达：
+
+> “我不这样看，ADS定义了.agents目录，HyAgent是否在工作时必须依赖.agents目录，我认为是的，所以每一个工作空间HyAgent都需要初始化，放入AGENTS.md和.agents目录，可以设计在.agents目录中”
+
+记录说明：Human 明确提出 HyAgent 工作时应依赖 ADS 定义的 `.agents` 目录；每一个 HyAgent 工作空间都需要初始化 `AGENTS.md` 与 `.agents/`，并建议从零开始阶段的需求事实承载可以设计在 `.agents/` 中。该产品含义、目录结构和生命周期尚待 Requirements Analysis，不在本 Evidence 中提前定型。
+
+---
+
 ## 本文件的事实边界
 
 1. 本文件保存 Human 原始需求 Evidence，不把 Owner 的解释伪装成 Human 原话。
