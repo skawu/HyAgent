@@ -1,167 +1,120 @@
-# HyAgent 产品需求与产品设计
+# HyAgent Product Design Documents
 
-> 当前阶段：**REQUIREMENT BASELINE GOVERNANCE REWORK**  
-> 正式产品形态：**DESKTOP-FIRST**  
-> Product Design V2：CANDIDATE / BLOCKED BY REQUIREMENT REWORK  
-> Internal Architecture：HOLD  
-> Technology Selection：HOLD  
-> Implementation WBS：HOLD
+> 当前阶段：**LONG-TERM PRODUCT REWORK**  
+> Human Gate：**REWORK**  
+> Internal Architecture / Technology / Detailed Design / WBS：**HOLD**
 
-当前目标事实链：
+## 当前主基线
 
-`Requirement Evidence → Product Requirements → Product Design → Technical Architecture → Detailed Design → Implementation → Validation / Evidence → Acceptance`
+HyAgent 当前正式上游按以下顺序阅读：
 
-当前主文件：
+1. **Requirement Evidence**  
+   `docs/product/requirements/requirement-evidence-ledger-v1.md`
+2. **Target Product Requirements V2**  
+   `docs/product/hyagent-product-requirements-v2.md`
+3. **Target Product Design V3**  
+   `docs/product/hyagent-product-design-v3.md`
+4. **Product Realization Roadmap V1**  
+   `docs/product/product-realization-roadmap-v1.md`
+5. **Requirements ↔ Product ↔ Realization Traceability**  
+   `docs/product/requirements/target-requirements-product-design-map-v2.json`
 
-- [HyAgent 产品需求文档 V1](hyagent-product-requirements-v1.md)：**CANDIDATE / REWORK**；
-- [HyAgent 产品设计文档 V2](hyagent-product-design-v2.md)：**CANDIDATE / BLOCKED**；
-- [需求—产品—架构—设计端到端事实追溯矩阵](requirements-to-product-architecture-design-traceability.md)：**CANDIDATE / REWORK**；
-- [ADS 治理复盘 V1](ads-governance-review-requirements-product-v1.md)：当前顶层 Gate 与 REWORK Contract；
-- [Requirements ↔ Product Design 一致性 Review](requirements-product-consistency-review-v1.md)：当前顶层结论 **REWORK**。
+核心事实链：
 
-当前不再把宣传视频、Desktop 原型、旧 V1 产品设计或历史 ADS 实现当作上位产品事实；它们只能作为 supporting、validation 或 heritage evidence。
+`Requirement Evidence → Target Product Requirements → Target Product Design → Realization Profile → Internal Architecture → Detailed Design → Implementation → Validation / Evidence → Acceptance`
 
----
-
-## 当前先做什么
-
-当前**不提交 Human Requirements/Product Acceptance**。
-
-按照 ADS Review，先完成 #82 Requirement Baseline Governance REWORK：
-
-1. Requirement Evidence Ledger；
-2. exact provenance；
-3. Accepted / Candidate / Superseded 逐项分离；
-4. canonical priority normalization；
-5. P0 Requirement Acceptance Contract；
-6. Traceability baseline/version binding；
-7. deterministic validator；
-8. Owner Semantic Review。
-
-完成后 Owner 顶层 Review 只允许：
-
-- `PASS` → 再提交 Human Requirements + Product Design 联合 Acceptance；
-- `REWORK` → 继续内部修正；
-- `HUMAN_DECISION` → 仅当产品取舍超出当前 Authority。
+Architecture 目前没有解锁。
 
 ---
 
-## 当前产品方向
+## 本轮 Human Correction
 
-尽管 Requirement Governance 处于 REWORK，当前没有发现需要推翻以下产品方向的 P0 冲突：
+### RE-HUM-009
 
-> **HyAgent Desktop 是一个持续对完整软件工程 Goal 负责的智能工程工作台。**
+长期 Product Requirements / Product Design 不能被当前 Slice、当前实现难度或当前代码边界反向定义。
 
-稳定主闭环：
+### RE-HUM-010
 
-`Human Goal → Current Understanding → Design Baseline → Engineering Solution → Work / Execution → Validation / Evidence → Owner Review / REWORK → Engineering Acceptance → Delivery → Human Product Acceptance → Experience`
-
-产品价值可以简洁表达为：
-
-> **普通 Agent 完成一次任务；HyAgent 持续对工程结果负责。**
+HyAgent / ADS 必须从自身开发、Human 沟通纠偏和真实 REWORK 中逐步进化；当前问题修正后，还要把可复用学习反哺后续 Goal。
 
 ---
 
-## 正式产品形态
+## Product Learning / Self-hosting
 
-### Local
+Product Learning 已经物理收敛进主 PRD 与 Product Design，不再依赖平行 extension 作为 current fact source。
 
-`HyAgent Desktop + Local Background Runtime + Local Source / Build / Test / Device / Toolchain`
+当前关键资产：
 
-- 不依赖中央 HyAgent Server；
-- source / secret / device data 可以留本机；
-- Desktop 主窗口关闭后，已授权后台工作可以继续；
-- 再次打开恢复 Project / Goal / Design / Evidence / Workspace。
+- `docs/product/ads-hyagent-learning-loop-v1.md`
+- `docs/product/product-learning-review-v1.md`
+- `docs/product/product-learning-consolidation-review-v1.md`
+- `docs/product/hyagent-self-hosting-learning-candidates-v1.md`
+- `docs/product/requirements/ads-human-alignment-guard-v1.md`
+- `docs/product/requirements/human-alignment-guard-replay-v1.md`
+- `docs/product/requirements/human-alignment-guard-replay-fixtures-v1.json`
+- `docs/product/requirements/product-learning-integration-plan-v1.md`
 
-### Team / Enterprise
+当前经过 semantic replay 的 Candidate：
 
-正式用户入口仍是 HyAgent Desktop。
+- `FS-HORIZON-COLLAPSE-001`；
+- `G-HORIZON-SEPARATION-001`；
+- `P-TARGET-FIRST-REALIZATION-SECOND-001`；
+- `EXP-HYAGENT-SELF-001`。
 
-Optional Shared Service 只扩展共享 Project / Goal / Design / Decision / Review / Delivery / Evidence metadata、Identity、Policy、Audit 和 Remote Execution；不能要求所有源码中心化，也不能形成第二套 Web 产品。
-
-Web 当前不是主产品入口。
-
----
-
-## 产品工作模型
-
-用户主心智统一为：
-
-`Project → Goal → Design → Engineering → Decision → Delivery`
-
-主要工作面：
-
-`Home → Project → Goal → Requirement & Design → Engineering → Decision → Delivery & Acceptance`
-
-贯穿的 Desktop-native 能力包括：Assistant / Chat、Project Facts、Skills / Evidence、Terminal / Build / Test / Device / Logs、Background Tasks、Split / Dock / Detach、Multi-window / Multi-monitor、Workspace Restore。
-
-Chat 是辅助交互能力，不是产品主页、事实库或状态源。
+它们仍然是 Candidate，不因为一次自研经验自动 Promotion。
 
 ---
 
-## 当前 supporting 文档
+## 当前 Human Review 状态
 
-### Desktop / 使用方式
+`docs/product/human-requirements-product-joint-review-summary-v1.md`
 
-- [产品形态与运行拓扑](product-form-factor-and-runtime-topology.md)
-- [HyAgent Desktop 产品设计 V1](hyagent-desktop-product-design-v1.md)
-- [Desktop Workbench V2](hyagent-desktop-workbench-v2.md)
-- [用户态产品架构](product-usage-architecture.md)
-- [Workspace 页面蓝图](workspace-page-blueprint-v1.md)
-- [Project Onboarding](project-onboarding-user-experience.md)
+目前该文档是 **REWORK 状态说明**，不是 Human PASS 请求。
 
-### Requirement / Owner / Delivery
+Human Long-term Product Gate 前仍需：
 
-- [Requirement Understanding & Design Synthesis](requirement-understanding-and-design-synthesis.md)
-- [Requirement Evidence & Design Baseline](requirement-evidence-and-design-baseline.md)
-- [Requirement & Design Workspace](requirement-and-design-workspace.md)
-- [HyAgent Owner Capability](hyagent-owner-capability.md)
-- [Goal Delivery Lifecycle](goal-delivery-lifecycle.md)
-- [Delivery & Human Acceptance](delivery-and-human-acceptance.md)
-
-### Professional Capability
-
-- [Domain Solution Model](domain-solution-model.md)
-- [Product Slices & Business Metrics](product-slices-and-business-metrics.md)
-
-### ADS Heritage
-
-- [ADS Heritage and HyAgent Absorption](ads-heritage-and-hyagent-absorption.md)
-- [ADS Core Object Semantic Mapping](ads-core-object-semantic-mapping.md)
+1. deterministic validators 真正运行并保存 machine evidence；
+2. 收敛后的主 PRD / Product Design / Roadmap 做最终 Owner Semantic Review；
+3. Guard / Pattern 按 Authority 完成 Promotion Gate（若满足）；
+4. 更新 Joint Review Summary 为 Human Review Candidate。
 
 ---
 
-## Reference Case / Validation
+## 当前 Validation 阻塞
 
-- [Huayan Feature Goal Desktop Walkthrough](reference-case-huayan-desktop-walkthrough-v1.md)
-- [HyRemoteView Diagnosis Goal Desktop Walkthrough](reference-case-hyremoteview-desktop-walkthrough-v1.md)
+GitHub Actions Runner 当前仍在 workflow step 启动前失败（`steps=null`），见 #34。
 
-Reference Case、原型和宣传视频用于验证/表达设计，不拥有产品定义权。
+因此必须保持：
 
----
+`Machine Validation != Semantic Review`
 
-## 历史主基线
-
-[HyAgent 产品设计文档 V1](hyagent-product-design-v1.md) 当前状态：
-
-`SUPERSEDED_BY_PRODUCT_DESIGN_V2`
-
-旧 `business-functional-design.md` 继续保持历史退役状态。
+当前 semantic review / replay 成立，不代表 Overall Owner Gate PASS。
 
 ---
 
-## 当前 Gate 纪律
+## Supporting Product Documents
 
-当前顶层 Gate：**REWORK**。
+以下文档用于深化主基线，不拥有独立的产品定义 Authority：
 
-在 Owner Review 给出 `PASS` 前：
+- Desktop / Workbench / Usage：`hyagent-desktop-*`、`workspace-*`、`user-*`；
+- Requirement / Design Method：`requirement-*`；
+- Owner / Delivery：`hyagent-owner-capability.md`、`delivery-and-human-acceptance.md`；
+- Domain / Capability：`domain-solution-model.md`；
+- Team / Enterprise：`long-term-team-enterprise-product-detail-v1.md`；
+- Reference / Validation：`reference-*`、`long-term-product-reference-cases-v1.md`、`product-design-validation-*`；
+- ADS Heritage：`ads-heritage-and-hyagent-absorption.md`、`ads-core-object-semantic-mapping.md`。
 
-- Human Requirements/Product Acceptance：HOLD；
-- Internal Architecture Gate：HOLD；
-- Technology Selection：HOLD；
-- Technical Detailed Design：HOLD；
-- Implementation WBS：HOLD；
-- 不从 ADS 历史实现反推需求或产品；
-- 不从宣传视频反推产品；
-- 不从 Desktop/Web 技术框架反推产品；
-- 新 Human 输入先成为 Requirement Evidence，再做跨层 Impact Reconciliation。
+旧版本若已标记 `SUPERSEDED`，只能用于历史与 provenance，不能继续驱动 current Requirement / Product / Architecture。
+
+---
+
+## 当前 Gate
+
+- Target Product Requirements：**REWORK / CANDIDATE**；
+- Target Product Design：**REWORK / CANDIDATE**；
+- Product Learning Semantic Replay：**PASS**；
+- Main Baseline Consolidation：**PASS**；
+- Deterministic Validation：**BLOCKED BY #34**；
+- Overall Owner Gate：**REWORK**；
+- Human Decision：**NOT REQUIRED**；
+- Internal Architecture：**HOLD**。
