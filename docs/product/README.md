@@ -1,26 +1,24 @@
 # HyAgent Product Design Documents
 
 > 当前阶段：**LONG-TERM REQUIREMENTS + PRODUCT DESIGN REWORK — ACTIVE MAINLINE**  
-> Human Gate：**REWORK / NOT YET READY FOR REVIEW**  
+> Overall Human Gate：**REWORK / NOT YET SUBMITTED**  
 > Internal Architecture / Technology / Detailed Design / WBS：**HOLD**
 
 ## 当前产品主线
 
-Human 已再次明确：`继续`必须沿 HyAgent 需求分析与产品设计主线推进。
+Human Authority：
+
+- `RE-HUM-009`：长期目标不能被当前 Slice / 实现便利限制；
+- `RE-HUM-010`：真实开发与 Human 纠偏必须受治理地反哺 HyAgent；
+- `RE-HUM-011`：`继续`必须回归需求分析与产品设计主线，支撑性 blocker 不得抢占 Product Mainline。
 
 当前正式主线：
 
 `Requirement Evidence → Requirements Analysis → Target Product Requirements → Target Product Design → Human Product Gate`
 
-GitHub Actions、validator、Runner、Product Learning Promotion 等属于**并行支撑流**。它们可以阻塞相应 Gate Evidence，但不能冻结仍可继续的 Requirements Analysis / Product Design，也不能把 Human 变成基础设施调度者。
+GitHub Actions、validator、Runner、Product Learning Promotion 等属于**并行支撑流**。它们可以阻塞相应 Evidence / Gate 证明，但不能冻结仍可继续的 Requirements Analysis / Product Design，也不能把 Human 变成基础设施调度者。
 
-对应 Human Evidence：
-
-- `RE-HUM-009`：长期目标不能被当前 Slice / 实现便利限制；
-- `RE-HUM-010`：真实开发与 Human 纠偏必须受治理地反哺 HyAgent；
-- `RE-HUM-011`：继续必须回归需求分析与产品设计主线，支撑性 blocker 不得抢占 Product Mainline。
-
-当前主线 Issue：#84 `[产品设计][P0][ACTIVE] HyAgent 长期需求分析与用户态产品设计深化`。
+当前主线 Issues：#81、#82、#84。#34 只作为 Runner/Actions supporting blocker 并行跟踪。
 
 ---
 
@@ -36,22 +34,40 @@ GitHub Actions、validator、Runner、Product Learning Promotion 等属于**并�
    `docs/product/hyagent-product-design-v3.md`
 4. **Product Realization Roadmap V1**  
    `docs/product/product-realization-roadmap-v1.md`
-5. **Requirements ↔ Product ↔ Realization Traceability**  
+5. **Requirement Registry**  
+   `docs/product/requirements/target-product-requirements-registry-v2.json`
+6. **Requirements ↔ Product ↔ Realization Traceability**  
    `docs/product/requirements/target-requirements-product-design-map-v2.json`
 
-完整事实链仍是：
+完整事实链：
 
 `Requirement Evidence → Requirements Analysis → Target Product Requirements → Target Product Design → Realization Profile → Internal Architecture → Detailed Design → Implementation → Validation / Evidence → Acceptance`
 
-Architecture 目前没有解锁。
+Architecture 当前没有解锁。
 
 ---
 
-## 本轮 Product Mainline 新增收敛
+## 当前长期产品收敛
 
-本轮已从“产品模型是什么”继续深化到“用户每天怎样真实使用”。
+核心产品心智保持：
 
-主 PRD 已新增并收敛为 Candidate：
+`Project → Goal → Design → Engineering → Decision → Delivery`
+
+长期正式入口：**HyAgent Desktop**。
+
+当前主 PRD 共 **130** 条长期 Requirement Candidate / Accepted facts。最近 Role Journey Review 新增并回收 9 项稳定长期需求：
+
+- `PR-PROJ-007` — Low-burden Project Onboarding / Usable Project Baseline；
+- `PR-REQ-004` — Goal Intake Synthesis-first；
+- `PR-DES-004` — Design Impact Lens；
+- `PR-ENG-009` — Human Takeover Work Package；
+- `PR-VER-006` — Authority-aware Review Package；
+- `PR-CAP-009` — Capability Candidate Inbox / Promotion Queue；
+- `PR-SEC-007` — Fact Visibility / Ownership 可理解；
+- `PR-SEC-008` — Policy Explainability；
+- `PR-UX-010` — Goal Cognitive Resume / Since-last-visit。
+
+此前已收敛的关键用户态 Requirement 继续有效：
 
 - `PR-GOAL-007` — Human-legible Goal Operating View；
 - `PR-GOAL-008` — Goal Type-aware Workspace / Projection；
@@ -59,114 +75,112 @@ Architecture 目前没有解锁。
 - `PR-UX-008` — Human Interruption 必须可解释；
 - `PR-UX-009` — Human-facing Progress 以结果/场景为中心。
 
-主 Product Design V3 已加入：
+---
 
-- Goal Operating Workspace；
-- Overview / Requirement & Design / Plan & Progress / Engineering / Decision / Delivery / Timeline & Learning 七个逻辑工作面；
+## Product Design V3 当前关键用户行为
+
+主 Product Design V3 已收敛：
+
+- Home = Human Attention Center；
+- Project Onboarding → `Usable Project Baseline`；
+- Goal Intake = synthesis-first，而不是 prompt-first/task-first；
+- Goal Operating Workspace 七个逻辑工作面；
+- Cognitive Resume / Since-last-visit meaningful change digest；
 - Scenario-first / Outcome-first Progress；
-- Feature / Diagnosis / Migration / Product Design 等 Goal Type-aware projection；
-- responsibility-aware engineering drill-down；
-- Human interruption explainability；
-- Goal blocker / Work blocker / Validation blocker / support issue 分离；
-- Partial Degradation / Recovery Experience；
-- `Support Blocker != Goal Blocker`。
+- Goal Type-aware Projection；
+- Design Impact Lens；
+- Human Takeover Work Package；
+- Progressive Engineering Drill-down；
+- Authority-aware Review Package；
+- Human Decision scarcity / explainability；
+- Delivery / Engineering Acceptance / Human Product Acceptance 分离；
+- Capability Candidate Inbox / Promotion Queue；
+- Fact Visibility / Ownership；
+- Policy Explainability；
+- Partial Degradation / Recovery；
+- Local / Team / Enterprise semantic continuity；
+- Desktop-native multi-window / multi-monitor Working Set；
+- Product Learning / Self-hosting。
 
-这些行为已经用 Huayan Feature、HyRemoteView Diagnosis、HyAgent Self-hosting 三类不同 Goal 做 semantic replay。
-
----
-
-## 当前用户态 Supporting Product Detail
-
-以下文档用于把主 Product Design 展开到真实使用方式，均为 **V3 downstream supporting detail**，不拥有独立修改主基线的 Authority：
-
-- `long-term-product-mainline-reconciliation-v1.md` — 本轮主线 Impact Reconciliation；
-- `product-mainline-gap-replay-v1.md` — 三类真实 Goal Gap Replay；
-- `end-to-end-product-journey-v1.md` — 从 Project Onboarding 到 Human Acceptance / Learning 的连续 Journey；
-- `product-usage-architecture.md` — Desktop 用户态产品架构；
-- `workspace-information-architecture.md` — Goal-first Workspace IA；
-- `workspace-page-blueprint-v1.md` — Desktop Workbench 页面/Panel/Window 蓝图；
-- `project-onboarding-user-experience.md` — Desktop-first Project Onboarding；
-- `role-based-user-journeys.md` — responsibility-aware 角色 Journey；
-- `long-term-team-enterprise-product-detail-v1.md` — Shared/Local/Private Fact、Policy、Compliance、Team/Enterprise 产品细化；
-- `business-capability-and-object-model.md` — 长期 Product Capability / Object Model V2。
-
-Supporting 文档中的稳定行为应逐步回收主 Product Design；与 V3 冲突的旧 V1 / Browser-first / Slice-centric / Task-centric 表达必须 supersede 或改写。
+新 work surface（Resume Digest、Impact Lens、Review Package、Takeover Package、Candidate Inbox）全部是 canonical facts 的 projection / work surface，**不是新的 canonical product object**。
 
 ---
 
-## 当前端到端 Journey 结论
+## Role Journey / User Operating Model
 
-当前已覆盖：
+Supporting Review：
 
-`Open / Onboard Project → Create Goal → Current Understanding → Design → Engineering → REWORK → Decision（必要时）→ Partial Degradation / Recovery → Handoff / Resume → Delivery → Human Acceptance → Learning`
+`docs/product/role-journey-review-v1.md`
 
-当前发现但不需要新 Requirement ID 的 Detail Gap：
+该文档没有 Product Authority，只用于 Gap / replay evidence。六类 Journey：
 
-- Workspace Resume 不只是恢复窗口，还应提供 Human-legible meaningful change summary；
-- Owner / Executor Handoff 必须告诉接手者当前 next meaningful responsibility；
-- `PR-UX-006 Role-aware View` 应按当前 Responsibility / Authority 动态投影，而不是静态账号 Persona。
+1. 产品 / 项目负责人；
+2. 技术 / 架构负责人；
+3. 一线工程师 / Human Executor；
+4. Domain / Capability Maintainer；
+5. Reviewer / Approver；
+6. Team / Organization Admin。
 
-这些继续在 Product Design 主线收敛，不请求 Human Decision。
+统一检查 Trigger、User Goal、Entry Point、first view、silent Owner work、Human required/not-required work、Decision、Engineering drill-down、Failure/Recovery、Delivery、Acceptance、Learning、Desktop-native opportunity、Local/Team/Enterprise difference、Pain Point 与 Product Gap。
+
+当前没有发现需要建立 Persona-specific 平行产品模型，也没有新的 Human Product Direction 冲突。
+
+---
+
+## Supporting Product Documents Authority
+
+Supporting 文档只允许：
+
+- 展开 canonical Requirement / Product Design；
+- 提供 Journey / Replay / Gap / Review Evidence；
+- 提供下游 UX detail。
+
+它们不得：
+
+- 重新定义长期 Product Requirement；
+- 用 Slice 0 / 当前实现限制 Target Product；
+- 使用 Task/PR/CI 取代 Goal Progress；
+- 建立第二套 Goal/Design/Review/Acceptance 生命周期；
+- 使用 `PASS CANDIDATE` 作为顶层 Gate。
+
+顶层 Review / Gate 只使用：
+
+`PASS / REWORK / HUMAN_DECISION`
+
+Candidate 只用于 Artifact / Experience 生命周期。
+
+`role-based-user-journeys.md` 的旧角色化表达已由 `role-journey-review-v1.md` 和主 Product Design V3 吸收；旧文件只保留 provenance/reference，不拥有当前 Authority。
+
+`end-to-end-product-journey-v1.md` 继续作为 Journey evidence，但其 Resume / Handoff 等稳定结论以主 PRD / Product Design 当前内容为准。
 
 ---
 
 ## Product Learning / Self-hosting
 
-Product Learning 已物理收敛进主 PRD 与 Product Design，不再依赖平行 extension 作为 current fact source。
+Product Learning 已收敛进主 PRD / Product Design，不再由平行 extension 拥有 Authority。
 
-当前已验证 Candidate：
+当前已存在的 self-hosting candidates：
 
 - `FS-HORIZON-COLLAPSE-001`；
 - `G-HORIZON-SEPARATION-001`；
 - `P-TARGET-FIRST-REALIZATION-SECOND-001`；
 - `EXP-HYAGENT-SELF-001`。
 
-`RE-HUM-011` 暴露的“support work / Gate blocker 抢占 Product Mainline”继续作为 self-hosting Evidence/Candidate 观察，不能因为一次实例就自动 Promotion 为全局治理规则。
-
----
-
-## 当前 Human Review 状态
-
-`docs/product/human-requirements-product-joint-review-summary-v1.md` 目前仍是 REWORK 状态说明，不是 Human PASS 请求。
-
-下一次 Human Gate 必须让 Human 能同时审：
-
-1. 最终长期 Target Product 要成为什么；
-2. 真实用户怎样从 Project / Goal 一直工作到 Delivery；
-3. 不同角色、Goal Type、Local/Team/Enterprise 是否仍是一套产品心智；
-4. Current Requirements ↔ Product Design ↔ Realization 是否一致；
-5. 哪些只是当前实现顺序，哪些是长期不可丢失的产品责任。
-
-在这些产品主线内容没有收敛前，不因为 Machine Validation 恢复就提前提交 Human Gate。
-
----
-
-## 并行 Supporting Validation
-
-#34 GitHub-hosted Runner 问题继续独立跟踪。
-
-保持：
-
-`Machine Validation != Semantic Review`
-
-也新增明确：
-
-`Machine Gate Blocked != Product Mainline Blocked`
-
-Product Mainline 仍继续 Requirements / Product Design / Semantic Replay / Supporting Detail Reconciliation。
+`RE-HUM-011` 暴露的 Mainline Displacement 风险继续作为 Candidate Evidence 观察，不能因一次实例自动 Promotion 为全局 Guard。
 
 ---
 
 ## 当前 Gate
 
-- Requirements Analysis：**ACTIVE REWORK**；
-- Target Product Requirements：**REWORK / CANDIDATE**；
-- Target Product Design：**REWORK / CANDIDATE**；
-- User Operating Model：**ACTIVE / CONSOLIDATING**；
-- Role Journeys：**PASS CANDIDATE**；
-- End-to-end Journey：**PASS WITH DETAIL GAPS**；
-- Product Learning Semantic Replay：**PASS**；
+- Requirements Analysis：**ACTIVE / REWORK**；
+- Target Product Requirements V2：**REWORK**；
+- Target Product Design V3：**REWORK**；
+- Role Journey Reconciliation：**PASS**（supporting semantic review，不等于 Human Product PASS）；
+- Requirement ↔ Product Design Traceability：**UPDATED / REVIEWING**；
+- Supporting Document Authority Cleanup：**ACTIVE**；
 - Deterministic Validation：**PARALLEL BLOCKED BY #34**；
-- Human Review Candidate：**NOT YET**；
+- Human Long-term Product Gate：**NOT YET SUBMITTED**；
 - Human Decision：**NOT REQUIRED**；
 - Internal Architecture：**HOLD**。
+
+当前下一责任：完成新增 9 项 Requirement 的 duplicate/overlap/horizon/authority semantic review，清理 Supporting Document Authority drift，更新 #81/#82/#84 与 Draft PR #32 的正式状态，然后再判断是否形成 Human Product Review Candidate。
