@@ -46,11 +46,13 @@ Human 进一步明确：
 
 这些扩展不能推翻普通用户的核心工作方式。
 
-正式主文档：
+当前单一正式 Candidate 主基线：
 
 - `docs/product/hyagent-product-requirements-v2.md`
 - `docs/product/hyagent-product-design-v3.md`
 - `docs/product/product-realization-roadmap-v1.md`
+
+Requirement Registry 与 Product Design Mapping 也已恢复 single canonical source，不再依赖 Product Learning extension 作为 current fact source。
 
 当前仍为 REWORK/CANDIDATE，不是 Human Accepted Baseline。
 
@@ -91,10 +93,14 @@ HyAgent 自身开发证明：只有“从简单到复杂、垂直 Slice”而没
 
 ## 4. Product Learning 已进入长期产品 Candidate
 
-新增长期 Requirement Families：
+`PR-LEARN-*` 与 `PR-ALIGN-*` 已经**物理合入主 PRD**，不再停留在 parallel extension：
 
 - `PR-LEARN-*`：真实开发/使用、Human Correction、Dogfooding、Learning Scope、Promotion；
 - `PR-ALIGN-*`：高影响输入的 Semantic Layer / Time Horizon / Impact Scope 判断，以及 Target-vs-Realization Guard。
+
+对应产品行为也已经**物理合入 Product Design V3 Section 28**。
+
+Former extension 文件已经标记 `SUPERSEDED / PROVENANCE ONLY`。
 
 产品行为不是“自动修改自己”，而是：
 
@@ -124,18 +130,24 @@ Alignment Guard 已在五类不同场景做 semantic replay：
 
 ---
 
-## 6. 主基线一致性 Review
+## 6. 主基线一致性与收敛 Review
 
-`product-learning-consolidation-review-v1.md` 已完成 Requirement / Product / Provenance / Traceability 去重检查。
+`product-learning-consolidation-review-v1.md` 已完成 Requirement / Product / Provenance / Traceability 去重和物理收敛检查。
 
 结论：
 
 - Product Learning 不与 `PR-REQ-003`、`PR-CAP-003/008` 重复，而是补齐“当前 Goal 修复 → 跨 Goal 学习”的缺口；
 - Alignment Guard 补齐 Semantic Layer / Time Horizon 判断；
 - Learning 不新增第二套首页或平行产品；
+- Product Learning Requirement 已进入主 PRD；
+- Product Learning 产品行为已进入主 Product Design；
+- former extensions 已退出 current Authority；
+- Registry / Mapping / Validator 已切回 single-source baseline；
 - Architecture / Technology / WBS 继续 HOLD。
 
-当前 `主文档 + controlled extension` 仅作为 REWORK 中间态。Human Long-term Product Gate 前必须物理收敛回单一主 PRD / Product Design。
+因此：
+
+> **Main Baseline Physical Consolidation = PASS**
 
 ---
 
@@ -145,13 +157,14 @@ ADS 要求：
 
 `Machine Validation != Semantic Review`
 
-当前 semantic replay、duplicate review、provenance、traceability 已经成立；但是 GitHub Actions Runner 仍然在任何 step 前失败，最新可确认症状仍为 `steps=null`。
+当前 semantic replay、duplicate review、provenance、traceability 和主基线物理收敛都已成立；但是 GitHub Actions Runner 仍然在任何 step 前失败，最新可确认症状仍为 `steps=null`。
 
 因此当前：
 
 - Semantic Review：PASS；
 - Learning Replay：PASS；
-- Canonical Candidate Integration：PASS；
+- Duplicate / Provenance / Traceability：PASS；
+- Main Baseline Consolidation：PASS；
 - Machine Validation：BLOCKED BY #34；
 - Guard/Pattern Promotion：HOLD；
 - Overall Owner Gate：REWORK；
@@ -171,4 +184,4 @@ ADS 要求：
 3. **Requirement → Product → Architecture obligation 的事实追溯**；
 4. **本轮开发怎样让 HyAgent 自身进化**：什么失败被识别、什么 Guard 被验证、未来如何让同类错误更早被系统发现。
 
-只有这些内容收敛且 machine + semantic evidence 都成立后，才重新请求 Human Long-term Product Gate。
+只有 machine evidence 与最终 Owner Semantic Review 都成立后，才重新请求 Human Long-term Product Gate。
