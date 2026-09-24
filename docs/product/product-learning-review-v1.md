@@ -1,101 +1,83 @@
 # HyAgent Product Learning Review V1
 
-> Review 类型：Owner Semantic Review / Self-hosting Learning  
-> 当前顶层结论：**PASS FOR CANDIDATE INTEGRATION**  
-> Human Acceptance：NOT REQUIRED FOR CURRENT DETAIL  
-> Internal Architecture：HOLD
-
----
+> 状态：REWORK / SEMANTIC REPLAY PASS / MACHINE VALIDATION BLOCKED  
+> Human Evidence：`RE-HUM-010`
 
 ## 1. Review 对象
 
-- `RE-HUM-010`；
-- `ads-hyagent-learning-loop-v1.md`；
-- `hyagent-self-hosting-learning-candidates-v1.md`；
-- `requirements/product-learning-requirement-candidates-v1.md`；
-- `requirements/ads-human-alignment-guard-v1.md`。
+本 Review 检查 HyAgent 是否已经把本次 Human Correction 从“当前文档修复”提升为可复用 Product Learning Candidate，并验证不会因此制造新的过度流程或错误泛化。
 
----
+## 2. 已完成
 
-## 2. Review 结论
+- Human Correction durable evidence；
+- Failure Attribution；
+- `FS-HORIZON-COLLAPSE-001`；
+- `G-HORIZON-SEPARATION-001`；
+- `P-TARGET-FIRST-REALIZATION-SECOND-001`；
+- `EXP-HYAGENT-SELF-001`；
+- 五类 cross-project semantic replay；
+- replay fixtures；
+- replay deterministic validator；
+- Target Product Learning Requirements canonical extension；
+- Product Design V3 learning extension；
+- traceability integration。
 
-本轮 Human 输入不是要求立刻接受一套具体 Learning Engine 技术设计，而是明确了一个长期产品与治理方向：
+## 3. Replay 结论
 
-> HyAgent/ADS 必须从自身开发、真实用户沟通、REWORK 和失败中逐步进化，并把验证后的经验反哺后续工作。
+Guard 已在以下不同场景成立：
 
-因此当前正确处理是：
+- HyAgent long-term Product Requirements；
+- Huayan target product vs current frozen implementation；
+- HyRemoteView target product vs bounded G3 PoC；
+- current-task build-system hardening；
+- frozen current contract implementation。
 
-- Human direction 作为 `RE-HUM-010` durable evidence；
-- 产品学习能力形成 Candidate Requirement；
-- 本次错误形成 Failure Signature / Guard / Pattern / Experience Candidate；
-- 不自动 Promotion；
-- 通过不同场景 Replay 后再决定 Accepted 范围。
+Semantic Review 没有发现明显：
 
-这符合 ADS 的 `一次成功/失败 != Accepted Experience` 原则。
+- Myopia false negative；
+- Over-expansion false positive；
+- 不必要 Human Decision。
 
----
+## 4. 当前 Learning Asset 状态
 
-## 3. 防止两个极端
+- Failure Signature：VALIDATED CANDIDATE；
+- Guard：VALIDATED CANDIDATE / promotion-ready after machine evidence；
+- Pattern：VALIDATED CANDIDATE / promotion-ready after machine evidence；
+- Experience：VALIDATED CANDIDATE。
 
-### 极端 A：只修当前问题
+不自动 Promotion。
 
-错误。
+## 5. Machine Validation
 
-会导致同类问题未来再次交给 Human 发现。
+两个 deterministic validator 已进入 workflow：
 
-### 极端 B：一次纠偏就写成全局硬规则
+- `validate_long_term_product_requirements.py`；
+- `validate_human_alignment_guard_replays.py`。
 
-同样错误。
+但 GitHub Actions Runner 仍在任何 step 执行前失败。最新 run `35941466428` / job `107450034381`：`failure / steps=null`。
 
-会导致过拟合、流程膨胀和错误泛化。
+因此：
 
-当前设计采用：
+`Machine Validation != Semantic Review`
 
-`Evidence → Candidate → Scope → Replay → Validation → Review → Promotion`
+本 Review 不能给出 Overall PASS。
 
-因此兼顾“真的学习”和“不因为一次事件过度设计”。
+## 6. 当前 Gate
 
----
+`SEMANTIC REPLAY = PASS`
 
-## 4. 对 ADS 的直接改进
+`CANONICAL INTEGRATION = PASS FOR REWORK CANDIDATE BASELINE`
 
-当前已形成 Candidate Guard：
+`MACHINE VALIDATION = BLOCKED`
 
-- Human input authority classification；
-- semantic layer classification；
-- time horizon classification；
-- impact scope classification；
-- Target-vs-Realization Gate checks；
-- Correction → Failure Signature / Guard Candidate；
-- anti-myopia + anti-over-expansion 双向保护。
+`PROMOTION = HOLD`
 
-这些规则应先在 HyAgent 自身产品设计中 dogfood。
+`HUMAN_DECISION = NOT REQUIRED`
 
----
+`OVERALL OWNER GATE = REWORK`
 
-## 5. 对 HyAgent 产品的直接改进
+`INTERNAL ARCHITECTURE = HOLD`
 
-当前新增长期能力方向：
+## 7. 下一责任
 
-- Human Correction 成为一级学习事件；
-- Learning Candidate；
-- scoped Failure Signature / Pattern / Guard / Experience；
-- replay / validation / promotion；
-- self-hosting evidence；
-- 后续 Goal 自动受益于 Accepted 经验。
-
-这不是“自动修改自己”的无界自学习，而是**受治理的产品学习闭环**。
-
----
-
-## 6. 下一步
-
-不需要新的 Human Decision。
-
-Owner 后续在 #82 REWORK 中：
-
-1. 将 `PR-LEARN-* / PR-ALIGN-*` 与现有 `PR-CAP-* / PR-REQ-*` 去重后合入 Target Requirement canonical baseline；
-2. 用 Huayan / HyRemoteView / 当前版本 Bug 等场景 replay `G-HORIZON-SEPARATION-001`；
-3. 将 replay 结果写成 machine/semantic evidence；
-4. validator 恢复后加入 learning requirement / traceability checks；
-5. 只有完成这些后，才允许下一次长期产品 Human Gate。
+Owner 继续完成文档主基线收敛和重复语义检查；#34 恢复 Runner 后立即执行 machine validation。只有 machine + semantic evidence 都成立，Product/Governance scoped Guard/Pattern 才进入正式 Promotion Gate。
