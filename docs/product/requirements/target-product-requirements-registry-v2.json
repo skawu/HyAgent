@@ -1,12 +1,13 @@
 {
-  "schema_version": 2,
-  "registry_id": "HYREQ-TARGET-V2",
+  "schema_version": 3,
+  "registry_id": "HYREQ-TARGET-V3-CANDIDATE",
   "status": "REWORK",
-  "canonical_source": "docs/product/hyagent-product-requirements-v2.md",
-  "canonical_extensions": [
+  "baseline_manifest": "docs/product/requirements/target-product-baseline-manifest-v3.json",
+  "primary_source": "docs/product/hyagent-product-requirements-v2.md",
+  "controlled_requirement_sections": [
     "docs/product/requirements/target-product-learning-requirements-v1.md"
   ],
-  "storage_model": "structured_markdown_multi-source_controlled_extension",
+  "storage_model": "manifest_bound_structured_markdown",
   "parser_validator": "tools/requirements/validate_long_term_product_requirements.py",
   "expected_requirement_count": 116,
   "metadata_contract": {
@@ -21,6 +22,8 @@
     "allowed_maturity": ["NONE", "MINIMUM", "USABLE", "REPEATABLE", "SCALE-READY", "COMPLETE"]
   },
   "traceability": "docs/product/requirements/target-requirements-product-design-map-v2.json",
-  "evidence_ledger": "docs/product/requirements/requirement-evidence-ledger-v1.json",
-  "note": "Product Learning was discovered through self-hosting RE-HUM-010. During REWORK it is a controlled canonical extension. Before Human Product Gate, documentation should be consolidated so there is no long-lived duplicate main baseline."
+  "evidence_ledger": "docs/product/requirements/requirement-evidence-ledger-v1.md",
+  "learning_replay": "docs/product/requirements/human-alignment-guard-replay-v1.md",
+  "convergence_review": "docs/product/requirements/target-product-baseline-convergence-review-v1.md",
+  "rule": "The manifest defines one candidate baseline authority. Controlled sections are not parallel product baselines and cannot independently override the primary source. Physical markdown consolidation is editorial; semantic promotion still requires provenance, replay, validation and the proper authority."
 }
