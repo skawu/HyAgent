@@ -29,6 +29,7 @@
 | HRE-20260924-021 | Human 需求矛盾、二义性与历史保留 | `HRE-20260924-021-human-requirement-conflict-ambiguity-and-history.md` | ACTIVE |
 | HRE-20260924-022 | 确认“历史不可篡改、当前意图持续演进”的需求演进模型 | `HRE-20260924-022-confirm-current-intent-and-history-evolution-model.md` | ACTIVE |
 | HRE-20260924-023 | HyAgent 团队协作更接近 GitHub/GitLab 层而不是 Git 本身 | `HRE-20260924-023-team-collaboration-closer-to-github-gitlab-than-git.md` | ACTIVE |
+| HRE-20260924-024 | HyAgent 单机版像 Git，团队协作版像 GitHub/GitLab | `HRE-20260924-024-single-user-like-git-team-like-github-gitlab.md` | ACTIVE |
 
 ## 当前 dogfooding 发现
 
