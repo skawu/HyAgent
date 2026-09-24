@@ -27,6 +27,7 @@
 | HRE-20260924-019 | HyAgent 面向 Human，按 ADS 调度多个负责人 / 执行者 Agent | `HRE-20260924-019-hyagent-orchestrates-multiple-owner-executor-agents.md` | ACTIVE |
 | HRE-20260924-020 | 确认 HyAgent 面向 Human、内部多 Agent 交付编排模型 | `HRE-20260924-020-confirm-hyagent-human-facing-delivery-orchestration-model.md` | ACTIVE |
 | HRE-20260924-021 | Human 需求矛盾、二义性与历史保留 | `HRE-20260924-021-human-requirement-conflict-ambiguity-and-history.md` | ACTIVE |
+| HRE-20260924-022 | 确认“历史不可篡改、当前意图持续演进”的需求演进模型 | `HRE-20260924-022-confirm-current-intent-and-history-evolution-model.md` | ACTIVE |
 
 ## 当前 dogfooding 发现
 
