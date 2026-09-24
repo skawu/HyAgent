@@ -1,318 +1,265 @@
 # HyAgent 端到端长期产品 Journey V1
 
-> 状态：**CANDIDATE / PRODUCT MAINLINE REVIEW**  
+> 状态：**SUPPORTING PRODUCT JOURNEY / CURRENT WITH V3**  
 > 上游：`hyagent-product-requirements-v2.md`、`hyagent-product-design-v3.md`  
 > Parent：#84  
-> 目的：从 Human 第一次进入 Project 到最终 Product Acceptance，再到后续复用，验证 HyAgent 是否真正形成连续产品体验，而不是一组对象和页面。
+> Authority：**EVIDENCE / REPLAY ONLY — 不拥有独立 Product Requirement / Product Design Authority**
 
 ---
 
-## 1. Journey 不是固定流水线
+## 1. Journey 目的
 
-HyAgent 的长期闭环不是要求每个 Goal 机械经过完全相同的页面或状态。
+本文验证 HyAgent 是否从 Human 第一次进入一个真实 Project，到 Goal、Design、Engineering、Decision、Delivery、Human Product Acceptance 与 Learning 形成连续产品体验，而不是一组孤立对象、页面或 Agent 活动。
 
-稳定的是责任：
+稳定责任链：
 
 `Intent → Understanding → Design → Engineering → Evidence → Review/REWORK → Decision（必要时）→ Delivery → Human Acceptance → Learning`
 
-不同 Goal Type、不同风险、不同角色会有不同 projection，但不能跳过必要 Authority / Evidence / Acceptance。
+普通用户稳定心智：
+
+`Project → Goal → Design → Engineering → Decision → Delivery`
+
+不同 Goal Type、责任角色和风险水平拥有不同 projection，但不能复制出平行生命周期。
 
 ---
 
-## 2. Journey 0 — 第一次进入一个真实 Project
+## 2. Journey 0 — Create / Import Project
 
-### Human 行为
+Human 选择本地工程、Source Provider、已有共享 Project、设计资料或 Project Template。
 
-打开 HyAgent Desktop，选择本地工程、远程 Provider、已有共享 Project、设计资料或 Project Template。
+HyAgent 默认：
 
-### HyAgent 行为
+1. Connect / Select Sources；
+2. Automatic Discovery；
+3. Proposed Project Profile；
+4. High-impact Unknown / Conflict Review；
+5. Security / Egress Boundary；
+6. 形成 `Usable Project Baseline`。
 
-主动建立 Candidate Project Facts：
+Human 只处理机器无法合法决定的高影响 Unknown、Conflict 与安全边界，不重新录入可发现的 repository/build/test/docs/runtime/device facts。
 
-- product / scope；
-- repositories / assets；
-- docs / design / ADR；
-- build / test / CI；
-- runtime / device / deployment；
-- provider / model / tool capability；
-- security / egress / policy；
-- known risks / failures；
-- applicable Domain / Capability。
+成功不是“所有配置表单完成”，而是一个真实 Goal 已可在明确 Project facts 与边界下开始。
 
-### Human 只处理
-
-- source/design truth conflict；
-- high-impact unknown；
-- data egress；
-- destructive action authority；
-- acceptance boundary。
-
-### 成功状态
-
-不是“所有配置完成”，而是：
-
-> **Project 已 Goal-ready：至少一个真实 Goal 可以在明确事实和边界下开始。**
+对应：`PR-PROJ-007`。
 
 ---
 
-## 3. Journey 1 — Human 提出 Goal
+## 3. Journey 1 — Goal Intake
 
-Human 可以：
+Goal 可以来自 Human 表达、附件、Issue、Incident、Runtime/Device observation、Delivery feedback 或合法 automation trigger。
 
-- 在 Home 直接描述目标；
-- 在 Project 中 New Goal；
-- 从 Issue / Incident / Requirement Evidence 创建；
-- 从 Device/Runtime 现象创建 Diagnosis Goal；
-- 从已有 Delivery / Feedback 创建新 Goal。
+HyAgent 默认：
 
-Goal 首先保留 Original Intent / Evidence，而不是立刻把 Human 语言翻译成 Task list。
+`Raw Intent / Evidence`
+→ `Current Understanding`
+→ `high-impact Unknown / Conflict only`
+→ `Design / Solution Path`
+→ `Work`
 
-HyAgent 形成 Current Understanding：
+Human 不需要先拆 Task；Owner 不允许把 Goal Intake 退化为 `Prompt → Task list → Agents start`。
 
-- actual problem；
-- target user；
-- current / desired state；
-- scope / non-goals；
-- constraints；
-- acceptance；
-- important unknowns。
-
-Human 可在 Goal Overview / Requirement & Design 中快速校正。
+对应：`PR-REQ-004`、`PR-G-001`、`PR-REQ-002/003`。
 
 ---
 
-## 4. Journey 2 — Understanding 变成 Current Design
+## 4. Journey 2 — Understanding → Current Design
 
-Owner 结合 Project Facts、Domain Capability、Existing Design/ADR、Requirement Evidence 形成 current Design Baseline。
+Owner 结合 Project Facts、Requirement Evidence、Domain Capability、Existing Design/ADR 形成 Current Design Baseline。
 
-Human 默认需要理解的是：
+Human 默认理解：
 
 - 解决什么；
 - 为什么这样设计；
 - 哪些用户场景成立；
-- 哪些边界不做；
-- 哪些取舍尚未决定；
-- 怎样证明成功。
+- Scope / Non-goals；
+- compatibility；
+- acceptance；
+- unresolved unknown / risk。
 
-复杂 Design 可以有 Document / Diagram / Prototype / Structured Facts / Diff 等不同 representation，但只有一个 current baseline。
+新 Evidence 导致设计变化时，Design Impact Lens 说明：
 
-如果没有真正产品/架构/风险取舍，Human 不需要逐项批准 Owner 的普通设计细节。
+`Design Change → Requirement → Scenario/Object/Rule → Decision/Compatibility → Work/Validation → Acceptance/Delivery`
 
----
+而不是让技术负责人通过全文 diff 或 PR 自行恢复影响链。
 
-## 5. Journey 3 — Engineering 开始，但 Human 不成为 Dispatcher
-
-Owner 将 Design 组织成 Work / Task，并选择合适 Executor / Tool / Human Engineer。
-
-普通 Human 的 Plan & Progress 仍按场景/结果显示。
-
-工程人员下钻：
-
-- Task Contract；
-- source / IDE；
-- terminal；
-- build / test；
-- device / runtime；
-- diff / logs；
-- validation / evidence。
-
-Owner 持续判断：
-
-- result 是否满足 Work；
-- Work 是否仍符合 Goal / Design；
-- 是否 REWORK；
-- 是否需要 Human Decision；
-- 是否影响 Delivery readiness。
-
-Human 不承担：
-
-- 失败后的“继续”；
-- Executor 消息转发；
-- 手工整合多个结果；
-- 每次重试许可（除非 Authority 要求）。
+对应：`PR-DES-004`。
 
 ---
 
-## 6. Journey 4 — 普通 REWORK
+## 5. Journey 3 — Engineering without Human Dispatch
 
-例：Feature 的兼容测试失败，Diagnosis 的一个假设被证伪，Migration 的转换脚本对一个样本失败。
+Owner 将当前 Design 组织成 Work，选择 Human/Agent/CI/Device/Remote 等合法 Executor。
 
-如果仍在已接受 Goal / Scope / Risk Boundary 内：
+普通 Human 仍在 `Plan & Progress` 看 Scenario-first / Outcome-first Progress；工程角色才下钻 Engineering Workbench。
+
+Human Engineer 接管时收到 bounded Takeover Work Package：
+
+- why now / parent Goal；
+- expected result；
+- relevant Design；
+- Scope / Non-goals；
+- Allowed / Forbidden actions；
+- target/environment；
+- Validation / Evidence；
+- Stop / Escalation；
+- previous attempts；
+- Owner return path。
+
+Human takeover != Goal ownership takeover。
+
+对应：`PR-ENG-009`。
+
+---
+
+## 6. Journey 4 — Ordinary REWORK
+
+普通 Build/Test/Experiment failure 若仍在已授权 Goal / Scope / Risk Boundary 内：
 
 1. Evidence 进入 Goal；
 2. Owner 判断原因和影响；
-3. 更新 Plan / Work / Validation；
-4. Executor/Owner 继续；
-5. Human 默认只看到场景状态变成 REWORK / Risk change。
+3. 更新 Work / Validation / Progress；
+4. 继续合法 REWORK；
+5. Human 只看到真正影响产品结果的状态变化。
 
 普通 REWORK 不创建 Human Decision。
 
 ---
 
-## 7. Journey 5 — 新 Evidence 改变了问题
+## 7. Journey 5 — New Evidence changes the problem
 
-Human 补充新需求、现场事实与原理解冲突，或工程 Evidence 证明 Design 假设错误。
+当 Human Correction、现场事实或工程 Evidence 证明既有理解/设计错误：
 
-产品行为：
+1. 保存 Requirement Evidence；
+2. Impact Reconciliation；
+3. 更新 Current Understanding；
+4. 标记 superseded fact / design；
+5. 传播到 Work / Validation / Acceptance；
+6. 只有缺 Human Authority 时才生成 Decision；
+7. 判断是否形成 Learning Candidate。
 
-1. 保存新的 Requirement Evidence；
-2. 触发 Impact Reconciliation；
-3. 标记被影响的 Understanding / Scenario / Rule / Acceptance / Design / Work；
-4. 旧结论 Superseded；
-5. 重新形成 current Design Baseline；
-6. 如果影响产品价值/范围/长期架构/高风险 Authority，再生成 Decision。
-
-不能只是把新输入追加到文档末尾，然后继续执行旧 Task。
+不能只在旧文档末尾追加补丁并继续执行旧 Task。
 
 ---
 
-## 8. Journey 6 — 真正的 Human Decision
+## 8. Journey 6 — Scarce Human Decision / Review
 
-只有在 Owner/System 没有 Authority 合法决定时进入 Decision Center。
+Decision 只在 Owner/System 没有合法 Authority 继续时出现。
 
-典型：
+Review / Approval 根据不同 Authority 使用同一底层 facts/Evidence 的不同 Review Package：
 
-- product value / scope；
-- long-term architecture trade-off；
-- destructive / irreversible action；
-- security / compliance；
-- acceptance conflict；
-- Human-reserved choice。
-
-Human 看到：
-
-- question；
-- why now；
-- why Human；
-- options；
+- why me / why now；
+- target；
+- requested authority；
+- scope；
+- Evidence；
+- known deviation；
 - impact；
-- Evidence / Preview；
-- Owner Recommendation；
-- consequence of defer。
+- allowed conclusions；
+- validity / expiry；
+- downstream effect。
 
-Decision 结束后影响传播回 Design / Work / Acceptance，不创建一条与原 Goal 脱离的新聊天线程。
+Product Acceptance、Technical Review、Security Approval、Compliance Approval 不混成一种审批。
 
----
-
-## 9. Journey 7 — 局部能力失败但 Goal 继续
-
-例：
-
-- GitHub Actions Runner unavailable；
-- Device temporarily offline；
-- external model unavailable；
-- CI Provider outage；
-- remote executor lost；
--某项 telemetry stale。
-
-HyAgent 将 failure 限制在真正依赖它的责任：
-
-- affected Work / Validation blocked；
-- unaffected Design / Engineering / Review continue；
-- stale Fact/Evidence 标记；
-- fallback/alternate capability（如存在）；
-- recovery obligations 明确。
-
-只有当整个 Goal 没有合法推进路径，或恢复必须 Human Authority / physical action 时，才提升 Human attention。
+对应：`PR-VER-006`、`PR-DEC-*`。
 
 ---
 
-## 10. Journey 8 — Human / Owner / Executor Handoff
+## 9. Journey 7 — Partial Degradation / Recovery
 
-### Owner Handoff
+Runner、Device、Provider、Model、Network、Remote Executor 或 telemetry 故障时：
 
-AI Owner ↔ Human Owner ↔ Specialist Owner 改变责任承载者，不改变 Goal identity。
+- 只阻塞真正依赖它的 Work / Validation；
+- unaffected Requirement / Design / Engineering / Review 继续；
+- stale Fact/Evidence 明确；
+- fallback / alternate path 明确；
+- re-authorization / re-validation obligation 明确。
 
-接手方得到 durable facts：
+只有整个 Goal 已无合法推进路径，或恢复需要 Human Authority/physical action，才提升 Human attention。
 
-- Original Intent；
-- Current Understanding；
-- Design；
-- Plan / Progress；
-- Decisions；
-- Work / Evidence；
-- Risks；
-- next meaningful responsibility。
-
-不要求读完整聊天恢复上下文。
-
-### Engineer Handoff
-
-Executor 变化同样保留 Task Contract / workspace / evidence / stop conditions。
+保持：`Support Blocker != Goal Blocker`。
 
 ---
 
-## 11. Journey 9 — 离开并回来
+## 10. Journey 8 — Handoff / Responsibility Change
 
-Human 可以：
+Owner Handoff 改变责任承载者，不改变 Goal identity。
 
-- close window；
-- minimize/background；
-- pause；
-- switch Project；
-- switch Goal；
-- leave for hours/days。
+Engineer / Executor Handoff 继续保留 Work Contract、Design Context、Evidence、Stop Conditions 和 next meaningful responsibility。
 
-回来后产品不只“恢复窗口”，还应回答：
-
-- 我离开后发生了什么重要变化；
-- 哪些 Goal 已推进；
-- 哪些 Decision 新出现；
-- 哪些 Work/Validation blocked/recovered；
-- 哪些 Delivery ready；
-- 哪些 Fact/Evidence 已 stale；
-- 我现在第一件值得关注的事是什么。
-
-这一点比恢复 Chat history 更重要。
+接手者不需要重读完整 Chat / Agent log 恢复上下文。
 
 ---
 
-## 12. Journey 10 — Delivery Ready
+## 11. Journey 9 — Leave / Resume
+
+Human 可以关闭窗口、切换 Project/Goal、离开数小时/数天，而已授权长期责任不随 UI Session 消失。
+
+重新进入 Goal 时需要同时看到：
+
+### Recovery Summary
+
+- background work status；
+- recovered/blocked responsibility；
+- stale facts；
+- re-authorization；
+- re-validation。
+
+### Cognitive Resume / Since-last-visit
+
+- important Evidence / Correction；
+- Current Understanding change；
+- Design Baseline change；
+- key Validation；
+- Risk / Decision；
+- blocker change；
+- Delivery readiness change；
+- 当前第一件有产品意义的事情。
+
+后者不是 Timeline / Agent log 摘要。
+
+对应：`PR-UX-010`。早期“无需新 Requirement ID、仅深化 PR-UX-005”的判断已被当前主 PRD supersede。
+
+---
+
+## 12. Journey 10 — Delivery / Human Product Acceptance
 
 Owner Engineering Acceptance 成立后形成 Delivery。
 
-Human 首先面对真实结果：
+Human 优先面对真实结果：
 
-- Feature：可操作产品/Preview；
-- Diagnosis：真实设备/Runtime + 原现象是否消失；
-- Migration：真实迁移结果 + rollback/compatibility；
+- Feature：可操作产品 / Preview；
+- Diagnosis：原始现象是否消失及回归/长稳；
+- Migration：真实迁移、compatibility、rollback；
 - Release：真实 release/deploy readiness；
-- Product Design：完整 Target Product / Requirement traceability / Review evidence。
+- Product Design：完整 Target Product / Requirement traceability / semantic evidence。
 
-然后看：
+然后看 Original Goal、Accepted Design、completed scenarios、Known Limitations、Evidence、Remaining Risks。
 
-- Original Goal；
-- Accepted Design；
-- completed scenarios；
-- known limitations；
-- Evidence；
-- remaining risks。
-
-Human 做 Product Acceptance。
+Human Product Acceptance 与 Engineering Acceptance 分离。
 
 ---
 
 ## 13. Journey 11 — Human Reject
 
-Human Reject 后系统不简单生成“修复用户反馈”的 Task。
+Human Reject 不直接生成“修复反馈”Task。
 
-Owner 先判断 Reject 类型：
+Owner 先判断属于：
 
 - Requirement misunderstanding；
 - Design failure；
 - Engineering defect；
 - missing validation；
-- Decision needs revisit；
+- Decision revisit；
 - Scope Change；
 - New Requirement。
 
-然后返回正确层级做 Impact Reconciliation / REWORK。
+然后回到正确层级执行 Impact Reconciliation / REWORK。
 
 ---
 
-## 14. Journey 12 — Goal 完成后的 Learning
+## 14. Journey 12 — Learning
 
-真实 Goal 可以产生：
+真实 Goal 可提出：
 
 - Failure Signature；
 - Guard；
@@ -320,78 +267,62 @@ Owner 先判断 Reject 类型：
 - Validation Recipe；
 - Experience Candidate。
 
-普通用户只需要知道“有一个可复用经验候选”以及是否会影响当前/未来 Goal。
+普通 Goal 用户不承担 Promotion 治理。
 
-Maintainer 才进入 Scope / Counterexample / Replay / Validation / Promotion。
+Capability Maintainer 使用 Candidate Inbox / Promotion Queue 处理 scope、counterexample、replay、validation、compatibility、version、Authority 与 adoption/deprecation signals。
 
-Human Correction / Failure / Success 不自动成为全局规则。
-
----
-
-## 15. Team / Enterprise 下 Journey 不变形
-
-### Team
-
-新增：shared Project/Goal/Design/Decision/Review/Delivery、handoff、shared Evidence metadata、remote executor。
-
-### Enterprise
-
-新增：identity、policy、audit、private capability、isolated model、remote executor pool、compliance extension。
-
-但普通用户仍走：
-
-`Project → Goal → Design → Engineering → Decision → Delivery`
-
-Policy/Compliance 只有真正影响当前 Goal 时才进入主路径。
+对应：`PR-CAP-009`。
 
 ---
 
-## 16. Journey Review 发现
+## 15. Team / Enterprise Continuity
 
-### J-GAP-001 — Resume 不只是 Workspace Restore
+Team / Enterprise 增加 Shared Facts、Identity、Policy、Audit、Remote Executor、Private Capability、Compliance extension 等能力，但普通用户仍围绕同一 Desktop / Project / Goal 工作。
 
-现有 `PR-UX-005 Workspace 恢复` 需要在 Product Design 中进一步解释为：
+用户可理解重要 Fact/Evidence 是：
 
-> 恢复正式工作状态 + 提供 Human-legible meaningful change summary。
+`Project Shared / Local-only / Private / Organization-controlled / External/provider-owned`
 
-无需新建 Requirement ID，可作为 `PR-UX-005` 的 Target Acceptance/设计深化。
+Policy 阻塞时能理解 Policy 来源、affected scope、fallback、exception/approval 与 Authority。
 
-### J-GAP-002 — Goal Creation 来源应多样，但不改变 Goal
-
-Goal 可以来自 Human chat、Issue、Incident、Runtime/Device observation、Delivery Feedback、Automation Trigger。
-
-现有 `PR-G-001 / PR-GOAL-004 / PR-ENG-008` 足以承载，不新增 Requirement。
-
-### J-GAP-003 — Blocked 需要分层
-
-产品需要稳定区分 Goal blocked / Work blocked / Validation blocked / Waiting Authority / Waiting External Condition。
-
-`PR-NFR-006 + Product Design` 已可承载，不新增 Requirement。
-
-### J-GAP-004 — Handoff 必须显示“下一责任”
-
-现有 `PR-ROLE-005 Owner Handoff / Delegation` 应在产品细节中明确：接手者必须知道当前 next meaningful responsibility，不要求重读历史。
-
-无需新 Requirement。
+对应：`PR-SEC-007/008`。
 
 ---
 
-## 17. 端到端 Product Gate
+## 16. Desktop-native Working Set
 
-当前 Journey replay 结论：
+Desktop 不是 Web Chat 外壳。真实长期工作允许：
 
-- Goal-first：PASS CANDIDATE；
-- Human-not-dispatcher：PASS CANDIDATE；
-- Current Understanding / Design continuity：PASS CANDIDATE；
-- Scenario-first Progress：PASS CANDIDATE；
-- Human Decision scarcity/explainability：PASS CANDIDATE；
-- REWORK / Correction：PASS CANDIDATE；
-- Partial Degradation：PASS CANDIDATE；
-- Handoff / Resume：PASS WITH DETAIL GAP；
-- Delivery / Reject：PASS CANDIDATE；
-- Learning：PASS CANDIDATE；
-- Local → Team → Enterprise continuity：PASS CANDIDATE。
+- Goal Overview + Delivery/Decision 多窗口；
+- Design Baseline + Impact Lens + Evidence 并排；
+- Work Package + IDE + Terminal/Logs/Device；
+- Candidate + Replay + source Goal；
+- Review Package + Evidence/Preview；
+- Policy + affected Work/Project + Audit。
 
-`NEW PRODUCT REQUIREMENT ID = NOT REQUIRED`
+窗口共享同一 Project/Goal/Authority Context，不建立新 canonical state。
 
-当前下一步不是进入 Architecture，而是把 J-GAP-001/J-GAP-004 收敛回 Product Design，并继续 Supporting Detail Authority Review。
+---
+
+## 17. Current Supporting Journey Review
+
+本 Supporting Journey 当前 Review：**PASS**。
+
+PASS 只表示：端到端 Journey 与当前主 PRD V2 / Product Design V3 没有发现新的 P0 产品模型冲突；它**不等于** Human Long-term Product Gate PASS。
+
+已完成的历史 Gap reconciliation：
+
+- Resume → `PR-UX-010`；
+- Low-burden Onboarding → `PR-PROJ-007`；
+- Goal Intake → `PR-REQ-004`；
+- Design Impact → `PR-DES-004`；
+- Human Takeover → `PR-ENG-009`；
+- Authority-aware Review → `PR-VER-006`；
+- Capability Queue → `PR-CAP-009`；
+- Fact Visibility / Policy Explainability → `PR-SEC-007/008`。
+
+顶层 Gate 不再使用 `PASS CANDIDATE`。Candidate 只用于 Artifact / Experience 生命周期。
+
+当前没有 `HUMAN_DECISION`。
+
+Internal Architecture 继续 HOLD。
