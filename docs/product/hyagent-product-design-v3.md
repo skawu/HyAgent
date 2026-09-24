@@ -3,7 +3,7 @@
 > 状态：**REWORK / TARGET PRODUCT DESIGN CANDIDATE**  
 > 上游：`hyagent-product-requirements-v2.md`  
 > Roadmap：`product-realization-roadmap-v1.md`  
-> Human Correction：`RE-HUM-009`  
+> Human Correction：`RE-HUM-009`、`RE-HUM-010`  
 > Internal Architecture：HOLD  
 > Technology / Detailed Design / WBS：HOLD
 
@@ -872,7 +872,9 @@ HyAgent 自身版本升级需要保护：
 - Pattern；
 - Validation Recipe；
 - Failure Signature；
+- Guard；
 - Experience；
+- Learning Candidate；
 - Project Profile；
 - Policy；
 - Provider Binding；
@@ -895,6 +897,8 @@ HyAgent 自身版本升级需要保护：
 `Skill != Prompt`
 
 `Experience != Chat History`
+
+`Human Correction != Accepted Global Rule`
 
 ---
 
@@ -920,7 +924,143 @@ Product Design V3 不再写“这个不是 Slice 0 所以先不算产品能力�
 
 ---
 
-# 28. 对后续 Internal Architecture 的约束
+# 28. Product Learning / Human Alignment
+
+HyAgent 不能只在一次 Goal 中把问题修对，还要从真实开发、Human Correction、REWORK、Failure、Success 和 Acceptance 中逐步形成更好的工程方法。
+
+产品目标不是“自动修改自己”，而是：
+
+> **把真实工程实践转化为受治理、可验证、可淘汰、可复用的专业经验。**
+
+## 28.1 Product Learning 不等于 Memory
+
+Memory 解决“系统记得什么”。Product Learning 解决：
+
+- 哪些真实事件值得提炼；
+- 根因是什么；
+- 是否可跨场景复用；
+- 应形成 Failure Signature、Guard、Pattern、Validation Recipe 还是 Experience；
+- 经过哪些 Replay / Validation 才能 Promotion；
+- 后续 Goal 什么时候应该自动应用。
+
+因此：
+
+`Chat History != Learning`
+
+`一次成功 != Accepted Experience`
+
+`一次失败 != Global Rule`
+
+## 28.2 Human Correction 的产品行为
+
+当 Human 明确纠正系统理解、产品方向、范围或 Acceptance 时：
+
+1. 先完成当前 Goal 的 Impact Reconciliation；
+2. 做 Failure Attribution；
+3. 高影响 Correction 可形成 Learning Candidate Proposal；
+4. Candidate 明确 Scope、Counterexample、Replay；
+5. 经过 Validation / Review 后才能 Promotion。
+
+Human 默认不需要额外填写经验表单。
+
+## 28.3 Human Intent Alignment Guard
+
+Requirement、Product、Architecture 等高影响工作进入 Baseline / Human Gate 前，Owner Workspace 静默判断：
+
+- Authority：Correction / Decision / Requirement / Preference / Example / Question；
+- Semantic Layer：Vision / Target Product / Release / Architecture / Detailed Design / Task / Evidence；
+- Time Horizon：Long-term Target / Current Stage / Current Task / Temporary Constraint；
+- Impact Scope：Artifact / Goal / Project / Product / Governance / Domain / Organization。
+
+Guard 双向防止：
+
+- **Myopia**：当前 Slice / Task / Implementation Constraint 污染长期 Target Product；
+- **Over-expansion**：长期考虑错误扩大明确 bounded task。
+
+只有不同解释会改变产品价值、范围、风险或 Acceptance 时才请求 Human。
+
+## 28.4 Learning Candidate 类型
+
+Product Learning 至少区分：
+
+- **Failure Signature**：怎样识别这类问题；
+- **Guard**：怎样在 Gate 前阻止同类错误；
+- **Pattern**：正确设计/治理方式；
+- **Validation Recipe**：怎样重复证明；
+- **Experience**：真实实践形成的可复用结论与边界。
+
+这些对象互相关联，但不能混成一个“经验文本”。
+
+## 28.5 Scope 与 Promotion
+
+Candidate 至少支持：
+
+`PROJECT / SCENARIO / DOMAIN / PRODUCT / GOVERNANCE / ORGANIZATION`
+
+Promotion 继承 `LOCAL → CANDIDATE → ACCEPTED → DEPRECATED`，允许 `REJECTED`，并至少检查：
+
+- provenance；
+- root cause；
+- scope；
+- counterexample；
+- historical/real replay；
+- deterministic validation（适用时）；
+- semantic review；
+- Authority。
+
+## 28.6 Desktop 中的位置
+
+Product Learning 不新增一个抢占主工作流的大首页。
+
+普通用户仍围绕：
+
+`Project → Goal → Design → Engineering → Decision → Delivery`
+
+Learning 主要出现在：
+
+- Goal Review 的“可复用经验候选”；
+- Capability Center；
+- Project/Organization Failure Signature；
+- Owner Gate Guard；
+- Domain Maintainer 的 Promotion Queue。
+
+只有需要 Human/Organization Authority 的高影响 Promotion 才进入 Decision Center。
+
+## 28.7 Self-hosting
+
+HyAgent 自身开发长期使用同一 Product Learning Loop。
+
+Dogfooding 事件可以形成 Evidence/Candidate，但不能自动成为所有用户项目的规则。
+
+本轮真实实例已经形成：
+
+- `FS-HORIZON-COLLAPSE-001`；
+- `G-HORIZON-SEPARATION-001`；
+- `P-TARGET-FIRST-REALIZATION-SECOND-001`；
+- `EXP-HYAGENT-SELF-001`。
+
+它们已完成 HyAgent / Huayan / HyRemoteView / current-task semantic replay，在 machine evidence 完整前仍保持 Candidate。
+
+## 28.8 Realization 方向
+
+- Slice 0：Human Correction durable capture、Impact Reconciliation、Learning Candidate proposal、Project-level Candidate；
+- Slice 1：Project 内 Replay、Owner Gate Guard、Candidate Queue、Team Review；
+- Slice 2：Cross-project replay、Domain/Scenario scope、Capability integration、Validation Recipe；
+- Slice 3+：Organization promotion policy、private capability/experience、audit、retirement、compatibility。
+
+Roadmap 只决定成熟顺序，不改变 Product Learning 是长期产品能力这一事实。
+
+## 28.9 成功指标
+
+最重要的长期指标不是生成多少经验文档，而是：
+
+> **同类错误从 Human 在 Gate 后发现，逐步前移到 Owner/系统在提交 Human 前发现。**
+
+同时观察 Human 重复纠偏次数、Correction 传播完整性、Guard false positive/false negative、跨场景 Replay、Accepted Pattern 后续真实使用以及失效经验的 Deprecated/Superseded。
+
+---
+
+# 29. 对后续 Internal Architecture 的约束
 
 Architecture 恢复后必须证明：
 
@@ -933,6 +1073,7 @@ Architecture 恢复后必须证明：
 - Provider/Model 可替换；
 - Remote/Distributed execution 可后置增加；
 - Capability package / experience lifecycle 可增长；
+- Human Correction / Learning Candidate / scoped Promotion 可以增长，而不依赖单一 Agent Memory；
 - Product facts 可迁移/备份；
 - 不需要用当前 Slice 的实现捷径推翻长期产品模型。
 
@@ -940,16 +1081,25 @@ Architecture 恢复后必须证明：
 
 ---
 
-# 29. 当前 REWORK Gate
+# 30. 当前 REWORK Gate
 
-Product Design V3 当前仍不是 Human Review Candidate。
+Product Design V3 当前仍不是 Human Review PASS Candidate。
 
-Owner 下一步继续：
+已完成：
 
-1. 建 machine-readable Long-term Requirement Registry V2；
-2. 建 `Target Requirement ↔ Product Design V3 ↔ Realization Profile` traceability；
-3. 用五类 Reference Case 验证：Local Individual、Team Collaboration、Enterprise Governance、Professional Capability Reuse、Distributed/Remote Engineering；
-4. 检查是否仍有 Slice 0 反向限制；
-5. deterministic validation；
-6. Owner Semantic Review；
-7. 只有 PASS 后再请求 Human 判断长期产品方向。
+1. Long-term Requirement Registry V2；
+2. Target Requirement ↔ Product Design V3 ↔ Realization Profile traceability；
+3. Local Individual、Team Collaboration、Enterprise Governance、Professional Capability Reuse、Distributed/Remote Engineering Reference Cases；
+4. Product Learning / Human Alignment 物理收敛回主 Product Design；
+5. Human Alignment Guard 五类 semantic replay；
+6. Requirement/Product duplicate semantics、provenance、traceability Review。
+
+仍未完成：
+
+1. 收敛后的 registry/map/validator 改为单一 canonical main source；
+2. GitHub Actions Runner 恢复后真正执行 deterministic validators；
+3. 最终 Owner Semantic Review；
+4. Guard / Pattern machine + semantic evidence 完整前不 Promotion；
+5. Overall Owner Gate PASS 后再请求 Human Long-term Product Gate。
+
+Internal Architecture、Technology Selection、Detailed Design、Implementation WBS 在此之前继续 HOLD。
