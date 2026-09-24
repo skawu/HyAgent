@@ -91,6 +91,22 @@ Human 原始表达：
 - Product Design 必须同时表达 Target Product Model 与 staged realization，不能把 Slice 0 的 UI/能力边界误写成产品终态；
 - Internal Architecture 继续 HOLD，直到长周期 Requirements / Product Design 完成新的 ADS Review 和 Human Gate。
 
+### RE-HUM-010 — 开发与沟通中的纠偏必须反哺 ADS 与 HyAgent
+
+Human 原始表达：
+
+> “从本次的沟通校对来看，ADS后续如何避免在和用户沟通时出现这样的问题，HyAgent如何避免出现这样的问题，这个是需要你根据本产品的开发逐步进化的，要反哺HyAgent”
+
+影响：
+
+- 本次 `RE-HUM-009` 不能只作为一次文档返工结束；必须抽象成可复用的 Failure Signature / Guard / Experience Candidate；
+- ADS 需要建立 Human communication alignment / horizon guard，避免把“当前 Slice / 当前实现”误当成“长期目标产品”；
+- HyAgent 产品需要具备从真实 Goal、Human Correction、REWORK、Failure/Success、Evidence 中形成 Learning Candidate，并经过 replay/validation 后反哺治理、Skill、Pattern、Failure Signature、Requirement/Design 方法的能力；
+- 单次失败只能形成 Candidate，不能因为一次纠偏就自动晋升为全局 Accepted 规则；
+- 学习必须有作用域：Project-specific / Domain / Governance / Product-wide，避免把局部经验错误泛化；
+- HyAgent 自身开发必须作为长期 dogfooding/self-hosting 输入，持续检验并进化 HyAgent 的产品模型和 ADS 治理方式；
+- 后续 Product Requirements / Product Design 必须把“从开发实践中受控进化”作为长期产品能力，而不是仅作为研发团队内部习惯。
+
 ---
 
 ## Accepted Project / Decision Evidence
@@ -162,4 +178,6 @@ Owner-derived evidence 只代表经过综合分析得到的 Candidate，不拥�
 3. 新 Evidence 若推翻旧 Evidence，必须显式 supersede；
 4. Requirement 必须引用稳定 `RE-*` provenance；
 5. Product Requirement 是否属于当前 Release，与它是否属于长期目标产品，是两个独立维度；
-6. 宣传片、Architecture Draft、Implementation convenience 不得反向创造 Requirement。
+6. 宣传片、Architecture Draft、Implementation convenience 不得反向创造 Requirement；
+7. Human Correction / REWORK 需要进入 Product Learning Loop，不能只修当前 Artifact；
+8. 单次纠偏只产生 Candidate Guard/Pattern/Failure Signature，必须经过 replay/validation 才能推广为 Accepted 经验。
