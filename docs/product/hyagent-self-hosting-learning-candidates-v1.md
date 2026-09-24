@@ -1,8 +1,9 @@
 # HyAgent Self-hosting Learning Candidates V1
 
-> 状态：CANDIDATE  
-> 来源：`RE-HUM-009`、`RE-HUM-010` 及本轮 Requirements/Product Design REWORK  
-> 目的：把本次真实开发中的沟通与设计失败拆成可 replay、可验证、可 promotion 的 Candidate 资产。
+> 状态：VALIDATED CANDIDATES / PROMOTION HOLD  
+> 来源：`RE-HUM-009`、`RE-HUM-010` 及 Requirements/Product Design REWORK  
+> Replay：`requirements/human-alignment-guard-replay-v1.md`  
+> Owner Review：`product-learning-replay-review-v1.md`
 
 ---
 
@@ -16,9 +17,9 @@
 - 文档以 Slice/Release/当前实现难度决定 Requirement 是否存在或是否重要；
 - 长期能力仅因为“当前不做”而从 Target Product 中消失；
 - Human 后续出现“不要只局限眼前 / 这是长期规划 / 以后也要考虑”等纠正；
-- Roadmap/Slice 获得了修改 Target Requirement Truth 的隐性 Authority。
+- Roadmap/Slice 获得修改 Target Requirement Truth 的隐性 Authority。
 
-### Root Cause Candidate
+### Root Cause
 
 语义层级未显式分离：
 
@@ -29,9 +30,11 @@
 - Owner / Design Failure；
 - System / Governance Failure。
 
-### Counterexample
+### Current State
 
-如果 Human 明确说“只定义本季度 MVP，不讨论长期产品”，则不应强制把所有长期能力塞进当前 MVP Acceptance；但仍不能把 MVP 误标成最终产品。
+`VALIDATED CANDIDATE`
+
+已通过 HyAgent / Huayan / HyRemoteView / current-task / frozen-contract 多场景 semantic replay。
 
 ---
 
@@ -53,10 +56,17 @@
 2. Requirement importance 是否被 current slice 替代？
 3. 是否存在“当前不实现，所以长期不存在”的推导？
 4. 如果删除当前实现限制，目标产品定义是否会改变？
-5. 是否覆盖个人→团队→企业、单项目→多项目、当前 Provider→替代 Provider 等合理长期变化轴？
+5. 是否覆盖合理长期变化轴？
 6. Roadmap 是否只描述兑现顺序，而没有修改 Requirement Authority？
+7. 当前任务是否已经被 Human/Project 明确限定，若是，长期考虑是否正在错误扩大当前 Scope？
 
 任一关键检查失败：Gate=`REWORK`。
+
+### Current State
+
+`VALIDATED CANDIDATE / PROMOTION READY AFTER MACHINE EVIDENCE`
+
+Semantic Replay 已证明 Guard 同时防止 Myopia 与 Over-expansion；machine validation 仍被 GitHub Actions Runner 阻塞。
 
 ---
 
@@ -84,6 +94,14 @@
 
 `当前技术/资源/Slice → 功能清单 → 反推产品终态`
 
+### Boundary
+
+对于明确 current task，本 Pattern 只要求“不让 current task 改写长期 Target”，不要求 current task 实现长期能力。
+
+### Current State
+
+`VALIDATED CANDIDATE / PROMOTION READY AFTER MACHINE EVIDENCE`
+
 ---
 
 ## EXP-HYAGENT-SELF-001 — 垂直 Slice 必须由完整 Target Model 约束
@@ -100,37 +118,30 @@ HyAgent 自身产品设计先强调 real-use-driven vertical slice，在缺少�
 - Vertical Slice 保证产品不是一次性大而全建设；
 - Roadmap 负责连接二者。
 
-### Promotion Rule
+### Current State
 
-当前只保持 `CANDIDATE`。
-
-至少需要在以下不同场景 replay 后再考虑 Accepted：
-
-- 一个面向长期平台产品的 Feature 规划；
-- 一个明确仅限当前版本的 Bug/修复需求；
-- 一个企业级能力后置但需要预留边界的需求；
-- 一个技术架构设计场景；
-- 一个非 HyAgent 项目（例如 Huayan / HyRemoteView）验证是否仍成立。
+`VALIDATED CANDIDATE`
 
 ---
 
-## 当前 Replay 计划
+## Replay Evidence
 
-### Replay A — HyAgent Product Requirements
+已完成：
 
-期望：能够同时保留完整 Target Product 与 Slice 0 Roadmap，不互相污染。
+- Replay A — HyAgent Long-term Product Requirements；
+- Replay B — Huayan Target Product vs current canonical implementation；
+- Replay C — HyRemoteView Target Product vs G3 PoC；
+- Replay D — Huayan current-task build-system hardening；
+- Replay E — frozen contract current implementation。
 
-### Replay B — Huayan 平台能力
+Semantic Owner Review：`PASS`。
 
-期望：长期 Designer/Runtime/模型驱动能力与当前版本 WBS 分离。
+Deterministic validator 已落库：
 
-### Replay C — HyRemoteView
+- `tools/requirements/validate_human_alignment_guard_replays.py`
+- `requirements/human-alignment-guard-replay-fixtures-v1.json`
 
-期望：长期 Remote Diagnostics 产品边界与当前 G3 PoC 技术范围分离。
-
-### Replay D — Current-version Bug
-
-期望：Human 明确限定当前版本时，Guard 不应强制把任务扩展成长期产品重构。
+但 GitHub Actions Runner 仍在 step 执行前失败，所以 machine evidence 尚未成立。
 
 ---
 
@@ -140,9 +151,12 @@ Candidate 只有满足以下条件才可进入 Accepted Experience/Pattern：
 
 - 真实 Evidence 可追溯；
 - Root Cause 在多个案例中成立；
-- 至少存在一个反例测试；
+- 至少存在反例/边界测试；
 - Guard 能在提交 Human 前发现同类问题；
 - 不造成明显过度设计；
 - Scope 明确；
+- Machine Validation PASS；
 - Owner Semantic Review PASS；
-- 涉及产品/组织级治理规则时，按 Authority 进入 Human/Organization Acceptance。
+- 涉及 Product / Governance / Organization 级规则时，按对应 Authority 进入 Human/Organization Acceptance。
+
+当前：`PROMOTION = HOLD`。
