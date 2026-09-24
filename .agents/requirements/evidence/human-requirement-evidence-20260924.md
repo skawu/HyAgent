@@ -83,6 +83,20 @@ Human 原始表达：
 
 ---
 
+## HRE-20260924-008 — Human 确认“产品目的透明、工程复杂度下沉”的核心原则
+
+上下文：Owner 将上一条 Human Evidence 归纳为核心产品原则：
+
+> “Human 不应该因为使用 AI 开发而失去对产品的理解和控制；恰恰相反，HyAgent 应该把复杂工程隐藏在下面，同时让产品目的、当前行为和验收结果比传统开发更加透明。”
+
+Human 原始表达：
+
+> “这个核心的产品原则说的和我想要的一致”
+
+记录说明：Human 明确确认该核心产品原则与其目标一致。该确认可作为后续 Requirement Analysis 与 Product Design 的 Human Authority 输入，但具体界面、可视化形式和工程实现仍需后续分析，不能由本 Evidence 直接锁定。
+
+---
+
 ## 本文件的事实边界
 
 1. 本文件保存 Human 原始需求 Evidence，不把 Owner 的解释伪装成 Human 原话。
