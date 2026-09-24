@@ -107,6 +107,21 @@ Human 原始表达：
 - HyAgent 自身开发必须作为长期 dogfooding/self-hosting 输入，持续检验并进化 HyAgent 的产品模型和 ADS 治理方式；
 - 后续 Product Requirements / Product Design 必须把“从开发实践中受控进化”作为长期产品能力，而不是仅作为研发团队内部习惯。
 
+### RE-HUM-011 — “继续”必须沿 Requirements / Product Design 主线推进
+
+Human 原始表达：
+
+> “继续是让你回归HyAgent需求分析与产品设计主线的”
+
+影响：
+
+- GitHub Actions、validator、Runner、Promotion 等属于支撑 Gate 的验证/治理工作流，不得因为出现阻塞而取代 HyAgent 需求分析与产品设计成为主线；
+- 在不存在真正 Human Decision 的情况下，Owner 应继续深化长期 Product Requirements、用户态产品模型、用户旅程、关键工作面、异常/恢复路径、角色协作与长期产品边界；
+- Machine Validation 可以阻塞某个 Gate 的最终 PASS，但不能自动冻结仍可继续的 Requirement/Product Design Discovery 与 REWORK；
+- 后续“继续”默认解释为：沿当前最高优先级产品主线连续推进，支撑性基础设施问题独立跟踪，不把 Human 拉去充当基础设施排障调度者；
+- Product Learning 必须吸收本次偏航：除了防止 Horizon Collapse，还应防止“Support Work / Gate Blocker 抢占 Product Mainline”的执行偏航；
+- 当前主线重新明确为：`Requirement Evidence → Requirements Analysis → Target Product Requirements → Target Product Design → Human Product Gate`；Architecture/Technology 仍保持 HOLD。
+
 ---
 
 ## Accepted Project / Decision Evidence
@@ -180,4 +195,5 @@ Owner-derived evidence 只代表经过综合分析得到的 Candidate，不拥�
 5. Product Requirement 是否属于当前 Release，与它是否属于长期目标产品，是两个独立维度；
 6. 宣传片、Architecture Draft、Implementation convenience 不得反向创造 Requirement；
 7. Human Correction / REWORK 需要进入 Product Learning Loop，不能只修当前 Artifact；
-8. 单次纠偏只产生 Candidate Guard/Pattern/Failure Signature，必须经过 replay/validation 才能推广为 Accepted 经验。
+8. 单次纠偏只产生 Candidate Guard/Pattern/Failure Signature，必须经过 replay/validation 才能推广为 Accepted 经验；
+9. Gate blocker / support work 不能自动获得 Product Mainline Authority；阻塞验证不等于阻塞仍可继续的产品分析与设计。
