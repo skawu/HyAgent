@@ -4,9 +4,12 @@ on:
   pull_request:
     paths:
       - 'docs/product/hyagent-product-requirements-v2.md'
+      - 'docs/product/requirements/target-product-learning-requirements-v1.md'
       - 'docs/product/hyagent-product-design-v3.md'
+      - 'docs/product/hyagent-product-design-v3-learning-extension.md'
       - 'docs/product/product-realization-roadmap-v1.md'
       - 'docs/product/requirements/requirement-evidence-ledger-v1.json'
+      - 'docs/product/requirements/target-product-requirements-registry-v2.json'
       - 'docs/product/requirements/target-requirements-product-design-map-v2.json'
       - 'docs/product/requirements/human-alignment-guard-replay-v1.md'
       - 'docs/product/requirements/human-alignment-guard-replay-fixtures-v1.json'
@@ -16,9 +19,12 @@ on:
   push:
     paths:
       - 'docs/product/hyagent-product-requirements-v2.md'
+      - 'docs/product/requirements/target-product-learning-requirements-v1.md'
       - 'docs/product/hyagent-product-design-v3.md'
+      - 'docs/product/hyagent-product-design-v3-learning-extension.md'
       - 'docs/product/product-realization-roadmap-v1.md'
       - 'docs/product/requirements/requirement-evidence-ledger-v1.json'
+      - 'docs/product/requirements/target-product-requirements-registry-v2.json'
       - 'docs/product/requirements/target-requirements-product-design-map-v2.json'
       - 'docs/product/requirements/human-alignment-guard-replay-v1.md'
       - 'docs/product/requirements/human-alignment-guard-replay-fixtures-v1.json'
