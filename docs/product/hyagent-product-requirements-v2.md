@@ -1,9 +1,9 @@
 # HyAgent 产品需求文档 V2 — 长期目标产品基线
 
 > 文档状态：**REWORK / TARGET PRODUCT REQUIREMENTS CANDIDATE**  
-> Human Correction：`RE-HUM-009`  
+> Human Correction：`RE-HUM-009`、`RE-HUM-010`  
 > 上一版：`hyagent-product-requirements-v1.md`（不再作为长期目标 Requirement 主基线）  
-> Product Design：`hyagent-product-design-v2.md`（待按本需求重新协调）  
+> Product Design：`hyagent-product-design-v3.md`  
 > Internal Architecture：HOLD  
 > Technology / Detailed Design / WBS：HOLD
 
@@ -749,16 +749,97 @@ HyAgent 长期也不追求：
 
 ---
 
-# 21. 当前 Gate
+# 21. Product Learning / Human Alignment
+
+本节将 HyAgent 自身开发和 Human 沟通纠偏正式纳入长期产品责任。它扩展既有 `PR-REQ-003`、`PR-CAP-003/004/008`，不创建第二套 Requirement/Experience 生命周期。
+
+## PR-LEARN-001 — 真实开发与使用持续反哺 HyAgent
+
+**State：ACCEPTED / STRATEGIC / PLATFORM / RE-HUM-010**
+
+HyAgent 长期必须能够从真实 Goal、Human Correction、REWORK、Failure、Success、Evidence 与 Product Acceptance 中形成受治理的 Learning Candidate，并将验证后的经验反哺 Product、Governance、Domain Capability 和 Project Practice。
+
+**Target Acceptance：** 任一已 Accepted 的 Guard / Pattern / Failure Signature / Experience 都能追溯来源、Replay、适用范围与 Promotion Authority，并能让后续 Goal 实际使用。
+
+## PR-LEARN-002 — Human Correction 是一级学习事件
+
+**State：CANDIDATE / CORE / FOUNDATIONAL / RE-HUM-010 + RE-ADS-001**
+
+Human 明确纠正系统理解、产品方向、范围或 Acceptance 时，HyAgent 不能只修改当前文档或 Task；必须先完成当前 Goal 的 Impact Reconciliation，并判断是否触发 Failure Attribution 与 Learning Candidate。
+
+**Target Acceptance：** 高影响 Correction 能传播到受影响 Requirement / Design / Decision / Work，并明确是否产生可复用 Candidate。
+
+## PR-LEARN-003 — Learning 必须有作用域
+
+**State：CANDIDATE / CORE / PLATFORM / RE-HUM-010 + RE-ADS-001**
+
+Learning Candidate 至少区分 `PROJECT / SCENARIO / DOMAIN / PRODUCT / GOVERNANCE / ORGANIZATION` 作用域，防止单项目特殊情况被错误提升成全局规则。
+
+**Target Acceptance：** Promotion 前必须明确 scope、counterexample 与适用边界。
+
+## PR-LEARN-004 — 单次成功或失败不能自动 Promotion
+
+**State：CANDIDATE / CORE / FOUNDATIONAL / RE-HUM-010 + RE-ADS-001**
+
+本 Requirement 继承 `PR-CAP-003` 的 `LOCAL → CANDIDATE → ACCEPTED → DEPRECATED` 生命周期，允许 `REJECTED`；Promotion 额外要求检查 provenance、root cause、作用域、正反例、Replay、Validation 与 Review Authority。
+
+**Target Acceptance：** 单次 self-hosting 经验默认只能形成 Candidate；没有足够验证时不会成为后续 Goal 的默认治理规则。
+
+## PR-LEARN-005 — HyAgent 自身开发持续 Dogfooding
+
+**State：ACCEPTED / STRATEGIC / PLATFORM / RE-HUM-010**
+
+HyAgent 自身开发长期使用与用户项目同一套 Requirement、Design、Execution、Evidence、Review、Delivery 与 Learning 语义。
+
+**Target Acceptance：** 本产品开发中的沟通错误、治理失败、Provider/CI 故障、用户态设计偏差可以进入 self-hosting Evidence，并形成受治理 Candidate，而不是只留在聊天或复盘文本。
+
+## PR-ALIGN-001 — 高影响输入识别语义层与时间视界
+
+**State：CANDIDATE / CORE / FOUNDATIONAL / RE-HUM-009 + RE-HUM-010**
+
+Owner/HyAgent 在理解高影响 Human 输入时，应区分：
+
+- Authority：Correction / Decision / Requirement / Preference / Example / Question；
+- Semantic Layer：Vision / Target Product / Release / Architecture / Detailed Design / Task / Evidence；
+- Time Horizon：Long-term Target / Current Stage / Current Task / Temporary Constraint；
+- Impact Scope：Artifact / Goal / Project / Product / Governance / Domain / Organization。
+
+这些分类默认由系统静默完成，只在真正高影响歧义时请求 Human。
+
+**Target Acceptance：** Product-level 输入不会因为附近正在讨论当前 Slice 而自动降为当前版本 Requirement；明确的 current task 也不会被自动扩展成长期产品重构。
+
+## PR-ALIGN-002 — Target Product 与 Realization 有显式 Guard
+
+**State：CANDIDATE / CORE / FOUNDATIONAL / RE-HUM-009 + RE-HUM-010**
+
+Requirement / Product / Architecture Gate 前必须验证：长期目标是否被当前实现顺序、当前技术能力、现有代码或当前 Provider 污染，同时检查是否把长期考虑错误扩张到明确 bounded task。
+
+**Target Acceptance：** Gate 能在提交 Human 前发现“当前不做 → 长期不需要”“当前难做 → Requirement 降级”“长期目标 → 当前 Task 必须全部实现”等错误推导，并进入 REWORK。
+
+Product Learning 的目标不是“自动修改自己”，而是让真实工程实践形成**受治理、可验证、可淘汰、可复用**的学习资产。
+
+---
+
+# 22. 当前 Gate
 
 本 V2 当前仍是 `CANDIDATE / REWORK`。
 
-下一步不是 Human 立即 PASS，而是 Owner 继续：
+已完成：
 
-1. 用本文重审 Product Design V2，补齐 Target Product Model；
-2. 单独建立 Product Realization Profile / Roadmap；
-3. 重建 machine-readable Requirement Registry V2；
-4. 重建 deterministic validator：检查 long-term importance/horizon 与 realization separation；
-5. 做 Reference Case：个人 Local、团队协作、企业/组织、专业能力复用、分布式工程执行；
-6. Owner Semantic Review；
-7. 只有 Owner Gate PASS 后，再向 Human 提交新的长期 Product Requirements + Product Design Gate。
+1. Target Product Model 与 Realization Roadmap 分离；
+2. Long-term Requirement Registry V2；
+3. Target Requirement ↔ Product Design V3 ↔ Realization Profile traceability；
+4. Local / Team / Enterprise / Professional Capability / Distributed Engineering Reference Cases；
+5. Product Learning / Human Alignment Requirement 收敛回主 PRD；
+6. Human Alignment Guard 五类 semantic replay；
+7. Requirement/Product duplicate semantics、provenance、traceability Review。
+
+仍未完成的 Gate 条件：
+
+1. Product Design V3 将 Learning Extension 物理收敛回主文档；
+2. GitHub Actions Runner 恢复后真正执行 deterministic validators；
+3. 收敛后的主基线做最终 Owner Semantic Review；
+4. Guard / Pattern 在 machine + semantic evidence 完整前不 Promotion；
+5. 只有 Overall Owner Gate PASS 后，才再次请求 Human Long-term Product Gate。
+
+Internal Architecture、Technology Selection、Detailed Design、Implementation WBS 在此之前继续 HOLD。
