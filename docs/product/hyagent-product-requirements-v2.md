@@ -865,9 +865,97 @@ Product Learning 的目标不是“自动修改自己”，而是让真实工程
 
 ---
 
-# 22. 当前 Gate
+# 22. Role Journey-derived Target Requirements
 
-本 V2 当前仍是 `CANDIDATE / REWORK`，但主线已经回到 Requirements Analysis / Product Design，而不是等待支撑性 Machine Gate。
+本节来自 `role-journey-review-v1.md` 的六角色日常使用 Review。Supporting Review 不拥有 Product Authority；以下稳定行为进入主 PRD 后，才成为长期 Target Product Candidate。
+
+## PR-PROJ-007 — Low-burden Project Onboarding / Usable Project Baseline
+
+**State：CANDIDATE / CORE / FOUNDATIONAL / RE-HUM-011**
+
+Project Onboarding 必须以自动发现和最小 Human 确认为默认：Human 不重新填写机器可发现的 Repository、Docs、Build/Test、CI、Runtime/Device 等事实，只处理高影响 Unknown、Conflict 与 Security/Egress Boundary。
+
+**Target Acceptance：** Onboarding 完成不是“表单提交成功”，而是形成可工作的 `Usable Project Baseline`：Project 身份、主要 source/docs/build-test/environment/device/policy 已发现或明确 unknown，provenance/confidence/conflict 可见，安全边界已建立，并可开始真实 Goal。
+
+## PR-REQ-004 — Goal Intake Synthesis-first
+
+**State：CANDIDATE / CORE / FOUNDATIONAL / RE-HUM-011**
+
+Human 可以用自然语言、附件、截图、Issue、现场现象等直接表达真实 Goal；HyAgent 必须先综合 Current Understanding，仅针对会改变价值/范围/风险/Acceptance 的高影响 Unknown 请求补充，再形成 Design / Solution Path 和 Work。
+
+**Target Acceptance：** 默认流程是 `Raw Intent/Evidence → Current Understanding → high-impact unknown/conflict only → Design/Solution Path → Work`，而不是 `Prompt → Task list → Agents start`。
+
+## PR-DES-004 — Design Impact Lens
+
+**State：CANDIDATE / CORE / PLATFORM / RE-HUM-011**
+
+Design 发生变化时，产品必须把语义影响投影为可理解链路，而不是让技术负责人从全文 diff、PR 或聊天中自行推断。
+
+**Target Acceptance：** 至少能够从 Design Change 追溯到 impacted Requirement、Scenario/Object/Rule、Decision、Compatibility、Work/Validation、Acceptance/Delivery，并明确 superseded fact 与 unresolved unknown。
+
+## PR-ENG-009 — Human Takeover Work Package
+
+**State：CANDIDATE / CORE / PLATFORM / RE-HUM-011**
+
+Human Engineer 接管某个工程工作时，HyAgent 必须提供 bounded Work Package，而不是仅打开终端、仓库或交付聊天历史。
+
+**Target Acceptance：** Takeover Package 至少表达 why now、parent Goal、expected result、relevant Design、Scope/Non-goals、Allowed/Forbidden actions、target/environment、required Validation/Evidence、Stop/Escalation condition、previous attempts 与 Owner return path；Human 产生的修改/观察/Evidence 回到同一 Work/Execution/Evidence 链，Owner 仍负责 Goal。
+
+## PR-VER-006 — Authority-aware Review Package
+
+**State：CANDIDATE / CORE / PLATFORM / RE-HUM-011**
+
+Product Acceptance、Technical Review、Security Approval、Compliance Approval 等不同 Authority 应共享同一底层 facts/Evidence，但默认 Review Package 必须按请求的 Authority 裁剪。
+
+**Target Acceptance：** Reviewer 首先能看到 why me、review target、requested authority、scope、Evidence、known deviation、impact、allowed conclusions、validity/expiry 与 downstream effect，不要求重走完整工程历史。
+
+## PR-CAP-009 — Capability Candidate Inbox / Promotion Queue
+
+**State：CANDIDATE / STRATEGIC / PLATFORM / RE-HUM-011**
+
+Capability Maintainer 需要专业的 Candidate Inbox / Promotion Queue；普通 Goal 用户只需知道本次是否产生可复用 Candidate，不承担 Promotion 治理负担。
+
+**Target Acceptance：** Candidate 可追溯 source Goal、provenance、root cause、proposed scope、counterexample、replay matrix、validation、compatibility、target package/version、Promotion Authority 与后续 adoption/deprecation signal。
+
+## PR-SEC-007 — Fact Visibility / Ownership 可理解
+
+**State：CANDIDATE / CORE / PLATFORM / RE-HUM-011**
+
+Local / Team / Enterprise 中重要 Fact/Evidence 的可见性、归属和 source of truth 必须可理解，不能用“团队模式”隐含所有内容上传共享。
+
+**Target Acceptance：** 用户至少能区分 `Project Shared / Local-only / Private / Organization-controlled / External/provider-owned`，并理解谁可读、谁可写、同步/导出边界和当前 freshness/provenance。
+
+## PR-SEC-008 — Policy Explainability
+
+**State：CANDIDATE / CORE / PLATFORM / RE-HUM-011**
+
+当 Action、Provider、Data Egress、Model Context、Deployment、Evidence Storage 等受 Policy 限制时，产品必须解释限制而不是只返回“禁止”。
+
+**Target Acceptance：** 说明 Policy 来源层级、当前动作为何不允许、实际受影响 Work/Fact、合法 fallback、exception/approval 是否可用、谁拥有 Authority；局部 Policy block 不自动扩大成整个 Project/Goal failure。
+
+## PR-UX-010 — Goal Cognitive Resume / Since-last-visit
+
+**State：CANDIDATE / CORE / FOUNDATIONAL / RE-HUM-011**
+
+Workspace 恢复不仅要恢复窗口位置，还必须帮助 Human 恢复持续数天/数周 Goal 的产品认知。
+
+**Target Acceptance：** 用户重新进入 Goal 时能看到自上次查看后的 meaningful change digest，包括重要 Evidence/Correction、Current Understanding、Design Baseline、关键 Validation、Risk/Decision、blocker、Delivery readiness 与 Background/Recovery 变化；不得退化为 Timeline/Agent log 全量摘要。
+
+这些新 Requirement 与既有能力关系：
+
+- Background continuity / recovery 继续由 `PR-FORM-004`、`PR-NFR-001..006` 承担；
+- Multi-window / multi-monitor 继续由 `PR-FORM-003`、`PR-UX-004..007` 承担；
+- Local / Team / Enterprise 语义连续继续由 `PR-LTE-*`、`PR-PORT-002/003` 承担；
+- Scenario-first Progress / Goal Type 继续由 `PR-GOAL-007/008`、`PR-UX-009` 承担；
+- Human Interruption explainability 继续由 `PR-UX-008` 承担。
+
+因此 Role Journey Review 没有通过重复造 Requirement 扩张产品模型。
+
+---
+
+# 23. 当前 Gate
+
+本 V2 当前仍是 `CANDIDATE / REWORK`，产品主线继续是 Requirements Analysis / Product Design，而不是等待支撑性 Machine Gate。
 
 已完成：
 
@@ -883,15 +971,19 @@ Product Learning 的目标不是“自动修改自己”，而是让真实工程
 10. Main Baseline Physical Consolidation：PASS；
 11. `RE-HUM-011` 已进入 Evidence Ledger，明确 support work 不拥有 Product Mainline Authority；
 12. Huayan Feature / HyRemoteView Diagnosis / HyAgent Self-hosting 三类 replay 已验证 Goal Operating View、Goal Type-aware Projection、Human Interruption Explainability、Scenario-first Progress、Partial Degradation / Recovery；
-13. `PR-GOAL-007/008`、`PR-UX-008/009`、`PR-NFR-006` 已作为长期 Candidate Requirement 收敛进主 PRD。
+13. `PR-GOAL-007/008`、`PR-UX-008/009`、`PR-NFR-006` 已作为长期 Candidate Requirement 收敛进主 PRD；
+14. 六类 Role Journey Review 已深化为真实 User Operating Model；
+15. RJ-G01..RJ-G09 已完成 Gap reconciliation，其中 9 项稳定缺口回收为 `PR-PROJ-007`、`PR-REQ-004`、`PR-DES-004`、`PR-ENG-009`、`PR-VER-006`、`PR-CAP-009`、`PR-SEC-007/008`、`PR-UX-010`；
+16. Background/Recovery、Multi-window、LTE continuity 已确认由既有 Requirement 覆盖，没有重复扩张 Requirement。
 
 当前继续推进的 Product Mainline：
 
-1. 将上述 Requirement 对应的用户态行为物理收敛进 Product Design V3；
+1. 将上述 9 项 Requirement 对应用户态行为物理收敛进 Product Design V3；
 2. 更新 Registry / Traceability，保持单一主基线；
-3. 对产品负责人、技术负责人、工程师/Executor、Capability Maintainer、Reviewer/Admin 做角色化 Journey Review；
-4. 清理 Supporting Product Documents 的旧 V1 / Slice 0 Authority 漂移；
-5. 完成新的 Product Design Semantic Review 后，再判断是否达到 Human Long-term Product Review Candidate。
+3. 用 Huayan Feature、HyRemoteView Diagnosis、HyAgent Self-hosting 对新增行为做 replay；
+4. 执行新的 Requirements / Product Design Semantic Review；
+5. 检查 Supporting Product Documents 是否仍有旧 V1 / Slice 0 Authority 漂移；
+6. Product Model 与真实使用方式均收敛后，再判断是否达到 Human Long-term Product Review Candidate。
 
 并行但不抢主线：GitHub Actions deterministic validation / Product Learning Promotion。它们可以阻塞最终 Gate Evidence，但不能冻结仍可继续的 Requirements / Product Design 工作。
 
