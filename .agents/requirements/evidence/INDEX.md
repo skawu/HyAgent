@@ -26,6 +26,7 @@
 | HRE-20260924-018 | 确认产品雏形 / 当前产品基线形成模型 | `HRE-20260924-018-product-baseline-formation-confirmation.md` | ACTIVE |
 | HRE-20260924-019 | HyAgent 面向 Human，按 ADS 调度多个负责人 / 执行者 Agent | `HRE-20260924-019-hyagent-orchestrates-multiple-owner-executor-agents.md` | ACTIVE |
 | HRE-20260924-020 | 确认 HyAgent 面向 Human、内部多 Agent 交付编排模型 | `HRE-20260924-020-confirm-hyagent-human-facing-delivery-orchestration-model.md` | ACTIVE |
+| HRE-20260924-021 | Human 需求矛盾、二义性与历史保留 | `HRE-20260924-021-human-requirement-conflict-ambiguity-and-history.md` | ACTIVE |
 
 ## 当前 dogfooding 发现
 
