@@ -831,15 +831,17 @@ Product Learning 的目标不是“自动修改自己”，而是让真实工程
 3. Target Requirement ↔ Product Design V3 ↔ Realization Profile traceability；
 4. Local / Team / Enterprise / Professional Capability / Distributed Engineering Reference Cases；
 5. Product Learning / Human Alignment Requirement 收敛回主 PRD；
-6. Human Alignment Guard 五类 semantic replay；
-7. Requirement/Product duplicate semantics、provenance、traceability Review。
+6. Product Learning / Human Alignment Product Design 收敛回主 Product Design V3；
+7. Registry / Mapping / Validator 恢复单一 canonical main source；
+8. Human Alignment Guard 五类 semantic replay；
+9. Requirement/Product duplicate semantics、provenance、traceability Review；
+10. Main Baseline Physical Consolidation：PASS。
 
 仍未完成的 Gate 条件：
 
-1. Product Design V3 将 Learning Extension 物理收敛回主文档；
-2. GitHub Actions Runner 恢复后真正执行 deterministic validators；
-3. 收敛后的主基线做最终 Owner Semantic Review；
-4. Guard / Pattern 在 machine + semantic evidence 完整前不 Promotion；
-5. 只有 Overall Owner Gate PASS 后，才再次请求 Human Long-term Product Gate。
+1. GitHub Actions Runner 恢复后真正执行 deterministic validators；
+2. 对当前单一主 PRD / Product Design / Roadmap 做最终 Owner Semantic Review；
+3. Guard / Pattern 在 machine + semantic evidence 完整前不 Promotion；
+4. 只有 Overall Owner Gate PASS 后，才再次请求 Human Long-term Product Gate。
 
 Internal Architecture、Technology Selection、Detailed Design、Implementation WBS 在此之前继续 HOLD。
