@@ -1,6 +1,6 @@
 # HyAgent Product Learning 主基线收敛 Review V1
 
-> 状态：**SEMANTIC CONSOLIDATION PASS / MACHINE VALIDATION BLOCKED**  
+> 状态：**SEMANTIC CONSOLIDATION PASS / PHYSICAL CONSOLIDATION PASS / MACHINE VALIDATION BLOCKED**  
 > 上游：`RE-HUM-009`、`RE-HUM-010`  
 > Parent：#82 / #83  
 > Internal Architecture：HOLD
@@ -11,15 +11,22 @@
 
 本 Review 检查 Product Learning / Human Alignment 是否真正反哺 HyAgent，而不是形成一套旁路“复盘文档”；同时检查新 Requirement 是否与既有 Target Product Requirements 重复、冲突或错误扩大 Scope。
 
-Review 对象：
+最终 current Review 对象：
 
 - `hyagent-product-requirements-v2.md`；
-- `target-product-learning-requirements-v1.md`；
 - `hyagent-product-design-v3.md`；
-- `hyagent-product-design-v3-learning-extension.md`；
+- `product-realization-roadmap-v1.md`；
 - `ads-hyagent-learning-loop-v1.md`；
 - `human-alignment-guard-replay-v1.md`；
+- `target-product-requirements-registry-v2.json`；
 - `target-requirements-product-design-map-v2.json`。
+
+Former controlled extensions：
+
+- `target-product-learning-requirements-v1.md`；
+- `hyagent-product-design-v3-learning-extension.md`。
+
+二者已标记 `SUPERSEDED / PROVENANCE ONLY`，不再拥有 current Requirement / Product Design Authority。
 
 ---
 
@@ -55,7 +62,7 @@ Review 对象：
 
 `PR-LEARN-004` 不重新发明生命周期，只补足 Promotion Contract：provenance、root cause、scope、counterexample、replay、validation、review authority。
 
-结论：**应保留，但最终主 PRD 中要写成对 PR-CAP-003 的约束扩展，避免视觉上像第二套生命周期。**
+结论：**保留，并已在主 PRD 中明确写成对 PR-CAP-003 的约束扩展。**
 
 ### PR-LEARN-005
 
@@ -79,11 +86,11 @@ HyAgent 自身开发持续 Dogfooding，此前长期需求中没有等价的明�
 
 ## 3. Product Design 去重 Review
 
-Learning Extension 与 Product Design V3 的关系：
+Product Learning 与 Product Design V3 的关系：
 
-- Section 8 Requirement & Design Workspace：已有 Evidence / Current Understanding / Design Baseline；Learning Extension 新增 Human Correction → Learning Candidate，不重复当前 Goal 设计职责；
-- Section 12 Owner Review / REWORK：已有当前 Goal REWORK；Learning Extension 新增“当前 Goal 修复完成后是否值得形成可复用资产”；
-- Section 15 Professional Capability：已有 Pattern / Failure Signature / Experience；Learning Extension 新增它们如何从真实事件形成、如何 Replay、何时 Promotion；
+- Section 8 Requirement & Design Workspace：已有 Evidence / Current Understanding / Design Baseline；Section 28 新增 Human Correction → Learning Candidate，不重复当前 Goal 设计职责；
+- Section 12 Owner Review / REWORK：已有当前 Goal REWORK；Section 28 新增“当前 Goal 修复完成后是否值得形成可复用资产”；
+- Section 15 Professional Capability：已有 Pattern / Failure Signature / Experience；Section 28 新增它们如何从真实事件形成、如何 Replay、何时 Promotion；
 - Section 5 Home / Section 13 Decision Center：Learning 不新增独立主首页，只在真正需要 Human/Organization Authority 的 Promotion 时进入 Decision；
 - Local/Team/Enterprise：Learning 作用域从 Project 逐步扩展到跨项目和 Organization，不改变核心用户心智。
 
@@ -108,9 +115,9 @@ Replay 已覆盖 Target Product 与 bounded current task 两端，当前 semanti
 
 ## 5. Provenance Review
 
-Product Learning 当前 provenance 链：
+Product Learning current provenance 链已经收敛为：
 
-`RE-HUM-010 → PR-LEARN-* / PR-ALIGN-* → Product Design Learning Extension → Replay → Review`
+`RE-HUM-010 → 主 PRD PR-LEARN-* / PR-ALIGN-* → 主 Product Design Section 28 → Replay → Review`
 
 本次具体 Failure 资产：
 
@@ -128,10 +135,12 @@ Product Learning 当前 provenance 链：
 
 ## 6. Traceability Review
 
-`target-requirements-product-design-map-v2.json` 已包含：
+`target-requirements-product-design-map-v2.json` 已直接映射单一主基线：
 
-- `PR-LEARN` → Product Learning design → Slice 0/1/2/3+；
-- `PR-ALIGN` → Alignment Guard → Slice 0/1。
+- `PR-LEARN` → Product Design V3 `Product Learning / Human Alignment` → Slice 0/1/2/3+；
+- `PR-ALIGN` → Product Design V3 `Product Learning / Human Alignment / Human Intent Alignment Guard` → Slice 0/1。
+
+Registry 当前 `canonical_extensions = []`；Requirement 与 Product Design extensions 均已退出 current Authority。
 
 长期 Requirement Truth 与 Roadmap sequencing 仍保持分离。
 
@@ -139,29 +148,37 @@ Internal Architecture 仍没有获得 Authority，不允许根据这些 Candidat
 
 ---
 
-## 7. 文档收敛结论
+## 7. 文档物理收敛结果
 
-当前 REWORK 阶段允许采用：
+此前 REWORK 中间态：
 
 `主 PRD + controlled learning requirement extension`
 
-以及：
-
 `Product Design V3 + controlled learning design extension`
 
-作为**一个逻辑 Candidate Baseline**。
+已经终止。
 
-但它只是一种 REWORK 中间态，不应长期保留两套入口。
+当前单一 Candidate Baseline：
 
-Human Long-term Product Gate 前必须完成物理收敛：
+`hyagent-product-requirements-v2.md`
+
+`hyagent-product-design-v3.md`
+
+`product-realization-roadmap-v1.md`
+
+已完成：
 
 1. `PR-LEARN-* / PR-ALIGN-*` 合并回主 Target PRD；
 2. Learning / Alignment 产品行为合并回 Product Design 主文档；
-3. extension 文件标记 SUPERSEDED/历史证据；
+3. extension 文件标记 `SUPERSEDED / PROVENANCE ONLY`；
 4. registry/map 恢复单一 canonical 主来源；
-5. validator 对收敛后的主基线重新执行。
+5. long-term validator 已改为直接验证收敛后的主基线。
 
-这样既避免现在为了文档移动破坏正在等待的 machine validation，又不允许 controlled extension 成为永久双主基线。
+因此：
+
+> **Main Baseline Physical Consolidation = PASS**
+
+仍不能写 Overall PASS，因为 validator 尚未在可用 Runner 中真正执行。
 
 ---
 
@@ -172,10 +189,11 @@ Human Long-term Product Gate 前必须完成物理收敛：
 - Provenance：**PASS**；
 - Traceability：**PASS FOR CANDIDATE BASELINE**；
 - Myopia/Over-expansion Replay：**PASS**；
+- Main Baseline Physical Consolidation：**PASS**；
 - Machine Validation：**BLOCKED BY #34**；
 - Guard / Pattern Promotion：**HOLD**；
 - Overall Owner Gate：**REWORK**；
 - Human Decision：**NOT REQUIRED**；
 - Internal Architecture：**HOLD**。
 
-下一责任：更新 Human Joint Review Summary，使 Human 能看到“需求/产品是什么”以及“本轮开发让 HyAgent 自身新增了什么产品能力”；同时等待 #34 恢复后执行 machine validation。
+下一责任不再是继续扩展 Product Learning，而是：Runner 恢复后执行两个 deterministic validators，保存 machine evidence，然后对当前单一主 Requirements / Product Design / Roadmap 做最终 Owner Semantic Review。
