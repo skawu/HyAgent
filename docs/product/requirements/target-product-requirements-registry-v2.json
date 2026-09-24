@@ -6,7 +6,7 @@
   "canonical_extensions": [],
   "storage_model": "structured_markdown_single_source",
   "parser_validator": "tools/requirements/validate_long_term_product_requirements.py",
-  "expected_requirement_count": 116,
+  "expected_requirement_count": 121,
   "metadata_contract": {
     "required": ["id", "title", "state", "product_importance", "target_horizon", "provenance"],
     "state": ["ACCEPTED", "CANDIDATE", "SUPERSEDED", "REJECTED"],
@@ -14,11 +14,11 @@
     "target_horizon": ["FOUNDATIONAL", "PLATFORM", "SCALE", "ECOSYSTEM"]
   },
   "realization_separation": {
-    "rule": "Target Requirement canonical metadata MUST NOT contain release/slice sequencing.",
+    "rule": "Target Requirement canonical metadata MUST NOT contain release/slice sequencing. Gate blockers and support work also MUST NOT redefine Target Requirement truth or Product Mainline.",
     "realization_source": "docs/product/product-realization-roadmap-v1.md",
     "allowed_maturity": ["NONE", "MINIMUM", "USABLE", "REPEATABLE", "SCALE-READY", "COMPLETE"]
   },
   "traceability": "docs/product/requirements/target-requirements-product-design-map-v2.json",
   "evidence_ledger": "docs/product/requirements/requirement-evidence-ledger-v1.json",
-  "note": "RE-HUM-010 Product Learning requirements were consolidated into the canonical PRD before Human Gate. Former controlled extension remains only as superseded provenance/evidence."
+  "note": "RE-HUM-010 Product Learning and RE-HUM-011 user-operating/mainline requirements are consolidated into the canonical PRD. Current count includes PR-GOAL-007/008, PR-NFR-006, PR-UX-008/009."
 }
