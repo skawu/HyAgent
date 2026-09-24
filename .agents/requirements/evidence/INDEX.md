@@ -31,6 +31,7 @@
 | HRE-20260924-023 | HyAgent 团队协作更接近 GitHub/GitLab 层而不是 Git 本身 | `HRE-20260924-023-team-collaboration-closer-to-github-gitlab-than-git.md` | ACTIVE |
 | HRE-20260924-024 | HyAgent 单机版像 Git，团队协作版像 GitHub/GitLab | `HRE-20260924-024-single-user-like-git-team-like-github-gitlab.md` | ACTIVE |
 | HRE-20260924-025 | 团队版仍以 HyAgent Desktop 为实际开发与 Agent 交付中心 | `HRE-20260924-025-team-version-remains-desktop-centered.md` | ACTIVE |
+| HRE-20260924-026 | 确认 Desktop-first 的团队版开发与 Agent 交付边界 | `HRE-20260924-026-confirm-desktop-centered-team-delivery-boundary.md` | ACTIVE |
 
 ## 当前 dogfooding 发现
 
