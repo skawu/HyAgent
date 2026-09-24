@@ -6,9 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 PRD = ROOT / "docs/product/hyagent-product-requirements-v2.md"
-LEARNING_REQ = ROOT / "docs/product/requirements/target-product-learning-requirements-v1.md"
 DESIGN = ROOT / "docs/product/hyagent-product-design-v3.md"
-DESIGN_LEARNING = ROOT / "docs/product/hyagent-product-design-v3-learning-extension.md"
 ROADMAP = ROOT / "docs/product/product-realization-roadmap-v1.md"
 LEDGER = ROOT / "docs/product/requirements/requirement-evidence-ledger-v1.json"
 MAP = ROOT / "docs/product/requirements/target-requirements-product-design-map-v2.json"
@@ -28,8 +26,9 @@ REQUIRED_DESIGN_TERMS = [
     "Product Ownership / Portability", "Product Upgrade / Compatibility"
 ]
 REQUIRED_LEARNING_DESIGN_TERMS = [
-    "Product Learning", "Human Correction", "Alignment Guard", "Learning Candidate", "Failure Signature",
-    "Guard", "Pattern", "Experience", "Self-hosting", "LOCAL → CANDIDATE → ACCEPTED → DEPRECATED"
+    "Product Learning / Human Alignment", "Human Correction", "Human Intent Alignment Guard",
+    "Learning Candidate", "Failure Signature", "Guard", "Pattern", "Experience", "Self-hosting",
+    "LOCAL → CANDIDATE → ACCEPTED → DEPRECATED"
 ]
 REQUIRED_ROADMAP_TERMS = ["Slice 0", "Slice 1", "Slice 2", "Slice 3", "Slice 4+", "NONE", "MINIMUM", "USABLE"]
 
@@ -57,13 +56,12 @@ def main() -> int:
         "missing_learning_design_term": 0,
         "missing_roadmap_term": 0,
         "registry_count_mismatch": 0,
-        "registry_extension_mismatch": 0,
+        "registry_source_mismatch": 0,
+        "unexpected_canonical_extension": 0,
     }
 
-    requirement_texts = [PRD.read_text(encoding="utf-8"), LEARNING_REQ.read_text(encoding="utf-8")]
-    all_requirements_text = "\n\n".join(requirement_texts)
+    all_requirements_text = PRD.read_text(encoding="utf-8")
     design = DESIGN.read_text(encoding="utf-8")
-    design_learning = DESIGN_LEARNING.read_text(encoding="utf-8")
     roadmap = ROADMAP.read_text(encoding="utf-8")
     ledger = json.loads(LEDGER.read_text(encoding="utf-8"))
     mapping = json.loads(MAP.read_text(encoding="utf-8"))
@@ -72,10 +70,13 @@ def main() -> int:
     evidence_ids = {e["id"] for e in ledger["evidence"]}
     family_map = mapping["families"]
 
-    expected_extension = "docs/product/requirements/target-product-learning-requirements-v1.md"
-    if expected_extension not in registry.get("canonical_extensions", []):
-        counters["registry_extension_mismatch"] += 1
-        errors.append("registry missing Product Learning canonical extension")
+    expected_source = "docs/product/hyagent-product-requirements-v2.md"
+    if registry.get("canonical_source") != expected_source:
+        counters["registry_source_mismatch"] += 1
+        errors.append(f"registry canonical_source must be {expected_source}")
+    if registry.get("canonical_extensions"):
+        counters["unexpected_canonical_extension"] += 1
+        errors.append("consolidated target baseline must not retain canonical requirement extensions")
 
     heading_re = re.compile(r"^## (PR-[A-Z]+(?:-[A-Z]+)*-\d{3})\s+—\s+(.+)$", re.M)
     matches = list(heading_re.finditer(all_requirements_text))
@@ -137,7 +138,6 @@ def main() -> int:
             f"registry expected_requirement_count={registry.get('expected_requirement_count')} actual={len(requirements)}"
         )
 
-    # Target requirement metadata must not encode release sequencing.
     if re.search(r"\*\*(?:优先级|Slice|Release|first_realization_slice)：", all_requirements_text):
         counters["slice_coupling_in_requirement_metadata"] += 1
         errors.append("target requirement metadata still contains priority/slice/release sequencing fields")
@@ -148,9 +148,9 @@ def main() -> int:
             errors.append(f"product design missing long-term term: {term}")
 
     for term in REQUIRED_LEARNING_DESIGN_TERMS:
-        if term not in design_learning:
+        if term not in design:
             counters["missing_learning_design_term"] += 1
-            errors.append(f"product learning design missing term: {term}")
+            errors.append(f"product design missing integrated learning term: {term}")
 
     for term in REQUIRED_ROADMAP_TERMS:
         if term not in roadmap:
