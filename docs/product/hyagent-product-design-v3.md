@@ -79,7 +79,7 @@ HyAgent 是一个 **Desktop-first、Goal-driven、Owner-led、Evidence-based** �
 │ Navigator    │ Main Workbench                         │ Context / Assistant │
 │              │                                        │                     │
 │ Home         │ Goal / Design / Engineering            │ Current Facts       │
-│ Projects     │ Decision / Review / Delivery            │ Assistant / Chat    │
+│ Projects     │ Decision / Review / Delivery           │ Assistant / Chat    │
 │ Goals        │ Portfolio / Program（按角色）           │ Skill / Evidence    │
 │ Decisions    │                                        │                     │
 │ Delivery     │                                        │                     │
@@ -1091,15 +1091,16 @@ Product Design V3 当前仍不是 Human Review PASS Candidate。
 2. Target Requirement ↔ Product Design V3 ↔ Realization Profile traceability；
 3. Local Individual、Team Collaboration、Enterprise Governance、Professional Capability Reuse、Distributed/Remote Engineering Reference Cases；
 4. Product Learning / Human Alignment 物理收敛回主 Product Design；
-5. Human Alignment Guard 五类 semantic replay；
-6. Requirement/Product duplicate semantics、provenance、traceability Review。
+5. Registry / Mapping / Validator 恢复单一 canonical main source；
+6. Human Alignment Guard 五类 semantic replay；
+7. Requirement/Product duplicate semantics、provenance、traceability Review；
+8. Main Baseline Physical Consolidation：PASS。
 
 仍未完成：
 
-1. 收敛后的 registry/map/validator 改为单一 canonical main source；
-2. GitHub Actions Runner 恢复后真正执行 deterministic validators；
-3. 最终 Owner Semantic Review；
-4. Guard / Pattern machine + semantic evidence 完整前不 Promotion；
-5. Overall Owner Gate PASS 后再请求 Human Long-term Product Gate。
+1. GitHub Actions Runner 恢复后真正执行 deterministic validators；
+2. 对当前单一主 PRD / Product Design / Roadmap 做最终 Owner Semantic Review；
+3. Guard / Pattern machine + semantic evidence 完整前不 Promotion；
+4. Overall Owner Gate PASS 后再请求 Human Long-term Product Gate。
 
 Internal Architecture、Technology Selection、Detailed Design、Implementation WBS 在此之前继续 HOLD。
