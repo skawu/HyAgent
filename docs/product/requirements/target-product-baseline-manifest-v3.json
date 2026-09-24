@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "baseline_id": "HYAGENT-TARGET-PRODUCT-V3-CANDIDATE",
+  "status": "REWORK",
+  "human_evidence": ["RE-HUM-009", "RE-HUM-010"],
+  "requirements": {
+    "primary": "docs/product/hyagent-product-requirements-v2.md",
+    "controlled_sections": [
+      "docs/product/requirements/target-product-learning-requirements-v1.md"
+    ],
+    "rule": "The primary PRD plus the listed controlled section set is one candidate requirement baseline. Controlled sections do not own an independent product baseline and cannot override the primary PRD except through explicit provenance and supersession."
+  },
+  "product_design": {
+    "primary": "docs/product/hyagent-product-design-v3.md",
+    "controlled_sections": [
+      "docs/product/hyagent-product-design-v3-learning-extension.md"
+    ],
+    "rule": "The primary Product Design plus the listed controlled section set is one candidate design baseline. The extension is not a second product design."
+  },
+  "realization_profile": "docs/product/product-realization-roadmap-v1.md",
+  "traceability": "docs/product/requirements/target-requirements-product-design-map-v2.json",
+  "learning_replay": "docs/product/requirements/human-alignment-guard-replay-v1.md",
+  "semantic_reviews": [
+    "docs/product/requirements/owner-semantic-review-v2.md",
+    "docs/product/product-learning-review-v1.md",
+    "docs/product/requirements/target-product-baseline-convergence-review-v1.md"
+  ],
+  "machine_validation": {
+    "status": "BLOCKED_BY_GITHUB_ACTIONS_RUNNER",
+    "issue": 34,
+    "validators": [
+      "tools/requirements/validate_long_term_product_requirements.py",
+      "tools/requirements/validate_human_alignment_guard_replays.py"
+    ]
+  },
+  "architecture_gate": "HOLD",
+  "promotion_rule": "No controlled section, Guard, Pattern, Failure Signature or Experience Candidate becomes ACCEPTED solely because it is included in this manifest. Promotion still requires its own Authority and machine + semantic evidence where applicable."
+}
