@@ -30,6 +30,7 @@
 | HRE-20260924-022 | 确认“历史不可篡改、当前意图持续演进”的需求演进模型 | `HRE-20260924-022-confirm-current-intent-and-history-evolution-model.md` | ACTIVE |
 | HRE-20260924-023 | HyAgent 团队协作更接近 GitHub/GitLab 层而不是 Git 本身 | `HRE-20260924-023-team-collaboration-closer-to-github-gitlab-than-git.md` | ACTIVE |
 | HRE-20260924-024 | HyAgent 单机版像 Git，团队协作版像 GitHub/GitLab | `HRE-20260924-024-single-user-like-git-team-like-github-gitlab.md` | ACTIVE |
+| HRE-20260924-025 | 团队版仍以 HyAgent Desktop 为实际开发与 Agent 交付中心 | `HRE-20260924-025-team-version-remains-desktop-centered.md` | ACTIVE |
 
 ## 当前 dogfooding 发现
 
@@ -38,3 +39,4 @@
 3. 文件命名差异不能改变事实身份；最终 HyAgent 不应依赖文件名本身承担唯一事实身份。
 4. 原始 Evidence 与后续分析、正式需求、产品功能和设计必须保持分层。
 5. Evidence 索引必须随新增事实持续更新，否则“事实已落盘”仍可能无法被可靠恢复。
+6. Evidence ID 分配必须具备原子性或冲突检测；本轮出现 `HRE-20260924-024` 编号碰撞，已保留无效占位审计并将新 Human 事件重新编号为 025。
