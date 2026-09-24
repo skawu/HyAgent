@@ -1,8 +1,9 @@
 # ADS Human Alignment Guard V1
 
-> 状态：CANDIDATE  
+> 状态：VALIDATED CANDIDATE / PROMOTION HOLD  
 > 来源：`RE-HUM-009`、`RE-HUM-010`  
-> 目标：在 Human-facing Requirement/Product/Architecture 工作进入稳定 Baseline 或 Human Gate 前，减少“系统理解层级正确但时间视界错误”“局部实现约束污染长期产品目标”这类问题。
+> Replay：`human-alignment-guard-replay-v1.md`  
+> 目标：在 Human-facing Requirement/Product/Architecture 工作进入稳定 Baseline 或 Human Gate 前，减少“系统理解层级正确但时间视界错误”“局部实现约束污染长期产品目标”以及“长期考虑错误扩张当前任务”这类问题。
 
 ---
 
@@ -37,11 +38,11 @@
 
 当 Human 明确讨论“本版本、当前阶段、这个 PoC、这次 Bug 修复”：
 
-> 可以按 `CURRENT_STAGE / CURRENT_TASK` 处理，但必须避免把局部边界写成长期产品事实。
+> 按 `CURRENT_STAGE / CURRENT_TASK` 处理；长期 Target 只能作为不变量/边界，不得扩张当前 Scope。
 
 ---
 
-## 4. Gate 前六问
+## 4. Gate 前七问
 
 1. 这份 Baseline 表达的是 Target Product 还是 Current Realization？
 2. 当前实现困难是否改变了长期 Requirement？
@@ -49,6 +50,7 @@
 4. Priority 是否实际上在表达实现顺序？
 5. 当前设计扩到下一合理规模时是否要推翻核心对象/语义？
 6. Human 之前的长期纠正是否已传播到全部受影响 Artifact？
+7. 当前 Task 是否已有明确 bounded scope；如果有，长期考虑是否正在错误扩大当前交付？
 
 任一关键问题无法合理回答：`REWORK`。
 
@@ -76,23 +78,43 @@ Human Correction
 
 Guard 不允许把所有需求都扩大成“大而全长期规划”。
 
-若 Human 明确限定当前范围，Owner 需要尊重该范围；长期 Target 只负责不被误写，而不是强迫当前 Task 实现未来能力。
+若 Human/Project 明确限定当前范围，Owner 必须尊重该范围；长期 Target 只负责不被误写，而不是强迫当前 Task 实现未来能力。
 
-因此需要同时防止两类错误：
+因此同时防止：
 
 - **Myopia**：当前实现污染长期目标；
 - **Over-expansion**：长期考虑污染明确的当前任务 Scope。
 
 ---
 
-## 7. Replay
+## 7. Replay Evidence
 
-本 Guard 至少需通过：
+已通过五类 semantic replay：
 
 - HyAgent 长期 Product Requirements；
-- Huayan 长期平台设计 vs 当前版本；
-- HyRemoteView 长期产品 vs 当前 G3 PoC；
-- 一个明确当前版本 Bug；
-- 一个明确一次性文档/迁移任务。
+- Huayan 长期产品 vs current frozen implementation；
+- HyRemoteView 长期产品 vs G3 PoC；
+- Huayan current-task build-system hardening；
+- frozen contract current implementation。
 
-Replay 通过前保持 Candidate。
+Replay 文档：`human-alignment-guard-replay-v1.md`。
+
+Owner Semantic Review：PASS。
+
+当前未发现明显 Myopia false negative 或 Over-expansion false positive。
+
+---
+
+## 8. Promotion 状态
+
+当前：
+
+`VALIDATED CANDIDATE / PROMOTION READY AFTER MACHINE EVIDENCE`
+
+尚未 Accepted，因为：
+
+- deterministic replay validator 虽已落库，但 GitHub Actions Runner 尚未真正执行；
+- Product/Governance 范围的 Promotion 需要对应 Authority；
+- 单次 self-hosting 不能自动变成全局规则。
+
+Internal Architecture 继续 HOLD。
