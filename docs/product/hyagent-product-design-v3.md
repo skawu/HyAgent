@@ -3,7 +3,7 @@
 > 状态：**REWORK / TARGET PRODUCT DESIGN CANDIDATE**  
 > 上游：`hyagent-product-requirements-v2.md`  
 > Roadmap：`product-realization-roadmap-v1.md`  
-> Human Correction：`RE-HUM-009`、`RE-HUM-010`  
+> Human Correction：`RE-HUM-009`、`RE-HUM-010`、`RE-HUM-011`  
 > Internal Architecture：HOLD  
 > Technology / Detailed Design / WBS：HOLD
 
@@ -11,17 +11,25 @@
 
 # 0. 设计目的
 
-本文设计的是 **HyAgent 最终长期产品形态**，不是当前 Slice 0 的功能说明。
+本文设计的是 **HyAgent 最终长期产品形态**，不是当前 Slice 0 的功能说明，也不是 ADS 内部对象清单。
 
 核心问题是：
 
-> 如果 HyAgent 的产品愿景真正实现，未来一个个人开发者、专业研发团队、企业研发组织每天会如何使用它？HyAgent 怎样从一台工程机上的 Desktop 工作台，演进成仍然保持相同产品心智的团队/组织级智能软件工程平台？
+> 如果 HyAgent 的产品愿景真正实现，未来一个个人开发者、专业研发团队、企业研发组织每天会如何使用它？HyAgent 怎样持续对完整 Goal 负责，并从一台工程机上的 Desktop 工作台演进成保持相同产品心智的团队/组织级智能软件工程平台？
 
 本文先设计完整目标产品，再用独立 Roadmap 决定先实现什么。
 
 不允许再采用：
 
 `当前最容易实现什么 → 把它写成产品终态`
+
+也不允许采用：
+
+`某个支撑 Gate / Runner / Provider 暂时失败 → 整个产品主线停止`
+
+产品主线始终是：
+
+`Requirement Evidence → Requirements Analysis → Target Product Requirements → Target Product Design → Human Product Gate`
 
 ---
 
@@ -45,9 +53,20 @@ HyAgent 是一个 **Desktop-first、Goal-driven、Owner-led、Evidence-based** �
 
 # 2. 长期产品心智
 
-未来无论 Local、Team 还是 Enterprise，用户主心智保持：
+未来无论 Local、Team 还是 Enterprise，普通用户主心智保持：
 
 `Project → Goal → Design → Engineering → Decision → Delivery`
+
+横向贯穿的是：
+
+- Current Understanding；
+- Project Facts；
+- Evidence；
+- Owner；
+- Background Work；
+- Search / Command；
+- Notifications；
+- Capability / Experience。
 
 规模扩大后可以增加：
 
@@ -62,6 +81,16 @@ HyAgent 是一个 **Desktop-first、Goal-driven、Owner-led、Evidence-based** �
 
 但这些都不能改变普通用户最核心的工作方式。
 
+HyAgent 不把用户心智改造成：
+
+`Issue → Task → Agent → PR → CI → Merge`
+
+也不改造成：
+
+`Chat → Prompt → Response → Continue`
+
+Task、Execution、CI、Provider 等是专业工程事实，可以下钻，但不是普通 Human 判断产品是否做成的一级入口。
+
 ---
 
 # 3. 用户看到的 HyAgent
@@ -74,12 +103,12 @@ HyAgent 是一个 **Desktop-first、Goal-driven、Owner-led、Evidence-based** �
 
 ```text
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│ HyAgent Desktop   Project / Goal / Branch of Work / Background / Identity   │
+│ HyAgent Desktop   Project / Goal / Background / Search / Command / Identity │
 ├──────────────┬────────────────────────────────────────┬─────────────────────┤
 │ Navigator    │ Main Workbench                         │ Context / Assistant │
 │              │                                        │                     │
-│ Home         │ Goal / Design / Engineering            │ Current Facts       │
-│ Projects     │ Decision / Review / Delivery           │ Assistant / Chat    │
+│ Home         │ Goal / Design / Plan & Progress        │ Current Facts       │
+│ Projects     │ Engineering / Decision / Delivery      │ Assistant / Chat    │
 │ Goals        │ Portfolio / Program（按角色）           │ Skill / Evidence    │
 │ Decisions    │                                        │                     │
 │ Delivery     │                                        │                     │
@@ -89,7 +118,7 @@ HyAgent 是一个 **Desktop-first、Goal-driven、Owner-led、Evidence-based** �
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
 
-这是产品责任布局，不锁死最终视觉。
+这是产品责任布局，不锁死最终视觉、框架或组件结构。
 
 ## 3.2 Chat 的位置
 
@@ -111,6 +140,10 @@ Chat 不是：
 - Evidence store；
 - Acceptance state。
 
+原则：
+
+> **对话可以浮动，工程事实必须落在工作区。**
+
 ---
 
 # 4. 用户与角色
@@ -120,10 +153,14 @@ Chat 不是：
 默认关注：
 
 - Goal 是否符合产品目标；
+- HyAgent 当前理解是否偏离；
+- 当前用户场景做到什么程度；
 - 哪些 Decision 需要自己；
 - 当前风险；
 - 什么已经可以验收；
 - Portfolio / Program 的整体状态。
+
+产品负责人不默认阅读 Task Pool、Agent 日志或 Build 输出。
 
 ## 4.2 技术 / 架构负责人
 
@@ -136,17 +173,21 @@ Chat 不是：
 - Evidence；
 - 长期演进影响。
 
+需要时可下钻 Engineering，但不成为所有 Task 的人工调度中心。
+
 ## 4.3 一线工程师
 
 默认关注：
 
 - 当前 Work；
+- Scope / Constraints；
 - 源码 / IDE；
 - Build / Test；
 - Logs / Diff；
 - Device / Runtime；
 - REWORK；
-- Evidence。
+- Evidence；
+- Human takeover。
 
 ## 4.4 Domain / Capability Maintainer
 
@@ -159,9 +200,22 @@ Chat 不是：
 - Validation Recipe；
 - Failure Signature；
 - Experience；
-- Compatibility。
+- Compatibility；
+- Candidate Replay / Promotion。
 
-## 4.5 Organization Admin / Auditor
+## 4.5 Reviewer / Approver / Auditor
+
+只承担特定 Review、Approval、Audit 或 Compliance Authority，不要求成为工程执行者。
+
+默认看到：
+
+- 为什么需要其 Authority；
+- 与哪个 Goal / Policy / Delivery 相关；
+- Evidence；
+- 影响；
+- 审批或 Review 的有效范围。
+
+## 4.6 Organization Admin / Auditor
 
 管理：
 
@@ -174,25 +228,31 @@ Chat 不是：
 - audit / retention；
 - organization private capability。
 
+管理员负责“平台能否安全可靠工作”，不替产品负责人判断产品功能是否设计正确。
+
 一个 Human 可以承担多个角色，但产品责任不能因此混成一个对象。
 
 ---
 
 # 5. Home：Human Attention Center
 
-Home 长期不是 Dashboard 大屏，而是用户当天真正需要处理的入口。
+Home 长期不是 Dashboard 大屏，也不是“最近聊天”，而是用户当天真正需要处理的入口。
 
 默认优先级：
 
 1. **需要我决定**；
 2. **等待我验收**；
-3. **异常需要接管**；
+3. **异常且需要我接管**；
 4. **我负责/关注的 Goal**；
 5. **Program / Project 风险变化**；
 6. **最近完成 Delivery**；
 7. 后台工程状态。
 
-普通 Build/Test fail 如果 Owner 能处理，不进入 Human 首页高优先级。
+普通 Build/Test fail、Agent retry、Runner failure、Provider temporary outage 或既定 Scope 内的 REWORK，如果 Owner/System 仍有合法处理路径，不进入 Human 首页高优先级。
+
+Home 的产品承诺是：
+
+> **只要 HyAgent 主动把某件事提升给 Human，就必须能解释为什么这件事值得占用 Human 注意力。**
 
 ---
 
@@ -221,6 +281,18 @@ Project 是 HyAgent 最重要的长期边界之一。
 - releases；
 - current Goal / Program。
 
+用户进入 Project 后应先理解：
+
+- 这是什么产品；
+- 当前有哪些重要 Goal / Program；
+- Project Facts 是否健康；
+- 哪些环境/设备/Repository 可用；
+- 哪些 Policy / Security Boundary 正在生效；
+- 哪些 Capability 已启用；
+- 最近有哪些重要 Decision / Delivery / Risk。
+
+Project 不是 Repository 列表，也不是设置页集合。
+
 ## 6.1 Project Onboarding
 
 长期支持：
@@ -235,6 +307,8 @@ Project 是 HyAgent 最重要的长期边界之一。
 - project template。
 
 原则：**自动发现优先，Human 只确认高影响 Unknown。**
+
+用户看到的是“已发现 / 需要确认 / 当前不可用 / 以后再补”，而不是把机器可发现事实重新做成表单让 Human 填。
 
 ## 6.2 多 Project / Portfolio
 
@@ -297,6 +371,151 @@ Program 用于：
 - product-level risks。
 
 但不把多个 Goal 压成一个大状态机。
+
+## 7.2 Goal Operating Workspace：从目标到可理解的推进
+
+Goal Workspace 不是对象列表，而是 Human 和 Owner 共同理解“这个 Goal 是否真的在向结果推进”的工作台。
+
+Human 进入一个 Goal 后，应能直接回答：
+
+1. **我原来要什么？**
+2. **HyAgent 现在怎样理解？**
+3. **当前设计/解决路径是什么？**
+4. **现在做到什么程度，下一件有产品意义的事情是什么？**
+5. **现在是否真的需要我做决定、接管或验收？**
+
+长期稳定七个逻辑工作面。它们可以由 Tab、Section、Split View、Contextual Panel 等实现，具体视觉不在本文冻结。
+
+### A. Overview
+
+- Original Intent；
+- Current Understanding；
+- Expected Outcome；
+- Target User / Scenario；
+- Scope / Non-goals；
+- 当前阶段；
+- 当前风险；
+- Owner；
+- 是否需要 Human。
+
+### B. Requirement & Design
+
+- Requirement Evidence；
+- Current Understanding；
+- Current / Desired State；
+- scenarios；
+- rules；
+- boundaries；
+- acceptance；
+- current Design Baseline；
+- Design diff / history；
+- assumptions / unknowns。
+
+Human Correction 先进入 Impact Reconciliation，不直接变成 Executor Task。
+
+### C. Plan & Progress
+
+这是 Human-facing projection，不是新的 canonical fact source。
+
+默认显示：
+
+- 当前解决路径；
+- 用户场景/目标结果的成熟状态；
+- 当前正在证明什么；
+- 下一件有产品意义的事件；
+- 主要 blocker；
+- REWORK；
+- 对 Delivery readiness 的影响。
+
+Progress 不以 Task 完成率、PR 数量、Agent 是否正在跑、CI 是否绿色作为主要代理指标。
+
+### D. Engineering
+
+工程人员可下钻：
+
+- Work / Task；
+- Execution；
+- source / diff；
+- terminal；
+- build / test；
+- logs；
+- device / runtime；
+- CI；
+- Evidence Capture；
+- Human takeover。
+
+普通 Human 默认只看到场景级结果和异常摘要。
+
+### E. Decision
+
+只显示真正需要对应 Authority 的 Decision，并与 Design/Evidence/Preview 保持上下文关联。
+
+### F. Delivery
+
+聚合真实 Product/Runtime/Device/Preview、Goal 对照、Accepted Design、完成场景、Evidence、限制、风险和双层 Acceptance。
+
+### G. Timeline & Learning
+
+Timeline 只保存有产品/治理意义的事件：
+
+- original intent；
+- important correction；
+- baseline change；
+- Decision；
+- major REWORK；
+- acceptance；
+- Delivery；
+- Experience/Learning Candidate。
+
+不是把完整 Agent log 搬进 Timeline。
+
+Product Learning 对普通用户默认折叠；只有它影响当前 Goal、需要 Review，或需要更高 Authority Promotion 时才显式出现。
+
+## 7.3 Scenario-first / Outcome-first Progress
+
+HyAgent 的 Human-facing Progress 优先表达：
+
+`用户场景 / 目标结果 → 当前成熟状态 → Evidence → Risk / Decision → Delivery readiness`
+
+例如 Feature Goal：
+
+- 用户可创建对象：已验证；
+- 默认绑定行为：REWORK；
+- Runtime 消费：已验证；
+- 旧工程兼容：验证中；
+- 最终体验：尚未 Delivery Ready。
+
+Diagnosis Goal：
+
+- 现象已复现；
+- 假设 H1 已排除；
+- H2 有支持 Evidence；
+- Candidate Fix 已形成；
+- Regression / Long-run 未完成。
+
+Migration Goal：
+
+- Current / Target State 已确认；
+- 自动转换路径已验证；
+- Rollback 未验证；
+- 真实项目迁移尚未 Delivery。
+
+底层 Task/Execution 仍完整保留，只是不冒充产品进度。
+
+## 7.4 Goal Type-aware Projection
+
+Goal Type 不是简单枚举，也不创建不同核心生命周期。
+
+它影响默认关注面：
+
+- **Feature**：User Scenario、Interaction、Compatibility、Acceptance；
+- **Diagnosis**：Symptom、Hypothesis、Observation、Experiment、Root Cause、Candidate Fix、Regression；
+- **Refactor**：Behavior Preservation、Architecture Boundary、Regression Evidence；
+- **Migration / Upgrade**：Current State、Target State、Compatibility、Migration、Rollback、Real Project Replay；
+- **Release / Deployment**：Release Candidate、Environment、Readiness、Rollout、Rollback、Post-deploy Verification；
+- **Requirements / Product Design**：Evidence、Current Understanding、Target Product、Impact Reconciliation、Design Baseline、Semantic Review。
+
+Domain / Scenario Capability 可以继续增强这些 projection，但不能把 HyAgent 退化成固定 Prompt 模板集合。
 
 ---
 
@@ -373,6 +592,8 @@ Owner 长期负责：
 - engineering acceptance；
 - delivery synthesis；
 - experience proposal。
+
+Owner 还必须持续维护 Goal 的 Human-facing operating view：不能让底层执行状态、某个 Provider 或某个 Gate blocker取代 Goal 的真正主线。
 
 ## 9.1 Owner Continuity
 
@@ -455,6 +676,17 @@ HyAgent 不必重做所有 IDE 功能，但这些真实工程过程不能被产�
 
 产品不把 universal one-writer、branch、lease 作为 Human-facing 概念。
 
+## 10.5 Progressive Drill-down
+
+同一份工程事实根据责任层级呈现不同深度：
+
+- 产品负责人：场景结果、风险、Decision、Delivery readiness；
+- 技术负责人：Design、Compatibility、Change、Validation、Evidence；
+- 工程师/Executor：Task Contract、Execution、Diff、Build/Test/Logs/Device；
+- Reviewer：与 Review Authority 直接相关的 Evidence / Deviation / Risk。
+
+这不是四套数据模型，而是同一 Goal/Engineering facts 的不同 projection。
+
 ---
 
 # 11. Validation / Evidence
@@ -484,6 +716,8 @@ Evidence 回答：
 
 Agent Summary 永远只是解释，不代替 Evidence。
 
+某一种 Validation 暂时不可执行，只能标记其对应证明责任为 blocked；不能自动把整个 Goal 的其他 Requirement/Design/Engineering 工作标记为停止。
+
 ---
 
 # 12. Owner Review / REWORK
@@ -505,6 +739,12 @@ REWORK 返回：
 - next validation。
 
 普通 REWORK 不打扰 Human。
+
+Owner 必须区分：
+
+- **Goal blocker**：当前没有合法推进路径；
+- **Work/Validation blocker**：只阻塞一部分责任；
+- **support issue**：影响 Evidence 或效率，但不改变产品主线。
 
 ---
 
@@ -531,6 +771,23 @@ Decision Center 只承载 Human 真正值得参与的取舍。
 - multi-role review；
 - expiration/revisit；
 - Decision supersession。
+
+## 13.1 Human Attention / Interruption Explainability
+
+任何由 HyAgent 主动打断 Human 的事项，都必须能回答：
+
+1. 发生了什么；
+2. 为什么 Owner/System 不能合法自行继续；
+3. 当前缺的是 Authority、业务知识、风险接受还是人工操作；
+4. 影响哪个 Goal / Design / Delivery；
+5. 有没有合法替代路径；
+6. Human 暂不处理会发生什么。
+
+如果只是普通 Build/Test failure、Agent retry、Runner unavailable、Provider 临时故障或已授权 Scope 内的 REWORK，而且 Goal 仍有其他合法推进路径，正确行为不是把它升级成产品 Decision。
+
+Human 应逐步形成稳定信任：
+
+> **HyAgent 一旦主动打断我，这件事确实值得我判断。**
 
 ---
 
@@ -559,6 +816,8 @@ Human 最后选择：
 - Defer。
 
 Reject 后必须判断返回 Requirement、Design、Engineering、Decision 还是新 Goal。
+
+Delivery readiness 来源于场景和 Acceptance 的成立，不等于“所有 Task 都 closed”或“PR merged”。
 
 ---
 
@@ -592,6 +851,8 @@ Reject 后必须判断返回 Requirement、Design、Engineering、Decision 还�
 - 管理组织私有能力；
 - 升级/回退；
 - 提交 Candidate Experience。
+
+普通 Goal 用户不需要维护完整 Promotion 细节；Capability Maintainer 才进入专业维护视图。
 
 ## 15.2 Experience Growth
 
@@ -630,6 +891,10 @@ Local 不是 Demo，而是长期正式产品形态。
 
 Local 可以独立完成核心 Goal 工作，不要求中央服务才能存在。
 
+用户体验是：
+
+> “HyAgent 就是我工程机上的专业研发工作台。”
+
 ---
 
 # 17. Team 产品形态
@@ -652,6 +917,12 @@ Team 不是把 Desktop 替换成 Web。
 
 源码和设备可以仍然留在每个工程师本地。
 
+用户体验是：
+
+> “我仍然在自己的 Desktop / Project / Goal 中工作，只是正式事实、协作责任和适当 Evidence 可以共享。”
+
+共享必须区分 Project Shared、Local-only、Private、Organization-controlled 和 External-owned，不以“团队模式”作为所有工程数据默认上传的理由。
+
 ---
 
 # 18. Enterprise 产品形态
@@ -673,6 +944,12 @@ Enterprise 在 Team 上增加：
 - portfolio/program governance。
 
 Enterprise 的复杂度不进入普通工程师主界面。
+
+用户体验是：
+
+> “核心工作方式没有变化，只是身份、Policy、Audit、Private Capability、Remote Executor 和组织治理由企业能力支撑。”
+
+普通工程师不应因为进入 Enterprise 版就先学习另一套组织管理 Portal 才能开始 Goal。
 
 ---
 
@@ -705,6 +982,8 @@ HyAgent 长期不是封闭工具箱。
 `External Object != HyAgent Product Object`
 
 未来 API / Plugin / Connector SDK 可以扩展生态，但不能绕开治理。
+
+Provider 的 failure 也不自动成为 Goal 的 failure；影响范围由真正依赖关系决定。
 
 ---
 
@@ -758,6 +1037,28 @@ Project 可以定义：
 
 恢复后继续的是正式事实，不是旧聊天文字。
 
+## 21.1 Partial Degradation / Recovery Experience
+
+局部能力故障时，产品不只显示“失败”，而要给出受影响范围：
+
+- 什么被阻塞；
+- 什么仍可继续；
+- 哪些 Fact/Evidence 可能 stale；
+- 哪些 Work 暂停；
+- 是否存在 fallback / alternate provider；
+- 哪些授权已经失效；
+- 恢复后哪些 Validation 必须重新运行。
+
+重新打开 Desktop 或 Provider 恢复后，用户应看到清晰的 recovery summary：
+
+- 已恢复的 Goal / Work；
+- 仍然 blocked 的责任；
+- 需要 fresh-read 的事实；
+- 需要重新授权的 Action；
+- 不受影响且已经继续推进的工作。
+
+不能用一个模糊“同步失败”把所有状态混在一起。
+
 ---
 
 # 22. Offline / Degraded Mode
@@ -779,6 +1080,8 @@ Local 产品长期允许：
 - 是否需要 Human。
 
 局部故障不自动升级为整个 Goal 的 Human Decision。
+
+一个典型情况是某项 Machine Validation 暂时因 Runner 不可用而 blocked：如果 Requirement Analysis、Product Design、Semantic Review 或其他不依赖该 Runner 的工作仍可合法推进，Owner 必须继续主线，不把 support blocker 提升成整个 Goal 的停止条件。
 
 ---
 
@@ -880,6 +1183,8 @@ HyAgent 自身版本升级需要保护：
 - Provider Binding；
 - Executor Capability。
 
+`Plan & Progress`、Dashboard、Timeline、Workspace Tab 都是上述正式事实的 projection，不新增第二套 canonical object。
+
 并保持：
 
 `Goal != Task != Execution`
@@ -899,6 +1204,10 @@ HyAgent 自身版本升级需要保护：
 `Experience != Chat History`
 
 `Human Correction != Accepted Global Rule`
+
+`Product Progress != Task Completion Percentage`
+
+`Support Blocker != Goal Blocker`
 
 ---
 
@@ -921,6 +1230,12 @@ Product Design V3 不再写“这个不是 Slice 0 所以先不算产品能力�
 - Owner Continuity 是长期核心不变量，Slice 0 必须 `USABLE`；
 - Enterprise HA 属于 SCALE，Slice 0 可以 `NONE`；
 - API/Marketplace 属于 ECOSYSTEM，但 Core semantic 不能阻断未来扩展。
+
+同样：
+
+- 某个 Runner/Provider 当前不可用，只能影响依赖它的 Validation；
+- 某个 Machine Gate 暂时 blocked，不代表 Product Requirements / Product Design 不能继续；
+- Support Work 不拥有把 Product Mainline 改写成自己的 Authority。
 
 ---
 
@@ -977,6 +1292,8 @@ Guard 双向防止：
 - **Myopia**：当前 Slice / Task / Implementation Constraint 污染长期 Target Product；
 - **Over-expansion**：长期考虑错误扩大明确 bounded task。
 
+`RE-HUM-011` 进一步暴露第三类需要学习的执行偏航：support work / Gate blocker 抢占真正 Goal mainline。它先作为 self-hosting Evidence/Candidate 进入后续 Product Learning Review，不因一次实例直接升级为全局 Accepted Guard。
+
 只有不同解释会改变产品价值、范围、风险或 Acceptance 时才请求 Human。
 
 ## 28.4 Learning Candidate 类型
@@ -1018,7 +1335,7 @@ Product Learning 不新增一个抢占主工作流的大首页。
 
 Learning 主要出现在：
 
-- Goal Review 的“可复用经验候选”；
+- Goal Review / Timeline 的“可复用经验候选”；
 - Capability Center；
 - Project/Organization Failure Signature；
 - Owner Gate Guard；
@@ -1032,14 +1349,14 @@ HyAgent 自身开发长期使用同一 Product Learning Loop。
 
 Dogfooding 事件可以形成 Evidence/Candidate，但不能自动成为所有用户项目的规则。
 
-本轮真实实例已经形成：
+本轮已存在：
 
 - `FS-HORIZON-COLLAPSE-001`；
 - `G-HORIZON-SEPARATION-001`；
 - `P-TARGET-FIRST-REALIZATION-SECOND-001`；
 - `EXP-HYAGENT-SELF-001`。
 
-它们已完成 HyAgent / Huayan / HyRemoteView / current-task semantic replay，在 machine evidence 完整前仍保持 Candidate。
+`RE-HUM-011` 新暴露的 Mainline Displacement 风险继续作为 Candidate Evidence 处理，先通过更多实际 Goal replay，再判断形成 Failure Signature / Guard / Pattern 的合适类型与作用域。
 
 ## 28.8 Realization 方向
 
@@ -1068,14 +1385,18 @@ Architecture 恢复后必须证明：
 - Desktop 是正式入口但 Owner continuity 不依赖 UI Session；
 - Project 可多 repo、多 device、多 provider；
 - Goal 可长运行、可跨 Executor；
+- Goal Operating View / Plan & Progress 可以由 durable facts 投影，而不是另建不可追溯状态；
+- Goal Type-aware Projection 不要求复制多个核心 lifecycle；
 - Design / Evidence / Decision 可 durable；
+- Human interruption classification / explainability 可实现；
+- partial degradation 不把局部故障扩大成全局停止；
 - local-only/restricted-egress 可成立；
 - Provider/Model 可替换；
 - Remote/Distributed execution 可后置增加；
 - Capability package / experience lifecycle 可增长；
 - Human Correction / Learning Candidate / scoped Promotion 可以增长，而不依赖单一 Agent Memory；
 - Product facts 可迁移/备份；
-- 不需要用当前 Slice 的实现捷径推翻长期产品模型。
+- 不需要用当前 Slice 的实现捷径或支撑 Gate blocker 推翻长期产品模型。
 
 每个核心 Architecture Boundary 必须 `satisfies: [PR-*]`。
 
@@ -1083,7 +1404,7 @@ Architecture 恢复后必须证明：
 
 # 30. 当前 REWORK Gate
 
-Product Design V3 当前仍不是 Human Review PASS Candidate。
+Product Design V3 当前仍是 **产品主线 ACTIVE / HUMAN REVIEW NOT YET READY**。
 
 已完成：
 
@@ -1094,13 +1415,19 @@ Product Design V3 当前仍不是 Human Review PASS Candidate。
 5. Registry / Mapping / Validator 恢复单一 canonical main source；
 6. Human Alignment Guard 五类 semantic replay；
 7. Requirement/Product duplicate semantics、provenance、traceability Review；
-8. Main Baseline Physical Consolidation：PASS。
+8. Main Baseline Physical Consolidation：PASS；
+9. `RE-HUM-011` 已触发 Product Mainline Reconciliation；
+10. Huayan Feature / HyRemoteView Diagnosis / HyAgent Self-hosting replay 已验证五项用户态 Gap；
+11. Goal Operating Workspace、Scenario-first Progress、Goal Type-aware Projection、Human Interruption Explainability、Partial Degradation / Recovery 已收敛进长期主 Product Design。
 
-仍未完成：
+当前 Product Mainline 下一责任：
 
-1. GitHub Actions Runner 恢复后真正执行 deterministic validators；
-2. 对当前单一主 PRD / Product Design / Roadmap 做最终 Owner Semantic Review；
-3. Guard / Pattern machine + semantic evidence 完整前不 Promotion；
-4. Overall Owner Gate PASS 后再请求 Human Long-term Product Gate。
+1. 对产品负责人、技术/架构负责人、工程师/Executor、Capability Maintainer、Reviewer/Admin 做系统化角色 Journey Review；
+2. 检查 Project Onboarding、Goal、Decision、Delivery、Capability、Team/Enterprise 等 Supporting Product Detail 与当前 V3 是否仍有 Authority/语义漂移；
+3. 把稳定用户态行为继续回收主基线，不建立永久平行设计文档；
+4. 完成新的 Requirements/Product Design Semantic Review；
+5. Product Model 与真实使用方式均收敛后，才形成新的 Human Long-term Product Review Candidate。
 
-Internal Architecture、Technology Selection、Detailed Design、Implementation WBS 在此之前继续 HOLD。
+并行支撑流：deterministic machine validation / Product Learning Promotion。其阻塞只影响相应 Gate Evidence，不再拥有 Product Mainline 调度权。
+
+Internal Architecture、Technology Selection、Detailed Design、Implementation WBS 在 Human Product Gate 前继续 HOLD。
