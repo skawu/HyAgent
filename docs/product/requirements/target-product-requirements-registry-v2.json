@@ -3,9 +3,12 @@
   "registry_id": "HYREQ-TARGET-V2",
   "status": "REWORK",
   "canonical_source": "docs/product/hyagent-product-requirements-v2.md",
-  "storage_model": "structured_markdown_single_source",
+  "canonical_extensions": [
+    "docs/product/requirements/target-product-learning-requirements-v1.md"
+  ],
+  "storage_model": "structured_markdown_multi-source_controlled_extension",
   "parser_validator": "tools/requirements/validate_long_term_product_requirements.py",
-  "expected_requirement_count": 109,
+  "expected_requirement_count": 116,
   "metadata_contract": {
     "required": ["id", "title", "state", "product_importance", "target_horizon", "provenance"],
     "state": ["ACCEPTED", "CANDIDATE", "SUPERSEDED", "REJECTED"],
@@ -19,5 +22,5 @@
   },
   "traceability": "docs/product/requirements/target-requirements-product-design-map-v2.json",
   "evidence_ledger": "docs/product/requirements/requirement-evidence-ledger-v1.json",
-  "note": "V2 intentionally avoids duplicating 109 requirement records into a second JSON fact store. The structured PRD is the single source; parser/validator materializes machine records deterministically."
+  "note": "Product Learning was discovered through self-hosting RE-HUM-010. During REWORK it is a controlled canonical extension. Before Human Product Gate, documentation should be consolidated so there is no long-lived duplicate main baseline."
 }
