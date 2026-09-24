@@ -21,6 +21,11 @@
 | HRE-20260924-013 | 工具写入造成的重复 Evidence | `human-requirement-evidence-20260924-013.md` | DUPLICATE → 012 |
 | HRE-20260924-014 | 进度必须反映真实进展与需求对齐 | `HRE-20260924-014-progress-model-and-requirement-alignment.md` | ACTIVE |
 | HRE-20260924-015 | 当前需求沟通同时验证 HyAgent 事实落盘能力 | `HRE-20260924-015-dogfooding-requirement-fact-persistence.md` | ACTIVE |
+| HRE-20260924-016 | 先完成方向性需求，再下钻实现细节 | `HRE-20260924-016-stay-at-directional-requirements-before-detail.md` | ACTIVE |
+| HRE-20260924-017 | 模型接入范围与跨模型能力一致性 | `HRE-20260924-017-model-access-and-capability-consistency.md` | ACTIVE |
+| HRE-20260924-018 | 确认产品雏形 / 当前产品基线形成模型 | `HRE-20260924-018-product-baseline-formation-confirmation.md` | ACTIVE |
+| HRE-20260924-019 | HyAgent 面向 Human，按 ADS 调度多个负责人 / 执行者 Agent | `HRE-20260924-019-hyagent-orchestrates-multiple-owner-executor-agents.md` | ACTIVE |
+| HRE-20260924-020 | 确认 HyAgent 面向 Human、内部多 Agent 交付编排模型 | `HRE-20260924-020-confirm-hyagent-human-facing-delivery-orchestration-model.md` | ACTIVE |
 
 ## 当前 dogfooding 发现
 
@@ -28,3 +33,4 @@
 2. Evidence 即使物理拆分，也必须可枚举、排序、恢复和追溯。
 3. 文件命名差异不能改变事实身份；最终 HyAgent 不应依赖文件名本身承担唯一事实身份。
 4. 原始 Evidence 与后续分析、正式需求、产品功能和设计必须保持分层。
+5. Evidence 索引必须随新增事实持续更新，否则“事实已落盘”仍可能无法被可靠恢复。
