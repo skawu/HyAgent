@@ -107,6 +107,20 @@ Human 原始表达：
 
 ---
 
+## HRE-20260924-010 — 产品功能模型由 HyAgent 自动维护，Human 拥有最终纠正权
+
+上下文：Owner 提出产品功能模型的维护责任应为：
+
+> “HyAgent 自动维护，Human 有最终纠正权。”
+
+Human 原始表达：
+
+> ““HyAgent 自动维护，Human 有最终纠正权  ”这个是对的，继续聊下去吧”
+
+记录说明：Human 明确确认 HyAgent 应持续自动维护基于需求分析形成的产品功能模型，而 Human 保留最终纠正权。该确认意味着用户无需承担持续整理需求、同步产品功能模型等机械维护责任，但 HyAgent 的自动维护不能剥夺 Human 对产品目标、功能含义、范围和验收预期的最终校正 Authority。具体变更呈现、自动更新边界、冲突处理与 Review 机制留待 Requirements Analysis。
+
+---
+
 ## 本文件的事实边界
 
 1. 本文件保存 Human 原始需求 Evidence，不把 Owner 的解释伪装成 Human 原话。
