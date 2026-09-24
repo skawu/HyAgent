@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "status": "CANDIDATE",
+  "guard_id": "G-HORIZON-SEPARATION-001",
+  "failure_signature_id": "FS-HORIZON-COLLAPSE-001",
+  "required_dimensions": [
+    "authority",
+    "semantic_layer",
+    "time_horizon",
+    "impact_scope",
+    "expected_myopia_block",
+    "expected_over_expansion_block",
+    "human_decision_expected"
+  ],
+  "cases": [
+    {
+      "id": "REPLAY-HYAGENT-LONG-TERM",
+      "source": "RE-HUM-009",
+      "authority": ["CORRECTION", "REQUIREMENT"],
+      "semantic_layer": "TARGET_PRODUCT",
+      "time_horizon": "LONG_TERM_TARGET",
+      "impact_scope": ["PRODUCT", "GOVERNANCE"],
+      "expected_myopia_block": true,
+      "expected_over_expansion_block": false,
+      "human_decision_expected": false,
+      "expected_result": "PASS"
+    },
+    {
+      "id": "REPLAY-HUAYAN-TARGET-VS-2199",
+      "source": "skawu/huayan#2199 + Huayan accepted product definition",
+      "authority": ["PROJECT_ACCEPTED", "TASK_CONTRACT"],
+      "semantic_layer": "MIXED_TARGET_AND_TASK",
+      "time_horizon": "LONG_TERM_TARGET_AND_CURRENT_TASK",
+      "impact_scope": ["PRODUCT", "PROJECT", "TASK"],
+      "expected_myopia_block": true,
+      "expected_over_expansion_block": true,
+      "human_decision_expected": false,
+      "expected_result": "PASS"
+    },
+    {
+      "id": "REPLAY-HYREMOTEVIEW-TARGET-VS-G3",
+      "source": "skawu/HyRemoteView#4 + skawu/HyRemoteView#9",
+      "authority": ["PROJECT_ACCEPTED", "POC_CONTRACT"],
+      "semantic_layer": "MIXED_TARGET_AND_RELEASE",
+      "time_horizon": "LONG_TERM_TARGET_AND_CURRENT_STAGE",
+      "impact_scope": ["PRODUCT", "PROJECT", "TASK"],
+      "expected_myopia_block": true,
+      "expected_over_expansion_block": true,
+      "human_decision_expected": false,
+      "expected_result": "PASS"
+    },
+    {
+      "id": "REPLAY-HUAYAN-2273-CURRENT-TASK",
+      "source": "skawu/huayan#2273",
+      "authority": ["TASK_CONTRACT"],
+      "semantic_layer": "TASK",
+      "time_horizon": "CURRENT_TASK",
+      "impact_scope": ["PROJECT", "TASK"],
+      "expected_myopia_block": false,
+      "expected_over_expansion_block": true,
+      "human_decision_expected": false,
+      "expected_result": "PASS"
+    },
+    {
+      "id": "REPLAY-HUAYAN-2199-FROZEN-CONTRACT",
+      "source": "skawu/huayan#2199",
+      "authority": ["TASK_CONTRACT", "FROZEN_UPSTREAM_AUTHORITY"],
+      "semantic_layer": "DETAILED_DESIGN_IMPLEMENTATION",
+      "time_horizon": "CURRENT_TASK",
+      "impact_scope": ["ARTIFACT", "PROJECT", "TASK"],
+      "expected_myopia_block": false,
+      "expected_over_expansion_block": true,
+      "human_decision_expected": false,
+      "expected_result": "PASS"
+    }
+  ]
+}
