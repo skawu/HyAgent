@@ -1,0 +1,61 @@
+# HyAgent Human Requirement Evidence — 2026-09-24
+
+> 状态：ACTIVE / RAW EVIDENCE
+>
+> 用途：按发生顺序保存本轮 Human 关于 HyAgent 产品需求的原始表达。这里记录的是事实证据，不等同于需求分析、Target Product Requirement 或 Product Design。
+>
+> 原则：先保存 Human 原始需求事实，再进行需求分析、归纳、设计和工程化；后续派生结论必须能够追溯回本文件中的原始 Evidence。
+
+---
+
+## HRE-20260924-001 — 两类一级使用场景
+
+Human 原始表达：
+
+> “得分开看，使用场景上有两个，一个是从零开始，用户有一个想法或者需求要落地成一个产品，一个是在现有产品或者项目中添加需求、重构或者修bug”
+
+记录说明：仅保存原始需求事实；尚不在本记录中推导产品模型、入口、页面或内部架构。
+
+---
+
+## HRE-20260924-002 — 从零开始时先讨论想法，再形成 Project
+
+上下文：Owner 提出两种候选使用方式：
+
+- A：先创建 Project，再在 Project 中逐步澄清想法；
+- B：先直接向 HyAgent 表达想法，经过讨论、研究和初步产品定义后，再正式沉淀为 Project。
+
+Human 原始表达：
+
+> “B”
+
+记录说明：Human 明确选择 B；该选择的产品含义留到需求分析阶段处理。
+
+---
+
+## HRE-20260924-003 — 用户需求必须事实记录，不能只存在聊天上下文
+
+Human 原始表达：
+
+> “等一下，我要确认的是我和你聊的产品需求都会事实记录，而不是在聊天的上下文，这也是HyAgent以后必须这样做的，所有用户聊的需求必须事实记录，原始需求记录下再进行需求分析、设计”
+
+记录说明：这是对 HyAgent 需求获取与事实治理方式的直接 Human 要求。原始表达已先记录；不得用后续摘要、分析或设计替代这条原始 Evidence。
+
+---
+
+## HRE-20260924-004 — HyAgent 工作空间应初始化 ADS 工作上下文
+
+Human 原始表达：
+
+> “我不这样看，ADS定义了.agents目录，HyAgent是否在工作时必须依赖.agents目录，我认为是的，所以每一个工作空间HyAgent都需要初始化，放入AGENTS.md和.agents目录，可以设计在.agents目录中”
+
+记录说明：Human 明确提出 HyAgent 工作时应依赖 ADS 定义的 `.agents` 目录；每一个 HyAgent 工作空间都需要初始化 `AGENTS.md` 与 `.agents/`，并建议从零开始阶段的需求事实承载可以设计在 `.agents/` 中。该产品含义、目录结构和生命周期尚待 Requirements Analysis，不在本 Evidence 中提前定型。
+
+---
+
+## 本文件的事实边界
+
+1. 本文件保存 Human 原始需求 Evidence，不把 Owner 的解释伪装成 Human 原话。
+2. 原始 Evidence 与后续 Requirements Analysis、Target Product Requirement、Product Design 必须分层保存并可追溯。
+3. 后续 Human 对需求的补充、纠正、否定或 supersede 也应先记录事实，再更新派生分析。
+4. 聊天上下文可以帮助实时交互，但不能作为唯一需求事实源。
