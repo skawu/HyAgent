@@ -1,11 +1,11 @@
-# HRE-20260924-024 — 团队版仍以 HyAgent Desktop 为实际开发与 Agent 交付中心
+# HRE-20260924-024 — 编号碰撞占位（非独立 Human Evidence）
 
-> 状态：ACTIVE / RAW EVIDENCE
+> 状态：INVALID ID COLLISION / NOT A DISTINCT HUMAN EVENT
 
-## Human 原始表达
+该文件由当前 dogfooding 过程中一次 Evidence 编号分配错误产生：`HRE-20260924-024` 已被用于“HyAgent 单机版像 Git，团队协作版像 GitHub/GitLab”。
 
-> “我再提点我的想法，团队版也是不能脱离HyAgent Desktop客户端，服务器以及web更多的是承载团队协作版实现的能力以及看板，不能调度Agent实现产品的开发，至少现在我是这样认为的，因为产品开发会用到很多工具、还有开发效率等等在客户端上实现总感觉更方便”
+本文件原先承载的 Human 事件并未丢失，现已重新编号并迁移为：
 
-## 记录说明
+- `HRE-20260924-025-team-version-remains-desktop-centered.md`
 
-Human 明确提出当前阶段的产品方向：即使在团队协作版中，HyAgent Desktop 仍应是实际产品开发与 Agent 交付发生的主要工作端；服务器与 Web 主要承载团队协作、共享事实、权责治理、看板/可视化等能力，不承担直接调度 Agent 执行产品开发。该判断当前作为方向性需求记录，具体服务器边界、远程能力、未来是否扩展远程执行等留待后续产品设计与架构阶段分析，不在此 Evidence 中提前固化实现方案。
+本文件仅保留编号碰撞审计痕迹，不应作为独立 Human Evidence 参与需求分析。
