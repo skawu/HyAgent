@@ -153,6 +153,14 @@ Chat 用于表达、解释、探索和补充，不拥有 Project / Goal / Design
 
 未来可提供轻量 Web/Mobile Companion 用于通知、只读、简化 Decision/Approval 或远程查看，但不能反向限制 Desktop 工作能力，也不能形成第二套产品事实模型。
 
+## PR-FORM-006 — Desktop First-run / Environment Readiness
+
+**State：CANDIDATE / CORE / FOUNDATIONAL / RE-HUM-003 + RE-HUM-009 + RE-HUM-011**
+
+HyAgent Desktop 安装并首次打开后，应以最低 Human 负担建立一个可开始真实工程工作的本地产品环境；Local 路径不要求中央 HyAgent Server、Team membership 或预先配置全部 Provider/Model。
+
+**Target Acceptance：** 第一次打开只处理真正必要的 OS permission、local runtime、credential/data boundary 与环境 readiness；Provider/Model/Team sign-in 可在 Goal 需要时后置连接；用户可理解 source access、terminal/toolchain hints、background capability 和 local security boundary 的 readiness；optional capability 缺失不阻止用户创建/导入本地 Project；first-run 完成标准是“可以开始真实 Project/Goal”，不是“所有 integration 已配置”。
+
 ---
 
 # 4. Project / Portfolio / Organization
@@ -249,6 +257,14 @@ Feature、Diagnosis、Refactor、Migration、Release、Security 等 Goal 共享�
 
 **Target Acceptance：** Diagnosis 可自然呈现 Symptom/Hypothesis/Experiment/Root Cause，Feature 可自然呈现 User Scenario/Interaction/Compatibility，Migration 可自然呈现 Current/Target State/Migration/Rollback；这些差异不复制出平行 Goal 模型。
 
+## PR-GOAL-009 — Human-visible Goal Priority / Commitment / Focus
+
+**State：CANDIDATE / CORE / PLATFORM / RE-OWN-001 + RE-HUM-011**
+
+当多个 Goal / Program 并存时，Human 必须能够表达产品级相对优先级、commitment、target milestone/time window、pause/defer/focus，Owner 据此持续组织 Work，而不是要求 Human 退化成 Task scheduler。
+
+**Target Acceptance：** Goal priority change 不自动修改 Scope/Design/Acceptance；Work/Task priority 默认由 Goal priority、dependency、risk 和 validation obligation 推导并可解释；多个 Goal 竞争 constrained resource 时 Owner 能说明 sequencing rationale；只有产品级 priority 本身存在 Authority 冲突时才请求 Human Decision。
+
 ---
 
 # 6. Requirement / Design / Decision
@@ -301,6 +317,8 @@ Workbench Design、正式设计文档、图、Prototype、Decision 和 machine-r
 
 Decision 必须记录问题、上下文、选项、影响、Evidence、Recommendation、Authority、结论，并能更新受影响 Design/Work/Acceptance。
 
+**Target Acceptance：** Decision 具有明确 effective scope、validity/status 与 Authority；前提变化时可 revisit；新 Decision 可以 supersede 旧 Decision，但必须保留历史 Evidence/rationale/Authority；已 superseded/expired Decision 不继续静默驱动新 Work；Decision validity 变化会触发下游 Design/Acceptance Impact Reconciliation。
+
 ---
 
 # 7. Owner / Responsibility / Collaboration
@@ -332,6 +350,8 @@ Decision 必须记录问题、上下文、选项、影响、Evidence、Recommend
 **State：CANDIDATE / STRATEGIC / SCALE / RE-HUM-009**
 
 团队成员基于共享 Project/Goal/Design/Decision/Review/Delivery facts 协作，而不是依赖复制聊天和口头同步。
+
+**Target Acceptance：** shared fact 同步保留 provenance/version/authority；非冲突变化可受控合并，semantic conflict 必须显式 reconciliation；不得用 silent last-write-wins 覆盖 Accepted Design/Decision/Acceptance；只有缺 Authority/semantic knowledge 时才升级 Human；Local-only/private fact 不因同步被隐式提升 visibility。
 
 ## PR-COLLAB-002 — 评论、Review 与 Approval 不篡改 canonical fact
 
@@ -472,6 +492,10 @@ Owner/Executor 只加载当前工作真正需要的 facts、skills、evidence、
 ## PR-CAP-001 — Domain × Scenario × Project × Work
 
 **State：ACCEPTED / STRATEGIC / PLATFORM / RE-DEC-001**
+
+HyAgent 的专业能力必须在真实 Goal/Work 中按 Domain、Scenario、Project Context 与当前责任组合使用，而不是只存在独立“能力商城”或 Prompt 列表。
+
+**Target Acceptance：** Owner 能自动或半自动选择适用 Skill/Pattern/Recipe/Experience；普通 Goal 用户可理解当前应用了什么、为什么适用以及版本/来源；Capability 不适用或暂时不可用只影响依赖它的 Work；Maintainer 负责版本/Promotion，普通用户不承担治理负担；Capability update 不得静默改写正在执行 Goal 的 Accepted Design/Validation contract。
 
 ## PR-CAP-002 — Skill != Prompt
 
@@ -639,6 +663,8 @@ GitHub/GitLab/CI/Artifact/Device/Deployment/IDE/Model 等通过 Binding 集成�
 
 长期应支持本地工程环境在离线或间歇网络下保持可用，并在恢复后进行受控同步。
 
+**Target Acceptance：** 离线期间 Local Project/Goal/Design/Engineering 能按可用 facts 继续；恢复连接后 shared fact 同步保留 version/provenance/authority，非冲突变化可受控合并，semantic conflict 不允许 silent overwrite，且 Local-only/private fact 不因 reconnect 被隐式提升 visibility。
+
 ## PR-NFR-006 — Partial Degradation / Recovery 可理解
 
 **State：CANDIDATE / CORE / PLATFORM / RE-HUM-011 + RE-OWN-002**
@@ -693,7 +719,9 @@ HyAgent 自身升级不得静默破坏 Project、Requirement、Design、Evidence
 
 **State：CANDIDATE / STRATEGIC / PLATFORM / RE-HUM-009**
 
-产品负责人、架构负责人、工程师、管理员看到的默认信息深度不同，但都基于同一事实模型。
+默认信息深度应由 `Project × Goal × Responsibility × Authority × current context` 决定，而不是由账号固定 Persona 决定；同一 Human 可以在不同 Goal/Work 中承担不同责任，所有 projection 仍基于同一事实模型。
+
+**Target Acceptance：** Product Owner / Architect / Engineer / Reviewer / Capability Maintainer / Admin 只是常见 responsibility bundle；切换 responsibility 不复制 Goal/Design/Evidence；用户可按需 drill-down，但默认注意力受当前 Authority/Responsibility 保护。
 
 ## PR-UX-007 — Command / Keyboard / Automation-friendly
 
@@ -953,7 +981,27 @@ Workspace 恢复不仅要恢复窗口位置，还必须帮助 Human 恢复持续
 
 ---
 
-# 23. 当前 Gate
+# 23. Coverage Review Reconciliation
+
+`target-requirements-coverage-review-v1.md` 对完整长期 Requirement 范围进行了 User Jobs / Journey / Exception / Local-Team-Enterprise / Capability / Acceptance 覆盖检查。
+
+本轮新增两个稳定 Target Requirement：
+
+1. `PR-FORM-006` — Desktop First-run / Environment Readiness；
+2. `PR-GOAL-009` — Human-visible Goal Priority / Commitment / Focus。
+
+同时只深化、不新增 ID 的已有 Requirement：
+
+- `PR-DEC-002` — Decision validity / revisit / supersession；
+- `PR-COLLAB-001` + `PR-NFR-005` — shared fact sync / conflict reconciliation；
+- `PR-CAP-001` — capability applied in real Goal；
+- `PR-UX-006` — responsibility-aware / authority-aware projection。
+
+Search/Command、Multi-window、Background/Recovery、Review/Audit、Delivery/Acceptance、Backup/Migration、Integration API 等已确认由现有 Requirement 足够覆盖，不重复造 ID。
+
+---
+
+# 24. 当前 Gate
 
 本 V2 当前仍是 `CANDIDATE / REWORK`，产品主线继续是 Requirements Analysis / Product Design，而不是等待支撑性 Machine Gate。
 
@@ -974,15 +1022,19 @@ Workspace 恢复不仅要恢复窗口位置，还必须帮助 Human 恢复持续
 13. `PR-GOAL-007/008`、`PR-UX-008/009`、`PR-NFR-006` 已作为长期 Candidate Requirement 收敛进主 PRD；
 14. 六类 Role Journey Review 已深化为真实 User Operating Model；
 15. RJ-G01..RJ-G09 已完成 Gap reconciliation，其中 9 项稳定缺口回收为 `PR-PROJ-007`、`PR-REQ-004`、`PR-DES-004`、`PR-ENG-009`、`PR-VER-006`、`PR-CAP-009`、`PR-SEC-007/008`、`PR-UX-010`；
-16. Background/Recovery、Multi-window、LTE continuity 已确认由既有 Requirement 覆盖，没有重复扩张 Requirement。
+16. Background/Recovery、Multi-window、LTE continuity 已确认由既有 Requirement 覆盖，没有重复扩张 Requirement；
+17. Role Journey reconciliation Owner Semantic Review V4：PASS；
+18. Supporting Journey 旧 `PASS CANDIDATE` / Resume judgement drift 已清理；
+19. 130 条 Requirement Coverage Review 已完成第一轮，并新增 `PR-FORM-006`、`PR-GOAL-009`，Requirement 总数进入 132；
+20. `PR-DEC-002`、`PR-COLLAB-001`、`PR-NFR-005`、`PR-CAP-001`、`PR-UX-006` 已按 coverage gap 深化，不新建平行对象。
 
 当前继续推进的 Product Mainline：
 
-1. 将上述 9 项 Requirement 对应用户态行为物理收敛进 Product Design V3；
-2. 更新 Registry / Traceability，保持单一主基线；
-3. 用 Huayan Feature、HyRemoteView Diagnosis、HyAgent Self-hosting 对新增行为做 replay；
-4. 执行新的 Requirements / Product Design Semantic Review；
-5. 检查 Supporting Product Documents 是否仍有旧 V1 / Slice 0 Authority 漂移；
+1. 将 `PR-FORM-006`、`PR-GOAL-009` 及 4 类 deepen behavior 收敛进 Product Design V3；
+2. 更新 Registry 130→132 与 Traceability；
+3. 对 First-run / Goal Priority / shared fact conflict / Decision validity / Capability-in-Goal 做跨角色与 Local/Team/Enterprise replay；
+4. 对完整 Product Design V3 做 final pre-Human semantic review；
+5. 继续抽查 Supporting Product Detail 的 Browser-first / Slice-centric / Task-centric / stale Gate Authority drift；
 6. Product Model 与真实使用方式均收敛后，再判断是否达到 Human Long-term Product Review Candidate。
 
 并行但不抢主线：GitHub Actions deterministic validation / Product Learning Promotion。它们可以阻塞最终 Gate Evidence，但不能冻结仍可继续的 Requirements / Product Design 工作。
