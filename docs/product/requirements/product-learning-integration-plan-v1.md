@@ -10,18 +10,14 @@
 2. Failure Signature / Guard / Pattern / Experience Candidate；
 3. ADS Human Alignment Guard Candidate；
 4. Product Learning Requirement Candidates；
-5. 五类 semantic replay：
-   - HyAgent long-term requirements；
-   - Huayan target product vs frozen current implementation；
-   - HyRemoteView target product vs G3 PoC；
-   - Huayan current-task build-system hardening；
-   - frozen contract current implementation；
+5. 五类 semantic replay；
 6. Replay Owner Semantic Review：PASS；
 7. Product Learning Requirements 已作为受控 canonical extension 纳入 Target Requirement Registry；
 8. Product Design V3 已增加受控 Product Learning extension；
 9. traceability 已增加 `PR-LEARN-* / PR-ALIGN-*`；
 10. deterministic replay fixtures + validator 已落库；
-11. GitHub Actions workflow 已接入两个 validator。
+11. GitHub Actions workflow 已接入两个 validator；
+12. 旧 `product-learning-requirement-candidates-v1.md` 已标记 superseded，避免双 current source。
 
 ## 当前资产
 
@@ -39,21 +35,21 @@
 - `P-TARGET-FIRST-REALIZATION-SECOND-001`：VALIDATED CANDIDATE / PROMOTION READY AFTER MACHINE EVIDENCE；
 - `EXP-HYAGENT-SELF-001`：VALIDATED CANDIDATE；
 - Semantic Replay：PASS；
+- Canonical Candidate Integration：PASS；
 - Deterministic Validation：BLOCKED BY GitHub Actions Runner；
 - Promotion：HOLD；
 - Internal Architecture：HOLD。
 
-最新 workflow run `35941466428` 的 validate job `107450034381` 仍在 runner 执行 step 之前失败，`steps=null`，与 #34 已记录基础设施症状一致。
+最新 workflow run `35941466428` 的 validate job `107450034381` 仍在 runner step 之前失败，`steps=null`，与 #34 已记录基础设施症状一致。
 
 ## 下一步
 
-不依赖 Runner 的剩余工作：
+当前唯一仍可继续的非 Runner 工作：
 
-1. 收敛 Candidate requirement 与主 PRD 的最终文档组织，Human Gate 前不能长期保留双主基线；
-2. 收敛 Product Design V3 主文档与 Learning extension；
-3. 更新 Human Joint Review Summary，明确本轮 self-hosting 实际让产品学会了什么；
-4. 检查 Product Learning 与 `PR-CAP-* / PR-REQ-*` 是否仍有重复语义；
-5. 保持所有 Learning asset 为 scoped Candidate，不提前 Promotion。
+1. Human Gate 前把受控 extension 合并回 PRD/Product Design 主文档，避免长期多主基线；
+2. 再做一次主基线 duplicate semantics / provenance / traceability Review；
+3. 更新 Human Joint Review Summary，明确本轮 self-hosting 让 HyAgent 新增的长期产品能力；
+4. 保持所有 Guard/Pattern 为 scoped Candidate，不提前 Promotion。
 
 Runner 恢复后：
 
