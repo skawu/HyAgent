@@ -20,7 +20,9 @@ HyAgent 是**持续对完整软件工程目标负责的 Desktop-first 智能工�
 - Result != Engineering Acceptance != Human Product Acceptance；
 - Product Progress != Task 完成百分比；
 - 核心主干稳定，开发能力作为枝杈持续扩展；
-- HyAgent 要越做越有经验，而不是越做越自以为是。
+- HyAgent 要越做越有经验，而不是越做越自以为是；
+- HyAgent 应帮助 Human 把问题想完整，而不是只把原话执行得更快；
+- 技术方案必须有需求、架构、外部生态、用户约束和选型标准依据，不能从需求直接跳到偏好的实现。
 
 ## 产品形态
 
@@ -42,6 +44,7 @@ HyAgent Desktop 是完整产品；本地 Workspace、产品理解、Goal、Agent
 
 - Product Requirements：`docs/product/hyagent-product-requirements-v3.md`
 - Product Design：`docs/product/hyagent-product-design-v4.md`
+- Product solution-formation amendment：`docs/product/solution-formation-discipline-v1.md`
 - Human Product Gate：PASS
 - Internal Architecture：`docs/architecture/hyagent-internal-architecture-v2.md`
 - Human Architecture Gate：PASS
@@ -50,16 +53,26 @@ HyAgent Desktop 是完整产品；本地 Workspace、产品理解、Goal、Agent
 
 ## 当前主线
 
-当前正在进行 **Technology Selection V1**：
+当前进行 **Technology Selection V2 Human Gate**：
 
-- `docs/technology/technology-selection-v1.md`
-- `docs/technology/technology-selection-matrix-v1.md`
-- `docs/technology/technology-validation-plan-v1.md`
-- `docs/technology/technology-gate-v1.md`
+- `docs/technology/technology-selection-v2.md`
+- `docs/technology/technology-gate-v2.md`
+- `docs/technology/technology-validation-plan-v2.md`
+- `docs/technology/technology-selection-criteria-v2.md`
+- `docs/technology/desktop-ide-benchmark-v1.md`
+- `docs/technology/agent-runtime-durable-execution-benchmark-v1.md`
+- `docs/technology/model-mcp-integration-benchmark-v1.md`
+- `docs/technology/capability-artifact-signing-benchmark-v1.md`
 
-Owner Technology Gate 当前：**PASS CANDIDATE / READY FOR HUMAN TECHNOLOGY GATE**。
+Owner Technology Gate V2：**PASS CANDIDATE / READY FOR HUMAN TECHNOLOGY GATE**。
 
-Implementation WBS 仍然 HOLD，不能在 Technology Gate 通过前提前展开正式实现计划。
+V2 稳定原则：
+
+> **复用机制，自有语义。**
+
+HyAgent 自研 Requirement/Product/Goal、ADS、Authority、Alignment、Acceptance、Shared Semantic Truth、Experience/Capability Governance；Provider SDK、MCP、A2A、Git、LSP/DAP、Playwright、数据库、OIDC、OpenTelemetry、OCI/ORAS、Sigstore/Cosign 等优先复用成熟生态。
+
+Implementation WBS 仍然 HOLD；Human Technology Gate PASS 后，第一阶段必须先执行 Technology Proof，而不是直接大规模业务实现。
 
 ## Workspace Fact Contract
 
