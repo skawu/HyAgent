@@ -1,14 +1,16 @@
 # HyAgent 技术选型评审 V2
 
-> 状态：**候选通过 / 等待 Human 技术选型评审**  
+> 状态：**Human PASS / ACCEPTED**  
 > 产品评审：PASS  
 > 架构评审：PASS  
 > 详细设计评审：PASS  
-> 当前技术候选：`technology-selection-v2.md`  
+> 技术选型评审：**PASS**  
+> 当前技术基线：`technology-selection-v2.md`  
 > 选型方法：`technology-selection-criteria-v2.md`  
 > 技术验证计划：`technology-validation-plan-v2.md`  
-> V1：历史 REWORK 输入，不再拥有当前评审 Authority  
-> Implementation WBS：**HOLD**
+> Human Evidence：`../../.agents/requirements/evidence/HRE-20260928-013-human-technology-selection-gate-pass-v2.md`  
+> Technology Decision：`../../.agents/decisions/technology/HYDEC-20260928-001-human-technology-selection-gate-pass-v2.md`  
+> Implementation WBS：**ACTIVE / ALLOWED TO PROCEED**
 
 说明：本文面向 Human 阅读，使用“自研 / 复用 / 适配 / 退役”等中文主称；`BUILD / REUSE / ADAPT / RETIRE` 仅作为机器枚举。
 
@@ -86,7 +88,7 @@ HyAgent 语义要求
 
 ---
 
-# 4. 当前候选基线
+# 4. 当前接受的技术基线
 
 ## HyAgent 自研
 
@@ -151,9 +153,21 @@ Owner：**候选通过（PASS CANDIDATE）**。
 3. V1 中过度自定义的部分已经实际退役或降级；
 4. 主流成熟机制被充分复用，但没有让外部 Framework / Protocol 获得 Product / Goal Authority；
 5. 每项高风险判断都有 Phase 0 Proof 和失败后返回技术选型 REWORK 的路径；
-6. 仍未进入 Implementation WBS，因此 PoC 失败不会造成大规模沉没成本。
+6. 当时尚未进入 Implementation WBS，因此 PoC 失败不会造成大规模沉没成本。
 
-Human 技术选型评审：
+# 7. Human 技术选型评审决议
 
-- **通过**：Technology Selection V2 成为当前技术候选基线，解锁 Implementation WBS，但 WBS 第一阶段必须是 TP 技术验证；
-- **返工**：继续扩展候选、生态基准或边界分析，Implementation WBS 保持 HOLD。
+Human 选择 **1 — 通过**。
+
+因此：
+
+- Technology Selection V2 = **ACCEPTED**；
+- Human 技术选型评审 = **PASS**；
+- Implementation WBS = **UNLOCKED / ACTIVE**；
+- 第一阶段必须执行 Phase 0 技术验证；
+- 技术验证通过后应尽快形成最小可用垂直切片，并进入真实用户试用；
+- 当前技术路线不是永久冻结。若 PoC 或真实用户 Evidence 证明路线存在重大问题，允许按需求 / 架构 / 技术影响等级返回相应层级受控演进。
+
+当前主线：
+
+`Accepted Technology Selection V2 → Implementation WBS → Phase 0 技术验证 → 最小可用垂直切片 → 真实用户试用 → Evidence 驱动演进`
