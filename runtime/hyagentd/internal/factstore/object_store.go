@@ -1,6 +1,7 @@
 package factstore
 
 import (
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"os"
@@ -48,7 +49,7 @@ func (s *Store) PutObject(data []byte) (string, error) {
 }
 
 func (s *Store) ReadObject(digest string) ([]byte, error) {
-	if len(digest) != 64 {
+	if !validSHA256Digest(digest) {
 		return nil, fmt.Errorf("factstore: invalid sha256 digest")
 	}
 	data, err := os.ReadFile(s.objectPath(digest))
@@ -66,10 +67,14 @@ func (s *Store) VerifyObject(digest string) error {
 	return err
 }
 
-func (s *Store) objectPath(digest string) string {
-	prefix := "invalid"
-	if len(digest) >= 2 {
-		prefix = digest[:2]
+func validSHA256Digest(digest string) bool {
+	if len(digest) != 64 {
+		return false
 	}
-	return filepath.Join(s.objectsDir, prefix, digest)
+	decoded, err := hex.DecodeString(digest)
+	return err == nil && len(decoded) == 32
+}
+
+func (s *Store) objectPath(digest string) string {
+	return filepath.Join(s.objectsDir, digest[:2], digest)
 }
