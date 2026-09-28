@@ -6,7 +6,7 @@
 > 详细设计评审：Detailed Design V2 — PASS  
 > 技术评审：Technology Selection V3 — PASS  
 > 历史技术基线：Technology Selection V2 — historical accepted  
-> Implementation：**WBS V2 delta replan ACTIVE**
+> Implementation：**WBS V2 / #87 LOCAL VALIDATION ACTIVE**
 
 技术选型继续遵循两条证据链：
 
@@ -49,6 +49,8 @@
 - OCI/ORAS + Sigstore/Cosign；
 - Temporal threshold-based optional adoption。
 
+Qt Desktop licensing/maintenance route 已由 Human 选择 **Commercial Qt**（`HRE-20260928-026`）。
+
 V3 新增强制技术责任：
 
 - Goal Contract durable facts；
@@ -66,20 +68,30 @@ V3 新增强制技术责任：
 
 2026-09-28 freshness check 未推翻主干：
 
-- Qt 6.8 LTS 仍有效；
+- Qt 6.8 LTS 仍有效；Commercial Qt 为当前已接受许可路线；
 - Go 1.27 line 当前有效；
 - Provider official Go SDK 路线继续成立；
 - MCP official Go SDK 已支持 2026-07-28，V3 Proof 必须覆盖新 lifecycle/negotiation，并避免依赖 deprecated roots/sampling/logging；
 - A2A 1.0 + official Go SDK maturity 风险下降，但仍保持 optional external interoperability。
 
+## Validation Execution Policy
+
+Human Evidence `HRE-20260928-027`：
+
+- 默认 Machine Validation 使用**本地构建 + 本地测试**；
+- workflow/CI/runner 不属于默认技术验证依赖；
+- workflow 只有 Human 明确要求后，先沟通并设计 pipeline jobs，再进入授权执行路径；
+- Evidence Requirement 与 Execution Transport 必须分离；
+- Local PASS 仍不自动等于 Engineering Acceptance。
+
 ## Implementation 状态
 
 Technology Gate 已 PASS，因此 #86 不再处于“等待 Technology Gate”的全局 HOLD。
 
-但 Human PASS 不会自动让历史实现继续：现有代码 / PR #94 / Evidence 全部保留，必须先经过 WBS V2 delta replan 与 #87 V3 delta review。
+现有代码 / PR #94 / Evidence 全部保留，并已完成 WBS V2 delta replan 与 #87 V3 delta review。
 
 当前主线：
 
-`Accepted Product V5 → Accepted Architecture V3 → Accepted Detailed Design V2 → Accepted Technology V3 → WBS V2 Delta Replan → Phase 0 TP-01..TP-26 → MVS`
+`Accepted Product V5 → Accepted Architecture V3 → Accepted Detailed Design V2 → Accepted Technology V3 → WBS V2 → #87 local proof → Phase 0 TP-01..TP-26 → MVS`
 
-当前已知基础设施阻断 #95 仍有效：GitHub Actions job 未获得 runner，`steps=[] / runner_id=0` 不能被解释为代码测试 FAIL 或 PASS。该阻断只收缩依赖真实 Execution Evidence 的 Allowed Work Set，不应让不依赖 runner 的设计、治理和资料验证全部停机。
+历史 #95 GitHub Actions runner blocker 已按 Human policy 退休并关闭。当前 #87 / PR #94 的下一步是目标 HEAD 上的真实本地 Go 1.27.x build/test Evidence；不得因为 workflow 状态停止主线，也不得用静态 Review 伪造执行 PASS。
