@@ -1,6 +1,7 @@
 package factstore
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -106,14 +107,14 @@ func TestHistoricalSemanticTablesAreAppendOnly(t *testing.T) {
 	}
 
 	for name, statement := range map[string]string{
-		"fact update":              `UPDATE facts SET subject='changed' WHERE id='fact-a'`,
-		"fact delete":              `DELETE FROM facts WHERE id='fact-a'`,
-		"fact relation update":     `UPDATE fact_relations SET relation_type='changed' WHERE id='fr-1'`,
-		"fact relation delete":     `DELETE FROM fact_relations WHERE id='fr-1'`,
-		"relation fact update":     `UPDATE relation_facts SET relation_type='changed' WHERE id='rf-1'`,
-		"relation fact delete":     `DELETE FROM relation_facts WHERE id='rf-1'`,
-		"responsibility update":    `UPDATE responsibility_facts SET value='changed' WHERE component_id='provider'`,
-		"responsibility delete":    `DELETE FROM responsibility_facts WHERE component_id='provider'`,
+		"fact update":                `UPDATE facts SET subject='changed' WHERE id='fact-a'`,
+		"fact delete":                `DELETE FROM facts WHERE id='fact-a'`,
+		"fact relation update":       `UPDATE fact_relations SET relation_type='changed' WHERE id='fr-1'`,
+		"fact relation delete":       `DELETE FROM fact_relations WHERE id='fr-1'`,
+		"relation fact update":       `UPDATE relation_facts SET relation_type='changed' WHERE id='rf-1'`,
+		"relation fact delete":       `DELETE FROM relation_facts WHERE id='rf-1'`,
+		"responsibility update":      `UPDATE responsibility_facts SET value='changed' WHERE component_id='provider'`,
+		"responsibility delete":      `DELETE FROM responsibility_facts WHERE component_id='provider'`,
 		"current responsibility del": `DELETE FROM responsibility_current WHERE component_id='provider'`,
 	} {
 		if _, err := s.db.ExecContext(ctx, statement); err == nil {
@@ -143,7 +144,7 @@ func TestSnapshotCannotProjectEvidenceAsCurrentRequirement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.ImportSnapshot(ctx, bytesNewReader(data)); err == nil {
+	if err := s.ImportSnapshot(ctx, bytes.NewReader(data)); err == nil {
 		t.Fatal("snapshot import accepted mismatched current projection")
 	}
 	count, err := s.CountFacts(ctx)
@@ -151,6 +152,3 @@ func TestSnapshotCannotProjectEvidenceAsCurrentRequirement(t *testing.T) {
 		t.Fatalf("failed snapshot import leaked partial facts: count=%d err=%v", count, err)
 	}
 }
-
-// bytesNewReader keeps the test body focused without adding another package-wide helper.
-func bytesNewReader(data []byte) *bytes.Reader { return bytes.NewReader(data) }
