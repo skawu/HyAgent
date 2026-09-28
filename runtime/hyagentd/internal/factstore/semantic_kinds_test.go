@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func TestCoreSemanticFactKindsRoundTrip(t *testing.T) {
+func TestCoreSemanticFactKindsAndRelationsRoundTrip(t *testing.T) {
 	ctx := context.Background()
 	s, err := Open(ctx, t.TempDir())
 	if err != nil {
@@ -32,6 +32,22 @@ func TestCoreSemanticFactKindsRoundTrip(t *testing.T) {
 		}
 	}
 
+	relations := []FactRelation{
+		{ID: "rel-workspace-product", FromFactID: "workspace-1", Type: "contains", ToFactID: "product-1", Provenance: prov("product-model")},
+		{ID: "rel-requirement-evidence", FromFactID: "requirement-1", Type: "supported_by", ToFactID: "evidence-1", Provenance: prov("owner-analysis")},
+		{ID: "rel-product-requirement", FromFactID: "product-1", Type: "has_requirement", ToFactID: "requirement-1", Provenance: prov("product-model")},
+		{ID: "rel-product-goal", FromFactID: "product-1", Type: "has_goal", ToFactID: "goal-1", Provenance: prov("goal-authority")},
+		{ID: "rel-goal-outcome", FromFactID: "goal-1", Type: "targets", ToFactID: "outcome-1", Provenance: prov("goal-plan")},
+		{ID: "rel-execution-goal", FromFactID: "execution-1", Type: "executes_for", ToFactID: "goal-1", Provenance: prov("runtime")},
+		{ID: "rel-result-execution", FromFactID: "result-1", Type: "produced_by", ToFactID: "execution-1", Provenance: prov("executor")},
+		{ID: "rel-validation-result", FromFactID: "validation-1", Type: "validates", ToFactID: "result-1", Provenance: prov("validator")},
+	}
+	for _, r := range relations {
+		if err := s.AddFactRelation(ctx, r); err != nil {
+			t.Fatalf("add relation %s: %v", r.ID, err)
+		}
+	}
+
 	var snapshot bytes.Buffer
 	if err := s.ExportSnapshot(ctx, &snapshot); err != nil {
 		t.Fatal(err)
@@ -52,5 +68,12 @@ func TestCoreSemanticFactKindsRoundTrip(t *testing.T) {
 		if got.Type != want.Type || got.Subject != want.Subject || got.PayloadDigest == "" {
 			t.Fatalf("restore %s got=%+v", want.ID, got)
 		}
+	}
+	var relationCount int
+	if err := restored.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM fact_relations`).Scan(&relationCount); err != nil {
+		t.Fatal(err)
+	}
+	if relationCount != len(relations) {
+		t.Fatalf("restored relation count=%d want=%d", relationCount, len(relations))
 	}
 }
