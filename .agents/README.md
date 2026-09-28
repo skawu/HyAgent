@@ -8,13 +8,11 @@ This repository is dogfooding the HyAgent workspace model while HyAgent itself i
 
 - `requirements/evidence/` — raw Human Requirement Evidence and provenance captured before analysis.
 - `requirements/analysis/` — Owner Requirements Analysis derived from Evidence. This area may synthesize, reconcile, classify, and assess current product intent, but MUST NOT rewrite or replace raw Human Evidence.
-- `decisions/product/` — accepted Human/Product Authority decisions that change the active product/engineering mainline.
-- `decisions/architecture/` — accepted Human/Architecture Authority decisions that establish or change the active Internal Architecture baseline.
-- `decisions/design/` — accepted Human/Detailed-Design Authority decisions that establish object/state/contract baselines and unlock Technology Selection.
+- `decisions/product/` — accepted Human/Product Authority decisions that change the active product/engineering mainline. Decision records MUST point back to their supporting Evidence and MUST NOT replace raw Human Evidence.
+- `decisions/architecture/` — accepted Human/Architecture Authority decisions that establish or change the active Internal Architecture baseline. Decision records MUST point back to Human Evidence and must not silently imply Technology Selection.
+- `decisions/design/` — accepted Human Detailed Design decisions that establish object/state/contract baselines before Technology Selection.
 
-Decision records MUST point back to supporting Human Evidence and MUST NOT silently imply acceptance of downstream stages.
-
-Additional areas such as goals, reviews, execution, validation, delivery, learning, and technology decisions may be introduced only when their semantics are sufficiently clear and exercised by real work.
+Additional areas such as goals, reviews, execution, validation, delivery, and learning may be introduced only when their product semantics are sufficiently clear through requirements discussion and self-hosting evidence.
 
 ## Mandatory distinction
 
@@ -33,18 +31,30 @@ A conversation may produce evidence, but the conversation itself is not the pers
 ### Architecture
 
 - Internal Architecture：`docs/architecture/hyagent-internal-architecture-v2.md`
-- Architecture Gate：`docs/architecture/architecture-gate-v2.md`
 - Architecture Gate Decision：`decisions/architecture/HYDEC-20260928-001-human-architecture-gate-pass-v2.md`
 
 ### Detailed Design
 
 - Detailed Design：`docs/design/hyagent-detailed-design-v1.md`
-- Detailed Design Gate：`docs/design/detailed-design-gate-v1.md`
-- Detailed Design Decision：`decisions/design/HYDEC-20260928-003-human-detailed-design-gate-pass-v1.md`
-- Supporting contracts：`docs/design/semantic-fact-product-model-v1.md`、`goal-delivery-ads-runtime-v1.md`、`capability-model-execution-v1.md`、`collaboration-authority-v1.md`、`evidence-acceptance-learning-v1.md`
+- Detailed Design Gate：PASS
+- Human Evidence：`requirements/evidence/HRE-20260928-007-human-detailed-design-gate-pass-v1.md`
 
-## Current mainline
+## Current Technology mainline
 
-`Requirement Evidence → Requirements Analysis → Accepted Product → Accepted Architecture V2 → Accepted Detailed Design V1 → Technology Selection`
+Technology Selection V1 was an inside-out candidate derived from accepted Product / Architecture / Detailed Design. Human correction `HRE-20260928-008` identified a missing outside-in ecosystem benchmark and Build/Reuse analysis.
 
-Technology Selection is now ACTIVE / allowed to proceed. Implementation WBS remains HOLD until Technology Selection completes its Gate.
+Therefore current Technology state is:
+
+- Technology Gate：**REWORK / EXTERNAL BENCHMARK REQUIRED**
+- Implementation WBS：**HOLD**
+- Current entry：`docs/technology/README.md`
+- External benchmark：`docs/technology/technology-ecosystem-benchmark-v1.md`
+- Selection criteria：`docs/technology/technology-selection-criteria-v2.md`
+- Reuse boundary：`docs/technology/technology-reuse-boundary-v1.md`
+- Model / MCP benchmark：`docs/technology/model-mcp-integration-benchmark-v1.md`
+
+Current mainline:
+
+`Accepted Detailed Design V1 → External Ecosystem Benchmark → Technology Selection V2 → Human Technology Gate → Implementation WBS`
+
+Technology Selection MUST NOT proceed as a closed HyAgent-only exercise. Mainstream protocols, official provider SDKs, agent runtimes, IDE protocols and mature infrastructure must be benchmarked before deciding BUILD / REUSE / ADAPT / RETIRE.
