@@ -1,6 +1,6 @@
 package factstore
 
-const schemaVersion = 7
+const schemaVersion = 8
 
 const migrationV1 = `
 CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -302,8 +302,6 @@ BEGIN SELECT RAISE(ABORT, 'factstore: responsibility provenance must be non-empt
 `
 
 const migrationV7 = `
--- Current Truth is a projection over immutable historical facts. Existing
--- projections must match the referenced Fact type/scope before V7 can apply.
 CREATE TABLE _migration_v7_current_guard (ok INTEGER NOT NULL CHECK(ok = 1));
 INSERT INTO _migration_v7_current_guard(ok)
 SELECT 0
@@ -317,7 +315,6 @@ WHERE f.id IS NULL
 LIMIT 1;
 DROP TABLE _migration_v7_current_guard;
 
--- Historical fact identities must already be structurally valid.
 CREATE TABLE _migration_v7_identity_guard (ok INTEGER NOT NULL CHECK(ok = 1));
 INSERT INTO _migration_v7_identity_guard(ok)
 SELECT 0 FROM facts WHERE TRIM(id)='' OR TRIM(fact_type)='' OR TRIM(subject)='' LIMIT 1;
@@ -399,4 +396,65 @@ CREATE TRIGGER responsibility_facts_append_only_update BEFORE UPDATE ON responsi
 BEGIN SELECT RAISE(ABORT, 'factstore: responsibility facts are append-only'); END;
 CREATE TRIGGER responsibility_facts_append_only_delete BEFORE DELETE ON responsibility_facts
 BEGIN SELECT RAISE(ABORT, 'factstore: responsibility facts are append-only'); END;
+`
+
+const migrationV8 = `
+-- Responsibility state/value and history lineage are semantic invariants, not
+-- presentation details. Existing V7 stores must already satisfy them.
+CREATE TABLE _migration_v8_responsibility_guard (ok INTEGER NOT NULL CHECK(ok = 1));
+INSERT INTO _migration_v8_responsibility_guard(ok)
+SELECT 0
+FROM responsibility_facts rf
+WHERE (rf.state='UNKNOWN' AND TRIM(rf.value)<>'')
+   OR (rf.state IN ('KNOWN','CONFLICT') AND TRIM(rf.value)='')
+   OR (rf.state='CONFLICT' AND rf.version=1)
+   OR (rf.version=1 AND rf.supersedes_version IS NOT NULL)
+   OR (rf.version>1 AND (
+       rf.supersedes_version IS NULL
+       OR rf.supersedes_version>=rf.version
+       OR NOT EXISTS (
+           SELECT 1 FROM responsibility_facts prev
+           WHERE prev.component_id=rf.component_id
+             AND prev.dimension=rf.dimension
+             AND prev.version=rf.version-1
+       )
+       OR NOT EXISTS (
+           SELECT 1 FROM responsibility_facts parent
+           WHERE parent.component_id=rf.component_id
+             AND parent.dimension=rf.dimension
+             AND parent.version=rf.supersedes_version
+             AND parent.state<>'CONFLICT'
+       )
+   ))
+LIMIT 1;
+DROP TABLE _migration_v8_responsibility_guard;
+
+CREATE TRIGGER responsibility_state_value_required
+BEFORE INSERT ON responsibility_facts
+WHEN (NEW.state='UNKNOWN' AND TRIM(NEW.value)<>'')
+  OR (NEW.state IN ('KNOWN','CONFLICT') AND TRIM(NEW.value)='')
+  OR (NEW.state='CONFLICT' AND NEW.version=1)
+BEGIN SELECT RAISE(ABORT, 'factstore: responsibility state/value combination is invalid'); END;
+
+CREATE TRIGGER responsibility_history_lineage_required
+BEFORE INSERT ON responsibility_facts
+WHEN (NEW.version=1 AND NEW.supersedes_version IS NOT NULL)
+   OR (NEW.version>1 AND (
+       NEW.supersedes_version IS NULL
+       OR NEW.supersedes_version>=NEW.version
+       OR NOT EXISTS (
+           SELECT 1 FROM responsibility_facts prev
+           WHERE prev.component_id=NEW.component_id
+             AND prev.dimension=NEW.dimension
+             AND prev.version=NEW.version-1
+       )
+       OR NOT EXISTS (
+           SELECT 1 FROM responsibility_facts parent
+           WHERE parent.component_id=NEW.component_id
+             AND parent.dimension=NEW.dimension
+             AND parent.version=NEW.supersedes_version
+             AND parent.state<>'CONFLICT'
+       )
+   ))
+BEGIN SELECT RAISE(ABORT, 'factstore: responsibility history lineage is invalid'); END;
 `
