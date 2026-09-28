@@ -108,6 +108,7 @@ func (s *Store) migrate(ctx context.Context) error {
 		{version: 5, sql: migrationV5},
 		{version: 6, sql: migrationV6},
 		{version: 7, sql: migrationV7},
+		{version: 8, sql: migrationV8},
 	}
 	for _, m := range migrations {
 		if m.version <= current {
@@ -259,6 +260,9 @@ func (s *Store) SetResponsibility(ctx context.Context, next ResponsibilityFact) 
 		return ResponsibilityFact{}, ErrInvalidResponsibility
 	}
 	if next.State == ResponsibilityKnown && strings.TrimSpace(next.Value) == "" {
+		return ResponsibilityFact{}, ErrInvalidResponsibility
+	}
+	if next.State == ResponsibilityUnknown && strings.TrimSpace(next.Value) != "" {
 		return ResponsibilityFact{}, ErrInvalidResponsibility
 	}
 	prov, err := normalizeRequiredProvenance(next.Provenance)
