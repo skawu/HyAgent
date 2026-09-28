@@ -9,6 +9,8 @@ import (
 	"time"
 )
 
+var ErrCurrentProjectionMismatch = errors.New("factstore: current truth projection must match fact type and scope")
+
 type CurrentFactRef struct {
 	Kind       string    `json:"kind"`
 	SubjectKey string    `json:"subject_key"`
@@ -26,6 +28,9 @@ func (s *Store) ResolveCurrentFact(ctx context.Context, kind, subjectKey, scope 
 	}
 	if strings.TrimSpace(f.ID) == "" || strings.TrimSpace(f.Type) == "" || strings.TrimSpace(f.Subject) == "" {
 		return errors.New("factstore: fact id/type/subject are required")
+	}
+	if kind != f.Type || scope != f.Scope {
+		return ErrCurrentProjectionMismatch
 	}
 	payload, err := normalizeJSON(f.Payload, `{}`)
 	if err != nil {
@@ -96,6 +101,12 @@ func (s *Store) CurrentFact(ctx context.Context, kind, subjectKey, scope string)
 	if err := row.Scan(&f.ID, &f.Type, &f.Subject, &f.Scope, &f.Principal, &occurred, &recorded,
 		&f.LifecycleState, &f.AuthorityContext, &f.Visibility, &payload, &f.PayloadDigest, &prov); err != nil {
 		return Fact{}, err
+	}
+	if f.Type != kind || f.Scope != scope {
+		return Fact{}, ErrCurrentProjectionMismatch
+	}
+	if digestBytes(payload) != f.PayloadDigest {
+		return Fact{}, fmt.Errorf("factstore: current fact %s payload digest mismatch", f.ID)
 	}
 	f.OccurredAt = parseTime(occurred)
 	f.RecordedAt = parseTime(recorded)
