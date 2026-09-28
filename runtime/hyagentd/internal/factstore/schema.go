@@ -107,8 +107,9 @@ CREATE TABLE IF NOT EXISTS current_facts (
 
 const migrationV3 = `
 -- Existing V2 KNOWN responsibility rows must not be silently grandfathered if
--- their provenance cannot justify accepted truth. The guard intentionally
--- aborts migration so an explicit remediation decision is required.
+-- their provenance cannot justify accepted truth. Structured/derived basis also
+-- requires an explicit derivation rule instead of letting location/availability
+-- observations silently assign responsibility.
 CREATE TABLE _migration_v3_responsibility_guard (
     ok INTEGER NOT NULL CHECK(ok = 1)
 );
@@ -116,38 +117,48 @@ INSERT INTO _migration_v3_responsibility_guard(ok)
 SELECT 0
 FROM responsibility_facts
 WHERE state = 'KNOWN'
-  AND COALESCE(
-      json_extract(CAST(provenance_json AS TEXT), '$.basis_kind'),
-      ''
-  ) NOT IN (
-      'human_evidence',
-      'accepted_decision',
-      'structured_fact',
-      'official_contract',
-      'accepted_fact',
-      'derived_rule'
+  AND (
+      COALESCE(
+          json_extract(CAST(provenance_json AS TEXT), '$.basis_kind'),
+          ''
+      ) NOT IN (
+          'human_evidence',
+          'accepted_decision',
+          'structured_fact',
+          'official_contract',
+          'accepted_fact',
+          'derived_rule'
+      )
+      OR (
+          COALESCE(json_extract(CAST(provenance_json AS TEXT), '$.basis_kind'), '')
+              IN ('structured_fact', 'derived_rule')
+          AND TRIM(derivation_rule_id) = ''
+      )
   )
 LIMIT 1;
 DROP TABLE _migration_v3_responsibility_guard;
 
--- Relation/candidate facts may be recorded, but an unqualified candidate must
--- never become accepted responsibility truth merely because it is the first
--- value seen for a dimension. Rich reference validation remains the job of #93;
--- this trigger is the storage-level fail-closed invariant.
-CREATE TRIGGER responsibility_known_requires_accepted_basis
+CREATE TRIGGER IF NOT EXISTS responsibility_known_requires_accepted_basis
 BEFORE INSERT ON responsibility_facts
-WHEN NEW.state = 'KNOWN' AND COALESCE(
-    json_extract(CAST(NEW.provenance_json AS TEXT), '$.basis_kind'),
-    ''
-) NOT IN (
-    'human_evidence',
-    'accepted_decision',
-    'structured_fact',
-    'official_contract',
-    'accepted_fact',
-    'derived_rule'
+WHEN NEW.state = 'KNOWN' AND (
+    COALESCE(
+        json_extract(CAST(NEW.provenance_json AS TEXT), '$.basis_kind'),
+        ''
+    ) NOT IN (
+        'human_evidence',
+        'accepted_decision',
+        'structured_fact',
+        'official_contract',
+        'accepted_fact',
+        'derived_rule'
+    )
+    OR (
+        COALESCE(json_extract(CAST(NEW.provenance_json AS TEXT), '$.basis_kind'), '')
+            IN ('structured_fact', 'derived_rule')
+        AND TRIM(NEW.derivation_rule_id) = ''
+    )
 )
 BEGIN
-    SELECT RAISE(ABORT, 'factstore: known responsibility requires accepted provenance basis');
+    SELECT RAISE(ABORT, 'factstore: known responsibility requires accepted provenance basis and derivation rule when applicable');
 END;
 `
