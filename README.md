@@ -1,65 +1,72 @@
 # HyAgent
 
-![HyAgent 产品总览](docs/assets/marketing/hyagent-product-overview-v1.svg)
+HyAgent 是**持续对完整软件工程目标负责的 Desktop-first 智能工程工作台**。
 
-HyAgent 是基于 ADS 工程治理内核，通过组合领域知识、专业 Skills、工程经验、项目上下文和工具能力，为特定软件工程领域提供端到端解决方案的智能软件工程平台。
+核心目标不是让模型多写代码，而是把 Human 的真实产品意图持续转化为可验证、可交付、可验收的软件结果，同时减少 Human 的中间协调负担。
 
-HyAgent 要解决的不是“让模型多写一些代码”，而是把 Human 的真实需求稳定地转成可以验收的软件工程结果。
+稳定主链：
 
-理想工作方式是：
+`Human Requirement Evidence → Requirements Analysis → Current Product → Goal → Multi-Agent Delivery → Validation / Engineering Acceptance → Delivery → Human Product Acceptance → Product Baseline / Experience`
 
-`Human -> 负责人 Owner -> 执行者 Executor -> 负责人 Review -> Human 最终验收 -> 经验沉淀`
+## 当前核心产品心智
 
-- Human 提出需求、功能、约束和验收期望；
-- Owner 理解真实目标，形成工程方案，定义验收并分解 Task；
-- Executor 在明确范围内完成实现、调试、构建、测试和验证；
-- Owner 基于真实 Change、Validation 和 Evidence 做工程 Review，并组织普通 REWORK；
-- 只有真正的产品、范围、架构风险或不可逆问题才请求 Human Decision；
-- Owner 工程验收通过后，Human 从真实产品效果做最终验收。
+- Workspace 承载持久工程事实；
+- Product 承载长期产品意图；
+- Goal 承载阶段性产品变化；
+- Engineering Work / Task 只承载实现；
+- Human 面向 HyAgent 产品，不面向某个固定 Agent；
+- Owner / Executor / Model 可替换，但 Goal responsibility 与产品事实不能丢失；
+- Conversation 是交互和 Evidence 来源，不是产品事实库；
+- Result != Engineering Acceptance != Human Product Acceptance；
+- Product Progress != Task 完成百分比；
+- 核心主干稳定，开发能力作为枝杈持续扩展；
+- HyAgent 要越做越有经验，而不是越做越自以为是。
 
-Human 不应该成为负责人和执行者之间的消息中转，也不应该成为普通流程的“继续”按钮。
+## 产品形态
 
-## 当前阶段
+### 单机版
 
-当前只进行 **HyAgent Business Functional Design V1**。
+HyAgent Desktop 是完整产品；本地 Workspace、产品理解、Goal、Agent 交付、工具、验证和经验积累不依赖 Team Server。
 
-设计顺序固定为：
+### 团队版
 
-`Business Functional Design -> Business Design Gate -> Architecture Design -> Technology Selection -> Capability/WBS -> Implementation`
+多个完整 HyAgent Desktop + Team Collaboration / Shared Truth。
 
-在 Business Design Gate 通过前：
+稳定原则：**协作集中，开发分布。** Team Server / Web 负责共享产品事实、Authority、Review、Decision、Conflict、Audit 和团队能力，不默认调度 Coding Agent 操作成员工作空间完成开发。
 
-- 不定稿技术架构；
-- 不定稿技术选型；
-- 不进行大规模 Huayan ADS Core 迁移；
-- 历史 ADS/Huayan 实现只作为经验、证据和可复用候选。
+### 企业版
 
-## 业务设计入口
+在团队协作之上沉淀跨产品、跨组织的企业 Policy、Standard、Method、Experience、Skill、Development Capability 与领域知识，使企业的软件工程能力能够持续复用和演进。
 
-- [产品概览](docs/product/product-overview.md)
-- [业务设计索引](docs/product/README.md)
-- [业务功能设计 V1](docs/product/business-functional-design.md)
-- [Human / Owner / Executor 产品主运行模型](docs/product/business-operating-model.md)
-- [业务规则、Review 与验收设计](docs/product/business-rules-and-acceptance.md)
-- [业务能力与对象模型](docs/product/business-capability-and-object-model.md)
-- [用户场景与端到端业务流程](docs/product/user-scenarios-and-workflows.md)
-- [Engineering Workspace 信息架构](docs/product/workspace-information-architecture.md)
-- [产品切片与业务指标](docs/product/product-slices-and-business-metrics.md)
-- [Reference Project Walkthroughs](docs/product/reference-project-walkthroughs.md)
-- [产品设计文档写作规范](docs/product/design-writing-standard.md)
-- [项目语言与内容规范](docs/language-and-content-policy.md)
+## 当前已通过 Gate 的基线
 
-当前总纲与 Design Gate：Issue #14。  
-当前业务设计任务：Issue #17。
+- Product Requirements：`docs/product/hyagent-product-requirements-v3.md`
+- Product Design：`docs/product/hyagent-product-design-v4.md`
+- Human Product Gate：PASS
+- Internal Architecture：`docs/architecture/hyagent-internal-architecture-v2.md`
+- Human Architecture Gate：PASS
+- Detailed Design：`docs/design/hyagent-detailed-design-v1.md`
+- Human Detailed Design Gate：PASS
 
-## 设计原则
+## 当前主线
 
-- 技术服务于业务；
-- Human / Owner / Executor 主运行模型优先于技术实现；
-- 项目事实高于聊天上下文；
-- 正式设计、Decision、Review 和 Evidence 必须进入 GitHub，聊天内容本身不算项目交付；
-- 系统设计面向最终目标，产品按可用垂直切片实现；
-- 每个阶段都要形成用户可实际使用的版本，并由真实使用结果决定下一步；
-- 专业能力围绕 Domain / Scenario / Project / Task 组合，不维护大量固定人格化 Agent；
-- 设计文档使用产品/工程语言，减少口号、概念堆砌和模板化表达；
-- Human-facing 内容中文优先，内部机器语义与代码实现英文优先，代码注释中文优先。
+当前正在进行 **Technology Selection V1**：
+
+- `docs/technology/technology-selection-v1.md`
+- `docs/technology/technology-selection-matrix-v1.md`
+- `docs/technology/technology-validation-plan-v1.md`
+- `docs/technology/technology-gate-v1.md`
+
+Owner Technology Gate 当前：**PASS CANDIDATE / READY FOR HUMAN TECHNOLOGY GATE**。
+
+Implementation WBS 仍然 HOLD，不能在 Technology Gate 通过前提前展开正式实现计划。
+
+## Workspace Fact Contract
+
+本仓库是 HyAgent self-hosting workspace：
+
+- `AGENTS.md`：稳定 Workspace entry contract；
+- `.agents/`：当前 canonical machine-manageable facts / decisions；
+- `docs/`：由事实派生的产品、架构、详细设计和技术选型基线。
+
+任何 Agent 进入本仓库工作，都必须先读取 `AGENTS.md` 与 `.agents/`，不能把聊天上下文当成唯一事实源。
