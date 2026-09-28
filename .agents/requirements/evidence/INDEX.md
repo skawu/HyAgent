@@ -45,6 +45,7 @@
 | HRE-20260928-010 | 确认 HyAgent 应在不越权前提下校正 Human 表述中的小瑕疵 | `HRE-20260928-010-confirm-hyagent-should-correct-human-imprecision-without-overriding-authority.md` | ACTIVE |
 | HRE-20260928-011 | Human-facing 术语应中文优先，英文只在必要时保留 | `HRE-20260928-011-human-facing-terms-should-use-chinese-unless-english-is-necessary.md` | ACTIVE |
 | HRE-20260928-012 | 产品与技术决策必须在真实用户反馈中持续演进 | `HRE-20260928-012-product-and-technology-decisions-must-evolve-from-real-user-feedback.md` | ACTIVE |
+| HRE-20260928-013 | Human 技术选型评审通过（Technology Selection V2） | `HRE-20260928-013-human-technology-selection-gate-pass-v2.md` | ACTIVE |
 
 ## 当前 dogfooding 发现
 
