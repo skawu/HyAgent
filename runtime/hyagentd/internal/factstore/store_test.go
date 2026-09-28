@@ -37,7 +37,7 @@ func TestStoreWALFTSSnapshotAndObjectIntegrity(t *testing.T) {
 	}
 	defer s.Close()
 
-	if v, err := s.SchemaVersion(ctx); err != nil || v != 4 {
+	if v, err := s.SchemaVersion(ctx); err != nil || v != 5 {
 		t.Fatalf("schema=%d err=%v", v, err)
 	}
 	if mode, err := s.JournalMode(ctx); err != nil || mode != "wal" {
@@ -90,6 +90,17 @@ func TestStoreWALFTSSnapshotAndObjectIntegrity(t *testing.T) {
 	got, err := s2.GetFact(ctx, f.ID)
 	if err != nil || got.Subject != f.Subject || got.PayloadDigest == "" {
 		t.Fatalf("roundtrip got=%+v err=%v", got, err)
+	}
+}
+
+func TestFactRequiresProvenance(t *testing.T) {
+	s, err := Open(context.Background(), t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if err := s.PutFact(context.Background(), Fact{ID: "no-prov", Type: "test", Subject: "no provenance"}); !errors.Is(err, ErrMissingProvenance) {
+		t.Fatalf("expected ErrMissingProvenance, got %v", err)
 	}
 }
 
@@ -260,7 +271,7 @@ func TestTransactionRollback(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO facts(id,fact_type,subject,recorded_at,payload_json,payload_digest,provenance_json) VALUES(?,?,?,?,?,?,?)`,
-		"rollback", "test", "rollback", nowText(), []byte(`{}`), digestBytes([]byte(`{}`)), []byte(`[]`))
+		"rollback", "test", "rollback", nowText(), []byte(`{}`), digestBytes([]byte(`{}`)), []byte(prov("test")))
 	if err != nil {
 		t.Fatal(err)
 	}
