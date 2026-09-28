@@ -220,3 +220,15 @@ Human 不需要频繁回复“继续”，但始终能看出：系统当前为�
 `关键 Evidence 无增长 + blocker 未推进 + schema/test family/commit scope 连续增长 → REPLAN/FREEZE`
 
 如果该机制存在，本轮不会需要 Human 最终用“你在做什么”来人工打断。
+
+## 8. 产品结论
+
+HyAgent 要解决的不是“让 Agent 永远不偏”，而是让偏航在系统层变得：
+
+- **可检测**：知道当前动作与 Goal 的距离；
+- **可阻止**：超出范围的动作进不了执行队列；
+- **可恢复**：自动 Replan 回到当前 Goal；
+- **可解释**：Human 始终能看到为什么继续、为什么停止；
+- **可授权**：真正改变产品/架构/范围时才请求 Human。
+
+目标不是降低 Agent 自主性，而是让自主性始终运行在 Goal、Scope、Evidence、Authority 和 Stop Condition 构成的护栏内。
