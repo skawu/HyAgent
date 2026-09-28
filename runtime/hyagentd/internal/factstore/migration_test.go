@@ -49,6 +49,14 @@ func prepareSchemaVersion(t *testing.T, ctx context.Context, db *sql.DB, version
 			t.Fatal(err)
 		}
 	}
+	if version >= 6 {
+		if _, err := db.ExecContext(ctx, migrationV6); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.ExecContext(ctx, `INSERT INTO schema_migrations(version,applied_at) VALUES(6,?)`, nowText()); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 func openLegacyDB(t *testing.T, ctx context.Context, root string, version int) (*sql.DB, string) {
@@ -65,7 +73,7 @@ func openLegacyDB(t *testing.T, ctx context.Context, root string, version int) (
 	return db, stateDir
 }
 
-func TestForwardMigrationV1ToV6PreservesFacts(t *testing.T) {
+func TestForwardMigrationV1ToV7PreservesFacts(t *testing.T) {
 	ctx := context.Background()
 	root := t.TempDir()
 	db, _ := openLegacyDB(t, ctx, root, 1)
@@ -88,7 +96,7 @@ func TestForwardMigrationV1ToV6PreservesFacts(t *testing.T) {
 	}
 	defer s.Close()
 	version, err := s.SchemaVersion(ctx)
-	if err != nil || version != 6 {
+	if err != nil || version != 7 {
 		t.Fatalf("schema after migration=%d err=%v", version, err)
 	}
 	got, err := s.GetFact(ctx, "v1-fact")
@@ -109,6 +117,12 @@ func TestForwardMigrationV1ToV6PreservesFacts(t *testing.T) {
 		"responsibility_fact_requires_provenance",
 		"responsibility_current_rejects_conflict_insert",
 		"responsibility_current_rejects_conflict_update",
+		"current_fact_projection_required",
+		"current_fact_projection_update_required",
+		"facts_append_only_update",
+		"facts_append_only_delete",
+		"responsibility_facts_append_only_update",
+		"responsibility_facts_append_only_delete",
 	} {
 		var trigger string
 		if err := s.db.QueryRowContext(ctx,
@@ -237,7 +251,6 @@ func TestForwardMigrationV5RejectsWhitespaceEmptyProvenance(t *testing.T) {
 	root := t.TempDir()
 	db, stateDir := openLegacyDB(t, ctx, root, 5)
 	payload := []byte(`{}`)
-	// V5's lexical check intentionally did not catch this spelling; V6 must.
 	if _, err := db.ExecContext(ctx, `INSERT INTO facts(
 		id,fact_type,subject,recorded_at,payload_json,payload_digest,provenance_json
 	) VALUES(?,?,?,?,?,?,?)`,
@@ -253,6 +266,33 @@ func TestForwardMigrationV5RejectsWhitespaceEmptyProvenance(t *testing.T) {
 		t.Fatal("v6 migration accepted structurally empty provenance")
 	}
 	assertSchemaVersion(t, ctx, stateDir, 5)
+}
+
+func TestForwardMigrationV6RejectsMismatchedCurrentProjection(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	db, stateDir := openLegacyDB(t, ctx, root, 6)
+	payload := []byte(`{"text":"raw evidence"}`)
+	if _, err := db.ExecContext(ctx, `INSERT INTO facts(
+		id,fact_type,subject,scope,recorded_at,payload_json,payload_digest,provenance_json
+	) VALUES(?,?,?,?,?,?,?,?)`,
+		"raw-1", "requirement_evidence", "raw", "product", nowText(), payload, digestBytes(payload), []byte(`{"source":"legacy"}`)); err != nil {
+		db.Close()
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO current_facts(kind,subject_key,scope,fact_id,updated_at) VALUES(?,?,?,?,?)`,
+		"current_requirement", "REQ-1", "product", "raw-1", nowText()); err != nil {
+		db.Close()
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if s, err := Open(ctx, root); err == nil {
+		s.Close()
+		t.Fatal("v7 migration accepted mismatched current truth projection")
+	}
+	assertSchemaVersion(t, ctx, stateDir, 6)
 }
 
 func assertSchemaVersion(t *testing.T, ctx context.Context, stateDir string, want int) {
