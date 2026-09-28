@@ -3,6 +3,7 @@ package factstore
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"os"
@@ -12,7 +13,18 @@ import (
 )
 
 func prov(source string) json.RawMessage {
-	b, _ := json.Marshal(map[string]string{"source": source})
+	basisKind := "structured_fact"
+	switch source {
+	case "human":
+		basisKind = "human_evidence"
+	case "accepted-architecture":
+		basisKind = "accepted_fact"
+	case "human-decision":
+		basisKind = "accepted_decision"
+	case "llm-guess", "unresolved":
+		basisKind = "candidate"
+	}
+	b, _ := json.Marshal(map[string]string{"source": source, "basis_kind": basisKind})
 	return b
 }
 
@@ -206,6 +218,33 @@ func TestResponsibilityRequiresProvenance(t *testing.T) {
 	})
 	if !errors.Is(err, ErrMissingProvenance) {
 		t.Fatalf("expected ErrMissingProvenance, got %v", err)
+	}
+}
+
+func TestUntrustedCandidateCannotSeedKnownResponsibility(t *testing.T) {
+	ctx := context.Background()
+	s, err := Open(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+
+	_, err = s.SetResponsibility(ctx, ResponsibilityFact{
+		ComponentID: "new-provider",
+		Dimension:   ResponsibilityOwnership,
+		State:       ResponsibilityKnown,
+		Value:       "hyagent",
+		Provenance:  prov("llm-guess"),
+	})
+	if err == nil {
+		t.Fatal("untrusted candidate seeded KNOWN responsibility truth")
+	}
+	if _, err := s.CurrentResponsibility(ctx, "new-provider", ResponsibilityOwnership); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("untrusted candidate created current responsibility: %v", err)
+	}
+	history, err := s.ResponsibilityHistory(ctx, "new-provider", ResponsibilityOwnership)
+	if err != nil || len(history) != 0 {
+		t.Fatalf("untrusted first-write candidate leaked into responsibility history: %+v err=%v", history, err)
 	}
 }
 
