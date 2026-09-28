@@ -106,12 +106,35 @@ CREATE TABLE IF NOT EXISTS current_facts (
 `
 
 const migrationV3 = `
+-- Existing V2 KNOWN responsibility rows must not be silently grandfathered if
+-- their provenance cannot justify accepted truth. The guard intentionally
+-- aborts migration so an explicit remediation decision is required.
+CREATE TABLE _migration_v3_responsibility_guard (
+    ok INTEGER NOT NULL CHECK(ok = 1)
+);
+INSERT INTO _migration_v3_responsibility_guard(ok)
+SELECT 0
+FROM responsibility_facts
+WHERE state = 'KNOWN'
+  AND COALESCE(
+      json_extract(CAST(provenance_json AS TEXT), '$.basis_kind'),
+      ''
+  ) NOT IN (
+      'human_evidence',
+      'accepted_decision',
+      'structured_fact',
+      'official_contract',
+      'accepted_fact',
+      'derived_rule'
+  )
+LIMIT 1;
+DROP TABLE _migration_v3_responsibility_guard;
+
 -- Relation/candidate facts may be recorded, but an unqualified candidate must
 -- never become accepted responsibility truth merely because it is the first
--- value seen for a dimension. KNOWN responsibility therefore requires an
--- independently qualified provenance basis. Rich reference validation remains
--- the job of #93; this trigger is the storage-level fail-closed invariant.
-CREATE TRIGGER IF NOT EXISTS responsibility_known_requires_accepted_basis
+-- value seen for a dimension. Rich reference validation remains the job of #93;
+-- this trigger is the storage-level fail-closed invariant.
+CREATE TRIGGER responsibility_known_requires_accepted_basis
 BEFORE INSERT ON responsibility_facts
 WHEN NEW.state = 'KNOWN' AND COALESCE(
     json_extract(CAST(NEW.provenance_json AS TEXT), '$.basis_kind'),
