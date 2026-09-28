@@ -1,10 +1,12 @@
 {
   "schema_version": 4,
-  "status": "CURRENT_PRODUCT_MAPPING_PENDING_HUMAN_PRODUCT_GATE",
+  "status": "ACCEPTED_PRODUCT_BASELINE_MAPPING",
   "target_requirements": "docs/product/hyagent-product-requirements-v4.md",
   "target_requirements_registry": "docs/product/requirements/target-product-requirements-registry-v4.json",
   "product_design": "docs/product/hyagent-product-design-v5.md",
-  "human_product_gate": "PENDING",
+  "human_product_gate": "PASS",
+  "human_product_gate_evidence": ".agents/requirements/evidence/HRE-20260928-022-human-product-gate-pass-v4-v5.md",
+  "human_product_gate_decision": ".agents/decisions/product/HYDEC-20260928-002-human-product-gate-pass-v4-v5.md",
   "mapping_rule": "Every TPR-* requirement is mapped by stable family prefix to one or more Product Design V5 sections. P0 requirements additionally require downstream enforcement and validation traceability before implementation acceptance.",
   "families": {
     "TPR-CORE": {"requirement_count": 8, "product_design_sections": ["产品定义", "产品运行的核心闭环", "要求执行闭环：设计必须回答‘怎样保证做到’", "责任边界：关系事实不能自动变成责任事实", "交付与验收"]},
@@ -26,5 +28,5 @@
   "expected_requirement_count": 94,
   "mapped_requirement_count": 94,
   "coverage": "100% by family",
-  "architecture_delta_status": "HOLD_PENDING_HUMAN_PRODUCT_GATE"
+  "architecture_delta_status": "ACTIVE_ALLOWED_TO_PROCEED"
 }
