@@ -9,7 +9,25 @@ import (
 	"testing"
 )
 
-func TestForwardMigrationV1ToV2PreservesFacts(t *testing.T) {
+func prepareSchemaVersion(t *testing.T, ctx context.Context, db *sql.DB, version int) {
+	t.Helper()
+	if _, err := db.ExecContext(ctx, migrationV1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO schema_migrations(version,applied_at) VALUES(1,?)`, nowText()); err != nil {
+		t.Fatal(err)
+	}
+	if version >= 2 {
+		if _, err := db.ExecContext(ctx, migrationV2); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.ExecContext(ctx, `INSERT INTO schema_migrations(version,applied_at) VALUES(2,?)`, nowText()); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestForwardMigrationV1ToV3PreservesFacts(t *testing.T) {
 	ctx := context.Background()
 	root := t.TempDir()
 	stateDir := filepath.Join(root, ".agents", "state")
@@ -21,14 +39,7 @@ func TestForwardMigrationV1ToV2PreservesFacts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.ExecContext(ctx, migrationV1); err != nil {
-		db.Close()
-		t.Fatal(err)
-	}
-	if _, err := db.ExecContext(ctx, `INSERT INTO schema_migrations(version,applied_at) VALUES(1,?)`, nowText()); err != nil {
-		db.Close()
-		t.Fatal(err)
-	}
+	prepareSchemaVersion(t, ctx, db, 1)
 	payload := []byte(`{"text":"v1 fact survives"}`)
 	if _, err := db.ExecContext(ctx, `INSERT INTO facts(
 		id,fact_type,subject,recorded_at,payload_json,payload_digest,provenance_json
@@ -48,7 +59,7 @@ func TestForwardMigrationV1ToV2PreservesFacts(t *testing.T) {
 	defer s.Close()
 
 	version, err := s.SchemaVersion(ctx)
-	if err != nil || version != 2 {
+	if err != nil || version != 3 {
 		t.Fatalf("schema after migration=%d err=%v", version, err)
 	}
 	got, err := s.GetFact(ctx, "v1-fact")
@@ -62,5 +73,58 @@ func TestForwardMigrationV1ToV2PreservesFacts(t *testing.T) {
 	var table string
 	if err := s.db.QueryRowContext(ctx, `SELECT name FROM sqlite_master WHERE type='table' AND name='current_facts'`).Scan(&table); err != nil || table != "current_facts" {
 		t.Fatalf("current_facts migration missing: table=%q err=%v", table, err)
+	}
+	var trigger string
+	if err := s.db.QueryRowContext(ctx, `SELECT name FROM sqlite_master WHERE type='trigger' AND name='responsibility_known_requires_accepted_basis'`).Scan(&trigger); err != nil || trigger == "" {
+		t.Fatalf("responsibility basis trigger missing: trigger=%q err=%v", trigger, err)
+	}
+}
+
+func TestForwardMigrationV2RejectsUnqualifiedKnownResponsibility(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	stateDir := filepath.Join(root, ".agents", "state")
+	if err := os.MkdirAll(stateDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	db, err := sql.Open("sqlite", filepath.Join(stateDir, "hyagent.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	prepareSchemaVersion(t, ctx, db, 2)
+	if _, err := db.ExecContext(ctx, `INSERT INTO responsibility_facts(
+		component_id,dimension,version,state,value,provenance_json,derivation_rule_id,recorded_at
+	) VALUES(?,?,?,?,?,?,?,?)`,
+		"legacy-provider", "ownership", 1, "KNOWN", "hyagent",
+		[]byte(`{"source":"llm-guess","basis_kind":"candidate"}`), "", nowText()); err != nil {
+		db.Close()
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO responsibility_current(component_id,dimension,current_version) VALUES(?,?,?)`,
+		"legacy-provider", "ownership", 1); err != nil {
+		db.Close()
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	if s, err := Open(ctx, root); err == nil {
+		s.Close()
+		t.Fatal("v3 migration accepted unqualified legacy KNOWN responsibility")
+	}
+
+	raw, err := sql.Open("sqlite", filepath.Join(stateDir, "hyagent.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer raw.Close()
+	var version int
+	if err := raw.QueryRowContext(ctx, `SELECT COALESCE(MAX(version),0) FROM schema_migrations`).Scan(&version); err != nil {
+		t.Fatal(err)
+	}
+	if version != 2 {
+		t.Fatalf("failed v3 migration must roll back atomically, schema=%d", version)
 	}
 }
