@@ -1,8 +1,11 @@
 {
   "schema_version": 3,
   "registry_id": "HYREQ-TARGET-V3",
-  "status": "CURRENT_TARGET_BASELINE_PRE_PRODUCT_GATE",
+  "status": "ACCEPTED_TARGET_PRODUCT_REQUIREMENTS_BASELINE",
   "canonical_source": "docs/product/hyagent-product-requirements-v3.md",
+  "human_product_gate": "PASS",
+  "human_product_gate_evidence": ".agents/requirements/evidence/HRE-20260928-005-human-product-gate-pass-v3-v4.md",
+  "human_product_gate_decision": ".agents/decisions/product/HYDEC-20260928-001-human-product-gate-pass-v3-v4.md",
   "supersedes": [
     "docs/product/hyagent-product-requirements-v2.md",
     "docs/product/requirements/target-product-requirements-registry-v2.json"
@@ -24,9 +27,9 @@
   },
   "product_object_model": "Workspace -> Product -> Goal -> Engineering Work / Tasks",
   "human_facing_center": "Product",
-  "current_mainline": "Target Product Requirements V3 -> Target Product Design -> Human Product Gate",
-  "architecture_status": "HOLD",
+  "current_mainline": "Accepted Target Product Requirements V3 -> Accepted Target Product Design V4 -> Internal Technical Architecture",
+  "architecture_status": "ACTIVE_ALLOWED_TO_PROCEED",
   "technology_selection_status": "HOLD",
   "implementation_wbs_status": "HOLD",
-  "note": "V3 is rebuilt from the 2026-09-24 to 2026-09-28 Requirement Evidence and current Requirements Analysis. It replaces the former Project-centric candidate baseline with the current Workspace/Product/Goal model, Desktop-first team boundary, shared-truth/Authority semantics, outcome-based progress and acceptance, capability growth governance, and enterprise capability accumulation."
+  "note": "Human Product Gate passed on 2026-09-28. V3 is the accepted current Target Product Requirements baseline. Product evolution remains allowed through new Human Requirement Evidence; Product Gate PASS does not freeze all future product detail."
 }
