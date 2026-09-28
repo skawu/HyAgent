@@ -37,7 +37,7 @@ func TestStoreWALFTSSnapshotAndObjectIntegrity(t *testing.T) {
 	}
 	defer s.Close()
 
-	if v, err := s.SchemaVersion(ctx); err != nil || v != 8 {
+	if v, err := s.SchemaVersion(ctx); err != nil || v != 9 {
 		t.Fatalf("schema=%d err=%v", v, err)
 	}
 	if mode, err := s.JournalMode(ctx); err != nil || mode != "wal" {
@@ -162,7 +162,7 @@ func TestResponsibilityInvariants(t *testing.T) {
 	}
 
 	v := current.Version
-	changed, err := s.SetResponsibility(ctx, ResponsibilityFact{ComponentID: component, Dimension: ResponsibilityOwnership, State: ResponsibilityKnown, Value: "hyagent", Provenance: prov("human-decision"), DerivationRuleID: "accepted-decision", SupersedesVersion: &v})
+	changed, err := s.SetResponsibility(ctx, ResponsibilityFact{ComponentID: component, Dimension: ResponsibilityOwnership, State: ResponsibilityKnown, Value: "hyagent", Provenance: prov("human-decision"), SupersedesVersion: &v})
 	if err != nil || changed.Value != "hyagent" || changed.Version != 3 {
 		t.Fatalf("controlled supersession=%+v err=%v", changed, err)
 	}
