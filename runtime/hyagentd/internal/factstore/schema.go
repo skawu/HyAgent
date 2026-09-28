@@ -1,6 +1,6 @@
 package factstore
 
-const schemaVersion = 8
+const schemaVersion = 9
 
 const migrationV1 = `
 CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -399,8 +399,6 @@ BEGIN SELECT RAISE(ABORT, 'factstore: responsibility facts are append-only'); EN
 `
 
 const migrationV8 = `
--- Responsibility state/value and history lineage are semantic invariants, not
--- presentation details. Existing V7 stores must already satisfy them.
 CREATE TABLE _migration_v8_responsibility_guard (ok INTEGER NOT NULL CHECK(ok = 1));
 INSERT INTO _migration_v8_responsibility_guard(ok)
 SELECT 0
@@ -457,4 +455,50 @@ WHEN (NEW.version=1 AND NEW.supersedes_version IS NOT NULL)
        )
    ))
 BEGIN SELECT RAISE(ABORT, 'factstore: responsibility history lineage is invalid'); END;
+`
+
+const migrationV9 = `
+-- The current responsibility must be the latest accepted (non-CONFLICT)
+-- projection for its component/dimension. A snapshot may not roll current truth
+-- back to an older accepted version after a newer accepted version exists.
+CREATE TABLE _migration_v9_current_guard (ok INTEGER NOT NULL CHECK(ok = 1));
+INSERT INTO _migration_v9_current_guard(ok)
+SELECT 0
+FROM responsibility_current rc
+JOIN responsibility_facts current_rf
+  ON current_rf.component_id=rc.component_id
+ AND current_rf.dimension=rc.dimension
+ AND current_rf.version=rc.current_version
+WHERE current_rf.state='CONFLICT'
+   OR EXISTS (
+       SELECT 1 FROM responsibility_facts newer
+       WHERE newer.component_id=rc.component_id
+         AND newer.dimension=rc.dimension
+         AND newer.state<>'CONFLICT'
+         AND newer.version>rc.current_version
+   )
+LIMIT 1;
+DROP TABLE _migration_v9_current_guard;
+
+CREATE TRIGGER responsibility_current_latest_accepted_insert
+BEFORE INSERT ON responsibility_current
+WHEN EXISTS (
+    SELECT 1 FROM responsibility_facts newer
+    WHERE newer.component_id=NEW.component_id
+      AND newer.dimension=NEW.dimension
+      AND newer.state<>'CONFLICT'
+      AND newer.version>NEW.current_version
+)
+BEGIN SELECT RAISE(ABORT, 'factstore: current responsibility must reference latest accepted history'); END;
+
+CREATE TRIGGER responsibility_current_latest_accepted_update
+BEFORE UPDATE OF current_version ON responsibility_current
+WHEN EXISTS (
+    SELECT 1 FROM responsibility_facts newer
+    WHERE newer.component_id=NEW.component_id
+      AND newer.dimension=NEW.dimension
+      AND newer.state<>'CONFLICT'
+      AND newer.version>NEW.current_version
+)
+BEGIN SELECT RAISE(ABORT, 'factstore: current responsibility must reference latest accepted history'); END;
 `
