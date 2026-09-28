@@ -1,17 +1,16 @@
 # HyAgent Detailed Design
 
-> 当前阶段：**DETAILED DESIGN V1 — PASS CANDIDATE / READY FOR HUMAN DETAILED DESIGN GATE**  
+> 当前阶段：**DETAILED DESIGN V1 — ACCEPTED / CURRENT BASELINE**  
 > Product Gate：PASS  
 > Architecture Gate：PASS  
+> Detailed Design Gate：PASS  
 > 上游产品：`docs/product/hyagent-product-requirements-v3.md` + `docs/product/hyagent-product-design-v4.md`  
 > 上游架构：`docs/architecture/hyagent-internal-architecture-v2.md`  
-> Traceability：`detailed-design-traceability-v1.json`（9/9）  
-> Reference Cases：`detailed-design-reference-cases-v1.md`（10/10）  
-> Gate：`detailed-design-gate-v1.md`  
-> Technology Selection：HOLD  
+> Human Decision：`.agents/decisions/design/HYDEC-20260928-003-human-detailed-design-gate-pass-v1.md`  
+> Technology Selection：**ACTIVE**  
 > Implementation WBS：HOLD
 
-本目录用于把已通过 Human Architecture Gate 的稳定责任域继续细化为：
+本目录把已通过 Human Architecture Gate 的稳定责任域细化为：
 
 - 稳定对象与身份；
 - 事实类型与关系；
@@ -19,11 +18,9 @@
 - 跨责任域契约；
 - Authority / Trust / Scope 语义；
 - Runtime 与同步需要满足的约束；
-- 后续 Technology Selection 的评价条件。
+- Technology Selection 的评价条件。
 
-本阶段**不选择**具体 UI 框架、数据库、IPC/RPC、消息系统、Agent SDK、模型供应商或同步算法。
-
-## 当前设计文档
+## 当前正式设计文档
 
 | 文档 | 作用 |
 |---|---|
@@ -33,10 +30,12 @@
 | `capability-model-execution-v1.md` | Development Capability、Model Qualification、Context、Tool / Execution Contract |
 | `collaboration-authority-v1.md` | Team Shared Truth、Semantic Change、Authority、Conflict、Local/Shared 边界 |
 | `evidence-acceptance-learning-v1.md` | Evidence、Validation、Engineering Acceptance、Human Product Acceptance、Experience 生命周期 |
-| `detailed-design-traceability-v1.json` | Architecture V2 9 个责任域到 Detailed Design 的覆盖映射 |
-| `detailed-design-reference-cases-v1.md` | 10 个跨域 Reference Case 走查 |
-| `detailed-design-gate-v1.md` | Human Detailed Design Gate 输入；Owner 结论 PASS CANDIDATE |
+| `detailed-design-traceability-v1.json` | Architecture V2 → Detailed Design 9/9 追踪 |
+| `detailed-design-reference-cases-v1.md` | Detailed Design 10/10 Reference Case 走查 |
+| `detailed-design-gate-v1.md` | Human Detailed Design Gate；当前 PASS |
 
-## 设计顺序
+## 当前主线
 
-`Accepted Architecture V2 → Object / Fact Semantics → State / Contract → Cross-domain Flow → Detailed Design Gate → Technology Selection`
+`Accepted Product → Accepted Architecture V2 → Accepted Detailed Design V1 → Technology Selection → Technology Gate → Implementation WBS`
+
+Technology Selection 必须服务既有语义契约，不得通过选择某个框架、数据库、同步算法或 Agent SDK 重新定义产品/架构行为。
