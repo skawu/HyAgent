@@ -1,6 +1,6 @@
 package factstore
 
-const schemaVersion = 4
+const schemaVersion = 5
 
 const migrationV1 = `
 CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -106,57 +106,32 @@ CREATE TABLE IF NOT EXISTS current_facts (
 `
 
 const migrationV3 = `
--- Existing V2 KNOWN responsibility rows must not be silently grandfathered if
--- their provenance cannot justify accepted truth. The guard intentionally
--- aborts migration so an explicit remediation decision is required.
 CREATE TABLE _migration_v3_responsibility_guard (
     ok INTEGER NOT NULL CHECK(ok = 1)
 );
 INSERT INTO _migration_v3_responsibility_guard(ok)
-SELECT 0
-FROM responsibility_facts
+SELECT 0 FROM responsibility_facts
 WHERE state = 'KNOWN'
-  AND COALESCE(
-      json_extract(CAST(provenance_json AS TEXT), '$.basis_kind'),
-      ''
-  ) NOT IN (
-      'human_evidence',
-      'accepted_decision',
-      'structured_fact',
-      'official_contract',
-      'accepted_fact',
-      'derived_rule'
-  )
+  AND COALESCE(json_extract(CAST(provenance_json AS TEXT), '$.basis_kind'), '')
+      NOT IN ('human_evidence','accepted_decision','structured_fact','official_contract','accepted_fact','derived_rule')
 LIMIT 1;
 DROP TABLE _migration_v3_responsibility_guard;
 
 CREATE TRIGGER IF NOT EXISTS responsibility_known_requires_accepted_basis
 BEFORE INSERT ON responsibility_facts
-WHEN NEW.state = 'KNOWN' AND COALESCE(
-    json_extract(CAST(NEW.provenance_json AS TEXT), '$.basis_kind'),
-    ''
-) NOT IN (
-    'human_evidence',
-    'accepted_decision',
-    'structured_fact',
-    'official_contract',
-    'accepted_fact',
-    'derived_rule'
-)
+WHEN NEW.state = 'KNOWN' AND COALESCE(json_extract(CAST(NEW.provenance_json AS TEXT), '$.basis_kind'), '')
+    NOT IN ('human_evidence','accepted_decision','structured_fact','official_contract','accepted_fact','derived_rule')
 BEGIN
     SELECT RAISE(ABORT, 'factstore: known responsibility requires accepted provenance basis');
 END;
 `
 
 const migrationV4 = `
--- V4 tightens V3 without rewriting migration history. A trusted basis must
--- identify its source; structured/derived truth also requires an explicit rule.
 CREATE TABLE _migration_v4_responsibility_guard (
     ok INTEGER NOT NULL CHECK(ok = 1)
 );
 INSERT INTO _migration_v4_responsibility_guard(ok)
-SELECT 0
-FROM responsibility_facts
+SELECT 0 FROM responsibility_facts
 WHERE state = 'KNOWN'
   AND (
       TRIM(COALESCE(json_extract(CAST(provenance_json AS TEXT), '$.source'), '')) = ''
@@ -193,5 +168,69 @@ BEFORE INSERT ON relation_facts
 WHEN LOWER(TRIM(CAST(NEW.provenance_json AS TEXT))) IN ('','[]','{}','null')
 BEGIN
     SELECT RAISE(ABORT, 'factstore: relation fact provenance is required');
+END;
+`
+
+const migrationV5 = `
+-- All durable semantic facts and relations must remain traceable. Legacy empty
+-- provenance fails closed instead of being silently promoted into the new store.
+CREATE TABLE _migration_v5_traceability_guard (
+    ok INTEGER NOT NULL CHECK(ok = 1)
+);
+INSERT INTO _migration_v5_traceability_guard(ok)
+SELECT 0 FROM facts
+WHERE LOWER(TRIM(CAST(provenance_json AS TEXT))) IN ('','[]','{}','null')
+LIMIT 1;
+INSERT INTO _migration_v5_traceability_guard(ok)
+SELECT 0 FROM fact_relations
+WHERE LOWER(TRIM(CAST(provenance_json AS TEXT))) IN ('','[]','{}','null')
+LIMIT 1;
+INSERT INTO _migration_v5_traceability_guard(ok)
+SELECT 0 FROM relation_facts
+WHERE LOWER(TRIM(CAST(provenance_json AS TEXT))) IN ('','[]','{}','null')
+LIMIT 1;
+-- A conflict is historical evidence, never Current Responsibility.
+INSERT INTO _migration_v5_traceability_guard(ok)
+SELECT 0
+FROM responsibility_current rc
+JOIN responsibility_facts rf
+  ON rf.component_id=rc.component_id
+ AND rf.dimension=rc.dimension
+ AND rf.version=rc.current_version
+WHERE rf.state='CONFLICT'
+LIMIT 1;
+DROP TABLE _migration_v5_traceability_guard;
+
+CREATE TRIGGER IF NOT EXISTS fact_requires_provenance
+BEFORE INSERT ON facts
+WHEN LOWER(TRIM(CAST(NEW.provenance_json AS TEXT))) IN ('','[]','{}','null')
+BEGIN
+    SELECT RAISE(ABORT, 'factstore: fact provenance is required');
+END;
+
+CREATE TRIGGER IF NOT EXISTS responsibility_current_rejects_conflict_insert
+BEFORE INSERT ON responsibility_current
+WHEN EXISTS (
+    SELECT 1 FROM responsibility_facts rf
+    WHERE rf.component_id=NEW.component_id
+      AND rf.dimension=NEW.dimension
+      AND rf.version=NEW.current_version
+      AND rf.state='CONFLICT'
+)
+BEGIN
+    SELECT RAISE(ABORT, 'factstore: conflict cannot become current responsibility');
+END;
+
+CREATE TRIGGER IF NOT EXISTS responsibility_current_rejects_conflict_update
+BEFORE UPDATE OF current_version ON responsibility_current
+WHEN EXISTS (
+    SELECT 1 FROM responsibility_facts rf
+    WHERE rf.component_id=NEW.component_id
+      AND rf.dimension=NEW.dimension
+      AND rf.version=NEW.current_version
+      AND rf.state='CONFLICT'
+)
+BEGIN
+    SELECT RAISE(ABORT, 'factstore: conflict cannot become current responsibility');
 END;
 `
