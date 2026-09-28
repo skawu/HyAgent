@@ -18,7 +18,7 @@ import (
 )
 
 var (
-	ErrMissingProvenance              = errors.New("factstore: responsibility provenance is required")
+	ErrMissingProvenance              = errors.New("factstore: provenance is required")
 	ErrResponsibilityConflict         = errors.New("factstore: responsibility conflicts with current truth")
 	ErrInvalidResponsibility          = errors.New("factstore: invalid responsibility fact")
 	ErrSupersessionNotExplicit        = errors.New("factstore: changing known responsibility requires explicit supersession")
@@ -104,6 +104,7 @@ func (s *Store) migrate(ctx context.Context) error {
 		{version: 2, sql: migrationV2},
 		{version: 3, sql: migrationV3},
 		{version: 4, sql: migrationV4},
+		{version: 5, sql: migrationV5},
 	}
 	for _, m := range migrations {
 		if m.version <= current {
@@ -158,7 +159,7 @@ func (s *Store) PutFact(ctx context.Context, f Fact) error {
 	if err != nil {
 		return fmt.Errorf("payload: %w", err)
 	}
-	prov, err := normalizeJSON(f.Provenance, `[]`)
+	prov, err := normalizeRequiredProvenance(f.Provenance)
 	if err != nil {
 		return fmt.Errorf("provenance: %w", err)
 	}
