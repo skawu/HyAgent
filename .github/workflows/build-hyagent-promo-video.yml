@@ -1,13 +1,15 @@
-name: Build HyAgent Promo Video
+# HISTORICAL / DORMANT WORKFLOW
+#
+# HRE-20260928-027 makes local build/test the default execution/validation path.
+# This workflow is manual-only and MUST NOT be treated as a required build,
+# validation, delivery, or acceptance gate.
+# Before any future use, Human must explicitly request workflow execution and
+# the pipeline jobs/environment/Evidence/Gates must be discussed and designed.
+
+name: Build HyAgent Promo Video (manual only)
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - docs/hyagent-architecture-design-v1
-    paths:
-      - 'docs/assets/marketing/**'
-      - '.github/workflows/build-hyagent-promo-video.yml'
 
 permissions:
   contents: read
