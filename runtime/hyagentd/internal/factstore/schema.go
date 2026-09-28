@@ -1,6 +1,6 @@
 package factstore
 
-const schemaVersion = 10
+const schemaVersion = 11
 
 const migrationV1 = `
 CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -501,10 +501,6 @@ BEGIN SELECT RAISE(ABORT, 'factstore: current responsibility must reference late
 `
 
 const migrationV10 = `
--- Version 1 UNKNOWN may represent a genuinely unresolved responsibility. Once a
--- responsibility history exists, however, moving Current Truth back to UNKNOWN
--- is a semantic retraction and requires the same accepted authority classes as
--- any other accepted responsibility change.
 CREATE TABLE _migration_v10_unknown_guard (ok INTEGER NOT NULL CHECK(ok = 1));
 INSERT INTO _migration_v10_unknown_guard(ok)
 SELECT 0
@@ -537,4 +533,43 @@ WHEN NEW.state='UNKNOWN'
      )
  )
 BEGIN SELECT RAISE(ABORT, 'factstore: responsibility retraction to UNKNOWN requires accepted basis'); END;
+`
+
+const migrationV11 = `
+-- Every responsibility history entry after v1 must refer to the accepted
+-- Current Truth that existed immediately before the candidate was recorded.
+-- Conflict rows may advance history version, but never accepted current, so a
+-- later accepted row legitimately skips conflict versions while superseding the
+-- latest prior non-CONFLICT version.
+CREATE TABLE _migration_v11_lineage_guard (ok INTEGER NOT NULL CHECK(ok = 1));
+INSERT INTO _migration_v11_lineage_guard(ok)
+SELECT 0
+FROM responsibility_facts rf
+WHERE rf.version>1
+  AND rf.supersedes_version <> (
+      SELECT MAX(prev.version)
+      FROM responsibility_facts prev
+      WHERE prev.component_id=rf.component_id
+        AND prev.dimension=rf.dimension
+        AND prev.version<rf.version
+        AND prev.state<>'CONFLICT'
+  )
+LIMIT 1;
+DROP TABLE _migration_v11_lineage_guard;
+
+CREATE TRIGGER responsibility_supersedes_latest_accepted
+BEFORE INSERT ON responsibility_facts
+WHEN NEW.version>1
+ AND (
+     NEW.supersedes_version IS NULL
+     OR NEW.supersedes_version <> (
+         SELECT MAX(prev.version)
+         FROM responsibility_facts prev
+         WHERE prev.component_id=NEW.component_id
+           AND prev.dimension=NEW.dimension
+           AND prev.version<NEW.version
+           AND prev.state<>'CONFLICT'
+     )
+ )
+BEGIN SELECT RAISE(ABORT, 'factstore: responsibility must supersede latest accepted history'); END;
 `
