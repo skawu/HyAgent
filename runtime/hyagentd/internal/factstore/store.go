@@ -43,11 +43,13 @@ func Open(ctx context.Context, workspaceRoot string) (*Store, error) {
 		return nil, fmt.Errorf("create objects dir: %w", err)
 	}
 
-	dbPath := filepath.Join(stateDir, "hyagent.db")
-	db, err := sql.Open("sqlite", dbPath)
+	db, err := sql.Open("sqlite", filepath.Join(stateDir, "hyagent.db"))
 	if err != nil {
 		return nil, fmt.Errorf("open sqlite: %w", err)
 	}
+	// Phase-0 keeps one writer connection. This makes responsibility version
+	// allocation deterministic inside this process; later concurrency work can
+	// widen this only with an explicit transactional strategy.
 	db.SetMaxOpenConns(1)
 	db.SetMaxIdleConns(1)
 
@@ -84,37 +86,37 @@ func (s *Store) migrate(ctx context.Context) error {
 	)`); err != nil {
 		return fmt.Errorf("bootstrap migrations: %w", err)
 	}
-
 	var current int
-	if err := s.db.QueryRowContext(ctx, "SELECT COALESCE(MAX(version), 0) FROM schema_migrations").Scan(&current); err != nil {
+	if err := s.db.QueryRowContext(ctx, "SELECT COALESCE(MAX(version),0) FROM schema_migrations").Scan(&current); err != nil {
 		return fmt.Errorf("read schema version: %w", err)
 	}
 	if current > schemaVersion {
 		return fmt.Errorf("factstore: database schema %d is newer than supported %d", current, schemaVersion)
 	}
-	if current < 1 {
-		tx, err := s.db.BeginTx(ctx, nil)
-		if err != nil {
-			return err
-		}
-		if _, err = tx.ExecContext(ctx, migrationV1); err != nil {
-			tx.Rollback()
-			return fmt.Errorf("migration v1: %w", err)
-		}
-		if _, err = tx.ExecContext(ctx, "INSERT INTO schema_migrations(version, applied_at) VALUES(?, ?)", 1, nowText()); err != nil {
-			tx.Rollback()
-			return fmt.Errorf("record migration v1: %w", err)
-		}
-		if err = tx.Commit(); err != nil {
-			return fmt.Errorf("commit migration v1: %w", err)
-		}
+	if current >= 1 {
+		return nil
+	}
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, migrationV1); err != nil {
+		return fmt.Errorf("migration v1: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, "INSERT INTO schema_migrations(version,applied_at) VALUES(?,?)", 1, nowText()); err != nil {
+		return fmt.Errorf("record migration v1: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit migration v1: %w", err)
 	}
 	return nil
 }
 
 func (s *Store) SchemaVersion(ctx context.Context) (int, error) {
 	var v int
-	err := s.db.QueryRowContext(ctx, "SELECT COALESCE(MAX(version), 0) FROM schema_migrations").Scan(&v)
+	err := s.db.QueryRowContext(ctx, "SELECT COALESCE(MAX(version),0) FROM schema_migrations").Scan(&v)
 	return v, err
 }
 
@@ -146,19 +148,17 @@ func (s *Store) PutFact(ctx context.Context, f Fact) error {
 		return err
 	}
 	defer tx.Rollback()
-	_, err = tx.ExecContext(ctx, `INSERT INTO facts(
+	if _, err := tx.ExecContext(ctx, `INSERT INTO facts(
 		id,fact_type,subject,scope,principal,occurred_at,recorded_at,lifecycle_state,
 		authority_context,visibility,payload_json,payload_digest,provenance_json
 	) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		f.ID, f.Type, f.Subject, f.Scope, f.Principal, timeText(f.OccurredAt), timeText(f.RecordedAt),
-		f.LifecycleState, f.AuthorityContext, f.Visibility, []byte(payload), digest, []byte(prov))
-	if err != nil {
+		f.LifecycleState, f.AuthorityContext, f.Visibility, payload, digest, prov); err != nil {
 		return fmt.Errorf("insert fact %s: %w", f.ID, err)
 	}
-	_, err = tx.ExecContext(ctx,
+	if _, err := tx.ExecContext(ctx,
 		"INSERT INTO fact_search(fact_id,fact_type,subject,content) VALUES(?,?,?,?)",
-		f.ID, f.Type, f.Subject, string(payload))
-	if err != nil {
+		f.ID, f.Type, f.Subject, string(payload)); err != nil {
 		return fmt.Errorf("index fact %s: %w", f.ID, err)
 	}
 	return tx.Commit()
@@ -194,10 +194,12 @@ func (s *Store) AddFactRelation(ctx context.Context, r FactRelation) error {
 		r.RecordedAt = time.Now().UTC()
 	}
 	_, err = s.db.ExecContext(ctx, `INSERT INTO fact_relations(id,from_fact_id,relation_type,to_fact_id,provenance_json,recorded_at)
-		VALUES(?,?,?,?,?,?)`, r.ID, r.FromFactID, r.Type, r.ToFactID, []byte(prov), timeText(r.RecordedAt))
+		VALUES(?,?,?,?,?,?)`, r.ID, r.FromFactID, r.Type, r.ToFactID, prov, timeText(r.RecordedAt))
 	return err
 }
 
+// PutRelationFact only mutates relation_facts. By construction this code path
+// has no write path to responsibility_facts or responsibility_current.
 func (s *Store) PutRelationFact(ctx context.Context, r RelationFact) error {
 	if r.ID == "" || r.ComponentID == "" || r.Type == "" {
 		return errors.New("factstore: relation fact id/component/type are required")
@@ -214,14 +216,20 @@ func (s *Store) PutRelationFact(ctx context.Context, r RelationFact) error {
 		r.RecordedAt = time.Now().UTC()
 	}
 	_, err = s.db.ExecContext(ctx, `INSERT INTO relation_facts(id,component_id,relation_type,target_id,value_json,provenance_json,recorded_at)
-		VALUES(?,?,?,?,?,?,?)`, r.ID, r.ComponentID, r.Type, r.TargetID, []byte(value), []byte(prov), timeText(r.RecordedAt))
+		VALUES(?,?,?,?,?,?,?)`, r.ID, r.ComponentID, r.Type, r.TargetID, value, prov, timeText(r.RecordedAt))
 	return err
 }
 
-// SetResponsibility writes current responsibility without allowing relation facts
-// to influence it. Known->different-known changes require an explicit
-// supersedes_version and derivation_rule_id. Otherwise a conflict history row is
-// recorded and the current truth is left unchanged.
+// SetResponsibility enforces Relation Fact != Responsibility Fact.
+//
+// - Every responsibility write requires provenance.
+// - UNKNOWN may resolve to KNOWN with provenance.
+// - KNOWN may change only through an explicit supersession of the current
+//   version with a derivation rule.
+// - Any other incompatible candidate is appended as CONFLICT while current
+//   truth remains unchanged.
+// - History versions are allocated from MAX(version)+1, not current+1, so
+//   conflict history never blocks a later accepted supersession.
 func (s *Store) SetResponsibility(ctx context.Context, next ResponsibilityFact) (ResponsibilityFact, error) {
 	if next.ComponentID == "" || next.Dimension == "" {
 		return ResponsibilityFact{}, ErrInvalidResponsibility
@@ -236,10 +244,10 @@ func (s *Store) SetResponsibility(ctx context.Context, next ResponsibilityFact) 
 	if err != nil {
 		return ResponsibilityFact{}, err
 	}
+	next.Provenance = append(json.RawMessage(nil), prov...)
 	if next.RecordedAt.IsZero() {
 		next.RecordedAt = time.Now().UTC()
 	}
-	next.Provenance = json.RawMessage(prov)
 
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -251,8 +259,13 @@ func (s *Store) SetResponsibility(ctx context.Context, next ResponsibilityFact) 
 	if err != nil {
 		return ResponsibilityFact{}, err
 	}
+	nextVersion, err := nextResponsibilityVersionTx(ctx, tx, next.ComponentID, next.Dimension)
+	if err != nil {
+		return ResponsibilityFact{}, err
+	}
+
 	if !found {
-		next.Version = 1
+		next.Version = nextVersion
 		if err := insertResponsibilityTx(ctx, tx, next); err != nil {
 			return ResponsibilityFact{}, err
 		}
@@ -267,9 +280,8 @@ func (s *Store) SetResponsibility(ctx context.Context, next ResponsibilityFact) 
 		return current, tx.Commit()
 	}
 
-	// Resolving UNKNOWN into KNOWN is not a conflict, but still requires provenance.
 	if current.State == ResponsibilityUnknown && next.State == ResponsibilityKnown {
-		next.Version = current.Version + 1
+		next.Version = nextVersion
 		v := current.Version
 		next.SupersedesVersion = &v
 		if err := insertResponsibilityTx(ctx, tx, next); err != nil {
@@ -282,10 +294,9 @@ func (s *Store) SetResponsibility(ctx context.Context, next ResponsibilityFact) 
 		return next, tx.Commit()
 	}
 
-	// A known responsibility can only change through an explicit controlled supersession.
 	if current.State == ResponsibilityKnown && next.State == ResponsibilityKnown &&
 		next.SupersedesVersion != nil && *next.SupersedesVersion == current.Version && strings.TrimSpace(next.DerivationRuleID) != "" {
-		next.Version = current.Version + 1
+		next.Version = nextVersion
 		if err := insertResponsibilityTx(ctx, tx, next); err != nil {
 			return ResponsibilityFact{}, err
 		}
@@ -297,12 +308,26 @@ func (s *Store) SetResponsibility(ctx context.Context, next ResponsibilityFact) 
 	}
 
 	conflict := next
-	conflict.Version = current.Version + 1
+	conflict.Version = nextVersion
 	conflict.State = ResponsibilityConflict
 	if conflict.SupersedesVersion == nil {
 		v := current.Version
 		conflict.SupersedesVersion = &v
 	}
+
+	// Retried delivery of the same candidate must not manufacture a new fact.
+	if latest, ok, err := latestResponsibilityTx(ctx, tx, next.ComponentID, next.Dimension); err != nil {
+		return ResponsibilityFact{}, err
+	} else if ok && sameConflictCandidate(latest, conflict) {
+		if err := tx.Commit(); err != nil {
+			return ResponsibilityFact{}, err
+		}
+		if current.State == ResponsibilityKnown && next.State == ResponsibilityKnown {
+			return current, ErrSupersessionNotExplicit
+		}
+		return current, ErrResponsibilityConflict
+	}
+
 	if err := insertResponsibilityTx(ctx, tx, conflict); err != nil {
 		return ResponsibilityFact{}, err
 	}
@@ -358,26 +383,52 @@ func (s *Store) SearchFacts(ctx context.Context, query string, limit int) ([]Sea
 }
 
 func currentResponsibilityDB(ctx context.Context, db *sql.DB, componentID string, dimension ResponsibilityDimension) (ResponsibilityFact, error) {
-	row := db.QueryRowContext(ctx, `SELECT rf.component_id,rf.dimension,rf.version,rf.state,rf.value,rf.provenance_json,
+	return scanResponsibility(db.QueryRowContext(ctx, `SELECT rf.component_id,rf.dimension,rf.version,rf.state,rf.value,rf.provenance_json,
 		rf.derivation_rule_id,rf.supersedes_version,rf.recorded_at
 		FROM responsibility_current rc JOIN responsibility_facts rf
 		ON rf.component_id=rc.component_id AND rf.dimension=rc.dimension AND rf.version=rc.current_version
-		WHERE rc.component_id=? AND rc.dimension=?`, componentID, string(dimension))
-	f, err := scanResponsibility(row)
-	return f, err
+		WHERE rc.component_id=? AND rc.dimension=?`, componentID, string(dimension)))
 }
 
 func currentResponsibilityTx(ctx context.Context, tx *sql.Tx, componentID string, dimension ResponsibilityDimension) (ResponsibilityFact, bool, error) {
-	row := tx.QueryRowContext(ctx, `SELECT rf.component_id,rf.dimension,rf.version,rf.state,rf.value,rf.provenance_json,
+	f, err := scanResponsibility(tx.QueryRowContext(ctx, `SELECT rf.component_id,rf.dimension,rf.version,rf.state,rf.value,rf.provenance_json,
 		rf.derivation_rule_id,rf.supersedes_version,rf.recorded_at
 		FROM responsibility_current rc JOIN responsibility_facts rf
 		ON rf.component_id=rc.component_id AND rf.dimension=rc.dimension AND rf.version=rc.current_version
-		WHERE rc.component_id=? AND rc.dimension=?`, componentID, string(dimension))
-	f, err := scanResponsibility(row)
+		WHERE rc.component_id=? AND rc.dimension=?`, componentID, string(dimension)))
 	if errors.Is(err, sql.ErrNoRows) {
 		return ResponsibilityFact{}, false, nil
 	}
 	return f, err == nil, err
+}
+
+func latestResponsibilityTx(ctx context.Context, tx *sql.Tx, componentID string, dimension ResponsibilityDimension) (ResponsibilityFact, bool, error) {
+	f, err := scanResponsibility(tx.QueryRowContext(ctx, `SELECT component_id,dimension,version,state,value,provenance_json,derivation_rule_id,supersedes_version,recorded_at
+		FROM responsibility_facts WHERE component_id=? AND dimension=? ORDER BY version DESC LIMIT 1`, componentID, string(dimension)))
+	if errors.Is(err, sql.ErrNoRows) {
+		return ResponsibilityFact{}, false, nil
+	}
+	return f, err == nil, err
+}
+
+func nextResponsibilityVersionTx(ctx context.Context, tx *sql.Tx, componentID string, dimension ResponsibilityDimension) (int64, error) {
+	var next int64
+	err := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(version),0)+1 FROM responsibility_facts WHERE component_id=? AND dimension=?`,
+		componentID, string(dimension)).Scan(&next)
+	return next, err
+}
+
+func sameConflictCandidate(a, b ResponsibilityFact) bool {
+	if a.State != ResponsibilityConflict || b.State != ResponsibilityConflict || a.Value != b.Value || a.DerivationRuleID != b.DerivationRuleID {
+		return false
+	}
+	if !bytes.Equal(bytes.TrimSpace(a.Provenance), bytes.TrimSpace(b.Provenance)) {
+		return false
+	}
+	if a.SupersedesVersion == nil || b.SupersedesVersion == nil {
+		return a.SupersedesVersion == nil && b.SupersedesVersion == nil
+	}
+	return *a.SupersedesVersion == *b.SupersedesVersion
 }
 
 type scanner interface{ Scan(dest ...any) error }
