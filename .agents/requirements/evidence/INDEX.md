@@ -1,4 +1,4 @@
-# HyAgent Human Requirement Evidence Index — 2026-09-24
+# HyAgent Human Requirement Evidence Index
 
 > 用途：为当前 dogfooding 阶段提供 Human Requirement Evidence 的规范枚举与恢复入口。
 >
@@ -33,6 +33,7 @@
 | HRE-20260924-025 | 团队版仍以 HyAgent Desktop 为实际开发与 Agent 交付中心 | `HRE-20260924-025-team-version-remains-desktop-centered.md` | ACTIVE |
 | HRE-20260924-026 | 确认 Desktop-first 的团队版开发与 Agent 交付边界 | `HRE-20260924-026-confirm-desktop-centered-team-delivery-boundary.md` | ACTIVE |
 | HRE-20260924-027 | 确认完成、交付与验收方向 | `HRE-20260924-027-confirm-completion-delivery-acceptance-direction.md` | ACTIVE |
+| HRE-20260928-001 | 确认“越做越有经验，而不是越做越自以为是”的学习原则 | `HRE-20260928-001-confirm-learning-principle-experience-without-overgeneralization.md` | ACTIVE |
 
 ## 当前 dogfooding 发现
 
@@ -43,3 +44,4 @@
 5. Evidence 索引必须随新增事实持续更新，否则“事实已落盘”仍可能无法被可靠恢复。
 6. Evidence ID 分配必须具备原子性或冲突检测；此前出现 `HRE-20260924-024` 编号碰撞，已保留无效占位审计并将新 Human 事件重新编号为 025。
 7. 写入前必须基于最新权威索引或原子序列分配 Evidence ID；本轮再次因使用陈旧编号误建第二个 `HRE-20260924-026` 文件，已将冲突文件标记为 INVALID，并把实际 Human 事件重新记录为 027。
+8. Evidence ID 按事件日期建立命名空间时，跨日期应读取最新权威索引后从当日序号开始分配，避免延续旧日期序列造成语义混乱。
