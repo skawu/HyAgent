@@ -42,6 +42,7 @@
 | HRE-20260928-007 | Human Detailed Design Gate PASS（Detailed Design V1） | `HRE-20260928-007-human-detailed-design-gate-pass-v1.md` | ACTIVE |
 | HRE-20260928-008 | 技术选型必须对照主流方案并优先复用成熟生态 | `HRE-20260928-008-technology-selection-must-benchmark-mainstream-and-reuse-ecosystem.md` | ACTIVE |
 | HRE-20260928-009 | 面向用户的软件工程解决方案不得过早锁定技术选型 | `HRE-20260928-009-user-solution-design-must-not-prematurely-fix-technology.md` | ACTIVE |
+| HRE-20260928-010 | 确认 HyAgent 应在不越权前提下校正 Human 表述中的小瑕疵 | `HRE-20260928-010-confirm-hyagent-should-correct-human-imprecision-without-overriding-authority.md` | ACTIVE |
 
 ## 当前 dogfooding 发现
 
