@@ -49,6 +49,7 @@
 | HRE-20260928-014 | Desktop 安装、运行进程与宿主机资源预算 | `HRE-20260928-014-desktop-install-runtime-process-and-host-resource-budget.md` | ACTIVE |
 | HRE-20260928-015 | 本地大模型属于模型运行时/API问题，HyAgent只负责接入 | `HRE-20260928-015-local-model-is-provider-runtime-not-hyagent-runtime.md` | ACTIVE |
 | HRE-20260928-016 | 防止 HyAgent 在用户方案中混淆责任边界 | `HRE-20260928-016-prevent-responsibility-boundary-confusion-in-user-solutions.md` | ACTIVE |
+| HRE-20260928-017 | “有关联不等于属于我”的边界混淆必须系统性消除 | `HRE-20260928-017-responsibility-boundary-confusion-must-be-systemically-eliminated.md` | ACTIVE |
 
 ## 当前 dogfooding 发现
 
@@ -61,3 +62,4 @@
 7. 写入前必须基于最新权威索引或原子序列分配 Evidence ID；此前因使用陈旧编号误建第二个 `HRE-20260924-026` 文件，已将冲突文件标记为 INVALID，并把实际 Human 事件重新记录为 027。
 8. Evidence ID 按事件日期建立命名空间时，跨日期应读取最新权威索引后从当日序号开始分配，避免延续旧日期序列造成语义混乱。
 9. 对 Provider、Tool、Runtime、IDE、Database 等外部组件，不能由自然语言标签直接推导 Ownership、Lifecycle、Resource Owner；后续事实模型需要结构化责任边界，并由多个派生文档共同引用。
+10. “有关联”与“属于/负责”必须成为系统级非蕴含关系；不得依赖模型自行记忆该规则，必须由事实模型、派生规则、Gate 和测试共同强制。
