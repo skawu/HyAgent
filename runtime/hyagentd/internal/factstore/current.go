@@ -10,10 +10,10 @@ import (
 )
 
 type CurrentFactRef struct {
-	Kind       string `json:"kind"`
-	SubjectKey string `json:"subject_key"`
-	Scope      string `json:"scope"`
-	FactID     string `json:"fact_id"`
+	Kind       string    `json:"kind"`
+	SubjectKey string    `json:"subject_key"`
+	Scope      string    `json:"scope"`
+	FactID     string    `json:"fact_id"`
 	UpdatedAt  time.Time `json:"updated_at"`
 }
 
