@@ -33,6 +33,16 @@ For Human product/requirement statements:
 
 Canonical Human Evidence: `HRE-20260928-027`.
 
+## Executor dispatch / handoff policy
+
+- When work requires a local Executor and an authorized direct cross-Agent/local-Agent dispatch channel is available, the Owner should dispatch directly rather than making the Human relay ordinary Agent messages.
+- When the current environment genuinely cannot invoke that Executor, the Owner must explicitly state that boundary and provide **one self-contained, copy/paste-ready Human forwarding packet**. Do not say only “let the local Agent continue”.
+- The packet must include: repository/workspace, authoritative Issue/PR, target branch/worktree, current goal, allowed scope, forbidden scope, exact local actions/commands, required Evidence, stop conditions, and exact result format to return.
+- Before using Human forwarding, the Owner must complete all work that can be done in its own environment. Human forwarding is a capability fallback, not a way to offload Owner analysis, planning, review, or integration.
+- After Executor output returns, the Owner resumes synthesis, review, acceptance/rework, and next-step dispatch; Human is not responsible for manually reconciling Executor results.
+
+Canonical Human Evidence: `HRE-20260928-028`.
+
 ## Current self-hosting constraint
 
 HyAgent is being designed using its own ADS/HyAgent operating model. Until the executable HyAgent product can enforce this contract automatically, the responsible Owner must enforce it through repository-backed facts and reviewable changes.
