@@ -22,7 +22,8 @@ HyAgent 是**持续对完整软件工程目标负责的 Desktop-first 智能工�
 - 核心主干稳定，开发能力作为枝杈持续扩展；
 - HyAgent 要越做越有经验，而不是越做越自以为是；
 - HyAgent 应帮助 Human 把问题想完整，而不是只把原话执行得更快；
-- 技术方案必须有需求、架构、外部生态、用户约束和选型标准依据，不能从需求直接跳到偏好的实现。
+- 技术方案必须有需求、架构、外部生态、用户约束和选型标准依据，不能从需求直接跳到偏好的实现；
+- 当前产品/技术基线必须在真实用户使用中持续验证和演进，不因早期设计结论永久冻结。
 
 ## 产品形态
 
@@ -44,37 +45,39 @@ HyAgent Desktop 是完整产品；本地 Workspace、产品理解、Goal、Agent
 
 - Product Requirements：`docs/product/hyagent-product-requirements-v3.md`
 - Product Design：`docs/product/hyagent-product-design-v4.md`
-- Product solution-formation amendment：`docs/product/solution-formation-discipline-v1.md`
 - Human 产品评审：PASS
 - Internal Architecture：`docs/architecture/hyagent-internal-architecture-v2.md`
 - Human 架构评审：PASS
 - Detailed Design：`docs/design/hyagent-detailed-design-v1.md`
 - Human 详细设计评审：PASS
+- Technology Selection：`docs/technology/technology-selection-v2.md`
+- Human 技术选型评审：**PASS**
+- Technology Decision：`.agents/decisions/technology/HYDEC-20260928-001-human-technology-selection-gate-pass-v2.md`
 
-## 当前主线
+## 当前 Implementation 主线
 
-当前进行 **Technology Selection V2 / Human 技术选型评审**：
+Technology Selection V2 已接受，Implementation WBS 已正式解锁。
 
-- `docs/technology/technology-selection-v2.md`
-- `docs/technology/technology-gate-v2.md`
-- `docs/technology/technology-validation-plan-v2.md`
-- `docs/technology/technology-selection-criteria-v2.md`
-- `docs/technology/desktop-ide-benchmark-v1.md`
-- `docs/technology/agent-runtime-durable-execution-benchmark-v1.md`
-- `docs/technology/model-mcp-integration-benchmark-v1.md`
-- `docs/technology/capability-artifact-signing-benchmark-v1.md`
+- WBS：`docs/implementation/implementation-wbs-v1.md`
+- Technology Proof：`docs/technology/technology-validation-plan-v2.md`
+- GitHub Implementation 主线：#86
+- 当前执行任务：#87 `Semantic Fact Repository`
 
-Owner 技术选型评审 V2：**候选通过 / 等待 Human 决策**。
+Phase 0A 依赖顺序：
 
-V2 稳定原则：
+`#87 Facts → #88 Native Agent Loop → #89 Model Router → #90 MCP → #91 Desktop/Runtime → #92 Qt License/LTS`
+
+只有 #87 当前 ACTIVE；前置任务 PASS 后由 Owner Review 自动解锁下一任务，不需要 Human 作为流程“继续”按钮。
+
+随后主线是：
+
+`Phase 0A → Phase 0B/0C → MVS-01 单机最小可用垂直切片 → 真实用户试用 → Evidence 驱动产品/技术复评 → Team/Enterprise 验证`
+
+稳定技术原则：
 
 > **复用机制，自有语义。**
 
 HyAgent 自研 Requirement / Product / Goal、ADS、Authority、Alignment、Acceptance、Shared Semantic Truth、Experience / Capability Governance；Provider SDK、MCP、A2A、Git、LSP/DAP、Playwright、数据库、OIDC、OpenTelemetry、OCI/ORAS、Sigstore/Cosign 等优先复用成熟生态。
-
-Human-facing 文档和界面使用“自研 / 复用 / 适配 / 退役”等中文主称；`BUILD / REUSE / ADAPT / RETIRE` 只作为机器枚举或必要的跨工具标识。
-
-Implementation WBS 仍然 HOLD；Human 技术选型评审通过后，第一阶段必须先执行技术验证，而不是直接大规模业务实现。
 
 ## Workspace Fact Contract
 
@@ -82,6 +85,6 @@ Implementation WBS 仍然 HOLD；Human 技术选型评审通过后，第一阶�
 
 - `AGENTS.md`：稳定 Workspace entry contract；
 - `.agents/`：当前 canonical machine-manageable facts / decisions；
-- `docs/`：由事实派生的产品、架构、详细设计和技术选型基线。
+- `docs/`：由事实派生的产品、架构、详细设计、技术选型与实施基线。
 
 任何 Agent 进入本仓库工作，都必须先读取 `AGENTS.md` 与 `.agents/`，不能把聊天上下文当成唯一事实源。
