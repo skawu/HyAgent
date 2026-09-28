@@ -19,6 +19,7 @@ import (
 
 var (
 	ErrMissingProvenance              = errors.New("factstore: provenance is required")
+	ErrInvalidProvenance              = errors.New("factstore: provenance must be a non-empty JSON object or array")
 	ErrResponsibilityConflict         = errors.New("factstore: responsibility conflicts with current truth")
 	ErrInvalidResponsibility          = errors.New("factstore: invalid responsibility fact")
 	ErrSupersessionNotExplicit        = errors.New("factstore: changing known responsibility requires explicit supersession")
@@ -105,6 +106,7 @@ func (s *Store) migrate(ctx context.Context) error {
 		{version: 3, sql: migrationV3},
 		{version: 4, sql: migrationV4},
 		{version: 5, sql: migrationV5},
+		{version: 6, sql: migrationV6},
 	}
 	for _, m := range migrations {
 		if m.version <= current {
@@ -533,13 +535,33 @@ func normalizeJSON(raw json.RawMessage, fallback string) ([]byte, error) {
 
 func normalizeRequiredProvenance(raw json.RawMessage) ([]byte, error) {
 	trimmed := bytes.TrimSpace(raw)
-	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) || bytes.Equal(trimmed, []byte("[]")) || bytes.Equal(trimmed, []byte("{}")) {
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
 		return nil, ErrMissingProvenance
 	}
 	if !json.Valid(trimmed) {
-		return nil, errors.New("factstore: invalid provenance JSON")
+		return nil, ErrInvalidProvenance
 	}
-	return normalizeJSON(trimmed, `{}`)
+	normalized, err := normalizeJSON(trimmed, `{}`)
+	if err != nil {
+		return nil, ErrInvalidProvenance
+	}
+	var value any
+	if err := json.Unmarshal(normalized, &value); err != nil {
+		return nil, ErrInvalidProvenance
+	}
+	switch v := value.(type) {
+	case map[string]any:
+		if len(v) == 0 {
+			return nil, ErrMissingProvenance
+		}
+	case []any:
+		if len(v) == 0 {
+			return nil, ErrMissingProvenance
+		}
+	default:
+		return nil, ErrInvalidProvenance
+	}
+	return normalized, nil
 }
 
 func digestBytes(data []byte) string {
