@@ -1,7 +1,7 @@
 # HyAgent Technology Validation Plan V3
 
-> 状态：CURRENT CANDIDATE PROOF PLAN / HUMAN TECHNOLOGY GATE PENDING  
-> 上游：`technology-selection-v3.md`  
+> 状态：**CURRENT ACCEPTED TECHNOLOGY PROOF PLAN / PHASE 0 ACTIVE**  
+> 上游：`technology-selection-v3.md` — Human PASS  
 > 基础：V2 TP-01..TP-20 全部保留；本文件定义 V3 必须增加/修订的 Proof。
 
 ## 1. V2 Proof 继承规则
@@ -192,16 +192,9 @@ Part B — Feedback：
 - 若影响 Product scope，必须返回对应 Authority；
 - 不允许 feedback event 直接改 technology/current requirement。
 
-## 4. Gate 前与 Gate 后
+## 4. Current Phase 0 Execution Rule
 
-Human Technology Gate 前需要证明：
-
-- V3 技术方向可承载全部新增契约；
-- 外部生态无明显失效；
-- 所有新增风险有可执行 Proof；
-- 不需要返回上游改变语义。
-
-Gate 后 Phase 0 执行 TP-01..TP-26。
+Human Technology Gate 已 PASS。Phase 0 现在按 WBS V2 执行 TP-01..TP-26。
 
 优先 hard blockers：
 
@@ -215,11 +208,15 @@ Gate 后 Phase 0 执行 TP-01..TP-26。
 - TP-02 Desktop runtime/resource packaging；
 - TP-20 Qt license/readiness。
 
+当前 #95 runner unavailable 会阻断真实 Go Execution Evidence，但只收缩相关 Allowed Work Set；不依赖 runner 的 license research、governance replan、external freshness 等工作仍允许继续。
+
 ## 5. Existing #87 Mapping
 
-#87 / PR #94 可以作为 TP-03 与 TP-24 的部分实现 Evidence，但当前：
+#87 / PR #94 可以作为 TP-03 与 TP-24 的部分实现 Evidence，当前 WBS V2 分类为 **REUSE + EXTEND + REVALIDATE**：
 
-- execution authorization = HOLD；
+- existing code/history 保留；
 - existing CI Evidence 不足；
-- Technology Gate 后必须先做 V3 delta review；
-- 不要求删除或重写已实现部分。
+- PR head actual schemaVersion = 11；
+- #95 恢复后先真实执行现有 V11 tests；
+- PASS 后只做 V3 必需的最小 persistence delta；
+- Goal Guard / Requirement Realization / Responsibility-Resource 分别由 #100 / #101 / #93 承接，禁止继续把整个 Governance Kernel 塞进 #87。
