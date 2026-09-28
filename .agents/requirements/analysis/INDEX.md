@@ -8,11 +8,13 @@
 |---|---|---|
 | `hyagent-level1-product-model-convergence-v1.md` | 一级产品模型总收敛 | CURRENT ANALYSIS BASELINE |
 | `hyagent-level2-product-requirement-decomposition-v1.md` | 二级产品需求分解 | CURRENT ANALYSIS BASELINE |
+| `hyagent-p0-1-human-facing-product-workspace-v1.md` | P0-1 Human-facing 当前产品工作区 | READY FOR DERIVATION |
 
 ## 当前分析主线
 
 1. 一级产品模型已完成总收敛；
 2. 二级产品需求已拆为 12 个产品能力域；
-3. 当前优先深化：Human-facing 当前产品工作区 → Goal / Progress / Acceptance → 团队共享事实与 Authority；
-4. Target Product Requirements 尚未最终形成；
-5. Internal Technical Architecture / Technology Selection / Implementation WBS 继续 HOLD。
+3. P0-1 Human-facing 当前产品工作区已完成第一轮收敛；
+4. 下一优先级：P0-2 Goal / Progress / Acceptance → P0-3 团队共享事实与 Authority；
+5. Target Product Requirements 尚未最终形成；
+6. Internal Technical Architecture / Technology Selection / Implementation WBS 继续 HOLD。
