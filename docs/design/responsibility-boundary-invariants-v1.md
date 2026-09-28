@@ -110,6 +110,12 @@ Architecture / Installation / Resource Budget 对同一 component 的责任投�
 ### INV-RB-08
 责任事实冲突时，受影响方案输出必须 fail-closed，不得静默继续。
 
+### INV-RB-09
+改变一个 Relation Fact 时，除非新增独立 Responsibility Evidence，否则 Responsibility Fact 的内容/版本不得变化。
+
+### INV-RB-10
+任何 Responsibility Fact 的写入都必须能反查 provenance 或合法 derivation rule；没有 provenance 的责任写入直接拒绝。
+
 ## 8. Reference Case：Local Model Provider
 
 ```text
