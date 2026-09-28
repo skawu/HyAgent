@@ -130,10 +130,11 @@ func TestResponsibilityInvariants(t *testing.T) {
 		t.Fatalf("INV-RB-06 violated: %+v err=%v", resource, err)
 	}
 
-	_, err = s.SetResponsibility(ctx, ResponsibilityFact{
+	candidate := ResponsibilityFact{
 		ComponentID: component, Dimension: ResponsibilityOwnership,
 		State: ResponsibilityKnown, Value: "hyagent", Provenance: prov("llm-guess"),
-	})
+	}
+	_, err = s.SetResponsibility(ctx, candidate)
 	if !errors.Is(err, ErrSupersessionNotExplicit) {
 		t.Fatalf("expected explicit supersession error, got %v", err)
 	}
@@ -146,14 +147,28 @@ func TestResponsibilityInvariants(t *testing.T) {
 		t.Fatalf("conflict history=%+v err=%v", history, err)
 	}
 
+	// Retrying the same candidate must not manufacture another conflict fact.
+	_, err = s.SetResponsibility(ctx, candidate)
+	if !errors.Is(err, ErrSupersessionNotExplicit) {
+		t.Fatalf("expected retry to remain rejected, got %v", err)
+	}
+	history, err = s.ResponsibilityHistory(ctx, component, ResponsibilityOwnership)
+	if err != nil || len(history) != 2 {
+		t.Fatalf("retry manufactured history: %+v err=%v", history, err)
+	}
+
 	v := current.Version
 	changed, err := s.SetResponsibility(ctx, ResponsibilityFact{
 		ComponentID: component, Dimension: ResponsibilityOwnership,
 		State: ResponsibilityKnown, Value: "hyagent", Provenance: prov("human-decision"),
 		DerivationRuleID: "accepted-decision", SupersedesVersion: &v,
 	})
-	if err != nil || changed.Value != "hyagent" || changed.Version != 2 {
+	if err != nil || changed.Value != "hyagent" || changed.Version != 3 {
 		t.Fatalf("controlled supersession=%+v err=%v", changed, err)
+	}
+	finalHistory, err := s.ResponsibilityHistory(ctx, component, ResponsibilityOwnership)
+	if err != nil || len(finalHistory) != 3 || finalHistory[2].State != ResponsibilityKnown {
+		t.Fatalf("history after supersession=%+v err=%v", finalHistory, err)
 	}
 }
 
@@ -192,7 +207,7 @@ func TestTransactionRollback(t *testing.T) {
 	if err := tx.Rollback(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.GetFact(ctx, "rollback"); !errors.Is(err, os.ErrNotExist) && err == nil {
+	if _, err := s.GetFact(ctx, "rollback"); err == nil {
 		t.Fatal("rolled back fact unexpectedly exists")
 	}
 	var count int
