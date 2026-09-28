@@ -1,0 +1,40 @@
+{
+  "schema_version": 2,
+  "status": "PRE_HUMAN_DETAILED_DESIGN_GATE",
+  "upstream_product_requirements": "docs/product/hyagent-product-requirements-v4.md",
+  "upstream_product_design": "docs/product/hyagent-product-design-v5.md",
+  "upstream_architecture": "docs/architecture/hyagent-internal-architecture-v3.md",
+  "previous_detailed_design": "docs/design/hyagent-detailed-design-v1.md",
+  "detailed_design": "docs/design/hyagent-detailed-design-v2.md",
+  "architecture_domain_count": 9,
+  "mapped_domain_count": 9,
+  "coverage": "100% by architecture responsibility domain",
+  "v3_delta_contract_count": 11,
+  "mapped_v3_delta_contract_count": 11,
+  "domains": {
+    "A1_product_experience_projection": ["Goal Contract projection", "Drift/Blocker explainability", "Deferred Work visibility", "Human Attention"],
+    "A2_semantic_fact_product_model": ["Goal Contract", "Requirement Realization Contract", "Relationship Fact", "Responsibility Fact", "Feedback Impact Reconciliation"],
+    "A3_goal_stewardship_ads_governance": ["Admission Decision", "Blocking Boundary", "Allowed Work Set", "Goal Drift Assessment", "Drift Guard", "Deferred Work Candidate"],
+    "A4_development_capability": ["Engineering Solution Candidate", "Solution Evaluation", "Accepted Engineering Solution", "Capability fit"],
+    "A5_model_context_provider_abstraction": ["Provider Runtime Binding", "Lifecycle/resource responsibility", "Owner continuity context"],
+    "A6_execution_integration": ["Desktop Host Runtime", "Managed Resource", "Resource Attribution", "Admission before side effect", "Execution readback"],
+    "A7_evidence_acceptance_learning": ["Requirement Realization evidence", "Drift evidence", "Feedback Evidence", "Acceptance guard"],
+    "A8_collaboration_enterprise_governance": ["Shared Goal Contract revision", "Responsibility sharing", "Deferred Work scope", "Solution semantic change", "Reconnect reconciliation"],
+    "A9_trust_authority_policy": ["Scope-change authority", "Responsibility resolution", "Provider/resource ownership", "Human escalation boundary"]
+  },
+  "v3_delta_contracts": {
+    "goal_contract": "COVERED",
+    "requirement_realization_contract": "COVERED",
+    "relationship_responsibility_fact": "COVERED",
+    "admission_decision": "COVERED",
+    "blocking_boundary_allowed_work_set": "COVERED",
+    "goal_drift_assessment_guard": "COVERED",
+    "deferred_work_candidate": "COVERED",
+    "engineering_solution_formation": "COVERED",
+    "desktop_host_runtime_resource_attribution": "COVERED",
+    "provider_lifecycle_resource_boundary": "COVERED",
+    "feedback_impact_reconciliation": "COVERED"
+  },
+  "v1_invariant_regression": "NONE_FOUND",
+  "technology_selection_status": "HOLD_PENDING_HUMAN_DETAILED_DESIGN_GATE"
+}
