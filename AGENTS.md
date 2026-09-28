@@ -39,6 +39,7 @@ Canonical Human Evidence: `HRE-20260928-027`.
 - When the current environment genuinely cannot invoke that Executor, the Owner must explicitly state that boundary and provide **one self-contained, copy/paste-ready Human forwarding packet**. Do not say only “let the local Agent continue”.
 - The packet must include: repository/workspace, authoritative Issue/PR, target branch/worktree, current goal, allowed scope, forbidden scope, exact local actions/commands, required Evidence, stop conditions, and exact result format to return.
 - Before using Human forwarding, the Owner must complete all work that can be done in its own environment. Human forwarding is a capability fallback, not a way to offload Owner analysis, planning, review, or integration.
+- Once the Human confirms that the packet has been transferred, the Owner must treat the local work as **DISPATCHED / WAITING EXECUTOR EVIDENCE**, not repeatedly ask the Human to re-transfer or press “continue”.
 - After Executor output returns, the Owner resumes synthesis, review, acceptance/rework, and next-step dispatch; Human is not responsible for manually reconciling Executor results.
 
 Canonical Human Evidence: `HRE-20260928-028`.
