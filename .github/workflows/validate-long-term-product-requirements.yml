@@ -1,36 +1,15 @@
-name: Validate long-term product requirements
+# HISTORICAL / DORMANT WORKFLOW
+#
+# HRE-20260928-027 makes local build/test the default validation path.
+# This workflow MUST NOT be treated as a required validation or acceptance gate.
+# It is manual-only so it cannot run implicitly on push/PR.
+# Before any future use, Human must explicitly request workflow-based validation
+# and the pipeline jobs/environment/Evidence/Gates must be discussed and designed.
+
+name: Validate long-term product requirements (manual only)
 
 on:
-  pull_request:
-    paths:
-      - 'docs/product/hyagent-product-requirements-v2.md'
-      - 'docs/product/requirements/target-product-learning-requirements-v1.md'
-      - 'docs/product/hyagent-product-design-v3.md'
-      - 'docs/product/hyagent-product-design-v3-learning-extension.md'
-      - 'docs/product/product-realization-roadmap-v1.md'
-      - 'docs/product/requirements/requirement-evidence-ledger-v1.json'
-      - 'docs/product/requirements/target-product-requirements-registry-v2.json'
-      - 'docs/product/requirements/target-requirements-product-design-map-v2.json'
-      - 'docs/product/requirements/human-alignment-guard-replay-v1.md'
-      - 'docs/product/requirements/human-alignment-guard-replay-fixtures-v1.json'
-      - 'tools/requirements/validate_long_term_product_requirements.py'
-      - 'tools/requirements/validate_human_alignment_guard_replays.py'
-      - '.github/workflows/validate-long-term-product-requirements.yml'
-  push:
-    paths:
-      - 'docs/product/hyagent-product-requirements-v2.md'
-      - 'docs/product/requirements/target-product-learning-requirements-v1.md'
-      - 'docs/product/hyagent-product-design-v3.md'
-      - 'docs/product/hyagent-product-design-v3-learning-extension.md'
-      - 'docs/product/product-realization-roadmap-v1.md'
-      - 'docs/product/requirements/requirement-evidence-ledger-v1.json'
-      - 'docs/product/requirements/target-product-requirements-registry-v2.json'
-      - 'docs/product/requirements/target-requirements-product-design-map-v2.json'
-      - 'docs/product/requirements/human-alignment-guard-replay-v1.md'
-      - 'docs/product/requirements/human-alignment-guard-replay-fixtures-v1.json'
-      - 'tools/requirements/validate_long_term_product_requirements.py'
-      - 'tools/requirements/validate_human_alignment_guard_replays.py'
-      - '.github/workflows/validate-long-term-product-requirements.yml'
+  workflow_dispatch:
 
 jobs:
   validate:
