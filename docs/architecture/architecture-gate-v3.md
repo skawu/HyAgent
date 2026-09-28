@@ -1,12 +1,14 @@
 # HyAgent Architecture Gate V3
 
 > Owner Review：**PASS**  
-> Human Architecture Gate：**HUMAN_DECISION**  
+> Human Architecture Gate：**PASS / ACCEPTED BY HUMAN**  
 > Architecture：`hyagent-internal-architecture-v3.md`  
 > Traceability：`architecture-v3-requirements-traceability.json`  
 > Delta Analysis：`architecture-v3-delta-impact-analysis.md`  
 > Delta Reference Cases：`architecture-v3-delta-reference-cases.md`  
+> Human Decision：`.agents/decisions/architecture/HYDEC-20260928-004-human-architecture-gate-pass-v3.md`  
 > Product Gate：PASS  
+> Detailed Design：ACTIVE / DELTA RECONCILIATION  
 > Technology Selection：HOLD
 
 ## 1. Gate 目标
@@ -53,7 +55,7 @@ V2 不是“失败后重做”。V2 已通过 Human Architecture Gate，其核�
 - Authority != Capability；
 - Team Server 不默认执行产品开发。
 
-V3 是产品基线演进后的完整新当前架构候选。
+V3 是产品基线演进后的 **ACCEPTED CURRENT INTERNAL ARCHITECTURE BASELINE**。
 
 ## 4. V3 实质新增
 
@@ -77,7 +79,12 @@ V3 是产品基线演进后的完整新当前架构候选。
 
 ## 6. Human Architecture Gate
 
-- **选项 1 — PASS（Owner Recommendation）**：认可 Architecture V3 为新的当前 Internal Architecture 基线；进入下一工程环节——**Detailed Design 增量协调 / 收敛**。Technology Selection 仍不自动解锁，等 Detailed Design 把状态、接口、运行和资源契约收敛后再进行。
-- **选项 2 — REWORK**：Architecture V3 存在重要责任边界或架构方向问题；指出问题后留在架构层修正。
+Human 在 2026-09-28 明确选择 **1 — PASS**。
 
-Owner Recommendation：**1 / PASS**。
+因此：
+
+- Architecture V3 = **ACCEPTED CURRENT BASELINE**；
+- Architecture V2 = 历史 Accepted Baseline，保留 provenance，不再作为 current；
+- Detailed Design 必须对 V3 新增语义做增量协调并形成新的 current candidate；
+- Technology Selection 继续 **HOLD**，不能沿用 Detailed Design V1 对 Architecture V2 的旧解锁状态直接推进；
+- Detailed Design 收敛并通过其 Gate 后，Technology Selection 才重新获得可执行 Authority。
