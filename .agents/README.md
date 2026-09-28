@@ -25,9 +25,10 @@ Conversation 可以产生 Evidence，但 Conversation 本身不是持久事实�
 
 ### 产品
 
-- Target Product Requirements：`docs/product/hyagent-product-requirements-v3.md`
-- Target Product Design：`docs/product/hyagent-product-design-v4.md`
-- Product Gate Decision：`decisions/product/HYDEC-20260928-001-human-product-gate-pass-v3-v4.md`
+- Target Product Requirements：`docs/product/hyagent-product-requirements-v4.md`
+- Target Product Design：`docs/product/hyagent-product-design-v5.md`
+- Human Product Gate：PASS
+- Human Evidence：`requirements/evidence/HRE-20260928-022-human-product-gate-pass-v4-v5.md`
 - Solution Formation Amendment：`docs/product/solution-formation-discipline-v1.md`
 - Product Evolution Amendment：`docs/product/product-evolution-by-user-evidence-v1.md`
 - Responsibility Boundary Amendment：`docs/product/product-baseline-amendment-responsibility-boundary-discipline-v1.md`
@@ -42,38 +43,56 @@ Conversation 可以产生 Evidence，但 Conversation 本身不是持久事实�
 
 ### 架构
 
-- Internal Architecture：`docs/architecture/hyagent-internal-architecture-v2.md`
-- Architecture Gate Decision：`decisions/architecture/HYDEC-20260928-001-human-architecture-gate-pass-v2.md`
+- Internal Architecture：`docs/architecture/hyagent-internal-architecture-v3.md`
+- Human Architecture Gate：PASS
+- Human Evidence：`requirements/evidence/HRE-20260928-023-human-architecture-gate-pass-v3.md`
 
 ### 详细设计
 
-- Detailed Design：`docs/design/hyagent-detailed-design-v1.md`
+- Detailed Design：`docs/design/hyagent-detailed-design-v2.md`
 - Responsibility Boundary Invariants：`docs/design/responsibility-boundary-invariants-v1.md`
-- Detailed Design Gate：PASS
-- Human Evidence：`requirements/evidence/HRE-20260928-007-human-detailed-design-gate-pass-v1.md`
+- Human Detailed Design Gate：PASS
+- Human Evidence：`requirements/evidence/HRE-20260928-024-human-detailed-design-gate-pass-v2.md`
 
 ### 技术
 
-- Technology Selection V2：PASS / ACCEPTED
-- Technology Decision：`decisions/technology/HYDEC-20260928-001-human-technology-selection-gate-pass-v2.md`
+- Technology Selection V3：PASS / CURRENT ACCEPTED
+- Human Evidence：`requirements/evidence/HRE-20260928-025-human-technology-selection-gate-pass-v3.md`
 - 当前入口：`docs/technology/README.md`
-- 技术基线：`docs/technology/technology-selection-v2.md`
-- 技术验证：`docs/technology/technology-validation-plan-v2.md`
+- 技术基线：`docs/technology/technology-selection-v3.md`
+- 技术验证：`docs/technology/technology-validation-plan-v3.md`
+- Qt Desktop 许可路线：**Commercial Qt / ACCEPTED**
+- Qt Human Evidence：`requirements/evidence/HRE-20260928-026-human-qt-commercial-policy-decision.md`
+
+## Validation execution policy
+
+Human Evidence：`requirements/evidence/HRE-20260928-027-local-build-test-default-workflow-opt-in.md`。
+
+- 默认 Machine Validation = **本地构建 + 本地测试**；
+- GitHub Actions / GitLab CI / hosted runner / self-hosted runner / workflow 不是默认依赖；
+- workflow 缺失或不可用不得在存在等价本地 Evidence 路径时制造 hard blocker；
+- 只有 Human 明确要求 workflow 时，才先与 Human 沟通并设计 pipeline jobs、环境、Evidence 与 Gate；
+- Local PASS 只是 Machine Evidence，不替代 Owner Review、Requirement Realization、Engineering Acceptance 或 Human Authority。
 
 ## 当前实施主线
 
-Implementation WBS 已解锁：
+Implementation WBS V2 已生效：
 
-- WBS：`docs/implementation/implementation-wbs-v1.md`
+- WBS：`docs/implementation/implementation-wbs-v2.md`
+- Delta：`docs/implementation/implementation-wbs-v2-delta-impact-analysis.md`
 - GitHub 主线：#86
-- 当前唯一执行入口：#87 `Semantic Fact Repository`
-- #88～#92 按依赖 BLOCKED
-- #93 `Responsibility Boundary Gate` 在 #87 提供结构化边界事实后执行
+- 当前执行入口：#87 / PR #94 `Semantic Fact Repository V3 Base`
+- #87 当前状态：**ACTIVE / LOCAL RUN PENDING**
+- #95 historical workflow runner blocker：**RETIRED / CLOSED / NOT PLANNED**
+- #100 Goal Guard 与 #93 Responsibility/Resource Attribution 等待 #87 Engineering Acceptance
+- #101 Requirement Realization 等待 #87 / #100
+- #88～#91 按 WBS V2 依赖继续 BLOCKED
+- #92 Qt Commercial release-readiness Evidence 可并行推进
 
 当前主线：
 
-`Accepted Product → Accepted Architecture → Accepted Detailed Design → Accepted Technology V2 → Phase 0A → MVS-01 → 真实用户试用 → Evidence 驱动复评`
+`Accepted Product V5 → Architecture V3 → Detailed Design V2 → Technology V3 → WBS V2 Phase 0A → MVS-01 → 真实用户试用 → Evidence 驱动复评`
 
-#87 除事实持久化外，必须支持 Responsibility Boundary Fact，并验证 `localhost != ownership`、`relation != responsibility` 等系统不变量。
+#87 除事实持久化外，必须支持 Responsibility Boundary Fact，并验证 `localhost != ownership`、`relation != responsibility` 等系统不变量；当前先完成 V11 的真实本地 Go 1.27.x build/test Evidence。
 
 Human-facing 文档与界面优先使用中文主称；机器枚举、Schema、代码标识和第三方正式技术名称保持英文稳定。
