@@ -1,41 +1,52 @@
 # HyAgent Detailed Design
 
-> 当前阶段：**DETAILED DESIGN V1 — ACCEPTED / CURRENT BASELINE**  
-> Product Gate：PASS  
-> Architecture Gate：PASS  
-> Detailed Design Gate：PASS  
-> 上游产品：`docs/product/hyagent-product-requirements-v3.md` + `docs/product/hyagent-product-design-v4.md`  
-> 上游架构：`docs/architecture/hyagent-internal-architecture-v2.md`  
-> Human Decision：`.agents/decisions/design/HYDEC-20260928-003-human-detailed-design-gate-pass-v1.md`  
-> Technology Selection：**ACTIVE**  
+> 当前主线：**Detailed Design V2 增量协调 / ACTIVE**  
+> Current Product Baseline：Requirements V4 + Product Design V5 / PASS  
+> Current Architecture Baseline：Internal Architecture V3 / PASS  
+> Previous Detailed Design：V1 / HISTORICAL ACCEPTED BASELINE  
+> Technology Selection：**HOLD**，直到 Detailed Design V2 通过 Gate  
 > Implementation WBS：HOLD
 
-本目录把已通过 Human Architecture Gate 的稳定责任域细化为：
+## 当前目标
 
-- 稳定对象与身份；
-- 事实类型与关系；
-- 生命周期 / 状态机；
-- 跨责任域契约；
-- Authority / Trust / Scope 语义；
-- Runtime 与同步需要满足的约束；
-- Technology Selection 的评价条件。
+Detailed Design V1 已在 Architecture V2 基线上通过 Human Gate，其稳定语义继续复用，不做无理由重写。
 
-## 当前正式设计文档
+Architecture V3 已由 Human 接受，因此当前必须增量细化以下新增架构责任：
 
-| 文档 | 作用 |
-|---|---|
-| `hyagent-detailed-design-v1.md` | Detailed Design 总基线与跨域对象关系 |
-| `semantic-fact-product-model-v1.md` | Workspace / Product / Requirement Evidence / Current Truth / Product Capability 详细语义 |
-| `goal-delivery-ads-runtime-v1.md` | Goal Stewardship、Outcome、Owner/Executor、Work、Review、REWORK、Progress 与 Delivery |
-| `capability-model-execution-v1.md` | Development Capability、Model Qualification、Context、Tool / Execution Contract |
-| `collaboration-authority-v1.md` | Team Shared Truth、Semantic Change、Authority、Conflict、Local/Shared 边界 |
-| `evidence-acceptance-learning-v1.md` | Evidence、Validation、Engineering Acceptance、Human Product Acceptance、Experience 生命周期 |
-| `detailed-design-traceability-v1.json` | Architecture V2 → Detailed Design 9/9 追踪 |
-| `detailed-design-reference-cases-v1.md` | Detailed Design 10/10 Reference Case 走查 |
-| `detailed-design-gate-v1.md` | Human Detailed Design Gate；当前 PASS |
+- Goal Contract；
+- Requirement Realization Contract；
+- Relationship / Responsibility Facts；
+- Goal/Scope/Evidence-aware Admission；
+- Blocking Boundary / Allowed Work Set；
+- Goal Drift Assessment / Drift Guard；
+- Deferred Work Candidate；
+- Engineering Solution Formation；
+- Desktop Host Runtime & Resource Supervision；
+- Provider lifecycle/resource ownership boundary；
+- User Feedback Evidence → Impact Reconciliation。
 
-## 当前主线
+## V1 Historical Accepted Design
 
-`Accepted Product → Accepted Architecture V2 → Accepted Detailed Design V1 → Technology Selection → Technology Gate → Implementation WBS`
+- `hyagent-detailed-design-v1.md`
+- `semantic-fact-product-model-v1.md`
+- `goal-delivery-ads-runtime-v1.md`
+- `capability-model-execution-v1.md`
+- `collaboration-authority-v1.md`
+- `evidence-acceptance-learning-v1.md`
+- `responsibility-boundary-invariants-v1.md`
+- `detailed-design-reference-cases-v1.md`
+- `detailed-design-traceability-v1.json`
+- `detailed-design-gate-v1.md`
 
-Technology Selection 必须服务既有语义契约，不得通过选择某个框架、数据库、同步算法或 Agent SDK 重新定义产品/架构行为。
+## V2 Active Work
+
+V2 必须优先做 **delta reconciliation**，而不是复制 V1 后机械扩写。当前应形成：
+
+1. `detailed-design-v2-delta-impact-analysis.md`；
+2. `hyagent-detailed-design-v2.md`；
+3. 必要的 delta contract / invariant 文档；
+4. `detailed-design-traceability-v2.json`；
+5. `detailed-design-reference-cases-v2.md`；
+6. `detailed-design-gate-v2.md`。
+
+只有 V2 Owner Gate 收敛后才提交 Human Detailed Design Gate。
