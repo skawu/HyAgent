@@ -151,7 +151,57 @@ Human 默认看到稳定六项，而不是底层日志：
 - `Human 不需要当继续按钮，但必须始终能理解当前产品/Goal状态`
 - `Scope Change 必须显式、可追溯、可治理`
 
-## 4. 对本轮的映射
+## 4. 必须成为运行时能力，而不是文档规则
+
+后续 HyAgent Runtime 至少需要维护：
+
+```text
+GoalExecutionState
+├─ goal_id
+├─ outcome_id
+├─ phase
+├─ in_scope
+├─ out_of_scope
+├─ required_evidence
+├─ acceptance_criteria
+├─ stop_conditions
+├─ blocker_state
+├─ allowed_actions_when_blocked
+├─ scope_budget
+├─ scope_delta
+├─ evidence_delta
+├─ static_iteration_count
+└─ last_replan_reason
+```
+
+Owner 可以提出新的 Work / Action，但是否能进入执行队列，必须由独立的 Goal Stewardship Gate 判断。
+
+也就是说：
+
+> **Owner 负责想下一步；HyAgent Runtime 负责判断这一步是否仍属于当前 Goal。**
+
+Owner 不能同时扮演“提出动作的人”和“批准自己扩大范围的人”。
+
+## 5. 用户产品体验
+
+用户不应该实时盯住 Agent。HyAgent 默认应提供稳定的 Goal 运行卡片，而不是流水账式日志。例如：
+
+```text
+当前目标：完成 P0A-02 事实库验证
+当前阶段：执行验证
+当前动作：恢复 Go 1.27 测试执行入口
+已证明：实现已完成；静态不变量已建立
+尚未证明：真实 go test / crash / FTS 运行结果
+范围变化：+0（范围冻结）
+阻断：GitHub Actions 无实际 step execution
+停止条件：没有真实测试输出时不扩大实现范围
+```
+
+Human 不需要频繁回复“继续”，但始终能看出：系统当前为什么做这件事、距离目标还有多远、范围有没有变、为什么停住。
+
+只有范围、产品、架构、不可逆风险等需要 Authority 的变化，才升级给 Human 决策。
+
+## 6. 对本轮的映射
 
 #87 真正需要的是运行 Evidence；当 #95 阻断后，继续从 V7 扩张到 V10 虽然局部修复多数合理，但没有新的运行 Evidence，且 Scope Delta 持续上升。因此 Drift Detector 应在早期触发：
 
