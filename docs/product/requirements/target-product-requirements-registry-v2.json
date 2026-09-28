@@ -1,8 +1,9 @@
 {
   "schema_version": 2,
   "registry_id": "HYREQ-TARGET-V2",
-  "status": "REWORK",
+  "status": "SUPERSEDED_BY_V3",
   "canonical_source": "docs/product/hyagent-product-requirements-v2.md",
+  "superseded_by": "docs/product/requirements/target-product-requirements-registry-v3.json",
   "canonical_extensions": [],
   "storage_model": "structured_markdown_single_source",
   "parser_validator": "tools/requirements/validate_long_term_product_requirements.py",
@@ -20,5 +21,5 @@
   },
   "traceability": "docs/product/requirements/target-requirements-product-design-map-v2.json",
   "evidence_ledger": "docs/product/requirements/requirement-evidence-ledger-v1.json",
-  "note": "RE-HUM-010 Product Learning and RE-HUM-011 user-operating/mainline requirements are consolidated into the canonical PRD. Count 132 includes Role Journey reconciliation plus full coverage additions PR-FORM-006 Desktop First-run / Environment Readiness and PR-GOAL-009 Human-visible Goal Priority / Commitment / Focus. Existing PR-DEC-002, PR-COLLAB-001, PR-NFR-005, PR-CAP-001 and PR-UX-006 were deepened rather than duplicated. Supporting review documents remain evidence only and have no Product Authority."
+  "note": "This registry is retained only as historical/superseded material. The current target requirements baseline is V3, rebuilt from the latest Requirement Evidence and Requirements Analysis."
 }
