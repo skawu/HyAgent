@@ -43,6 +43,16 @@ func (s *Store) PutObject(data []byte) (string, error) {
 		return "", err
 	}
 	if err := os.Rename(tmpName, path); err != nil {
+		// On platforms where rename does not replace an existing target (notably
+		// Windows), another writer may have committed the same digest first. That
+		// race is success iff the target is already the exact content requested.
+		existing, readErr := os.ReadFile(path)
+		if readErr == nil {
+			if digestBytes(existing) == digest {
+				return digest, nil
+			}
+			return "", ErrObjectDigestMismatch
+		}
 		return "", err
 	}
 	return digest, nil
@@ -72,7 +82,11 @@ func validSHA256Digest(digest string) bool {
 		return false
 	}
 	decoded, err := hex.DecodeString(digest)
-	return err == nil && len(decoded) == 32
+	if err != nil || len(decoded) != 32 {
+		return false
+	}
+	// Content-addressed paths use one canonical representation only.
+	return hex.EncodeToString(decoded) == digest
 }
 
 func (s *Store) objectPath(digest string) string {
