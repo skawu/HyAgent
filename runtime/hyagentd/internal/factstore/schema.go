@@ -1,6 +1,6 @@
 package factstore
 
-const schemaVersion = 3
+const schemaVersion = 4
 
 const migrationV1 = `
 CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -107,9 +107,8 @@ CREATE TABLE IF NOT EXISTS current_facts (
 
 const migrationV3 = `
 -- Existing V2 KNOWN responsibility rows must not be silently grandfathered if
--- their provenance cannot justify accepted truth. Structured/derived basis also
--- requires an explicit derivation rule instead of letting location/availability
--- observations silently assign responsibility.
+-- their provenance cannot justify accepted truth. The guard intentionally
+-- aborts migration so an explicit remediation decision is required.
 CREATE TABLE _migration_v3_responsibility_guard (
     ok INTEGER NOT NULL CHECK(ok = 1)
 );
@@ -117,48 +116,82 @@ INSERT INTO _migration_v3_responsibility_guard(ok)
 SELECT 0
 FROM responsibility_facts
 WHERE state = 'KNOWN'
-  AND (
-      COALESCE(
-          json_extract(CAST(provenance_json AS TEXT), '$.basis_kind'),
-          ''
-      ) NOT IN (
-          'human_evidence',
-          'accepted_decision',
-          'structured_fact',
-          'official_contract',
-          'accepted_fact',
-          'derived_rule'
-      )
-      OR (
-          COALESCE(json_extract(CAST(provenance_json AS TEXT), '$.basis_kind'), '')
-              IN ('structured_fact', 'derived_rule')
-          AND TRIM(derivation_rule_id) = ''
-      )
+  AND COALESCE(
+      json_extract(CAST(provenance_json AS TEXT), '$.basis_kind'),
+      ''
+  ) NOT IN (
+      'human_evidence',
+      'accepted_decision',
+      'structured_fact',
+      'official_contract',
+      'accepted_fact',
+      'derived_rule'
   )
 LIMIT 1;
 DROP TABLE _migration_v3_responsibility_guard;
 
 CREATE TRIGGER IF NOT EXISTS responsibility_known_requires_accepted_basis
 BEFORE INSERT ON responsibility_facts
+WHEN NEW.state = 'KNOWN' AND COALESCE(
+    json_extract(CAST(NEW.provenance_json AS TEXT), '$.basis_kind'),
+    ''
+) NOT IN (
+    'human_evidence',
+    'accepted_decision',
+    'structured_fact',
+    'official_contract',
+    'accepted_fact',
+    'derived_rule'
+)
+BEGIN
+    SELECT RAISE(ABORT, 'factstore: known responsibility requires accepted provenance basis');
+END;
+`
+
+const migrationV4 = `
+-- V4 tightens V3 without rewriting migration history. A trusted basis must
+-- identify its source; structured/derived truth also requires an explicit rule.
+CREATE TABLE _migration_v4_responsibility_guard (
+    ok INTEGER NOT NULL CHECK(ok = 1)
+);
+INSERT INTO _migration_v4_responsibility_guard(ok)
+SELECT 0
+FROM responsibility_facts
+WHERE state = 'KNOWN'
+  AND (
+      TRIM(COALESCE(json_extract(CAST(provenance_json AS TEXT), '$.source'), '')) = ''
+      OR (
+          COALESCE(json_extract(CAST(provenance_json AS TEXT), '$.basis_kind'), '') IN ('structured_fact','derived_rule')
+          AND TRIM(derivation_rule_id) = ''
+      )
+  )
+LIMIT 1;
+DROP TABLE _migration_v4_responsibility_guard;
+
+CREATE TRIGGER IF NOT EXISTS responsibility_known_requires_complete_basis
+BEFORE INSERT ON responsibility_facts
 WHEN NEW.state = 'KNOWN' AND (
-    COALESCE(
-        json_extract(CAST(NEW.provenance_json AS TEXT), '$.basis_kind'),
-        ''
-    ) NOT IN (
-        'human_evidence',
-        'accepted_decision',
-        'structured_fact',
-        'official_contract',
-        'accepted_fact',
-        'derived_rule'
-    )
+    TRIM(COALESCE(json_extract(CAST(NEW.provenance_json AS TEXT), '$.source'), '')) = ''
     OR (
-        COALESCE(json_extract(CAST(NEW.provenance_json AS TEXT), '$.basis_kind'), '')
-            IN ('structured_fact', 'derived_rule')
+        COALESCE(json_extract(CAST(NEW.provenance_json AS TEXT), '$.basis_kind'), '') IN ('structured_fact','derived_rule')
         AND TRIM(NEW.derivation_rule_id) = ''
     )
 )
 BEGIN
-    SELECT RAISE(ABORT, 'factstore: known responsibility requires accepted provenance basis and derivation rule when applicable');
+    SELECT RAISE(ABORT, 'factstore: known responsibility requires source and derivation rule when applicable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS fact_relation_requires_provenance
+BEFORE INSERT ON fact_relations
+WHEN LOWER(TRIM(CAST(NEW.provenance_json AS TEXT))) IN ('','[]','{}','null')
+BEGIN
+    SELECT RAISE(ABORT, 'factstore: fact relation provenance is required');
+END;
+
+CREATE TRIGGER IF NOT EXISTS relation_fact_requires_provenance
+BEFORE INSERT ON relation_facts
+WHEN LOWER(TRIM(CAST(NEW.provenance_json AS TEXT))) IN ('','[]','{}','null')
+BEGIN
+    SELECT RAISE(ABORT, 'factstore: relation fact provenance is required');
 END;
 `
