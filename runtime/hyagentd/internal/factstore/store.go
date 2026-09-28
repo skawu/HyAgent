@@ -18,10 +18,11 @@ import (
 )
 
 var (
-	ErrMissingProvenance       = errors.New("factstore: responsibility provenance is required")
-	ErrResponsibilityConflict  = errors.New("factstore: responsibility conflicts with current truth")
-	ErrInvalidResponsibility   = errors.New("factstore: invalid responsibility fact")
-	ErrSupersessionNotExplicit = errors.New("factstore: changing known responsibility requires explicit supersession")
+	ErrMissingProvenance              = errors.New("factstore: responsibility provenance is required")
+	ErrResponsibilityConflict         = errors.New("factstore: responsibility conflicts with current truth")
+	ErrInvalidResponsibility          = errors.New("factstore: invalid responsibility fact")
+	ErrSupersessionNotExplicit        = errors.New("factstore: changing known responsibility requires explicit supersession")
+	ErrUnqualifiedResponsibilityBasis = errors.New("factstore: known responsibility requires accepted provenance basis")
 )
 
 type Store struct {
@@ -101,6 +102,7 @@ func (s *Store) migrate(ctx context.Context) error {
 	}{
 		{version: 1, sql: migrationV1},
 		{version: 2, sql: migrationV2},
+		{version: 3, sql: migrationV3},
 	}
 	for _, m := range migrations {
 		if m.version <= current {
@@ -110,6 +112,9 @@ func (s *Store) migrate(ctx context.Context) error {
 			return err
 		}
 		current = m.version
+	}
+	if current != schemaVersion {
+		return fmt.Errorf("factstore: migration registry ended at %d, expected %d", current, schemaVersion)
 	}
 	return nil
 }
@@ -159,7 +164,6 @@ func (s *Store) PutFact(ctx context.Context, f Fact) error {
 	if f.RecordedAt.IsZero() {
 		f.RecordedAt = time.Now().UTC()
 	}
-	digest := digestBytes(payload)
 
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -171,7 +175,7 @@ func (s *Store) PutFact(ctx context.Context, f Fact) error {
 		authority_context,visibility,payload_json,payload_digest,provenance_json
 	) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		f.ID, f.Type, f.Subject, f.Scope, f.Principal, timeText(f.OccurredAt), timeText(f.RecordedAt),
-		f.LifecycleState, f.AuthorityContext, f.Visibility, payload, digest, prov); err != nil {
+		f.LifecycleState, f.AuthorityContext, f.Visibility, payload, digestBytes(payload), prov); err != nil {
 		return fmt.Errorf("insert fact %s: %w", f.ID, err)
 	}
 	if _, err := tx.ExecContext(ctx,
@@ -239,11 +243,9 @@ func (s *Store) PutRelationFact(ctx context.Context, r RelationFact) error {
 }
 
 // SetResponsibility enforces Relation Fact != Responsibility Fact.
-//
-// Every responsibility write requires provenance. UNKNOWN may resolve to KNOWN
-// with provenance. KNOWN may change only through an explicit supersession of the
-// current version with a derivation rule. Other incompatible candidates are
-// appended as CONFLICT while current truth remains unchanged.
+// UNKNOWN may resolve to KNOWN with qualified provenance. KNOWN may change only
+// through explicit supersession. Other incompatible candidates are preserved as
+// CONFLICT while current truth remains unchanged.
 func (s *Store) SetResponsibility(ctx context.Context, next ResponsibilityFact) (ResponsibilityFact, error) {
 	if next.ComponentID == "" || next.Dimension == "" {
 		return ResponsibilityFact{}, ErrInvalidResponsibility
@@ -329,7 +331,6 @@ func (s *Store) SetResponsibility(ctx context.Context, next ResponsibilityFact) 
 		conflict.SupersedesVersion = &v
 	}
 
-	// Retried delivery of the same candidate must not manufacture a new fact.
 	if latest, ok, err := latestResponsibilityTx(ctx, tx, next.ComponentID, next.Dimension); err != nil {
 		return ResponsibilityFact{}, err
 	} else if ok && sameConflictCandidate(latest, conflict) {
@@ -469,12 +470,32 @@ func scanResponsibility(s scanner) (ResponsibilityFact, error) {
 }
 
 func insertResponsibilityTx(ctx context.Context, tx *sql.Tx, f ResponsibilityFact) error {
+	if f.State == ResponsibilityKnown {
+		if err := validateAcceptedResponsibilityBasis(f.Provenance); err != nil {
+			return err
+		}
+	}
 	_, err := tx.ExecContext(ctx, `INSERT INTO responsibility_facts(
 		component_id,dimension,version,state,value,provenance_json,derivation_rule_id,supersedes_version,recorded_at
 	) VALUES(?,?,?,?,?,?,?,?,?)`,
 		f.ComponentID, string(f.Dimension), f.Version, string(f.State), f.Value, []byte(f.Provenance), f.DerivationRuleID,
 		nullInt64(f.SupersedesVersion), timeText(f.RecordedAt))
 	return err
+}
+
+func validateAcceptedResponsibilityBasis(raw json.RawMessage) error {
+	var p struct {
+		BasisKind string `json:"basis_kind"`
+	}
+	if err := json.Unmarshal(raw, &p); err != nil {
+		return fmt.Errorf("%w: invalid provenance JSON", ErrUnqualifiedResponsibilityBasis)
+	}
+	switch p.BasisKind {
+	case "human_evidence", "accepted_decision", "structured_fact", "official_contract", "accepted_fact", "derived_rule":
+		return nil
+	default:
+		return ErrUnqualifiedResponsibilityBasis
+	}
 }
 
 func nullInt64(v *int64) any {
