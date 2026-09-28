@@ -25,6 +25,11 @@ type Snapshot struct {
 	ResponsibilityCurrent []ResponsibilityCurrentRef `json:"responsibility_current"`
 }
 
+type responsibilityKey struct {
+	ComponentID string
+	Dimension   ResponsibilityDimension
+}
+
 func (s *Store) ExportSnapshot(ctx context.Context, w io.Writer) error {
 	snap, err := s.snapshot(ctx)
 	if err != nil {
@@ -57,6 +62,14 @@ func (s *Store) snapshot(ctx context.Context) (Snapshot, error) {
 			rows.Close()
 			return out, err
 		}
+		if digestBytes(payload) != f.PayloadDigest {
+			rows.Close()
+			return out, fmt.Errorf("factstore: fact %s payload digest mismatch during snapshot export", f.ID)
+		}
+		if _, err := normalizeRequiredProvenance(prov); err != nil {
+			rows.Close()
+			return out, fmt.Errorf("factstore: fact %s invalid provenance during snapshot export: %w", f.ID, err)
+		}
 		f.OccurredAt, f.RecordedAt = parseTime(occurred), parseTime(recorded)
 		f.Payload, f.Provenance = append(json.RawMessage(nil), payload...), append(json.RawMessage(nil), prov...)
 		out.Facts = append(out.Facts, f)
@@ -76,6 +89,10 @@ func (s *Store) snapshot(ctx context.Context) (Snapshot, error) {
 		if err := rows.Scan(&r.ID, &r.FromFactID, &r.Type, &r.ToFactID, &prov, &recorded); err != nil {
 			rows.Close()
 			return out, err
+		}
+		if _, err := normalizeRequiredProvenance(prov); err != nil {
+			rows.Close()
+			return out, fmt.Errorf("factstore: fact relation %s invalid provenance during snapshot export: %w", r.ID, err)
 		}
 		r.Provenance, r.RecordedAt = append(json.RawMessage(nil), prov...), parseTime(recorded)
 		out.FactRelations = append(out.FactRelations, r)
@@ -114,6 +131,10 @@ func (s *Store) snapshot(ctx context.Context) (Snapshot, error) {
 			rows.Close()
 			return out, err
 		}
+		if _, err := normalizeRequiredProvenance(prov); err != nil {
+			rows.Close()
+			return out, fmt.Errorf("factstore: relation fact %s invalid provenance during snapshot export: %w", r.ID, err)
+		}
 		r.Value, r.Provenance, r.RecordedAt = append(json.RawMessage(nil), value...), append(json.RawMessage(nil), prov...), parseTime(recorded)
 		out.RelationFacts = append(out.RelationFacts, r)
 	}
@@ -131,6 +152,10 @@ func (s *Store) snapshot(ctx context.Context) (Snapshot, error) {
 		if err != nil {
 			rows.Close()
 			return out, err
+		}
+		if _, err := validateImportedResponsibility(f); err != nil {
+			rows.Close()
+			return out, fmt.Errorf("factstore: invalid responsibility during snapshot export: %w", err)
 		}
 		out.ResponsibilityFacts = append(out.ResponsibilityFacts, f)
 	}
@@ -155,6 +180,9 @@ func (s *Store) snapshot(ctx context.Context) (Snapshot, error) {
 	if err := rows.Close(); err != nil {
 		return out, err
 	}
+	if err := validateSnapshotResponsibilityProjection(out); err != nil {
+		return out, fmt.Errorf("factstore: cannot export inconsistent responsibility projection: %w", err)
+	}
 	return out, nil
 }
 
@@ -167,11 +195,18 @@ func (s *Store) ImportSnapshot(ctx context.Context, r io.Reader) error {
 	if snap.SchemaVersion != schemaVersion {
 		return fmt.Errorf("factstore: snapshot schema %d incompatible with %d", snap.SchemaVersion, schemaVersion)
 	}
+	if err := validateSnapshotResponsibilityProjection(snap); err != nil {
+		return fmt.Errorf("factstore: invalid responsibility projection in snapshot: %w", err)
+	}
 	var count int
 	if err := s.db.QueryRowContext(ctx, `SELECT
 		(SELECT COUNT(*) FROM facts) +
+		(SELECT COUNT(*) FROM fact_relations) +
+		(SELECT COUNT(*) FROM current_facts) +
+		(SELECT COUNT(*) FROM relation_facts) +
 		(SELECT COUNT(*) FROM responsibility_facts) +
-		(SELECT COUNT(*) FROM relation_facts)`).Scan(&count); err != nil {
+		(SELECT COUNT(*) FROM responsibility_current) +
+		(SELECT COUNT(*) FROM fact_search)`).Scan(&count); err != nil {
 		return err
 	}
 	if count != 0 {
@@ -253,6 +288,52 @@ func (s *Store) ImportSnapshot(ctx context.Context, r io.Reader) error {
 	return tx.Commit()
 }
 
+func validateSnapshotResponsibilityProjection(snap Snapshot) error {
+	latestAccepted := make(map[responsibilityKey]int64)
+	hasHistory := make(map[responsibilityKey]bool)
+	for _, f := range snap.ResponsibilityFacts {
+		validated, err := validateImportedResponsibility(f)
+		if err != nil {
+			return err
+		}
+		key := responsibilityKey{ComponentID: validated.ComponentID, Dimension: validated.Dimension}
+		hasHistory[key] = true
+		if validated.State != ResponsibilityConflict && validated.Version > latestAccepted[key] {
+			latestAccepted[key] = validated.Version
+		}
+	}
+
+	currents := make(map[responsibilityKey]int64)
+	for _, cur := range snap.ResponsibilityCurrent {
+		if strings.TrimSpace(cur.ComponentID) == "" || strings.TrimSpace(string(cur.Dimension)) == "" || cur.Version <= 0 {
+			return ErrInvalidResponsibility
+		}
+		key := responsibilityKey{ComponentID: cur.ComponentID, Dimension: cur.Dimension}
+		if _, exists := currents[key]; exists {
+			return fmt.Errorf("duplicate current responsibility %s/%s", cur.ComponentID, cur.Dimension)
+		}
+		if !hasHistory[key] {
+			return fmt.Errorf("current responsibility %s/%s has no history", cur.ComponentID, cur.Dimension)
+		}
+		currents[key] = cur.Version
+	}
+
+	for key := range hasHistory {
+		latest := latestAccepted[key]
+		if latest <= 0 {
+			return fmt.Errorf("responsibility %s/%s has no accepted non-conflict history", key.ComponentID, key.Dimension)
+		}
+		current, ok := currents[key]
+		if !ok {
+			return fmt.Errorf("responsibility %s/%s is missing current projection", key.ComponentID, key.Dimension)
+		}
+		if current != latest {
+			return fmt.Errorf("responsibility %s/%s current=%d latest accepted=%d", key.ComponentID, key.Dimension, current, latest)
+		}
+	}
+	return nil
+}
+
 func validateImportedResponsibility(f ResponsibilityFact) (ResponsibilityFact, error) {
 	if strings.TrimSpace(f.ComponentID) == "" || strings.TrimSpace(string(f.Dimension)) == "" || f.Version <= 0 {
 		return ResponsibilityFact{}, ErrInvalidResponsibility
@@ -260,7 +341,12 @@ func validateImportedResponsibility(f ResponsibilityFact) (ResponsibilityFact, e
 	if f.State != ResponsibilityKnown && f.State != ResponsibilityUnknown && f.State != ResponsibilityConflict {
 		return ResponsibilityFact{}, ErrInvalidResponsibility
 	}
-	if f.State == ResponsibilityKnown && strings.TrimSpace(f.Value) == "" {
+	if f.State == ResponsibilityKnown || f.State == ResponsibilityConflict {
+		if strings.TrimSpace(f.Value) == "" {
+			return ResponsibilityFact{}, ErrInvalidResponsibility
+		}
+	}
+	if f.State == ResponsibilityUnknown && strings.TrimSpace(f.Value) != "" {
 		return ResponsibilityFact{}, ErrInvalidResponsibility
 	}
 	prov, err := normalizeRequiredProvenance(f.Provenance)
