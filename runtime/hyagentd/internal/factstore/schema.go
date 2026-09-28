@@ -103,4 +103,26 @@ CREATE TABLE IF NOT EXISTS current_facts (
     PRIMARY KEY(kind, subject_key, scope),
     FOREIGN KEY(fact_id) REFERENCES facts(id)
 );
+
+-- Relation/candidate facts may be recorded, but an unqualified candidate must
+-- never become accepted responsibility truth merely because it is the first
+-- value seen for a dimension. KNOWN responsibility therefore requires an
+-- independently qualified provenance basis. Rich reference validation remains
+-- the job of #93; this trigger is the storage-level fail-closed invariant.
+CREATE TRIGGER IF NOT EXISTS responsibility_known_requires_accepted_basis
+BEFORE INSERT ON responsibility_facts
+WHEN NEW.state = 'KNOWN' AND COALESCE(
+    json_extract(CAST(NEW.provenance_json AS TEXT), '$.basis_kind'),
+    ''
+) NOT IN (
+    'human_evidence',
+    'accepted_decision',
+    'structured_fact',
+    'official_contract',
+    'accepted_fact',
+    'derived_rule'
+)
+BEGIN
+    SELECT RAISE(ABORT, 'factstore: known responsibility requires accepted provenance basis');
+END;
 `
