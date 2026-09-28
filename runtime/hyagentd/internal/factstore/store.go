@@ -47,9 +47,9 @@ func Open(ctx context.Context, workspaceRoot string) (*Store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open sqlite: %w", err)
 	}
-	// Phase-0 keeps one writer connection. This makes responsibility version
-	// allocation deterministic inside this process; later concurrency work can
-	// widen this only with an explicit transactional strategy.
+	// Phase 0 uses a single writer connection so history version allocation is
+	// deterministic inside one runtime process. Wider concurrency requires an
+	// explicit transaction strategy rather than an accidental connection race.
 	db.SetMaxOpenConns(1)
 	db.SetMaxIdleConns(1)
 
@@ -86,6 +86,7 @@ func (s *Store) migrate(ctx context.Context) error {
 	)`); err != nil {
 		return fmt.Errorf("bootstrap migrations: %w", err)
 	}
+
 	var current int
 	if err := s.db.QueryRowContext(ctx, "SELECT COALESCE(MAX(version),0) FROM schema_migrations").Scan(&current); err != nil {
 		return fmt.Errorf("read schema version: %w", err)
@@ -93,23 +94,40 @@ func (s *Store) migrate(ctx context.Context) error {
 	if current > schemaVersion {
 		return fmt.Errorf("factstore: database schema %d is newer than supported %d", current, schemaVersion)
 	}
-	if current >= 1 {
-		return nil
-	}
 
+	migrations := []struct {
+		version int
+		sql     string
+	}{
+		{version: 1, sql: migrationV1},
+		{version: 2, sql: migrationV2},
+	}
+	for _, m := range migrations {
+		if m.version <= current {
+			continue
+		}
+		if err := s.applyMigration(ctx, m.version, m.sql); err != nil {
+			return err
+		}
+		current = m.version
+	}
+	return nil
+}
+
+func (s *Store) applyMigration(ctx context.Context, version int, migrationSQL string) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return err
+		return fmt.Errorf("begin migration v%d: %w", version, err)
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, migrationV1); err != nil {
-		return fmt.Errorf("migration v1: %w", err)
+	if _, err := tx.ExecContext(ctx, migrationSQL); err != nil {
+		return fmt.Errorf("migration v%d: %w", version, err)
 	}
-	if _, err := tx.ExecContext(ctx, "INSERT INTO schema_migrations(version,applied_at) VALUES(?,?)", 1, nowText()); err != nil {
-		return fmt.Errorf("record migration v1: %w", err)
+	if _, err := tx.ExecContext(ctx, "INSERT INTO schema_migrations(version,applied_at) VALUES(?,?)", version, nowText()); err != nil {
+		return fmt.Errorf("record migration v%d: %w", version, err)
 	}
 	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit migration v1: %w", err)
+		return fmt.Errorf("commit migration v%d: %w", version, err)
 	}
 	return nil
 }
@@ -198,8 +216,8 @@ func (s *Store) AddFactRelation(ctx context.Context, r FactRelation) error {
 	return err
 }
 
-// PutRelationFact only mutates relation_facts. By construction this code path
-// has no write path to responsibility_facts or responsibility_current.
+// PutRelationFact only mutates relation_facts. This path has no write access to
+// responsibility_facts or responsibility_current.
 func (s *Store) PutRelationFact(ctx context.Context, r RelationFact) error {
 	if r.ID == "" || r.ComponentID == "" || r.Type == "" {
 		return errors.New("factstore: relation fact id/component/type are required")
@@ -222,14 +240,10 @@ func (s *Store) PutRelationFact(ctx context.Context, r RelationFact) error {
 
 // SetResponsibility enforces Relation Fact != Responsibility Fact.
 //
-// - Every responsibility write requires provenance.
-// - UNKNOWN may resolve to KNOWN with provenance.
-// - KNOWN may change only through an explicit supersession of the current
-//   version with a derivation rule.
-// - Any other incompatible candidate is appended as CONFLICT while current
-//   truth remains unchanged.
-// - History versions are allocated from MAX(version)+1, not current+1, so
-//   conflict history never blocks a later accepted supersession.
+// Every responsibility write requires provenance. UNKNOWN may resolve to KNOWN
+// with provenance. KNOWN may change only through an explicit supersession of the
+// current version with a derivation rule. Other incompatible candidates are
+// appended as CONFLICT while current truth remains unchanged.
 func (s *Store) SetResponsibility(ctx context.Context, next ResponsibilityFact) (ResponsibilityFact, error) {
 	if next.ComponentID == "" || next.Dimension == "" {
 		return ResponsibilityFact{}, ErrInvalidResponsibility
@@ -431,7 +445,9 @@ func sameConflictCandidate(a, b ResponsibilityFact) bool {
 	return *a.SupersedesVersion == *b.SupersedesVersion
 }
 
-type scanner interface{ Scan(dest ...any) error }
+type scanner interface {
+	Scan(dest ...any) error
+}
 
 func scanResponsibility(s scanner) (ResponsibilityFact, error) {
 	var f ResponsibilityFact
