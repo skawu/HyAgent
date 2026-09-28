@@ -1,0 +1,18 @@
+# HyAgent Requirements Analysis Index
+
+> 用途：枚举当前 `.agents/requirements/analysis/` 中的 Requirements Analysis 基线。
+>
+> 说明：Analysis 是 Owner 基于 Requirement Evidence 形成的分析事实，不等同于 Human 原始需求，也不直接等同于最终 Product Requirement。
+
+| Analysis | 主题 | 状态 |
+|---|---|---|
+| `hyagent-level1-product-model-convergence-v1.md` | 一级产品模型总收敛 | CURRENT ANALYSIS BASELINE |
+| `hyagent-level2-product-requirement-decomposition-v1.md` | 二级产品需求分解 | CURRENT ANALYSIS BASELINE |
+
+## 当前分析主线
+
+1. 一级产品模型已完成总收敛；
+2. 二级产品需求已拆为 12 个产品能力域；
+3. 当前优先深化：Human-facing 当前产品工作区 → Goal / Progress / Acceptance → 团队共享事实与 Authority；
+4. Target Product Requirements 尚未最终形成；
+5. Internal Technical Architecture / Technology Selection / Implementation WBS 继续 HOLD。
