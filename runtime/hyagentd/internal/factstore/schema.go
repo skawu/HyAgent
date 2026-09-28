@@ -1,6 +1,6 @@
 package factstore
 
-const schemaVersion = 2
+const schemaVersion = 3
 
 const migrationV1 = `
 CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -103,7 +103,9 @@ CREATE TABLE IF NOT EXISTS current_facts (
     PRIMARY KEY(kind, subject_key, scope),
     FOREIGN KEY(fact_id) REFERENCES facts(id)
 );
+`
 
+const migrationV3 = `
 -- Relation/candidate facts may be recorded, but an unqualified candidate must
 -- never become accepted responsibility truth merely because it is the first
 -- value seen for a dimension. KNOWN responsibility therefore requires an
