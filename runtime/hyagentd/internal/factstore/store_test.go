@@ -37,7 +37,7 @@ func TestStoreWALFTSSnapshotAndObjectIntegrity(t *testing.T) {
 	}
 	defer s.Close()
 
-	if v, err := s.SchemaVersion(ctx); err != nil || v != 3 {
+	if v, err := s.SchemaVersion(ctx); err != nil || v != 4 {
 		t.Fatalf("schema=%d err=%v", v, err)
 	}
 	if mode, err := s.JournalMode(ctx); err != nil || mode != "wal" {
