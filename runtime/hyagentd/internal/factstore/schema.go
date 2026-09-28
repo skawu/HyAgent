@@ -1,6 +1,6 @@
 package factstore
 
-const schemaVersion = 9
+const schemaVersion = 10
 
 const migrationV1 = `
 CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -458,9 +458,6 @@ BEGIN SELECT RAISE(ABORT, 'factstore: responsibility history lineage is invalid'
 `
 
 const migrationV9 = `
--- The current responsibility must be the latest accepted (non-CONFLICT)
--- projection for its component/dimension. A snapshot may not roll current truth
--- back to an older accepted version after a newer accepted version exists.
 CREATE TABLE _migration_v9_current_guard (ok INTEGER NOT NULL CHECK(ok = 1));
 INSERT INTO _migration_v9_current_guard(ok)
 SELECT 0
@@ -501,4 +498,43 @@ WHEN EXISTS (
       AND newer.version>NEW.current_version
 )
 BEGIN SELECT RAISE(ABORT, 'factstore: current responsibility must reference latest accepted history'); END;
+`
+
+const migrationV10 = `
+-- Version 1 UNKNOWN may represent a genuinely unresolved responsibility. Once a
+-- responsibility history exists, however, moving Current Truth back to UNKNOWN
+-- is a semantic retraction and requires the same accepted authority classes as
+-- any other accepted responsibility change.
+CREATE TABLE _migration_v10_unknown_guard (ok INTEGER NOT NULL CHECK(ok = 1));
+INSERT INTO _migration_v10_unknown_guard(ok)
+SELECT 0
+FROM responsibility_facts rf
+WHERE rf.state='UNKNOWN'
+  AND rf.version>1
+  AND (
+      TRIM(COALESCE(json_extract(CAST(rf.provenance_json AS TEXT), '$.source'), ''))=''
+      OR COALESCE(json_extract(CAST(rf.provenance_json AS TEXT), '$.basis_kind'), '')
+         NOT IN ('human_evidence','accepted_decision','structured_fact','official_contract','accepted_fact','derived_rule')
+      OR (
+          COALESCE(json_extract(CAST(rf.provenance_json AS TEXT), '$.basis_kind'), '') IN ('structured_fact','derived_rule')
+          AND TRIM(rf.derivation_rule_id)=''
+      )
+  )
+LIMIT 1;
+DROP TABLE _migration_v10_unknown_guard;
+
+CREATE TRIGGER responsibility_unknown_transition_requires_accepted_basis
+BEFORE INSERT ON responsibility_facts
+WHEN NEW.state='UNKNOWN'
+ AND NEW.version>1
+ AND (
+     TRIM(COALESCE(json_extract(CAST(NEW.provenance_json AS TEXT), '$.source'), ''))=''
+     OR COALESCE(json_extract(CAST(NEW.provenance_json AS TEXT), '$.basis_kind'), '')
+        NOT IN ('human_evidence','accepted_decision','structured_fact','official_contract','accepted_fact','derived_rule')
+     OR (
+         COALESCE(json_extract(CAST(NEW.provenance_json AS TEXT), '$.basis_kind'), '') IN ('structured_fact','derived_rule')
+         AND TRIM(NEW.derivation_rule_id)=''
+     )
+ )
+BEGIN SELECT RAISE(ABORT, 'factstore: responsibility retraction to UNKNOWN requires accepted basis'); END;
 `
