@@ -1,11 +1,12 @@
 # HyAgent 技术选型
 
-> 当前阶段：**Technology Selection V2 — 候选通过 / 等待 Human 技术选型评审**  
+> 当前阶段：**Technology Selection V2 — Human PASS / ACCEPTED**  
 > 产品评审：PASS  
 > 架构评审：PASS  
 > 详细设计评审：PASS  
-> Human Corrections：`HRE-20260928-008` / `009` / `010` / `011`  
-> Implementation WBS：**HOLD**
+> 技术选型评审：PASS  
+> Human Evidence：`HRE-20260928-013`  
+> Implementation WBS：**ACTIVE**
 
 技术选型必须同时完成两条证据链：
 
@@ -18,15 +19,17 @@
 
 说明：`BUILD / REUSE / ADAPT / RETIRE` 仅保留为机器枚举；Human-facing 文档和界面使用“自研 / 复用 / 适配 / 退役”。
 
-## 当前 Human 技术选型评审入口
+## 当前已接受基线
 
 | 文档 | 用途 |
 |---|---|
-| `technology-selection-v2.md` | **当前技术候选基线** |
-| `technology-gate-v2.md` | **当前 Human 技术选型评审；Owner = 候选通过** |
+| `technology-selection-v2.md` | **当前技术基线** |
+| `technology-gate-v2.md` | **Human 技术选型评审：PASS** |
 | `technology-validation-plan-v2.md` | Phase 0 TP-01..TP-20 技术验证 |
 | `technology-selection-criteria-v2.md` | 当前选型方法与评审证据标准 |
 | `technology-reuse-boundary-v1.md` | 自研 / 复用 / 适配主边界 |
+
+Decision：`.agents/decisions/technology/HYDEC-20260928-001-human-technology-selection-gate-pass-v2.md`
 
 ## 当前外部生态基准
 
@@ -58,26 +61,17 @@ HyAgent 自有：Requirement / Product / Goal 语义、Goal Stewardship、ADS Go
 - OCI / ORAS / Sigstore / Cosign；
 - Temporal 仅在真实 durability / scale 阈值达到后再引入。
 
-## V1 状态
+## 当前 Implementation 入口
 
-- `technology-selection-v1.md`：第一轮由内向外的历史候选输入；
-- `technology-selection-matrix-v1.md`：历史第一轮比较；
-- `technology-validation-plan-v1.md`：已被 V2 技术验证计划替代；
-- `technology-gate-v1.md`：历史 REWORK Gate，由 V2 评审替代。
+技术选型评审通过不表示 TP 已经成功。当前执行：
 
-## 中文展示规则
+- WBS：`../implementation/implementation-wbs-v1.md`
+- GitHub 主线：#86
+- 当前唯一 ACTIVE：#87 P0A-02 Semantic Fact Repository
+- 后续依赖：#88 → #89 → #90 → #91 → #92
 
-当前技术主线已完成 Human-facing 术语校正：
+当前主线：
 
-- `BUILD` → 自研；
-- `REUSE` → 复用；
-- `ADAPT` → 适配；
-- `RETIRE` → 退役。
+`Accepted Technology Selection V2 → Phase 0 技术验证 → MVS-01 → 真实用户试用 → Evidence 驱动复评`
 
-英文仅在机器枚举、Schema、代码标识、协议名和第三方正式技术名称中保留。
-
-## 当前主线
-
-`已接受 Detailed Design V1 → Technology Selection V2 → Human 技术选型评审 → Implementation WBS / Phase 0 技术验证`
-
-Human 技术选型评审未通过前，Implementation WBS 继续 HOLD。
+技术基线不是永久冻结；核心 PoC 或真实用户 Evidence 可以触发受控重新选型。
