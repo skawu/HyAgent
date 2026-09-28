@@ -1,0 +1,30 @@
+{
+  "schema_version": 4,
+  "registry_id": "HYREQ-TARGET-V4",
+  "status": "CURRENT_TARGET_PRODUCT_REQUIREMENTS_PENDING_HUMAN_PRODUCT_GATE",
+  "canonical_source": "docs/product/hyagent-product-requirements-v4.md",
+  "supersedes_after_gate": [
+    "docs/product/hyagent-product-requirements-v3.md",
+    "docs/product/requirements/target-product-requirements-registry-v3.json"
+  ],
+  "analysis_sources": [
+    ".agents/requirements/analysis/hyagent-level1-product-model-convergence-v1.md",
+    ".agents/requirements/analysis/hyagent-level2-product-requirement-decomposition-v1.md",
+    ".agents/requirements/analysis/hyagent-p0-1-human-facing-product-workspace-v1.md",
+    ".agents/requirements/analysis/hyagent-p0-2-goal-progress-acceptance-v1.md",
+    ".agents/requirements/analysis/hyagent-p0-3-team-shared-truth-authority-v1.md",
+    ".agents/requirements/analysis/hyagent-p1-capability-growth-governance-v1.md",
+    ".agents/requirements/analysis/hyagent-requirements-convergence-v4.md"
+  ],
+  "new_human_evidence_range": "HRE-20260928-008..HRE-20260928-021",
+  "expected_requirement_count": 94,
+  "previous_requirement_count": 81,
+  "added_requirement_count": 13,
+  "product_object_model": "Workspace -> Product -> Goal -> Engineering Work / Tasks",
+  "human_facing_center": "Product",
+  "product_design": "docs/product/hyagent-product-design-v5.md",
+  "human_product_gate": "PENDING",
+  "architecture_delta_status": "HOLD_PENDING_HUMAN_PRODUCT_GATE",
+  "existing_architecture_baseline": "ACCEPTED_FOR_PREVIOUS_PRODUCT_BASELINE",
+  "note": "V4 preserves all 81 V3 requirements and adds 13 requirements for enforceable product rules, responsibility boundaries, Desktop runtime/resource responsibility, continuous goal stewardship, action admission, drift correction, external model runtime boundaries, solution formation discipline, and user-feedback-driven evolution."
+}
