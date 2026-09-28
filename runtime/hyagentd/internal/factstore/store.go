@@ -109,6 +109,7 @@ func (s *Store) migrate(ctx context.Context) error {
 		{version: 6, sql: migrationV6},
 		{version: 7, sql: migrationV7},
 		{version: 8, sql: migrationV8},
+		{version: 9, sql: migrationV9},
 	}
 	for _, m := range migrations {
 		if m.version <= current {
@@ -319,8 +320,13 @@ func (s *Store) SetResponsibility(ctx context.Context, next ResponsibilityFact) 
 		return next, tx.Commit()
 	}
 
+	// Explicit supersession is the transition authority. Whether a derivation
+	// rule is required depends on the provenance basis and is enforced by
+	// validateAcceptedResponsibilityBasis: Human Evidence / accepted decisions /
+	// official contracts do not need a synthetic derivation rule, while
+	// structured/derived bases still do.
 	if current.State == ResponsibilityKnown && next.State == ResponsibilityKnown &&
-		next.SupersedesVersion != nil && *next.SupersedesVersion == current.Version && strings.TrimSpace(next.DerivationRuleID) != "" {
+		next.SupersedesVersion != nil && *next.SupersedesVersion == current.Version {
 		next.Version = nextVersion
 		if err := insertResponsibilityTx(ctx, tx, next); err != nil {
 			return ResponsibilityFact{}, err
