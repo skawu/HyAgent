@@ -2,7 +2,6 @@ package factstore
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -19,6 +18,7 @@ type Snapshot struct {
 	SchemaVersion         int                        `json:"schema_version"`
 	Facts                 []Fact                     `json:"facts"`
 	FactRelations         []FactRelation             `json:"fact_relations"`
+	CurrentFacts          []CurrentFactRef            `json:"current_facts"`
 	RelationFacts         []RelationFact             `json:"relation_facts"`
 	ResponsibilityFacts   []ResponsibilityFact       `json:"responsibility_facts"`
 	ResponsibilityCurrent []ResponsibilityCurrentRef `json:"responsibility_current"`
@@ -79,7 +79,27 @@ func (s *Store) snapshot(ctx context.Context) (Snapshot, error) {
 		r.Provenance, r.RecordedAt = append(json.RawMessage(nil), prov...), parseTime(recorded)
 		out.FactRelations = append(out.FactRelations, r)
 	}
-	rows.Close()
+	if err := rows.Close(); err != nil {
+		return out, err
+	}
+
+	rows, err = s.db.QueryContext(ctx, `SELECT kind,subject_key,scope,fact_id,updated_at FROM current_facts ORDER BY kind,subject_key,scope`)
+	if err != nil {
+		return out, err
+	}
+	for rows.Next() {
+		var r CurrentFactRef
+		var updated string
+		if err := rows.Scan(&r.Kind, &r.SubjectKey, &r.Scope, &r.FactID, &updated); err != nil {
+			rows.Close()
+			return out, err
+		}
+		r.UpdatedAt = parseTime(updated)
+		out.CurrentFacts = append(out.CurrentFacts, r)
+	}
+	if err := rows.Close(); err != nil {
+		return out, err
+	}
 
 	rows, err = s.db.QueryContext(ctx, `SELECT id,component_id,relation_type,target_id,value_json,provenance_json,recorded_at FROM relation_facts ORDER BY id`)
 	if err != nil {
@@ -96,7 +116,9 @@ func (s *Store) snapshot(ctx context.Context) (Snapshot, error) {
 		r.Value, r.Provenance, r.RecordedAt = append(json.RawMessage(nil), value...), append(json.RawMessage(nil), prov...), parseTime(recorded)
 		out.RelationFacts = append(out.RelationFacts, r)
 	}
-	rows.Close()
+	if err := rows.Close(); err != nil {
+		return out, err
+	}
 
 	rows, err = s.db.QueryContext(ctx, `SELECT component_id,dimension,version,state,value,provenance_json,derivation_rule_id,supersedes_version,recorded_at
 		FROM responsibility_facts ORDER BY component_id,dimension,version`)
@@ -111,7 +133,9 @@ func (s *Store) snapshot(ctx context.Context) (Snapshot, error) {
 		}
 		out.ResponsibilityFacts = append(out.ResponsibilityFacts, f)
 	}
-	rows.Close()
+	if err := rows.Close(); err != nil {
+		return out, err
+	}
 
 	rows, err = s.db.QueryContext(ctx, `SELECT component_id,dimension,current_version FROM responsibility_current ORDER BY component_id,dimension`)
 	if err != nil {
@@ -127,7 +151,9 @@ func (s *Store) snapshot(ctx context.Context) (Snapshot, error) {
 		r.Dimension = ResponsibilityDimension(dim)
 		out.ResponsibilityCurrent = append(out.ResponsibilityCurrent, r)
 	}
-	rows.Close()
+	if err := rows.Close(); err != nil {
+		return out, err
+	}
 	return out, nil
 }
 
@@ -141,7 +167,10 @@ func (s *Store) ImportSnapshot(ctx context.Context, r io.Reader) error {
 		return fmt.Errorf("factstore: snapshot schema %d incompatible with %d", snap.SchemaVersion, schemaVersion)
 	}
 	var count int
-	if err := s.db.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM facts) + (SELECT COUNT(*) FROM responsibility_facts) + (SELECT COUNT(*) FROM relation_facts)`).Scan(&count); err != nil {
+	if err := s.db.QueryRowContext(ctx, `SELECT
+		(SELECT COUNT(*) FROM facts) +
+		(SELECT COUNT(*) FROM responsibility_facts) +
+		(SELECT COUNT(*) FROM relation_facts)`).Scan(&count); err != nil {
 		return err
 	}
 	if count != 0 {
@@ -181,6 +210,12 @@ func (s *Store) ImportSnapshot(ctx context.Context, r io.Reader) error {
 			return err
 		}
 	}
+	for _, cur := range snap.CurrentFacts {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO current_facts(kind,subject_key,scope,fact_id,updated_at) VALUES(?,?,?,?,?)`,
+			cur.Kind, cur.SubjectKey, cur.Scope, cur.FactID, timeText(cur.UpdatedAt)); err != nil {
+			return err
+		}
+	}
 	for _, rf := range snap.RelationFacts {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO relation_facts(id,component_id,relation_type,target_id,value_json,provenance_json,recorded_at) VALUES(?,?,?,?,?,?,?)`,
 			rf.ID, rf.ComponentID, rf.Type, rf.TargetID, []byte(rf.Value), []byte(rf.Provenance), timeText(rf.RecordedAt)); err != nil {
@@ -193,7 +228,8 @@ func (s *Store) ImportSnapshot(ctx context.Context, r io.Reader) error {
 		}
 	}
 	for _, cur := range snap.ResponsibilityCurrent {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO responsibility_current(component_id,dimension,current_version) VALUES(?,?,?)`, cur.ComponentID, string(cur.Dimension), cur.Version); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO responsibility_current(component_id,dimension,current_version) VALUES(?,?,?)`,
+			cur.ComponentID, string(cur.Dimension), cur.Version); err != nil {
 			return err
 		}
 	}
@@ -205,5 +241,3 @@ func (s *Store) CountFacts(ctx context.Context) (int, error) {
 	err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM facts").Scan(&n)
 	return n, err
 }
-
-var _ = sql.ErrNoRows
