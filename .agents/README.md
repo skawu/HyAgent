@@ -1,65 +1,67 @@
 # `.agents` — HyAgent Workspace Facts
 
-`.agents/` is the canonical machine-manageable fact and governance root for this HyAgent workspace.
+`.agents/` 是当前 HyAgent Workspace 的 canonical machine-manageable fact and governance root。
 
-This repository is dogfooding the HyAgent workspace model while HyAgent itself is still under design. Keep the bootstrap intentionally small: prove semantics through real work before expanding the schema.
+本仓库正在自举验证 HyAgent 的 Workspace 模型。Bootstrap 应保持足够小：先通过真实工作验证语义，再扩展 Schema。
 
-## Current canonical areas
+## 当前 canonical areas
 
-- `requirements/evidence/` — raw Human Requirement Evidence and provenance captured before analysis.
-- `requirements/analysis/` — Owner Requirements Analysis derived from Evidence. This area may synthesize, reconcile, classify, and assess current product intent, but MUST NOT rewrite or replace raw Human Evidence.
-- `decisions/product/` — accepted Human/Product Authority decisions that change the active product/engineering mainline.
-- `decisions/architecture/` — accepted Human/Architecture Authority decisions that establish or change the active Internal Architecture baseline.
-- `decisions/design/` — accepted Human Detailed Design decisions that establish object/state/contract baselines before Technology Selection.
+- `requirements/evidence/` — Human 原始 Requirement Evidence 与来源；分析前记录。
+- `requirements/analysis/` — 基于 Evidence 的 Owner Requirements Analysis；可以综合、归类、冲突分析，但不得改写原始 Human Evidence。
+- `decisions/product/` — 已接受的 Human/Product Authority 决策。
+- `decisions/architecture/` — 已接受的 Human/Architecture Authority 决策。
+- `decisions/design/` — 已接受的 Human Detailed Design 决策。
 
-Additional areas such as goals, reviews, execution, validation, delivery, and learning may be introduced only when their product semantics are sufficiently clear through requirements discussion and self-hosting evidence.
+Goals、Reviews、Execution、Validation、Delivery、Learning 等其他区域，只在其产品语义足够稳定后再引入。
 
 ## Mandatory distinction
 
-Raw Human Evidence != Owner Analysis != Product Requirement != Product Design != Internal Architecture != Detailed Design != Technology Selection != Accepted Decision.
+Raw Human Evidence != Owner Analysis != Product Requirement != Product Design != Internal Architecture != Detailed Design != Technology Selection != Accepted Decision。
 
-A conversation may produce evidence, but the conversation itself is not the persistent fact model.
+Conversation 可以产生 Evidence，但 Conversation 本身不是持久事实模型。
 
-## Current accepted baselines
+## 当前已接受基线
 
-### Product
+### 产品
 
 - Target Product Requirements：`docs/product/hyagent-product-requirements-v3.md`
 - Target Product Design：`docs/product/hyagent-product-design-v4.md`
 - Product Gate Decision：`decisions/product/HYDEC-20260928-001-human-product-gate-pass-v3-v4.md`
 - Product baseline amendment：`docs/product/solution-formation-discipline-v1.md`
 
-### Architecture
+### 架构
 
 - Internal Architecture：`docs/architecture/hyagent-internal-architecture-v2.md`
 - Architecture Gate Decision：`decisions/architecture/HYDEC-20260928-001-human-architecture-gate-pass-v2.md`
 
-### Detailed Design
+### 详细设计
 
 - Detailed Design：`docs/design/hyagent-detailed-design-v1.md`
 - Detailed Design Gate：PASS
 - Human Evidence：`requirements/evidence/HRE-20260928-007-human-detailed-design-gate-pass-v1.md`
 
-## Current Technology mainline
+## 当前技术主线
 
-Human correction `HRE-20260928-008` identified that Technology Selection must not remain inside the HyAgent-only design space; `HRE-20260928-009/010` further established that HyAgent itself and future user-facing solution delivery must not jump from a requirement directly to a preferred implementation without impact-depth analysis, architecture where needed, explicit selection criteria, external benchmark and Human constraints.
+`HRE-20260928-008` 指出技术选型不能只在 HyAgent 自身世界闭环；`HRE-20260928-009/010` 进一步确立：HyAgent 自己以及未来面向用户的软件工程交付，都不能从需求直接跳到偏好实现，而必须先判断影响深度，在需要时做架构分析，再基于明确标准、外部生态和 Human/组织约束形成技术方案；`HRE-20260928-011` 要求 Human-facing 术语中文优先。
 
-Technology V1 was therefore returned to REWORK. External benchmarks have now produced Technology Selection V2.
+Technology V1 因此进入 REWORK，外部生态基准完成后形成 Technology Selection V2。
 
-Current state:
+当前状态：
 
-- Technology Selection V2：**PASS CANDIDATE / HUMAN GATE PENDING**
+- Technology Selection V2：**候选通过 / 等待 Human 技术选型评审**
 - Implementation WBS：**HOLD**
-- Current entry：`docs/technology/README.md`
-- Candidate：`docs/technology/technology-selection-v2.md`
-- Gate：`docs/technology/technology-gate-v2.md`
-- Proof Plan：`docs/technology/technology-validation-plan-v2.md`
-- Selection Method：`docs/technology/technology-selection-criteria-v2.md`
+- 当前入口：`docs/technology/README.md`
+- 技术候选：`docs/technology/technology-selection-v2.md`
+- 技术选型评审：`docs/technology/technology-gate-v2.md`
+- 技术验证：`docs/technology/technology-validation-plan-v2.md`
+- 选型方法：`docs/technology/technology-selection-criteria-v2.md`
 
-Current mainline:
+当前主线：
 
-`Accepted Detailed Design V1 → Technology Selection V2 → Human Technology Gate → Implementation WBS / Phase 0 Technology Proof`
+`已接受 Detailed Design V1 → Technology Selection V2 → Human 技术选型评审 → Implementation WBS / Phase 0 技术验证`
 
-Stable technology principle:
+稳定技术原则：
 
-> **Reuse mechanisms; own HyAgent semantics.** Mainstream standards, official provider SDKs, IDE protocols, MCP/A2A, artifact/signing and mature infrastructure are preferred unless they cannot preserve accepted HyAgent Product/Authority semantics.
+> **复用机制，自有语义。** 主流标准、官方 Provider SDK、IDE Protocol、MCP/A2A、artifact/signing 与成熟基础设施优先复用；只有在它们无法保持已接受的 HyAgent Product/Authority 语义时才考虑自研。
+
+Human-facing 文档与界面优先使用中文主称；机器枚举、Schema、代码标识和第三方正式技术名称保持英文稳定。
