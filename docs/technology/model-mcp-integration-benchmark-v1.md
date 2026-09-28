@@ -1,7 +1,7 @@
-# HyAgent Model / MCP Integration Benchmark V1
+# HyAgent Model / MCP / A2A Integration Benchmark V1
 
-> 状态：**ACTIVE TECHNOLOGY ANALYSIS**  
-> 目的：明确 HyAgent 如何复用主流大模型 API / SDK、如何组织 Provider-neutral 能力，以及 MCP 在 HyAgent 中的运行位置。
+> 状态：**ACTIVE TECHNOLOGY ANALYSIS / V2 INPUT**  
+> 目的：明确 HyAgent 如何复用主流大模型 API/SDK、组织 Provider-neutral 能力，以及 MCP / A2A 在 HyAgent 中的正确边界。
 
 ---
 
@@ -40,23 +40,40 @@ Goal identity、Requirement/Product facts、Owner Authority、Work/Review/Accept
 
 ---
 
-# 3. 官方 SDK 优先
+# 3. 官方 SDK 优先，Go Runtime 可行性得到外部证据支持
 
 ## OpenAI
 
-优先采用官方 API / SDK。Responses / Agents 能承载 function tool、MCP 等能力。若 HyAgent 要完全控制 Agent loop，可使用 Responses；若某局部能力适合 Agents SDK，可评估其 handoff、guardrail、session、tracing 等机制。
+- 官方 `openai-go` 已以 Responses API 为主要接口；
+- 当前 SDK 支持 streaming、function calling、Responses WebSocket 等能力；
+- 当前新版本要求 Go 1.25+；
+- OpenAI Agents SDK（Python/TypeScript）可作为 provider-specific Agent Executor，但不是 HyAgent canonical runtime。
+
+决策：**Go official SDK REUSE；Agents SDK OPTIONAL ADAPT。**
 
 ## Anthropic
 
-优先官方 SDK / Messages tool use；Anthropic 同时提供 remote MCP connector 和 client-side MCP helpers。HyAgent 本地/private 工具仍优先由自己持有 MCP client connection，以保留本地治理。
+- 官方提供 `anthropic-sdk-go`；
+- 当前 SDK 要求 Go 1.24+；
+- Messages/tool use、remote MCP connector / client-side MCP 能力可以直接复用。
+
+决策：**Go official SDK REUSE。**
 
 ## Gemini
 
-优先 Google GenAI SDK，并利用官方 function calling / structured output / MCP 等能力。
+- 官方 `googleapis/go-genai` 覆盖 Gemini Developer API / Enterprise Agent Platform；
+- 支持 multimodal、function calling 等模型能力；
+- Google ADK 同时支持 MCP/A2A，并可作为 Google Agent 生态 adapter。
+
+决策：**Go GenAI SDK REUSE；ADK OPTIONAL ADAPT。**
 
 ## OpenAI-compatible / local model
 
 作为独立 Adapter 类别，不假定“兼容 OpenAI API = 能力与 OpenAI 等同”；仍需真实 capability probe / certification。
+
+## 结论
+
+当前没有证据要求因为 Provider SDK 而放弃 Go `hyagentd`。OpenAI、Anthropic、Google 以及 MCP 都有官方 Go 路线，因此 Go 仍是 Local Runtime 的强候选；但具体 agent framework 可以通过独立 adapter/worker 使用 Python/TypeScript，而不是迫使核心 runtime 改语言。
 
 ---
 
@@ -73,13 +90,28 @@ Role Requirement
 → Model Candidate
 ```
 
-至少描述 reasoning/coding quality、structured output reliability、tool calling、parallel tools、MCP、context、multimodal、streaming、latency、cost、region/data retention、source-code egress、qualification version/date/evidence。
+至少描述：
+- reasoning/coding quality；
+- structured output reliability；
+- tool calling / parallel tools；
+- MCP / provider-hosted tools；
+- context / multimodal / streaming；
+- latency / cost；
+- region / retention；
+- source-code egress policy；
+- qualification version/date/evidence。
 
 不同 Provider / Model 允许不同 prompt、tool exposure 和 context strategy。
 
+静态 feature list 只能用于预筛选，真正的 Owner/Executor 资格必须通过 HyAgent evaluation suite 验证。
+
 ---
 
-# 5. MCP 的三种接入模式
+# 5. MCP：直接复用官方协议与 SDK
+
+官方 Go MCP SDK 当前已支持 MCP `2026-07-28`，并保留多版本协商兼容；SDK直接提供 client/server、stdio、Streamable HTTP、authorization/OAuth 等能力。
+
+因此 HyAgent **不实现自有 MCP wire protocol**。
 
 ## Mode A — HyAgent-managed MCP（默认）
 
@@ -92,7 +124,7 @@ Tool Gateway
         ↓
 Authority / Policy / Approval / Egress
         ↓
-MCP Client
+Official MCP Client
         ↓
 MCP Server
         ↓
@@ -109,56 +141,109 @@ Result / Evidence
 
 ## Mode C — HyAgent as MCP Server（生态出口）
 
-未来可向 Cursor / VS Code / Claude Code / 企业 Agent 暴露受控能力，例如 read Product/Goal/Requirement truth、query capability/evidence、create Evidence/Semantic Change candidate、request approved action。任何 mutation 仍经过 HyAgent Authority。
+向 VS Code/Cursor/Claude Code/企业工具暴露受控能力，例如：
+- read Product/Goal/Requirement current truth；
+- query accepted capability/evidence；
+- create Requirement Evidence candidate；
+- create Semantic Change candidate；
+- request approved action。
+
+任何 mutation 仍经过 HyAgent Authority。
+
+## MCP 不替代什么
+
+MCP 不替代 Agent-to-Agent delegation、Goal/Work lifecycle、ADS Owner/Executor Authority、Product facts、Review/Acceptance、Team Shared Truth、Experience governance。
+
+`MCP call success != Work PASS != Goal PASS`
 
 ---
 
-# 6. MCP 不替代什么
+# 6. A2A：用于外部独立 Agent，不替代内部 ADS
 
-MCP 不替代 Agent-to-Agent delegation（优先 A2A）、Goal/Work lifecycle、ADS Owner/Executor Authority、Product facts、Review/Acceptance、Team Shared Truth、Experience governance。
+A2A v1.0 已在 2026-03 宣布为 production-ready open standard，解决跨框架/跨厂商 Agent discovery、task/message/artifact、streaming、delegation；官方定位也明确：MCP 主要连接 agent↔tool/context，A2A 连接 agent↔agent。
 
-MCP tool call 成功只表示一次工具调用成功，不表示 Work、Goal 或产品通过验收。
+当前判断：
+
+```text
+HyAgent Internal Owner/Executor
+→ ADS / HyAgent Governance Contract
+
+HyAgent ↔ external independent Agent
+→ A2A preferred
+```
+
+原因：内部 Owner/Executor 具有 HyAgent 特有 Authority、Responsibility、Review、Acceptance，不应为了协议统一而降级成通用 remote-agent task。
+
+风险：A2A 规范已 1.0，但部分语言 SDK 的 v1 支持仍在快速成熟。V1 先做互操作 PoC / feature flag，不把具体 SDK 实现设成不可替换核心依赖。
 
 ---
 
-# 7. Tool Registry / Discovery
+# 7. Tool / Agent Registry 不重复造协议
 
-HyAgent 内部不需要再造一个“另一套 MCP”。Tool Catalog 可以统一描述 MCP tools、native OS/process primitives、provider-hosted tools、CLI/IDE integrations、A2A external agents，但最终都映射到 HyAgent **Authorized Action**。
+HyAgent Catalog 可以统一投影：
+- MCP tools/resources；
+- native OS/process primitives；
+- provider-hosted tools；
+- IDE/CLI integrations；
+- A2A external agents。
+
+但 Catalog 是 HyAgent capability/authority projection，不是新的通用互操作协议。
+
+核心区分：
 
 `available capability != authorized action`
 
-Tool discovery 与 Action authorization 必须分离。
+Tool/Agent discovery 与 Action authorization 必须分离。
 
 ---
 
-# 8. Agent Runtime Framework 的正确使用方式
-
-HyAgent 不预设“从头写完整 agent loop”。每个机制分别 benchmark：model/tool turn loop、manager/handoff、session/resume、interrupt/human approval、tracing、durable execution、sandbox/workspace、retry/timeout。
-
-可能形成混合结构：
+# 8. Provider / Framework 复用层级
 
 ```text
-HyAgent Goal Stewardship / ADS       ← 自有 Authority
+HyAgent Product / Goal / ADS / Authority / Acceptance   BUILD
         ↓
-Agent Runtime Adapter                ← 适配
+Model Capability Router / Tool Gateway                  BUILD thin governance
         ↓
-Provider SDK / Agent SDK / Workflow  ← 复用机制
+Provider / Agent Runtime Adapter                        ADAPT
         ↓
-Model / Tool / MCP
+Official Provider SDK / MCP SDK / A2A SDK              REUSE
 ```
 
-OpenAI Agents SDK 已提供 agent/tool/handoff/guardrail/session/tracing；Temporal 提供 crash/network/human-wait 场景的 durable execution；Microsoft Agent Framework 提供 model/tool/MCP/workflow abstractions。HyAgent 应评估是否复用这些机制，而不是全部自己实现。
+任何 Framework 的 session/checkpoint/task 都只能是运行机制，不能成为 Requirement/Product/Goal canonical truth。
 
 ---
 
-# 9. Technology Selection V2 的验证问题
+# 9. Technology Proof
 
-1. Go 作为主要 local agent runtime 时，各 Provider 官方 SDK 能力是否足够完整？
-2. 若最强 Agent SDK 主要为 Python/TypeScript，是否采用独立 worker/adapter，而不是迫使整个 HyAgent 改语言？
-3. 哪些 Goal 需要真正 durable workflow engine，哪些用 SQLite state machine 足够？
-4. MCP Go SDK 2026-07-28 的 transport/auth/MRTR 是否满足 HyAgent Tool Gateway？
-5. Provider-side MCP connector 与 HyAgent-managed MCP 在权限、Evidence、latency/token 上如何选择？
-6. A2A 在 external agent integration 中的成熟度是否达到 V1 使用标准？
-7. Model qualification 怎样用实际 evaluation 而不是静态 feature list 完成？
+1. OpenAI / Anthropic / Gemini Go SDK 在统一 normalized event contract 下跑通 streaming + tools + structured output；
+2. provider-specific capability 不因统一接口丢失；
+3. official MCP Go SDK 跑通 local stdio、remote HTTP、auth、cancel/progress；
+4. Tool Gateway 能在 MCP call 前执行 Authority/Egress/Approval；
+5. provider-managed remote MCP 与 HyAgent-managed MCP 做 latency/security/evidence 对比；
+6. HyAgent MCP Server 被 VS Code/Cursor 类客户端消费；
+7. A2A v1 remote agent discovery/task/artifact/stream PoC；
+8. Model Qualification 用实际 benchmark/eval，而不是手工 feature table。
 
-这些问题必须进入 Technology Proof，而不是在 Implementation 后再补。
+---
+
+# 10. 明确不自研
+
+V1 不自研：
+- OpenAI/Anthropic/Gemini REST SDK；
+- MCP wire protocol；
+- A2A wire protocol；
+- 一套替代 MCP 的通用 Tool Plugin Protocol；
+- 用模型厂商 session 代替 HyAgent canonical facts。
+
+---
+
+# 11. 外部参考
+
+- OpenAI Go SDK: https://github.com/openai/openai-go
+- OpenAI Agents SDK: https://openai.github.io/openai-agents-python/
+- Anthropic Go SDK: https://platform.claude.com/docs/en/cli-sdks-libraries/sdks/go
+- Google GenAI Go SDK: https://github.com/googleapis/go-genai
+- MCP Go SDK: https://github.com/modelcontextprotocol/go-sdk
+- MCP Go SDK docs: https://go.sdk.modelcontextprotocol.io/
+- A2A: https://a2a-protocol.org/
+- Google ADK MCP/A2A: https://google.github.io/adk-docs/
