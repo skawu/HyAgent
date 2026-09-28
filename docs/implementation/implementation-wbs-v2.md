@@ -29,17 +29,29 @@ Goal Contract
 - 以代码提交替代 Engineering Acceptance；
 - 以 Tool/MCP success 替代 Goal completion；
 - 在 blocker 下无限扩大静态 Review；
-- 由 localhost / calls / integration 自动推导 ownership/responsibility。
+- 由 localhost / calls / integration 自动推导 ownership/responsibility；
+- 默认依赖 GitHub Actions / GitLab CI / runner / workflow 作为构建测试或验收前置条件。
+
+### 默认验证路径
+
+依据 Human Evidence `HRE-20260928-027`：
+
+- 本地构建 + 本地测试是默认 Machine Validation；
+- workflow/CI 不是默认 Gate，也不得因 runner 缺失冻结主线；
+- 只有 Human 明确提出使用 workflow 流水线时，才先与 Human 沟通流水线目标、job、环境、Evidence 与 Gate，再启用该路径；
+- Local PASS 仍只是 Machine Evidence，不替代语义验证、Requirement Realization、Owner Review、Human Authority 或 Engineering Acceptance。
 
 ## 2. Phase 0A — Governance + Semantic Runtime Hard Blockers
 
-### P0A-00 Execution Harness
+### P0A-00 Local Execution Harness
 
-Issue：#95
+目标：提供真实、可复现的本地 Go 1.27.x execution environment。
 
-目标：提供真实、可复现的 Go 1.27.x execution environment。
+默认执行位置：Executor/开发机本地工作树。不得为了普通 build/test Evidence 等待 workflow runner。
 
-PASS：workflow/job 有真实 runner，能看到 checkout/setup-go/gofmt/go test steps；`steps=[]`、`runner_id=0` 不构成代码 PASS/FAIL Evidence。
+PASS：在目标分支/HEAD 上真实执行 dependency restore、gofmt check、`go test ./... -count=1 -v`，并记录 OS/toolchain/HEAD/command/result。需要平台特定验证时，在对应本地目标平台执行并归档 Evidence。
+
+历史 #95 仅记录此前 workflow runner 不可用事实；按 Human 决策已退休，不再阻断主链。
 
 ### P0A-01 Semantic Fact Repository V3 Base
 
@@ -49,13 +61,13 @@ Issue：#87 / PR #94
 
 对应：TP-03，兼顾 TP-24 的底层 responsibility persistence。
 
-先验证现有 V11 factstore，再只做 V3 必需的最小 persistence delta。Goal Guard runtime 不塞入 factstore。
+先以本地真实执行验证现有 V11 factstore，再只做 V3 必需的最小 persistence delta。Goal Guard runtime 不塞入 factstore。
 
-PASS：现有 migration/crash/provenance/current-truth/responsibility/snapshot/object tests 真实执行 PASS；V3 semantic families 能以明确 contract 持久化、恢复和追踪。
+PASS：现有 migration/crash/provenance/current-truth/responsibility/snapshot/object tests 在本地真实执行 PASS；V3 semantic families 能以明确 contract 持久化、恢复和追踪。
 
 ### P0A-02 Goal Guard / Admission / Drift / Blocking
 
-新 Implementation Item。
+Issue：#100。
 
 对应：TP-21 / TP-22。
 
@@ -75,7 +87,7 @@ PASS：out-of-scope valuable work 被 DEFER；blocker 只阻断依赖项；mutat
 
 ### P0A-03 Requirement Realization Index
 
-新 Implementation Item。
+Issue：#101。
 
 对应：TP-23。
 
@@ -144,7 +156,7 @@ Issue：#92。
 
 对应：TP-20。
 
-资料准备可与 P0A 主链并行；最终 PASS 需要结合真实 Desktop packaging。
+Human 已选择 **1 / Commercial Qt**。Qt Commercial 为 HyAgent Desktop 正式开发/发布许可主线；后续继续归档 developer/build entitlement、真实 packaging、SBOM、notices、patch intake 与 next-LTS migration Evidence。
 
 ## 3. Phase 0B — Product Workbench / IDE / MCP Governance
 
@@ -171,6 +183,8 @@ Issue：#92。
 
 ### P0C-06 Engineering Solution / Feedback Impact Reconciliation
 
+Issue：#102。
+
 对应：TP-26。
 
 验证 Solution Candidate → Evaluation → Accepted Solution → Technology Binding，以及 Feedback Evidence → Impact Reconciliation → Authority → accepted change。
@@ -196,14 +210,14 @@ V3 新 semantic facts 进入 Shared Truth 时必须保持 Authority / provenance
 ## 7. Current Dependency Graph
 
 ```text
-P0A-00 #95 Runner
+P0A-00 Local Execution Harness
    ↓
 P0A-01 #87 Factstore
    ├─────────────┐
    ↓             ↓
-P0A-02 Guard   P0A-04 #93 Responsibility/Resource
+P0A-02 #100 Guard   P0A-04 #93 Responsibility/Resource
    ↓             │
-P0A-03 Req Realization
+P0A-03 #101 Req Realization
    ↓
 P0A-05 #88 Agent Loop
    ↓
@@ -216,17 +230,17 @@ P0A-08 #91 Desktop/Runtime
 P0B/P0C → MVS
 ```
 
-P0A-09 #92 可以并行资料准备。
+P0A-09 #92 的许可路线已决策，可继续并行准备 release-readiness Evidence。
 
 ## 8. Current Blocker / Allowed Work Set
 
-当前 #95 仍是主执行链硬阻断。
+#95 不再是主执行链 blocker。当前 #87 的唯一执行缺口是：**尚未取得目标 HEAD 上的真实本地 Go 1.27.x build/test Evidence**。
 
-**BLOCKED：**真实 Go test Acceptance、#94 merge、依赖 #87 PASS 的 runtime implementation。
+**BLOCKED：**#87 Engineering Acceptance、#94 merge、依赖 #87 PASS 的 runtime implementation，直到本地测试 Evidence 完整并经 Owner Review。
 
-**ALLOWED：**WBS/Issue 重排、#87 V3 delta review、#92 licensing freshness、#96 dogfooding治理、runner 恢复。
+**ALLOWED / NEXT：**本地验证 #87 V11 → 根据真实结果修复确定性缺陷或进入 V3 最小 persistence delta → 重跑本地测试 → Owner Review。
 
-如果 #95 持续存在且 Allowed Work Set 已耗尽，应明确请求 Human 恢复 runner，而不是制造新的静态工作。
+不得因为 workflow 不可用而停止，也不得用静态 Review 替代缺失的本地执行 Evidence。
 
 ## 9. Stop Conditions
 
@@ -245,8 +259,10 @@ P0A-09 #92 可以并行资料准备。
 
 当前执行入口：
 
-1. 完成 WBS V2 / issue replan；
-2. #87 / PR #94 V3 delta review；
-3. 并行完成 #92 可独立资料准备；
-4. 主链等待 #95 runner 恢复；
-5. runner 恢复后，第一条真实执行仍是 #87 factstore proof，而不是跳到后续 Agent 功能。
+1. Executor 在 `impl/p0a-02-semantic-fact-repository` 本地工作树确认 HEAD 与 Go 1.27.x；
+2. 执行 `go mod download`、gofmt check、`go test ./... -count=1 -v`；
+3. 将 OS/toolchain/HEAD/commands/results 作为 Execution Evidence 回填 #87；
+4. PASS → 做 V3 最小 persistence delta；FAIL → 只修 Evidence 暴露的确定性缺陷；
+5. 完成后再解锁 #100 / #93，随后进入 #101 / #88 主链。
+
+除非 Human 之后明确提出使用 workflow 流水线，否则本 WBS 不把 workflow/runner 作为验证或验收依赖。
