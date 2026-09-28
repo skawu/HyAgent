@@ -8,11 +8,15 @@ import (
 )
 
 // validateStoreInvariants rejects a workspace that has structurally valid rows
-// but no longer has a coherent Current Truth projection. Supported write paths
-// maintain these invariants transactionally; this startup check catches manual
-// SQL edits, interrupted external maintenance, or on-disk corruption before the
-// runtime begins serving semantic facts.
+// but no longer has coherent semantic history or Current Truth projections.
+// Supported write paths maintain these invariants transactionally; this startup
+// check catches manual SQL edits, interrupted external maintenance, or on-disk
+// corruption before the runtime begins serving semantic facts.
 func (s *Store) validateStoreInvariants(ctx context.Context) error {
+	if err := s.validateResponsibilityHistory(ctx); err != nil {
+		return err
+	}
+
 	var kind, subjectKey, scope, factID string
 	err := s.db.QueryRowContext(ctx, `
 		SELECT c.kind,c.subject_key,c.scope,c.fact_id
@@ -53,6 +57,64 @@ func (s *Store) validateStoreInvariants(ctx context.Context) error {
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
 		return fmt.Errorf("factstore: validate current responsibility projection: %w", err)
+	}
+	return nil
+}
+
+func (s *Store) validateResponsibilityHistory(ctx context.Context) error {
+	rows, err := s.db.QueryContext(ctx, `SELECT component_id,dimension,version,state,value,provenance_json,derivation_rule_id,supersedes_version,recorded_at
+		FROM responsibility_facts ORDER BY component_id,dimension,version`)
+	if err != nil {
+		return fmt.Errorf("factstore: read responsibility history for validation: %w", err)
+	}
+	defer rows.Close()
+
+	type historyKey struct {
+		component string
+		dimension ResponsibilityDimension
+	}
+	history := make(map[historyKey][]ResponsibilityFact)
+	for rows.Next() {
+		f, err := scanResponsibility(rows)
+		if err != nil {
+			return fmt.Errorf("factstore: scan responsibility history: %w", err)
+		}
+		validated, err := validateImportedResponsibility(f)
+		if err != nil {
+			return fmt.Errorf("factstore: invalid responsibility %s/%s/v%d: %w", f.ComponentID, f.Dimension, f.Version, err)
+		}
+		if validated.State == ResponsibilityKnown || (validated.State == ResponsibilityUnknown && validated.Version > 1) {
+			if err := validateAcceptedResponsibilityBasis(validated); err != nil {
+				return fmt.Errorf("factstore: unqualified accepted responsibility %s/%s/v%d: %w", validated.ComponentID, validated.Dimension, validated.Version, err)
+			}
+		}
+		key := historyKey{component: validated.ComponentID, dimension: validated.Dimension}
+		history[key] = append(history[key], validated)
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("factstore: read responsibility history: %w", err)
+	}
+
+	for key, facts := range history {
+		for i, f := range facts {
+			wantVersion := int64(i + 1)
+			if f.Version != wantVersion {
+				return fmt.Errorf("factstore: responsibility history %s/%s has version gap at %d, got %d", key.component, key.dimension, wantVersion, f.Version)
+			}
+			if f.Version == 1 {
+				if f.State == ResponsibilityConflict || f.SupersedesVersion != nil {
+					return fmt.Errorf("factstore: responsibility history %s/%s has invalid first version", key.component, key.dimension)
+				}
+				continue
+			}
+			if f.SupersedesVersion == nil || *f.SupersedesVersion <= 0 || *f.SupersedesVersion >= f.Version {
+				return fmt.Errorf("factstore: responsibility history %s/%s/v%d has invalid supersedes version", key.component, key.dimension, f.Version)
+			}
+			parent := facts[*f.SupersedesVersion-1]
+			if parent.Version != *f.SupersedesVersion || parent.State == ResponsibilityConflict {
+				return fmt.Errorf("factstore: responsibility history %s/%s/v%d supersedes invalid parent v%d", key.component, key.dimension, f.Version, *f.SupersedesVersion)
+			}
+		}
 	}
 	return nil
 }
