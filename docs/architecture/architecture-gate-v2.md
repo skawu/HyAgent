@@ -1,11 +1,14 @@
 # HyAgent Architecture Gate V2
 
-> 状态：**PASS CANDIDATE / READY FOR HUMAN ARCHITECTURE GATE**  
+> 状态：**PASS / HUMAN ARCHITECTURE GATE ACCEPTED**  
 > Architecture：`hyagent-internal-architecture-v2.md`  
 > Traceability：`architecture-v2-requirements-traceability.json`  
 > Reference Cases：`architecture-v2-reference-cases.md`  
 > Product Gate：PASS  
-> Technology Selection：HOLD
+> Human Architecture Gate：**PASS**  
+> Decision：`.agents/decisions/architecture/HYDEC-20260928-001-human-architecture-gate-pass-v2.md`  
+> Detailed Design：**ACTIVE / ALLOWED TO PROCEED**  
+> Technology Selection：**HOLD until Detailed Design stabilizes required contracts and constraints**
 
 ---
 
@@ -78,7 +81,7 @@ Architecture Gate V2 **没有**决定：
 - CRDT / OT / Git-like synchronization；
 - 具体 Capability package 格式。
 
-这些必须在 Architecture Gate 之后按 Detailed Design / Technology Selection 主线决定。
+这些必须在 Architecture Gate 之后按 Detailed Design → Technology Selection 主线决定。
 
 ---
 
@@ -90,25 +93,27 @@ V1 架构文档的 target-first、Goal Stewardship、ADS Governance、Evidence�
 
 > **V1 不能再作为当前 Architecture Authority。**
 
-当前 Architecture Gate 只针对 V2。
+当前 Architecture Authority 为 V2。
 
 ---
 
 # 6. Gate 结论
 
-Owner 结论：**PASS CANDIDATE**。
+Owner 检查结论：**PASS**。  
+Human Architecture Gate：**PASS**。
 
-理由：
+依据：
 
 1. 产品级覆盖 81/81；
 2. 8 个关键 Reference Case 全部闭合；
 3. 新产品基线带来的 Product-centered、Desktop execution、Team shared truth、Enterprise capability、Capability trust 等变化均已进入一等架构责任；
 4. 未发现架构必须反向修改 Product Baseline 的冲突；
-5. 架构保持技术中立，尚未偷跑 Technology Selection。
+5. 架构保持技术中立，没有以 Technology Selection 反向塑造责任边界；
+6. Human 已明确选择 Gate 选项 1（PASS）。
 
-因此可以提交 **Human Architecture Gate**。
+因此：
 
-Human Gate 选项：
-
-- **PASS**：V2 成为当前 Internal Architecture 基线，允许进入 Detailed Design / Technology Selection 主线；
-- **REWORK**：指出架构责任或边界偏差，继续在 Architecture 层修正，不进入技术选型。
+- Architecture V2 成为当前 Internal Architecture 正式基线；
+- Detailed Design 解锁并进入 ACTIVE；
+- Technology Selection 继续等待 Detailed Design 对接口、状态、数据与运行约束完成收敛；
+- Implementation WBS 继续 HOLD。
