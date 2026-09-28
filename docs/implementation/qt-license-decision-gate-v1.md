@@ -2,31 +2,32 @@
 
 > Source：`../technology/qt-6.8-license-lts-supply-chain-precheck-v1.md`  
 > Scope：#92 / TP-20  
-> Owner Recommendation：**1 / Commercial Qt**
+> Human Decision：**1 / Commercial Qt — ACCEPTED 2026-09-28**
 
-## Decision
+## Accepted Decision
 
-### 1 — Commercial Qt（推荐）
-
-选择 Qt Commercial 作为 HyAgent Desktop 正式开发/发布许可主线。
+选择 **Qt Commercial** 作为 HyAgent Desktop 正式开发/发布许可主线。
 
 结果：
 
-- 以 Qt 6.8 commercial LTS patch line 为维护基线；
+- 以 Qt 6.8 commercial LTS patch line 为当前维护基线；
 - 归档实际 developer/build entitlement；
-- 后续 #92 聚焦 packaging、SBOM、notices、patch intake 和 next-LTS migration；
-- 若公司当前尚无对应 entitlement，则采购/授权成为 release-readiness blocker，但不改变技术主线。
+- 后续 #92 聚焦真实 packaging、SBOM、notices、patch intake 和 next-LTS migration；
+- 若公司当前尚无对应 entitlement，则采购/授权成为 release-readiness blocker，但不改变已接受的技术主线；
+- 最终商业发布仍需要公司许可/法务 Evidence，本决策不替代法律意见或授权证明。
+
+Human Evidence：`.agents/requirements/evidence/HRE-20260928-026-human-qt-commercial-policy-decision.md`。
+
+## Superseded Options
 
 ### 2 — LGPLv3 Community Route
 
-允许 proprietary HyAgent Desktop 使用 LGPL-compatible Qt modules，但必须先建立并通过正式 OSS compliance gate：dynamic linking/relink mechanism、license/acknowledgement、Qt source availability、module license inventory、GPL-only exclusion、notices/SBOM、安全 patch 策略。
+未选择。保留为历史候选，不作为当前 HyAgent Desktop 发布路线。
 
 ### 3 — HOLD / Legal Review
 
-当前不选择许可路线；停止扩大 Qt Desktop 产品代码，先由公司法务/采购/Qt 官方授权渠道确认。
+未选择。只有后续真实许可/法务 Evidence 触发冲突时才重新进入 Human Decision。
 
-## Owner Recommendation
+## Remaining TP-20 Gate
 
-**1 / Commercial Qt**。
-
-理由：HyAgent 已选择 Qt 6.8 LTS 作为长期专业桌面产品主线；Commercial Qt 对 LTS security/maintenance、闭源发布和企业供应链治理更直接。
+许可路线已决策，但 TP-20 最终 PASS 仍需结合 #91 的真实 Desktop packaging/runtime file list，完成 entitlement、SBOM、notices、patch intake 与供应链 Evidence。
