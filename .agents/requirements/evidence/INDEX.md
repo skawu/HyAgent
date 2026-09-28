@@ -47,6 +47,7 @@
 | HRE-20260928-012 | 产品与技术决策必须在真实用户反馈中持续演进 | `HRE-20260928-012-product-and-technology-decisions-must-evolve-from-real-user-feedback.md` | ACTIVE |
 | HRE-20260928-013 | Human 技术选型评审通过（Technology Selection V2） | `HRE-20260928-013-human-technology-selection-gate-pass-v2.md` | ACTIVE |
 | HRE-20260928-014 | Desktop 安装、运行进程与宿主机资源预算 | `HRE-20260928-014-desktop-install-runtime-process-and-host-resource-budget.md` | ACTIVE |
+| HRE-20260928-015 | 本地大模型属于模型运行时/API问题，HyAgent只负责接入 | `HRE-20260928-015-local-model-is-provider-runtime-not-hyagent-runtime.md` | ACTIVE |
 
 ## 当前 dogfooding 发现
 
@@ -56,5 +57,5 @@
 4. 原始 Evidence 与后续分析、正式需求、产品功能和设计必须保持分层。
 5. Evidence 索引必须随新增事实持续更新，否则“事实已落盘”仍可能无法被可靠恢复。
 6. Evidence ID 分配必须具备原子性或冲突检测；此前出现 `HRE-20260924-024` 编号碰撞，已保留无效占位审计并将新 Human 事件重新编号为 025。
-7. 写入前必须基于最新权威索引或原子序列分配 Evidence ID；本轮再次因使用陈旧编号误建第二个 `HRE-20260924-026` 文件，已将冲突文件标记为 INVALID，并把实际 Human 事件重新记录为 027。
+7. 写入前必须基于最新权威索引或原子序列分配 Evidence ID；此前因使用陈旧编号误建第二个 `HRE-20260924-026` 文件，已将冲突文件标记为 INVALID，并把实际 Human 事件重新记录为 027。
 8. Evidence ID 按事件日期建立命名空间时，跨日期应读取最新权威索引后从当日序号开始分配，避免延续旧日期序列造成语义混乱。
