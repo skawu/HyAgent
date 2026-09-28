@@ -1,9 +1,12 @@
 {
   "schema_version": 4,
   "registry_id": "HYREQ-TARGET-V4",
-  "status": "CURRENT_TARGET_PRODUCT_REQUIREMENTS_PENDING_HUMAN_PRODUCT_GATE",
+  "status": "ACCEPTED_TARGET_PRODUCT_REQUIREMENTS_BASELINE",
   "canonical_source": "docs/product/hyagent-product-requirements-v4.md",
-  "supersedes_after_gate": [
+  "human_product_gate": "PASS",
+  "human_product_gate_evidence": ".agents/requirements/evidence/HRE-20260928-022-human-product-gate-pass-v4-v5.md",
+  "human_product_gate_decision": ".agents/decisions/product/HYDEC-20260928-002-human-product-gate-pass-v4-v5.md",
+  "supersedes": [
     "docs/product/hyagent-product-requirements-v3.md",
     "docs/product/requirements/target-product-requirements-registry-v3.json"
   ],
@@ -23,8 +26,10 @@
   "product_object_model": "Workspace -> Product -> Goal -> Engineering Work / Tasks",
   "human_facing_center": "Product",
   "product_design": "docs/product/hyagent-product-design-v5.md",
-  "human_product_gate": "PENDING",
-  "architecture_delta_status": "HOLD_PENDING_HUMAN_PRODUCT_GATE",
-  "existing_architecture_baseline": "ACCEPTED_FOR_PREVIOUS_PRODUCT_BASELINE",
-  "note": "V4 preserves all 81 V3 requirements and adds 13 requirements for enforceable product rules, responsibility boundaries, Desktop runtime/resource responsibility, continuous goal stewardship, action admission, drift correction, external model runtime boundaries, solution formation discipline, and user-feedback-driven evolution."
+  "architecture_delta_status": "ACTIVE_ALLOWED_TO_PROCEED",
+  "existing_architecture_baseline": "ACCEPTED_FOR_PREVIOUS_PRODUCT_BASELINE_PENDING_DELTA_RECONCILIATION",
+  "detailed_design_status": "HOLD_PENDING_ARCHITECTURE_DELTA",
+  "technology_selection_status": "HOLD",
+  "implementation_wbs_status": "HOLD",
+  "note": "Human Product Gate passed on 2026-09-28. V4 is the accepted current Target Product Requirements baseline. Product evolution remains allowed through new Human Requirement Evidence."
 }
