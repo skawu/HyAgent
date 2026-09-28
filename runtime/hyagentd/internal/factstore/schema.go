@@ -35,6 +35,16 @@ CREATE TABLE IF NOT EXISTS fact_relations (
     FOREIGN KEY(to_fact_id) REFERENCES facts(id)
 );
 
+CREATE TABLE IF NOT EXISTS current_facts (
+    kind TEXT NOT NULL,
+    subject_key TEXT NOT NULL,
+    scope TEXT NOT NULL DEFAULT '',
+    fact_id TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY(kind, subject_key, scope),
+    FOREIGN KEY(fact_id) REFERENCES facts(id)
+);
+
 CREATE TABLE IF NOT EXISTS relation_facts (
     id TEXT PRIMARY KEY,
     component_id TEXT NOT NULL,
