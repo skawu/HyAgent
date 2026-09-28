@@ -40,20 +40,20 @@ HyAgent Desktop 是完整产品；本地 Workspace、产品理解、Goal、Agent
 
 在团队协作之上沉淀跨产品、跨组织的企业 Policy、Standard、Method、Experience、Skill、Development Capability 与领域知识，使企业的软件工程能力能够持续复用和演进。
 
-## 当前已通过 Gate 的基线
+## 当前已通过评审的基线
 
 - Product Requirements：`docs/product/hyagent-product-requirements-v3.md`
 - Product Design：`docs/product/hyagent-product-design-v4.md`
 - Product solution-formation amendment：`docs/product/solution-formation-discipline-v1.md`
-- Human Product Gate：PASS
+- Human 产品评审：PASS
 - Internal Architecture：`docs/architecture/hyagent-internal-architecture-v2.md`
-- Human Architecture Gate：PASS
+- Human 架构评审：PASS
 - Detailed Design：`docs/design/hyagent-detailed-design-v1.md`
-- Human Detailed Design Gate：PASS
+- Human 详细设计评审：PASS
 
 ## 当前主线
 
-当前进行 **Technology Selection V2 Human Gate**：
+当前进行 **Technology Selection V2 / Human 技术选型评审**：
 
 - `docs/technology/technology-selection-v2.md`
 - `docs/technology/technology-gate-v2.md`
@@ -64,15 +64,17 @@ HyAgent Desktop 是完整产品；本地 Workspace、产品理解、Goal、Agent
 - `docs/technology/model-mcp-integration-benchmark-v1.md`
 - `docs/technology/capability-artifact-signing-benchmark-v1.md`
 
-Owner Technology Gate V2：**PASS CANDIDATE / READY FOR HUMAN TECHNOLOGY GATE**。
+Owner 技术选型评审 V2：**候选通过 / 等待 Human 决策**。
 
 V2 稳定原则：
 
 > **复用机制，自有语义。**
 
-HyAgent 自研 Requirement/Product/Goal、ADS、Authority、Alignment、Acceptance、Shared Semantic Truth、Experience/Capability Governance；Provider SDK、MCP、A2A、Git、LSP/DAP、Playwright、数据库、OIDC、OpenTelemetry、OCI/ORAS、Sigstore/Cosign 等优先复用成熟生态。
+HyAgent 自研 Requirement / Product / Goal、ADS、Authority、Alignment、Acceptance、Shared Semantic Truth、Experience / Capability Governance；Provider SDK、MCP、A2A、Git、LSP/DAP、Playwright、数据库、OIDC、OpenTelemetry、OCI/ORAS、Sigstore/Cosign 等优先复用成熟生态。
 
-Implementation WBS 仍然 HOLD；Human Technology Gate PASS 后，第一阶段必须先执行 Technology Proof，而不是直接大规模业务实现。
+Human-facing 文档和界面使用“自研 / 复用 / 适配 / 退役”等中文主称；`BUILD / REUSE / ADAPT / RETIRE` 只作为机器枚举或必要的跨工具标识。
+
+Implementation WBS 仍然 HOLD；Human 技术选型评审通过后，第一阶段必须先执行技术验证，而不是直接大规模业务实现。
 
 ## Workspace Fact Contract
 
