@@ -1,10 +1,13 @@
 # HyAgent Detailed Design
 
-> 当前阶段：**DETAILED DESIGN V1 — ACTIVE**  
+> 当前阶段：**DETAILED DESIGN V1 — PASS CANDIDATE / READY FOR HUMAN DETAILED DESIGN GATE**  
 > Product Gate：PASS  
 > Architecture Gate：PASS  
 > 上游产品：`docs/product/hyagent-product-requirements-v3.md` + `docs/product/hyagent-product-design-v4.md`  
 > 上游架构：`docs/architecture/hyagent-internal-architecture-v2.md`  
+> Traceability：`detailed-design-traceability-v1.json`（9/9）  
+> Reference Cases：`detailed-design-reference-cases-v1.md`（10/10）  
+> Gate：`detailed-design-gate-v1.md`  
 > Technology Selection：HOLD  
 > Implementation WBS：HOLD
 
@@ -30,6 +33,9 @@
 | `capability-model-execution-v1.md` | Development Capability、Model Qualification、Context、Tool / Execution Contract |
 | `collaboration-authority-v1.md` | Team Shared Truth、Semantic Change、Authority、Conflict、Local/Shared 边界 |
 | `evidence-acceptance-learning-v1.md` | Evidence、Validation、Engineering Acceptance、Human Product Acceptance、Experience 生命周期 |
+| `detailed-design-traceability-v1.json` | Architecture V2 9 个责任域到 Detailed Design 的覆盖映射 |
+| `detailed-design-reference-cases-v1.md` | 10 个跨域 Reference Case 走查 |
+| `detailed-design-gate-v1.md` | Human Detailed Design Gate 输入；Owner 结论 PASS CANDIDATE |
 
 ## 设计顺序
 
