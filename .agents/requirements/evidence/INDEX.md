@@ -46,6 +46,7 @@
 | HRE-20260928-011 | Human-facing 术语应中文优先，英文只在必要时保留 | `HRE-20260928-011-human-facing-terms-should-use-chinese-unless-english-is-necessary.md` | ACTIVE |
 | HRE-20260928-012 | 产品与技术决策必须在真实用户反馈中持续演进 | `HRE-20260928-012-product-and-technology-decisions-must-evolve-from-real-user-feedback.md` | ACTIVE |
 | HRE-20260928-013 | Human 技术选型评审通过（Technology Selection V2） | `HRE-20260928-013-human-technology-selection-gate-pass-v2.md` | ACTIVE |
+| HRE-20260928-014 | Desktop 安装、运行进程与宿主机资源预算 | `HRE-20260928-014-desktop-install-runtime-process-and-host-resource-budget.md` | ACTIVE |
 
 ## 当前 dogfooding 发现
 
