@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "status": "PRE_DETAILED_DESIGN_GATE",
+  "upstream_architecture": "docs/architecture/hyagent-internal-architecture-v2.md",
+  "detailed_design": "docs/design/hyagent-detailed-design-v1.md",
+  "architecture_domain_count": 9,
+  "mapped_domain_count": 9,
+  "coverage": "100% by architecture responsibility domain",
+  "domains": {
+    "1_product_experience_projection": {
+      "design_sources": [
+        "docs/design/hyagent-detailed-design-v1.md",
+        "docs/design/semantic-fact-product-model-v1.md",
+        "docs/design/goal-delivery-ads-runtime-v1.md"
+      ],
+      "contracts": ["Projection vs Fact", "Human Attention", "Product/Goal human-facing state", "Progress/Alignment/Delivery projection"]
+    },
+    "2_semantic_fact_product_model": {
+      "design_sources": ["docs/design/semantic-fact-product-model-v1.md", "docs/design/hyagent-detailed-design-v1.md"],
+      "contracts": ["Stable identity", "Requirement Evidence", "Evidence relations", "Current Requirement resolution", "Product Capability", "Baseline", "Product Delta"]
+    },
+    "3_goal_stewardship_ads_governance": {
+      "design_sources": ["docs/design/goal-delivery-ads-runtime-v1.md", "docs/design/hyagent-detailed-design-v1.md"],
+      "contracts": ["Goal lifecycle", "Outcome", "Responsibility Assignment", "Work Package", "ADS Gate", "Alignment", "Delivery", "Completion"]
+    },
+    "4_development_capability": {
+      "design_sources": ["docs/design/capability-model-execution-v1.md", "docs/design/evidence-acceptance-learning-v1.md"],
+      "contracts": ["Capability descriptor", "Source/Scope/Validation separation", "Applicability", "Composition", "Capability formation", "Promotion"]
+    },
+    "5_model_context_provider_abstraction": {
+      "design_sources": ["docs/design/capability-model-execution-v1.md"],
+      "contracts": ["Model capability profile", "Role requirements", "Qualification", "Fallback", "Context contract"]
+    },
+    "6_execution_integration": {
+      "design_sources": ["docs/design/capability-model-execution-v1.md", "docs/design/goal-delivery-ads-runtime-v1.md"],
+      "contracts": ["Authorized Action", "Execution", "Side-effect class", "Mutation isolation", "Execution Node", "Tool descriptor"]
+    },
+    "7_evidence_acceptance_learning": {
+      "design_sources": ["docs/design/evidence-acceptance-learning-v1.md", "docs/design/goal-delivery-ads-runtime-v1.md"],
+      "contracts": ["Evidence item", "Validation claim", "Coverage", "Engineering Acceptance", "Human Acceptance", "Experience lifecycle", "Learning loop"]
+    },
+    "8_collaboration_enterprise_governance": {
+      "design_sources": ["docs/design/collaboration-authority-v1.md", "docs/design/evidence-acceptance-learning-v1.md"],
+      "contracts": ["Shared Truth", "Semantic Change", "Conflict", "Offline/Reconnect", "Team Server", "Enterprise promotion"]
+    },
+    "9_trust_authority_policy": {
+      "design_sources": ["docs/design/collaboration-authority-v1.md", "docs/design/hyagent-detailed-design-v1.md", "docs/design/capability-model-execution-v1.md"],
+      "contracts": ["Authority Grant", "Authority Resolution", "Capability vs Authority", "Side-effect authorization", "Policy vs Experience", "Audit"]
+    }
+  },
+  "technology_selection_status": "HOLD"
+}
