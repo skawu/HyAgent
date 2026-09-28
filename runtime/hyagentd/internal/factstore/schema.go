@@ -1,6 +1,6 @@
 package factstore
 
-const schemaVersion = 1
+const schemaVersion = 2
 
 const migrationV1 = `
 CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -33,16 +33,6 @@ CREATE TABLE IF NOT EXISTS fact_relations (
     recorded_at TEXT NOT NULL,
     FOREIGN KEY(from_fact_id) REFERENCES facts(id),
     FOREIGN KEY(to_fact_id) REFERENCES facts(id)
-);
-
-CREATE TABLE IF NOT EXISTS current_facts (
-    kind TEXT NOT NULL,
-    subject_key TEXT NOT NULL,
-    scope TEXT NOT NULL DEFAULT '',
-    fact_id TEXT NOT NULL,
-    updated_at TEXT NOT NULL,
-    PRIMARY KEY(kind, subject_key, scope),
-    FOREIGN KEY(fact_id) REFERENCES facts(id)
 );
 
 CREATE TABLE IF NOT EXISTS relation_facts (
@@ -100,5 +90,17 @@ CREATE VIRTUAL TABLE IF NOT EXISTS fact_search USING fts5(
     fact_type UNINDEXED,
     subject,
     content
+);
+`
+
+const migrationV2 = `
+CREATE TABLE IF NOT EXISTS current_facts (
+    kind TEXT NOT NULL,
+    subject_key TEXT NOT NULL,
+    scope TEXT NOT NULL DEFAULT '',
+    fact_id TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY(kind, subject_key, scope),
+    FOREIGN KEY(fact_id) REFERENCES facts(id)
 );
 `
