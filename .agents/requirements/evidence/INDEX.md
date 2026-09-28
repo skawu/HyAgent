@@ -52,6 +52,7 @@
 | HRE-20260928-017 | “有关联不等于属于我”的边界混淆必须系统性消除 | `HRE-20260928-017-responsibility-boundary-confusion-must-be-systemically-eliminated.md` | ACTIVE |
 | HRE-20260928-018 | 连续执行不能跑飞，也不能让 Human 失去当前状态感知 | `HRE-20260928-018-continuous-execution-must-not-drift-or-hide-current-state.md` | ACTIVE |
 | HRE-20260928-019 | 为什么连续执行会跑偏，以及产品必须系统避免 | `HRE-20260928-019-why-continuous-execution-drifted-and-how-product-must-prevent-it.md` | ACTIVE |
+| HRE-20260928-020 | HyAgent 必须有效解决连续 Agent 跑偏这一类产品通病 | `HRE-20260928-020-hyagent-must-effectively-solve-continuous-agent-drift-as-a-common-product-problem.md` | ACTIVE |
 
 ## 当前 dogfooding 发现
 
@@ -67,3 +68,4 @@
 10. “有关联”与“属于/负责”必须成为系统级非蕴含关系；不得依赖模型自行记忆该规则，必须由事实模型、派生规则、Gate 和测试共同强制。
 11. 连续执行必须有明确当前目标、剩余清单、停止条件和阻断边界；Support Blocker 下不得用无限静态扩展替代真实执行验证，Human 也必须持续看到当前状态与范围是否变化。
 12. 防止连续执行跑偏不能依赖模型自律或 Human 盯守；系统必须持续比较当前动作与 Goal、授权范围、预期 Evidence 和停止条件，并把范围变化作为一等状态进行检测、解释和治理。
+13. 连续 Agent 跑偏是通用产品问题；HyAgent 必须把目标守护、偏航检测、自动纠偏和必要时升级 Human 做成面向用户的核心能力，而不是只作为内部开发规范。
