@@ -1,0 +1,32 @@
+{
+  "schema_version": 3,
+  "registry_id": "HYREQ-TARGET-V3",
+  "status": "CURRENT_TARGET_BASELINE_PRE_PRODUCT_GATE",
+  "canonical_source": "docs/product/hyagent-product-requirements-v3.md",
+  "supersedes": [
+    "docs/product/hyagent-product-requirements-v2.md",
+    "docs/product/requirements/target-product-requirements-registry-v2.json"
+  ],
+  "analysis_sources": [
+    ".agents/requirements/analysis/hyagent-level1-product-model-convergence-v1.md",
+    ".agents/requirements/analysis/hyagent-level2-product-requirement-decomposition-v1.md",
+    ".agents/requirements/analysis/hyagent-p0-1-human-facing-product-workspace-v1.md",
+    ".agents/requirements/analysis/hyagent-p0-2-goal-progress-acceptance-v1.md",
+    ".agents/requirements/analysis/hyagent-p0-3-team-shared-truth-authority-v1.md",
+    ".agents/requirements/analysis/hyagent-p1-capability-growth-governance-v1.md"
+  ],
+  "storage_model": "structured_markdown_single_source",
+  "expected_requirement_count": 81,
+  "metadata_contract": {
+    "required": ["id", "title", "state", "priority", "source"],
+    "state": ["CURRENT_TARGET", "SUPERSEDED", "REJECTED"],
+    "priority": ["P0", "P1", "P2"]
+  },
+  "product_object_model": "Workspace -> Product -> Goal -> Engineering Work / Tasks",
+  "human_facing_center": "Product",
+  "current_mainline": "Target Product Requirements V3 -> Target Product Design -> Human Product Gate",
+  "architecture_status": "HOLD",
+  "technology_selection_status": "HOLD",
+  "implementation_wbs_status": "HOLD",
+  "note": "V3 is rebuilt from the 2026-09-24 to 2026-09-28 Requirement Evidence and current Requirements Analysis. It replaces the former Project-centric candidate baseline with the current Workspace/Product/Goal model, Desktop-first team boundary, shared-truth/Authority semantics, outcome-based progress and acceptance, capability growth governance, and enterprise capability accumulation."
+}
