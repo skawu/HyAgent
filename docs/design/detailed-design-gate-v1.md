@@ -1,26 +1,29 @@
 # HyAgent Detailed Design Gate V1
 
-> 状态：**PASS / ACCEPTED BY HUMAN**  
-> Product Gate：PASS  
-> Architecture Gate：PASS  
+> 状态：**HISTORICAL PASS / SUPERSEDED AS CURRENT BY ARCHITECTURE V3**  
+> Product Gate at acceptance：PASS  
+> Architecture Gate at acceptance：Architecture V2 PASS  
 > Detailed Design：`hyagent-detailed-design-v1.md`  
 > Architecture → Detailed Design：`detailed-design-traceability-v1.json`  
 > Reference Cases：`detailed-design-reference-cases-v1.md`  
 > Human Decision：`.agents/decisions/design/HYDEC-20260928-003-human-detailed-design-gate-pass-v1.md`  
-> Technology Selection：ACTIVE / ALLOWED TO PROCEED  
+> Current Architecture：Architecture V3 / ACCEPTED  
+> Technology Selection：**HOLD PENDING DETAILED DESIGN V2 RECONCILIATION**  
 > Implementation WBS：HOLD
 
 ---
 
-## 1. Gate 目标
+## 1. Historical Gate 目标
 
-Detailed Design Gate 判断：
+Detailed Design Gate V1 判断：
 
 > **Architecture V2 的稳定责任是否已经被细化成足够清晰、彼此不冲突的对象、事实、状态和契约，使 Technology Selection 可以只解决实现质量与成本问题，而不再替产品/架构发明语义。**
 
+该判断在 Architecture V2 基线上已通过 Human Gate，历史结论继续有效。
+
 ---
 
-## 2. Gate 检查
+## 2. Historical Gate 检查
 
 | # | 条件 | 结论 | 证据 |
 |---|---|---|---|
@@ -49,7 +52,7 @@ Detailed Design Gate 判断：
 
 ---
 
-## 3. 当前稳定的 Detailed Design 主干
+## 3. V1 稳定主干
 
 ### Fact / Product
 
@@ -73,13 +76,18 @@ Detailed Design Gate 判断：
 
 ---
 
-## 4. Human Gate 结论
+## 4. Historical Human Gate
 
-Owner 结论：PASS CANDIDATE。Human 在 2026-09-28 明确选择 **1 — PASS**。
+Human 在 2026-09-28 明确选择 **1 — PASS**，因此 Detailed Design V1 在 Architecture V2 基线上成为 Accepted Baseline。
+
+## 5. Current Supersession Note
+
+随后 Human 接受 Architecture V3。V3 新增了 V1 尚未完整细化的 Goal Contract、Requirement Realization、Relationship/Responsibility Facts、Admission/Blocking、Drift Guard、Deferred Work、Engineering Solution Formation、Desktop Host resource supervision、Provider lifecycle/resource ownership 和 Feedback Impact Reconciliation。
 
 因此：
 
-- Detailed Design V1 = **ACCEPTED CURRENT BASELINE**；
-- Technology Selection = **ACTIVE / ALLOWED TO PROCEED**；
-- Implementation WBS = **HOLD**，直到 Technology Selection 完成其 Gate；
-- 后续技术方案不得反向改变已接受的 Product / Architecture / Detailed Design 语义。
+- Detailed Design V1 仍是 **HISTORICAL ACCEPTED BASELINE**；
+- 但它不再足以单独授权当前 Technology Selection；
+- Technology Selection 暂时重新进入 **HOLD**；
+- 当前主线为 Detailed Design V2 增量协调；
+- V2 通过 Gate 后再重新解锁 Technology Selection。
