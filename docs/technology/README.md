@@ -65,6 +65,17 @@ HyAgent 自有：Requirement / Product / Goal 语义、Goal Stewardship、ADS Go
 - `technology-validation-plan-v1.md`：已被 V2 技术验证计划替代；
 - `technology-gate-v1.md`：历史 REWORK Gate，由 V2 评审替代。
 
+## 中文展示规则
+
+当前技术主线已完成 Human-facing 术语校正：
+
+- `BUILD` → 自研；
+- `REUSE` → 复用；
+- `ADAPT` → 适配；
+- `RETIRE` → 退役。
+
+英文仅在机器枚举、Schema、代码标识、协议名和第三方正式技术名称中保留。
+
 ## 当前主线
 
 `已接受 Detailed Design V1 → Technology Selection V2 → Human 技术选型评审 → Implementation WBS / Phase 0 技术验证`
