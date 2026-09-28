@@ -103,6 +103,7 @@ func (s *Store) migrate(ctx context.Context) error {
 		{version: 1, sql: migrationV1},
 		{version: 2, sql: migrationV2},
 		{version: 3, sql: migrationV3},
+		{version: 4, sql: migrationV4},
 	}
 	for _, m := range migrations {
 		if m.version <= current {
@@ -208,7 +209,7 @@ func (s *Store) AddFactRelation(ctx context.Context, r FactRelation) error {
 	if r.ID == "" || r.FromFactID == "" || r.Type == "" || r.ToFactID == "" {
 		return errors.New("factstore: relation id/from/type/to are required")
 	}
-	prov, err := normalizeJSON(r.Provenance, `[]`)
+	prov, err := normalizeRequiredProvenance(r.Provenance)
 	if err != nil {
 		return err
 	}
@@ -471,7 +472,7 @@ func scanResponsibility(s scanner) (ResponsibilityFact, error) {
 
 func insertResponsibilityTx(ctx context.Context, tx *sql.Tx, f ResponsibilityFact) error {
 	if f.State == ResponsibilityKnown {
-		if err := validateAcceptedResponsibilityBasis(f.Provenance); err != nil {
+		if err := validateAcceptedResponsibilityBasis(f); err != nil {
 			return err
 		}
 	}
@@ -483,15 +484,24 @@ func insertResponsibilityTx(ctx context.Context, tx *sql.Tx, f ResponsibilityFac
 	return err
 }
 
-func validateAcceptedResponsibilityBasis(raw json.RawMessage) error {
+func validateAcceptedResponsibilityBasis(f ResponsibilityFact) error {
 	var p struct {
+		Source    string `json:"source"`
 		BasisKind string `json:"basis_kind"`
 	}
-	if err := json.Unmarshal(raw, &p); err != nil {
+	if err := json.Unmarshal(f.Provenance, &p); err != nil {
 		return fmt.Errorf("%w: invalid provenance JSON", ErrUnqualifiedResponsibilityBasis)
 	}
+	if strings.TrimSpace(p.Source) == "" {
+		return ErrUnqualifiedResponsibilityBasis
+	}
 	switch p.BasisKind {
-	case "human_evidence", "accepted_decision", "structured_fact", "official_contract", "accepted_fact", "derived_rule":
+	case "human_evidence", "accepted_decision", "official_contract", "accepted_fact":
+		return nil
+	case "structured_fact", "derived_rule":
+		if strings.TrimSpace(f.DerivationRuleID) == "" {
+			return ErrUnqualifiedResponsibilityBasis
+		}
 		return nil
 	default:
 		return ErrUnqualifiedResponsibilityBasis
