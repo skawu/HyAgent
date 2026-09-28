@@ -2,6 +2,7 @@
 
 > Issue：#87  
 > 分支：`impl/p0a-02-semantic-fact-repository`  
+> Draft PR：#94  
 > 状态：**IMPLEMENTED / VALIDATION PENDING**  
 > 结论：**当前不得标记 PASS，不得解锁 #88/#93**
 
@@ -9,7 +10,7 @@
 
 本文件记录 #87 当前已经实现的事实库能力、对应系统不变量、验证入口以及尚未取得的真实运行 Evidence。
 
-核心目标不是“SQLite 能存数据”，而是证明 HyAgent 的历史事实、当前真值、provenance 与责任边界可以被可靠持久化、恢复和验证，并从事实层阻断：
+核心目标不是“SQLite 能存数据”，而是证明 HyAgent 的历史事实、当前真值、provenance 与责任边界可以被可靠持久化、演进、恢复和验证，并从事实层阻断：
 
 > **Relation Fact → Responsibility Fact 的隐式责任升级。**
 
@@ -21,7 +22,8 @@
 
 已实现：
 
-- SQLite schema / migration bootstrap；
+- versioned SQLite schema；
+- **真实 v1 → v2 migration**；
 - `foreign_keys=ON`；
 - WAL；
 - `synchronous=FULL`；
@@ -31,6 +33,8 @@
 - Fact Relation；
 - `current_facts` 当前真值物化指针；
 - outbox / inbox 最小表结构。
+
+Schema V1 建立基础事实、关系、责任、搜索和 outbox/inbox；Schema V2 独立引入 `current_facts`。`Open()` 顺序执行所有未应用 migration，而不是把新增表静默塞回历史 V1。
 
 ### 2.2 Current Truth
 
@@ -103,11 +107,19 @@ go mod download
 go test ./... -count=1 -v
 ```
 
+CI 还要求：
+
+```bash
+test -z "$(gofmt -l .)"
+```
+
 测试代码当前覆盖：
 
 | 验证 | 对应要求 |
 |---|---|
-| schema version / WAL | migration / WAL |
+| fresh database reaches schema v2 | migration baseline |
+| **existing schema v1 → v2 and V1 Fact survives** | forward migration |
+| WAL | crash/durability basis |
 | FTS search | FTS5 |
 | object tamper detection | content-addressed integrity |
 | snapshot export/import | deterministic recovery |
@@ -126,7 +138,7 @@ go test ./... -count=1 -v
 
 GitHub Actions workflow：`.github/workflows/factstore-proof.yml`。
 
-已观测到多次 workflow 被 GitHub 创建，但 job 在任何 step 执行前结束：
+已观测到多次 workflow 被 GitHub 创建，但 job 在任何 step 执行前结束。已明确检查的代表性运行包括：
 
 - run `36379997182` / job `108793602821`；
 - run `36380283573` / job `108794457562`；
@@ -136,11 +148,11 @@ GitHub Actions workflow：`.github/workflows/factstore-proof.yml`。
 
 - `runner_id = 0`；
 - `steps = []`；
-- 没有 checkout / setup-go / `go test` 执行记录。
+- 没有 checkout / setup-go / gofmt / `go test` 执行记录。
 
 因此这些 workflow 的 `failure` **不能解释为代码测试失败**；它只证明当前 CI 没有实际取得执行 runner。
 
-当前执行环境也不能替代这份 Evidence：可用 Go 版本不是项目要求的 Go 1.27，并且无法联网获取当前 SQLite module，因此没有形成可信的本地 `go test` PASS。
+当前会话执行环境也不能替代这份 Evidence：可用 Go 版本不是项目要求的 Go 1.27，并且不能取得本项目当前 SQLite module 依赖，因此没有形成可信的本地 `go test` PASS。
 
 ## 5. Owner 自审中已发现并修复的问题
 
@@ -163,17 +175,30 @@ GitHub Actions workflow：`.github/workflows/factstore-proof.yml`。
 - snapshot export/import `current_facts`；
 - round-trip 后 `CurrentFact(...)` 必须恢复到原 current fact 的测试。
 
+### 5.3 Schema 变化没有形成真实 forward migration
+
+初版在同一个 V1 SQL 中追加 `current_facts`，只能验证 fresh database，不能证明已有 V1 Workspace 可以安全升级。
+
+已改为：
+
+- `schemaVersion = 2`；
+- V1 保持基础 schema；
+- V2 独立创建 `current_facts`；
+- migration runner 顺序执行未应用版本；
+- 新增 V1 → V2 测试，并验证旧 V1 Fact 升级后仍存在。
+
 ## 6. 仍需取得的 PASS Evidence
 
 #87 在以下 Evidence 完成前保持 VALIDATION PENDING：
 
-1. 在 Go 1.27 环境真实执行完整 `go test ./... -count=1 -v`；
-2. 所有自动化不变量测试 PASS；
-3. crash recovery helper PASS；
-4. FTS5 在所选 SQLite driver/build 中真实可用；
-5. snapshot / current truth round-trip PASS；
-6. Owner Review 无 P0/P1 问题；
-7. 对任何实际测试失败做修复后重跑，而不是降低验收条件。
+1. 在 Go 1.27 环境真实执行完整 `gofmt` 与 `go test ./... -count=1 -v`；
+2. fresh schema + v1→v2 migration PASS；
+3. 所有责任边界自动化不变量测试 PASS；
+4. crash recovery helper PASS；
+5. FTS5 在所选 SQLite driver/build 中真实可用；
+6. snapshot / current truth round-trip PASS；
+7. Owner Review 无 P0/P1 问题；
+8. 对任何实际测试失败做修复后重跑，而不是降低验收条件。
 
 ## 7. Gate
 
@@ -184,6 +209,7 @@ Implementation       READY FOR EXECUTION VALIDATION
 Execution Evidence   MISSING
 Owner Acceptance     NOT PASSED
 #87                  ACTIVE
+PR #94               DRAFT / DO NOT MERGE
 #88 / #93            BLOCKED
 ```
 
