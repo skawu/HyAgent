@@ -54,6 +54,10 @@
 | HRE-20260928-019 | 为什么连续执行会跑偏，以及产品必须系统避免 | `HRE-20260928-019-why-continuous-execution-drifted-and-how-product-must-prevent-it.md` | ACTIVE |
 | HRE-20260928-020 | HyAgent 必须有效解决连续 Agent 跑偏这一类产品通病 | `HRE-20260928-020-hyagent-must-effectively-solve-continuous-agent-drift-as-a-common-product-problem.md` | ACTIVE |
 | HRE-20260928-021 | 产品规则必须由系统保证执行，而不能依赖 Agent 自觉 | `HRE-20260928-021-product-rules-must-be-system-enforced-not-dependent-on-agent-discipline.md` | ACTIVE |
+| HRE-20260928-022 | Human Product Gate PASS（Requirements V4 / Product Design V5） | `HRE-20260928-022-human-product-gate-pass-v4-v5.md` | ACTIVE |
+| HRE-20260928-023 | Human Architecture Gate PASS（Architecture V3） | `HRE-20260928-023-human-architecture-gate-pass-v3.md` | ACTIVE |
+| HRE-20260928-024 | Human Detailed Design Gate PASS（Detailed Design V2） | `HRE-20260928-024-human-detailed-design-gate-pass-v2.md` | ACTIVE |
+| HRE-20260928-025 | Human Technology Selection Gate PASS（Technology Selection V3） | `HRE-20260928-025-human-technology-selection-gate-pass-v3.md` | ACTIVE |
 
 ## 当前 dogfooding 发现
 
@@ -71,3 +75,4 @@
 12. 防止连续执行跑偏不能依赖模型自律或 Human 盯守；系统必须持续比较当前动作与目标、授权范围、预期证据和停止条件，并把范围变化作为一等状态进行检测、解释和治理。
 13. 连续 Agent 跑偏是通用产品问题；HyAgent 必须把目标守护、偏航检测、自动纠偏和必要时升级 Human 做成面向用户的核心能力，而不是只作为内部开发规范。
 14. 重要产品要求必须具有可执行的强制或验证机制；不能把“规范已写入文档”当作“产品已经具备该能力”，反复违反已接受要求时应优先修复系统执行机制而不是继续追加提示词。
+15. Human Evidence 文件已经创建但 INDEX 未同步时，事实仍可能无法被可靠枚举；本轮发现 HRE-20260928-022 已存在而索引停在 021，现已补齐 022–025。后续 Evidence 写入必须把 canonical file + index update 视为一个原子治理动作。
