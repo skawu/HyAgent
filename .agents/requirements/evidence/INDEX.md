@@ -39,6 +39,7 @@
 | HRE-20260928-004 | 核心主干不变，扩展的只是枝杈 | `HRE-20260928-004-core-trunk-stable-branches-extensible.md` | ACTIVE |
 | HRE-20260928-005 | Human Product Gate PASS（V3 Requirements / V4 Product Design） | `HRE-20260928-005-human-product-gate-pass-v3-v4.md` | ACTIVE |
 | HRE-20260928-006 | Human Architecture Gate PASS（Architecture V2） | `HRE-20260928-006-human-architecture-gate-pass-v2.md` | ACTIVE |
+| HRE-20260928-007 | Human Detailed Design Gate PASS（Detailed Design V1） | `HRE-20260928-007-human-detailed-design-gate-pass-v1.md` | ACTIVE |
 
 ## 当前 dogfooding 发现
 
