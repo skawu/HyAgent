@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "status": "CURRENT_ARCHITECTURE_V2_TRACEABILITY",
+  "product_requirements": "docs/product/hyagent-product-requirements-v3.md",
+  "product_design": "docs/product/hyagent-product-design-v4.md",
+  "architecture": "docs/architecture/hyagent-internal-architecture-v2.md",
+  "human_product_gate": "PASS",
+  "architecture_gate": "PENDING",
+  "responsibility_domains": {
+    "A1": "Product Experience & Projection",
+    "A2": "Semantic Fact & Product Model",
+    "A3": "Goal Stewardship & ADS Governance",
+    "A4": "Development Capability",
+    "A5": "Model / Context / Provider Abstraction",
+    "A6": "Execution & Integration",
+    "A7": "Evidence / Acceptance / Learning",
+    "A8": "Collaboration & Enterprise Governance",
+    "A9": "Trust / Authority / Policy"
+  },
+  "families": {
+    "TPR-CORE": {"requirement_count": 6, "domains": ["A2","A3","A7","A9"], "reason": "产品事实、持续责任、可信验收与 Authority 构成核心主干"},
+    "TPR-FORM": {"requirement_count": 4, "domains": ["A1","A6","A8"], "reason": "Desktop 正式入口、本地执行与 Team/Web 协作投影"},
+    "TPR-OBJ": {"requirement_count": 5, "domains": ["A2","A3"], "reason": "Workspace/Product/Goal 语义及 Goal stewardship"},
+    "TPR-BASE": {"requirement_count": 4, "domains": ["A1","A2"], "reason": "产品形成/恢复由语义事实核心与 Human-facing projection 承接"},
+    "TPR-REQ": {"requirement_count": 6, "domains": ["A2","A9"], "reason": "Evidence、current intent、冲突关系和 Authority"},
+    "TPR-VIEW": {"requirement_count": 7, "domains": ["A1","A2","A7"], "reason": "Product Workspace、追溯、Alignment、Delivery projection"},
+    "TPR-GOAL": {"requirement_count": 5, "domains": ["A2","A3","A7"], "reason": "Goal/Product Delta、Outcome 与 acceptance lifecycle"},
+    "TPR-AGENT": {"requirement_count": 4, "domains": ["A3","A5","A6","A9"], "reason": "多 Owner/Executor、模型替换、执行边界和 Authority"},
+    "TPR-PROG": {"requirement_count": 6, "domains": ["A1","A2","A7"], "reason": "产品兑现、工程进度、需求对齐均从事实和 Evidence 投影"},
+    "TPR-ACC": {"requirement_count": 6, "domains": ["A1","A3","A7","A9"], "reason": "Engineering Acceptance、Delivery、Human Product Acceptance 分层"},
+    "TPR-MODEL": {"requirement_count": 4, "domains": ["A5","A9"], "reason": "模型能力契约、资格、降级和数据政策"},
+    "TPR-CAP": {"requirement_count": 6, "domains": ["A4","A5","A6","A7"], "reason": "开发能力定义、选择、工具执行、验证和形成"},
+    "TPR-EXP": {"requirement_count": 5, "domains": ["A7","A8","A9"], "reason": "经验生命周期、作用域、团队/企业晋级和 Authority"},
+    "TPR-TEAM": {"requirement_count": 8, "domains": ["A1","A2","A8","A9"], "reason": "Shared Truth、协作投影、语义冲突与 Team Authority"},
+    "TPR-ENT": {"requirement_count": 5, "domains": ["A4","A7","A8","A9"], "reason": "企业能力沉淀、复用、治理和 Policy"}
+  },
+  "expected_requirement_count": 81,
+  "mapped_requirement_count": 81,
+  "coverage": "100% by family",
+  "unmapped_families": [],
+  "technology_selection_required_for_mapping": false
+}
