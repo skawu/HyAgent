@@ -25,6 +25,7 @@ func testMigrations() []struct {
 		{6, migrationV6},
 		{7, migrationV7},
 		{8, migrationV8},
+		{9, migrationV9},
 	}
 }
 
@@ -57,7 +58,7 @@ func openLegacyDB(t *testing.T, ctx context.Context, root string, version int) (
 	return db, stateDir
 }
 
-func TestForwardMigrationV1ToV8PreservesFacts(t *testing.T) {
+func TestForwardMigrationV1ToV9PreservesFacts(t *testing.T) {
 	ctx := context.Background()
 	root := t.TempDir()
 	db, _ := openLegacyDB(t, ctx, root, 1)
@@ -80,7 +81,7 @@ func TestForwardMigrationV1ToV8PreservesFacts(t *testing.T) {
 	}
 	defer s.Close()
 	version, err := s.SchemaVersion(ctx)
-	if err != nil || version != 8 {
+	if err != nil || version != 9 {
 		t.Fatalf("schema after migration=%d err=%v", version, err)
 	}
 	got, err := s.GetFact(ctx, "v1-fact")
@@ -109,6 +110,8 @@ func TestForwardMigrationV1ToV8PreservesFacts(t *testing.T) {
 		"responsibility_facts_append_only_delete",
 		"responsibility_state_value_required",
 		"responsibility_history_lineage_required",
+		"responsibility_current_latest_accepted_insert",
+		"responsibility_current_latest_accepted_update",
 	} {
 		var trigger string
 		if err := s.db.QueryRowContext(ctx,
