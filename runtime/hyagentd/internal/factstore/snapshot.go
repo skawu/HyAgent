@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 )
 
 type ResponsibilityCurrentRef struct {
@@ -205,8 +206,12 @@ func (s *Store) ImportSnapshot(ctx context.Context, r io.Reader) error {
 		}
 	}
 	for _, fr := range snap.FactRelations {
+		prov, err := normalizeRequiredProvenance(fr.Provenance)
+		if err != nil {
+			return fmt.Errorf("fact relation %s provenance: %w", fr.ID, err)
+		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO fact_relations(id,from_fact_id,relation_type,to_fact_id,provenance_json,recorded_at) VALUES(?,?,?,?,?,?)`,
-			fr.ID, fr.FromFactID, fr.Type, fr.ToFactID, []byte(fr.Provenance), timeText(fr.RecordedAt)); err != nil {
+			fr.ID, fr.FromFactID, fr.Type, fr.ToFactID, prov, timeText(fr.RecordedAt)); err != nil {
 			return err
 		}
 	}
@@ -217,13 +222,25 @@ func (s *Store) ImportSnapshot(ctx context.Context, r io.Reader) error {
 		}
 	}
 	for _, rf := range snap.RelationFacts {
+		value, err := normalizeJSON(rf.Value, `{}`)
+		if err != nil {
+			return fmt.Errorf("relation fact %s value: %w", rf.ID, err)
+		}
+		prov, err := normalizeRequiredProvenance(rf.Provenance)
+		if err != nil {
+			return fmt.Errorf("relation fact %s provenance: %w", rf.ID, err)
+		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO relation_facts(id,component_id,relation_type,target_id,value_json,provenance_json,recorded_at) VALUES(?,?,?,?,?,?,?)`,
-			rf.ID, rf.ComponentID, rf.Type, rf.TargetID, []byte(rf.Value), []byte(rf.Provenance), timeText(rf.RecordedAt)); err != nil {
+			rf.ID, rf.ComponentID, rf.Type, rf.TargetID, value, prov, timeText(rf.RecordedAt)); err != nil {
 			return err
 		}
 	}
 	for _, resp := range snap.ResponsibilityFacts {
-		if err := insertResponsibilityTx(ctx, tx, resp); err != nil {
+		validated, err := validateImportedResponsibility(resp)
+		if err != nil {
+			return err
+		}
+		if err := insertResponsibilityTx(ctx, tx, validated); err != nil {
 			return err
 		}
 	}
@@ -234,6 +251,24 @@ func (s *Store) ImportSnapshot(ctx context.Context, r io.Reader) error {
 		}
 	}
 	return tx.Commit()
+}
+
+func validateImportedResponsibility(f ResponsibilityFact) (ResponsibilityFact, error) {
+	if strings.TrimSpace(f.ComponentID) == "" || strings.TrimSpace(string(f.Dimension)) == "" || f.Version <= 0 {
+		return ResponsibilityFact{}, ErrInvalidResponsibility
+	}
+	if f.State != ResponsibilityKnown && f.State != ResponsibilityUnknown && f.State != ResponsibilityConflict {
+		return ResponsibilityFact{}, ErrInvalidResponsibility
+	}
+	if f.State == ResponsibilityKnown && strings.TrimSpace(f.Value) == "" {
+		return ResponsibilityFact{}, ErrInvalidResponsibility
+	}
+	prov, err := normalizeRequiredProvenance(f.Provenance)
+	if err != nil {
+		return ResponsibilityFact{}, fmt.Errorf("responsibility %s/%s/v%d provenance: %w", f.ComponentID, f.Dimension, f.Version, err)
+	}
+	f.Provenance = append(json.RawMessage(nil), prov...)
+	return f, nil
 }
 
 func (s *Store) CountFacts(ctx context.Context) (int, error) {
