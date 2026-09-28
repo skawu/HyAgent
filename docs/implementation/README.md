@@ -1,31 +1,44 @@
 # HyAgent Implementation
 
-> 当前阶段：**Implementation WBS V1 / Phase 0A ACTIVE**
+> 当前阶段：**Implementation WBS V2 / Delta Replan Complete / Main Execution Blocked by #95**
 
 ## 当前基线
 
-- Product：PASS
-- Architecture V2：PASS
-- Detailed Design V1：PASS
-- Technology Selection V2：PASS / ACCEPTED
-- WBS：`implementation-wbs-v1.md`
-- Technology Proof：`../technology/technology-validation-plan-v2.md`
+- Product：Requirements V4 / Product Design V5 — PASS
+- Architecture V3：PASS
+- Detailed Design V2：PASS
+- Technology Selection V3：PASS / CURRENT ACCEPTED
+- WBS：`implementation-wbs-v2.md`
+- Delta：`implementation-wbs-v2-delta-impact-analysis.md`
+- Technology Proof：`../technology/technology-validation-plan-v3.md` — TP-01..TP-26
 
-## GitHub 主线
+`implementation-wbs-v1.md` 保留 historical provenance，不再作为 current execution plan。
 
-- #86 — Implementation WBS V1 总治理
-- #87 — **当前 ACTIVE**：P0A-02 Semantic Fact Repository
-- #88 — BLOCKED：P0A-05 Native Agent Loop
-- #89 — BLOCKED：P0A-03 Model Provider Capability Router
-- #90 — BLOCKED：P0A-04 MCP 基础互操作
-- #91 — BLOCKED：P0A-01 Desktop ↔ Runtime
-- #92 — BLOCKED：P0A-06 Qt License / LTS / Supply Chain
+## Current Mainline
 
-Phase 0A 依赖：
+- #86 — WBS V2 总治理：ACTIVE
+- #95 — Execution Harness / Runner：**HUMAN ACTION REQUIRED / MAINLINE BLOCKER**
+- #87 / PR #94 — Semantic Fact Repository：REUSE + EXTEND + REVALIDATE；BLOCKED BY #95
+- Goal Guard / Admission / Drift / Blocking — new P0 hard blocker item
+- Requirement Realization — new P0 hard blocker item
+- #93 — Responsibility / Resource Attribution：REUSE + EXTEND；BLOCKED BY #87
+- #88 — Native Agent Loop：REUSE + EXTEND；BLOCKED
+- #89 — Provider Router + Runtime Binding：REUSE + EXTEND；BLOCKED
+- #90 — MCP 2026-07-28 interop：REUSE + EXTEND；BLOCKED
+- #91 — Desktop ↔ Runtime + Resource Governor：REUSE + EXTEND；BLOCKED
+- #92 — Qt License / LTS / Supply Chain：资料准备可并行，最终 Gate 依赖 Desktop PoC
+- #96 — Continuous Execution Dogfood：ACTIVE，产品化到 Goal Guard / Allowed Work Set
 
-`#87 → #88 → #89 → #90 → #91 → #92`
+## Current Blocker Boundary
 
-只有 #87 当前允许执行。前置任务 PASS 后由 Owner Review 解锁下一任务，不需要 Human 作为流程推进器。
+#95 的 `steps=[] / runner_id=0` 是 execution infrastructure blocker，不是代码 test FAIL，也不是 PASS。
+
+因此：
+
+- 禁止 merge #94；
+- 禁止把静态 Review 冒充真实 Execution Evidence；
+- 禁止继续无界扩展 #87 schema；
+- 允许 WBS/Issue replan、V3 delta review、Qt licensing research、dogfooding治理与 runner 恢复工作继续。
 
 ## 完成规则
 
@@ -33,14 +46,13 @@ Phase 0A 依赖：
 - Result != Engineering Acceptance；
 - 每个技术验证必须有可复现命令、测试结果、原始 Evidence 和 Owner Review；
 - hard blocker FAIL 必须返回 Technology REWORK；
-- 不允许修改 Product / Architecture 语义掩盖技术失败。
+- 不允许修改 Product / Architecture 语义掩盖技术失败；
+- blocker 必须收缩 Allowed Work Set，而不是默认全停或被绕过。
 
 ## 产品化节奏
 
-Phase 0 不以“20 个 PoC 全部做完”为用户价值终点。
+单机主链稳定后尽快形成 MVS-01：
 
-在单机主链足够稳定后，应尽快形成 MVS-01：
+`Workspace → Product → Goal Contract → Allowed Work → Owner/Executor → 模型/工具/IDE → Build/Test → Evidence → Engineering Acceptance → Human Product Acceptance`
 
-`Workspace → Product → Goal → Owner/Executor → 模型/工具/IDE → Build/Test → Evidence → Engineering Acceptance → Human Product Acceptance`
-
-然后交给真实用户完成真实 Goal，用用户行为和反馈 Evidence 决定继续优化、调整或重新选型。
+MVS 必须让 Human 看见当前 Goal、blocker、Allowed Work、drift/replan 和真正需要 Human Authority 的事项，而不是让 Human 充当负责人/执行者之间的继续按钮。
