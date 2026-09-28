@@ -1,15 +1,15 @@
-# HyAgent Technology Selection Criteria V2
+# HyAgent 技术选型标准 V2
 
-> 状态：**CURRENT TECHNOLOGY SELECTION METHOD**  
-> 触发：`HRE-20260928-008`、`HRE-20260928-009`  
-> 上游：Accepted Product / Architecture / Detailed Design + 当前 Goal Requirement / User & Organization Constraints  
+> 状态：**当前技术选型方法**  
+> 触发：`HRE-20260928-008`、`HRE-20260928-009`、`HRE-20260928-011`  
+> 上游：已接受的产品 / 架构 / 详细设计 + 当前 Goal 需求 + 用户与组织约束  
 > 下游：Technology Selection V2 / Human Technology Gate
 
 ---
 
 # 1. 目的
 
-Technology Selection 不再采用：
+技术选型不再采用：
 
 `HyAgent 需要什么 → 找一个能做的技术 → 定稿`
 
@@ -20,27 +20,27 @@ Technology Selection 不再采用：
 改为：
 
 ```text
-Requirement / Product Impact
+需求 / 产品影响
         ↓
-必要的 Architecture Analysis / Accepted Architecture
+必要的架构分析 / 已接受架构
         ↓
 形成技术能力与非功能约束
         ↓
-User / Organization Constraints
+用户 / 组织约束
         ↓
-External Ecosystem Benchmark
+外部生态基准
         ↓
 标准 / 官方 SDK / 成熟产品 / Framework / Protocol 候选
         ↓
-Selection Criteria + Trade-off
+选型标准 + 取舍分析
         ↓
 与 Human 讨论真正影响取舍的事项
         ↓
-BUILD / REUSE / ADAPT / RETIRE
+自研 / 复用 / 适配 / 退役
         ↓
-PoC / Compatibility / Operations / License / Security Evidence
+PoC / 兼容性 / 运维 / License / 安全 Evidence
         ↓
-Technology Selection
+技术选型
 ```
 
 核心原则：
@@ -49,29 +49,31 @@ Technology Selection
 
 > **技术选型不是模型的偏好，而是有需求、有依据、有标准、有比较、有用户约束、有验证的工程决策。**
 
+说明：内部机器枚举可继续使用 `BUILD / REUSE / ADAPT / RETIRE`，但 Human-facing 文档、界面、Review 和 Decision 默认使用“自研 / 复用 / 适配 / 退役”。只有在首次定义机器映射或确有跨工具兼容需要时保留英文。
+
 ---
 
-# 2. Technology Selection 前置条件：先判断方案深度
+# 2. 技术选型前置条件：先判断方案深度
 
-HyAgent 在进入 Technology Selection 前必须先判断当前变化等级。
+HyAgent 在进入技术选型前必须先判断当前变化等级。
 
 ## L0 — 局部确定性实现
 
 明确 Bug、小范围 UI/行为修复、已有模式内的小改动；不改变产品语义、架构责任和长期技术承诺。
 
-可以直接复用 Accepted Technology Baseline，不重新做全量选型，但仍需 Evidence / Review / Acceptance。
+可以直接复用已接受技术基线，不重新做全量选型，但仍需 Evidence / Review / Acceptance。
 
 ## L1 — 方案级变化
 
 新增完整功能、引入重要第三方依赖、改变模块内部设计或新增集成。
 
-至少需要：Requirement Impact、方案候选、技术依据、Architecture Compatibility、用户关键约束和必要 PoC。
+至少需要：需求影响、方案候选、技术依据、架构兼容性、用户关键约束和必要 PoC。
 
 ## L2 — 架构级变化
 
 新子系统、运行/数据/安全边界变化、跨模块责任重分配、长期存储/同步/执行机制变化。
 
-必须经过 Architecture Impact / Architecture Decision 后再进入 Technology Selection。
+必须经过 Architecture Impact / Architecture Decision 后再进入技术选型。
 
 ## L3 — 产品/平台级变化
 
@@ -89,19 +91,19 @@ HyAgent 在进入 Technology Selection 前必须先判断当前变化等级。
 
 每个技术域都必须从以下六层评价。
 
-## L1 — Product / Requirement Fit
+## L1 — 产品 / 需求匹配
 
 它是否真正满足用户目标、场景、Acceptance、非功能要求，并保持已经通过 Gate 的 Product / Goal / Authority / Evidence / Acceptance 语义？
 
-如果技术要求反向修改产品语义，直接淘汰或触发 Technology REWORK，不允许产品迁就实现。
+如果技术要求反向修改产品语义，直接淘汰或触发技术选型返工，不允许产品迁就实现。
 
-## L2 — Architecture Fit
+## L2 — 架构匹配
 
 是否符合既有责任边界、数据边界、Trust / Authority、Execution Plane、local-first / Desktop-first 等架构约束。
 
 如果当前 Goal 会改变这些边界，必须先做 Architecture Impact，而不是用技术选型偷偷改架构。
 
-## L3 — Ecosystem Leverage
+## L3 — 生态复用程度
 
 行业是否已经存在：
 
@@ -112,9 +114,9 @@ HyAgent 在进入 Technology Selection 前必须先判断当前变化等级。
 - 成熟开发者生态；
 - IDE / Debug / Browser / Artifact / Identity 等现有基础设施。
 
-若存在，默认假设是 REUSE / ADAPT，而不是 BUILD。
+若存在，默认假设是**复用或适配**，而不是自研。
 
-## L4 — Reliability / Security / Operations
+## L4 — 可靠性 / 安全 / 运维
 
 检查：
 
@@ -129,7 +131,7 @@ HyAgent 在进入 Technology Selection 前必须先判断当前变化等级。
 - license / supply chain；
 - upgrade / migration。
 
-## L5 — User / Organization Fit
+## L5 — 用户 / 组织匹配
 
 技术选型必须显式吸收用户/组织现实：
 
@@ -144,9 +146,9 @@ HyAgent 在进入 Technology Selection 前必须先判断当前变化等级。
 - 企业开发规范 / 安全制度 / 合规要求；
 - 用户对性能、可维护性、交付周期等取舍的偏好。
 
-HyAgent 必须把这些转化为 Selection Constraints，而不是简单“用户说什么就选什么”，也不能因为技术上更先进就忽略用户的真实组织条件。
+HyAgent 必须把这些转化为选型约束，而不是简单“用户说什么就选什么”，也不能因为技术上更先进就忽略用户的真实组织条件。
 
-## L6 — Engineering Economics & Strategic Differentiation
+## L6 — 工程经济性与战略差异化
 
 检查：
 
@@ -160,7 +162,7 @@ HyAgent 必须把这些转化为 Selection Constraints，而不是简单“用�
 - escape hatch；
 - 是否形成 HyAgent / 用户产品的真正差异化。
 
-只有当某能力属于产品护城河，或者现有方案无法满足关键语义时，BUILD 才获得正向加分。
+只有当某能力属于产品护城河，或者现有方案无法满足关键语义时，**自研**才获得正向加分。
 
 核心问题：
 
@@ -170,21 +172,21 @@ HyAgent 必须把这些转化为 Selection Constraints，而不是简单“用�
 
 ---
 
-# 4. BUILD / REUSE / ADAPT / RETIRE 决策规则
+# 4. 自研 / 复用 / 适配 / 退役决策规则
 
-## REUSE
+## 复用（机器枚举：REUSE）
 
 标准或成熟实现可以直接满足需求，HyAgent 只配置/调用。
 
 典型：Git、SQLite、PostgreSQL、OIDC、OpenTelemetry、LSP、DAP。
 
-## ADAPT
+## 适配（机器枚举：ADAPT）
 
-成熟生态解决了 70%–95% 通用问题，HyAgent 只增加自己的 product/governance adapter。
+成熟生态解决了 70%–95% 通用问题，HyAgent 只增加自己的产品/治理适配层。
 
 典型：Provider SDK、MCP、A2A、Playwright、IDE bridge、Agent runtime framework。
 
-## BUILD
+## 自研（机器枚举：BUILD）
 
 满足至少一个条件：
 
@@ -194,7 +196,7 @@ HyAgent 必须把这些转化为 Selection Constraints，而不是简单“用�
 4. 可证明自研总成本低于适配/锁定成本；
 5. 需要稳定、长期、供应商中立的业务内核。
 
-## RETIRE
+## 退役（机器枚举：RETIRE）
 
 历史自研或候选能力已有成熟生态替代，而且保留会产生双重协议、双重事实源或额外维护成本时，应退役。
 
@@ -281,20 +283,20 @@ HyAgent 应优先从 Workspace facts、Requirement Evidence、代码、文档、
 
 | 维度 | 权重倾向 |
 |---|---:|
-| Product / requirement fit | 极高 |
-| Architecture fit | 极高 |
-| Ecosystem reuse / interoperability | 高 |
-| Reliability / maturity | 高 |
-| Security / data boundary | 极高 |
-| User / organization fit | 极高 |
-| Long-term maintainability | 高 |
-| Local / offline / cross-platform | 高 |
-| Engineering cost | 中高 |
-| Performance | 按场景 |
-| Vendor neutrality / escape hatch | 中高 |
-| Strategic differentiation | 高 |
+| 产品 / 需求匹配 | 极高 |
+| 架构匹配 | 极高 |
+| 生态复用 / 互操作 | 高 |
+| 可靠性 / 成熟度 | 高 |
+| 安全 / 数据边界 | 极高 |
+| 用户 / 组织匹配 | 极高 |
+| 长期可维护性 | 高 |
+| 本地 / 离线 / 跨平台 | 高 |
+| 工程成本 | 中高 |
+| 性能 | 按场景 |
+| 供应商中立 / 可替换性 | 中高 |
+| 战略差异化 | 高 |
 
-任何 Product / Architecture / Security / User Hard Constraint 失败，即使总分高也不能入选。
+任何产品、架构、安全或用户硬约束失败，即使总分高也不能入选。
 
 ---
 
@@ -307,7 +309,7 @@ HyAgent 应优先从 Workspace facts、Requirement Evidence、代码、文档、
 3. User / Organization Constraints；
 4. 至少 2–3 个现实候选（若确实只有一个标准，说明原因）；
 5. 外部权威/官方资料；
-6. REUSE / ADAPT / BUILD / RETIRE 决策；
+6. **复用 / 适配 / 自研 / 退役**决策；
 7. selection criteria / trade-off；
 8. license / lifecycle / compatibility 说明；
 9. PoC 或可执行验证计划；
