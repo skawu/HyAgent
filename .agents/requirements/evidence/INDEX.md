@@ -58,6 +58,8 @@
 | HRE-20260928-023 | Human Architecture Gate PASS（Architecture V3） | `HRE-20260928-023-human-architecture-gate-pass-v3.md` | ACTIVE |
 | HRE-20260928-024 | Human Detailed Design Gate PASS（Detailed Design V2） | `HRE-20260928-024-human-detailed-design-gate-pass-v2.md` | ACTIVE |
 | HRE-20260928-025 | Human Technology Selection Gate PASS（Technology Selection V3） | `HRE-20260928-025-human-technology-selection-gate-pass-v3.md` | ACTIVE |
+| HRE-20260928-026 | Human 选择 Qt Commercial 许可与维护路线 | `HRE-20260928-026-human-qt-commercial-policy-decision.md` | ACTIVE |
+| HRE-20260928-027 | 默认本地构建测试；workflow 仅 Human 明确要求后启用 | `HRE-20260928-027-local-build-test-default-workflow-opt-in.md` | ACTIVE |
 
 ## 当前 dogfooding 发现
 
@@ -76,3 +78,4 @@
 13. 连续 Agent 跑偏是通用产品问题；HyAgent 必须把目标守护、偏航检测、自动纠偏和必要时升级 Human 做成面向用户的核心能力，而不是只作为内部开发规范。
 14. 重要产品要求必须具有可执行的强制或验证机制；不能把“规范已写入文档”当作“产品已经具备该能力”，反复违反已接受要求时应优先修复系统执行机制而不是继续追加提示词。
 15. Human Evidence 文件已经创建但 INDEX 未同步时，事实仍可能无法被可靠枚举；本轮发现 HRE-20260928-022 已存在而索引停在 021，现已补齐 022–025。后续 Evidence 写入必须把 canonical file + index update 视为一个原子治理动作。
+16. Machine Validation 的执行位置本身不能被误当成 Acceptance 语义。默认本地构建/测试即可产生真实 Machine Evidence；workflow/runner 只能在 Human 明确授权并完成流水线设计后成为验证路径，不能反向制造不必要的基础设施 blocker。
