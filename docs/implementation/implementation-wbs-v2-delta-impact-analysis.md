@@ -1,9 +1,10 @@
 # HyAgent Implementation WBS V2 — Delta Impact Analysis
 
-> 状态：**OWNER COMPLETE**  
+> 状态：**OWNER COMPLETE / AMENDED 2026-09-28**  
 > 上游：Product V5 / Architecture V3 / Detailed Design V2 / Technology Selection V3 — ALL PASS  
 > 历史 WBS：`implementation-wbs-v1.md` — historical execution plan  
-> 原则：**历史实现是 Evidence，不是 current authorization；先分类，再恢复执行。**
+> 原则：**历史实现是 Evidence，不是 current authorization；先分类，再恢复执行。**  
+> Human Validation Policy：`HRE-20260928-027` — **LOCAL BUILD/TEST DEFAULT; WORKFLOW OPT-IN ONLY**
 
 ## 1. 总结
 
@@ -20,21 +21,21 @@ Technology V3 没有推翻实现主干，但改变了 Phase 0 的依赖图与 Ac
 
 因此形成 WBS V2，而不是修改历史 WBS V1 的语义。
 
+2026-09-28 Human 进一步明确：Machine Validation 默认通过本地构建/测试完成，不依赖 workflow/CI。此前 #95 runner 被当成主链 hard blocker 的判断已被新 Human policy supersede；该历史事实保留，但不再作为 current dependency。
+
 ## 2. Existing Items 分类
 
 | Existing | V2 分类 | Current Result | V3 Delta |
 |---|---|---|---|
-| #87 P0A-02 Semantic Fact Repository / PR #94 | **REUSE + EXTEND + REVALIDATE** | 保留全部实现；不得自动 PASS | 现有 factstore 可复用，但需承载 V3 semantic families / traceability；先取得真实 runner Evidence，再做最小 delta，不允许继续无界 schema 膨胀 |
+| #87 P0A-01 Semantic Fact Repository / PR #94 | **REUSE + EXTEND + REVALIDATE** | ACTIVE / LOCAL RUN PENDING | 现有 factstore 可复用，但需承载 V3 semantic families / traceability；先取得真实本地 Go 1.27.x Evidence，再做最小 delta，不允许继续无界 schema 膨胀 |
 | #88 P0A-05 Native Agent Loop | **REUSE + EXTEND** | BLOCKED | 增加 deterministic Goal Guard integration；proposal != authorization；crash/restart 后 guard state 可恢复 |
-| #89 P0A-03 Provider Router | **REUSE + EXTEND** | BLOCKED | 增加 Provider Runtime Binding；endpoint location 不推导 lifecycle/resource owner；覆盖 TP-25 |
-| #90 P0A-04 MCP | **REUSE + EXTEND / REFRESH** | BLOCKED | 升级到 MCP 2026-07-28 negotiation/stateless path；不得依赖 deprecated roots/sampling/logging |
-| #91 P0A-01 Desktop ↔ Runtime | **REUSE + EXTEND** | BLOCKED | 增加 managed resource registry、Resource Governor、resource attribution、background execution state |
-| #92 P0A-06 Qt License/LTS | **REUSE AS-IS + FRESHNESS UPDATE** | PREP ALLOWED / final gate blocked by Desktop PoC | Qt 6.8 LTS 继续有效；需明确商业许可 vs LGPL 路线、LTS patch 获取、SBOM/notices |
-| #93 Responsibility Boundary Gate | **REUSE + EXTEND** | BLOCKED | 提升为 TP-24 Responsibility / Resource Attribution；与 managed resource / provider binding 共用 current responsibility truth |
-| #95 Actions Runner | **REUSE AS SUPPORT BLOCKER** | HUMAN ACTION REQUIRED | 仍是所有真实 Go Execution Evidence 的基础设施硬阻断 |
-| #96 Continuous Execution Dogfood | **REUSE + PRODUCTIZE** | ACTIVE | 其缺陷由 TP-21/22 Goal Guard/Allowed Work Set 直接承接 |
-
-强制 RETIRE：**0**。
+| #89 P0A-06 Provider Router | **REUSE + EXTEND** | BLOCKED | 增加 Provider Runtime Binding；endpoint location 不推导 lifecycle/resource owner；覆盖 TP-25 |
+| #90 P0A-07 MCP | **REUSE + EXTEND / REFRESH** | BLOCKED | 升级到 MCP 2026-07-28 negotiation/stateless path；不得依赖 deprecated roots/sampling/logging |
+| #91 P0A-08 Desktop ↔ Runtime | **REUSE + EXTEND** | BLOCKED | 增加 managed resource registry、Resource Governor、resource attribution、background execution state |
+| #92 P0A-09 Qt License/LTS | **REUSE + ACCEPTED POLICY** | ACTIVE / Commercial Qt | Human 已选择 Commercial Qt；后续补 entitlement、packaging、SBOM/notices、patch intake、next-LTS Evidence |
+| #93 Responsibility Boundary Gate | **REUSE + EXTEND** | BLOCKED BY #87 | 提升为 TP-24 Responsibility / Resource Attribution；与 managed resource / provider binding 共用 current responsibility truth |
+| #95 Actions Runner | **RETIRED AS BLOCKER** | CLOSED / NOT PLANNED | workflow runner 不是默认验证依赖；仅保留历史 Evidence。未来只有 Human 明确要求 workflow 并完成 pipeline design 才可新建对应工作 |
+| #96 Continuous Execution Dogfood | **REUSE + PRODUCTIZE** | ACTIVE | 其缺陷由 TP-21/22 Goal Guard/Allowed Work Set 直接承接；新增“Evidence semantics != execution transport”案例 |
 
 ## 3. #87 / PR #94 V3 Delta Review
 
@@ -67,9 +68,9 @@ PR #94 已经形成：
 
 ### 3.3 状态漂移缺陷
 
-当前存在可观测状态不一致：
+曾存在可观测状态不一致：
 
-- PR #94 body 仍写 Schema V8；
+- PR #94 body 写过 Schema V8；
 - #87 body 曾写 V10；
 - PR head `schema.go` 实际为 V11。
 
@@ -79,23 +80,25 @@ PR #94 已经形成：
 
 WBS V2 新增三个独立项，避免把所有 V3 责任继续塞进 #87：
 
-1. **Goal Guard / Admission / Drift / Blocking / Deferred Work** — TP-21/22；
-2. **Requirement Realization Index** — TP-23；
-3. **Engineering Solution / Feedback Impact Reconciliation** — TP-26。
+1. **#100 Goal Guard / Admission / Drift / Blocking / Deferred Work** — TP-21/22；
+2. **#101 Requirement Realization Index** — TP-23；
+3. **#102 Engineering Solution / Feedback Impact Reconciliation** — TP-26。
 
 Responsibility / Resource Attribution 继续由 #93 承接；Provider Runtime Binding 由 #89 承接。
+
+`HRE-20260928-027` 还新增一条必须被 #100/#101 系统化验证的规则：Evidence Requirement 与 Execution Transport Binding 分离；LOCAL 是当前默认授权路径，WORKFLOW 需要 Human explicit authority + pipeline design。
 
 ## 5. 新依赖顺序
 
 ```text
-#95 Execution Harness / Runner
+Local Execution Harness
         ↓
-#87 Factstore base execution proof + V3 minimal persistence delta
+#87 Factstore base local execution proof + V3 minimal persistence delta
         ├──────────────┐
         ↓              ↓
-Goal Guard          #93 Responsibility/Resource Attribution
+#100 Goal Guard     #93 Responsibility/Resource Attribution
         ↓              ↓
-Requirement Realization
+#101 Requirement Realization
         ↓
 #88 Native Agent Loop integration
         ↓
@@ -108,32 +111,32 @@ Requirement Realization
 MVS path
 ```
 
-#92 Qt licensing/supply-chain research can proceed in parallel, but final release-readiness PASS remains dependent on actual Desktop packaging evidence.
+#92 Qt licensing/supply-chain work can proceed in parallel；Commercial Qt route 已由 Human 接受，最终 release-readiness PASS 仍依赖 actual Desktop packaging / entitlement Evidence。
 
 ## 6. Blocker / Allowed Work Set
 
-当前 #95 仍未解除，因此：
+### 当前真实 blocker
+
+#95 已退休。当前主链只缺 #87 在目标 HEAD 上的真实本地 Go 1.27.x Execution Evidence。
 
 ### BLOCKED
 
-- 把 #87 / PR #94 宣布 Engineering PASS；
+- 在本地 Evidence 完整前把 #87 / PR #94 宣布 Engineering PASS；
 - merge PR #94；
-- 依赖 Go 1.27.x runner 的真实 test claims；
 - 在未验证现有 factstore 前继续大规模堆叠 schema/runtime implementation。
 
-### ALLOWED
+### ALLOWED / NEXT
 
-- WBS V2 / Issue dependency replan；
-- #87 V3 delta review；
-- #96 dogfooding 状态同步；
-- #92 Qt license/LTS/supply-chain 资料准备；
-- 恢复 #95 runner 的 Human/infra 操作；
-- 不依赖 runner 的外部生态 freshness 检查。
+- Executor 在本地工作树运行 #87 V11 全量测试；
+- PASS 后实现 V3 minimum persistence delta 并本地重测；
+- FAIL 时只修复 Evidence 暴露的确定性缺陷；
+- #92 Commercial Qt release-readiness Evidence 可并行准备；
+- #96 dogfooding 持续验证 blocker boundary / state projection / validation transport。
 
-这正是 Blocking Boundary / Allowed Work Set 的 dogfooding 实践：**一个 runner blocker 不应让所有无关工作停止，也不能被绕过去伪造 Engineering PASS。**
+这次本身是 Blocking Boundary 的 dogfooding纠正：**workflow runner 不可用不应阻断可以通过已授权本地路径产生的等价 Machine Evidence。**
 
 ## 7. Owner Conclusion
 
-**PASS。**
+**PASS / AMENDED。**
 
-WBS V2 可以形成并成为 current implementation plan。当前没有新的 Product/Architecture/Technology Human 决策；唯一会阻断主执行链的外部条件仍是 #95 的真实 runner 恢复。
+WBS V2 继续作为 current implementation plan。当前没有新的 Product/Architecture/Technology Human 决策等待；主执行链下一步是 #87 本地真实验证，而不是恢复 workflow runner。
