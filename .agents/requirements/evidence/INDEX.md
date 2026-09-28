@@ -28,7 +28,7 @@
 | HRE-20260924-020 | 确认 HyAgent 面向 Human、内部多 Agent 交付编排模型 | `HRE-20260924-020-confirm-hyagent-human-facing-delivery-orchestration-model.md` | ACTIVE |
 | HRE-20260924-021 | Human 需求矛盾、二义性与历史保留 | `HRE-20260924-021-human-requirement-conflict-ambiguity-and-history.md` | ACTIVE |
 | HRE-20260924-022 | 确认“历史不可篡改、当前意图持续演进”的需求演进模型 | `HRE-20260924-022-confirm-current-intent-and-history-evolution-model.md` | ACTIVE |
-| HRE-20260924-023 | HyAgent 团队协作更接近 GitHub/GitLab 层而不是 Git 本身 | `HRE-20260924-023-team-collaboration-closer-to-github-gitlab-than-git.md` | ACTIVE |
+| HRE-20260924-023 | HyAgent 团队协作更接近 GitHub/GitLab 层而不是 Git 本身 | `HRE-20260924-023-team-collaboration-closer-to-github-gitlab.md` | ACTIVE |
 | HRE-20260924-024 | HyAgent 单机版像 Git，团队协作版像 GitHub/GitLab | `HRE-20260924-024-single-user-like-git-team-like-github-gitlab.md` | ACTIVE |
 | HRE-20260924-025 | 团队版仍以 HyAgent Desktop 为实际开发与 Agent 交付中心 | `HRE-20260924-025-team-version-remains-desktop-centered.md` | ACTIVE |
 | HRE-20260924-026 | 确认 Desktop-first 的团队版开发与 Agent 交付边界 | `HRE-20260924-026-confirm-desktop-centered-team-delivery-boundary.md` | ACTIVE |
@@ -48,6 +48,7 @@
 | HRE-20260928-013 | Human 技术选型评审通过（Technology Selection V2） | `HRE-20260928-013-human-technology-selection-gate-pass-v2.md` | ACTIVE |
 | HRE-20260928-014 | Desktop 安装、运行进程与宿主机资源预算 | `HRE-20260928-014-desktop-install-runtime-process-and-host-resource-budget.md` | ACTIVE |
 | HRE-20260928-015 | 本地大模型属于模型运行时/API问题，HyAgent只负责接入 | `HRE-20260928-015-local-model-is-provider-runtime-not-hyagent-runtime.md` | ACTIVE |
+| HRE-20260928-016 | 防止 HyAgent 在用户方案中混淆责任边界 | `HRE-20260928-016-prevent-responsibility-boundary-confusion-in-user-solutions.md` | ACTIVE |
 
 ## 当前 dogfooding 发现
 
