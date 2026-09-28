@@ -42,7 +42,8 @@
 
 - **V1**：基础事实、关系、责任、搜索、outbox/inbox；
 - **V2**：独立增加 `current_facts`；
-- **V3**：增加 Responsibility accepted-basis Gate，并对旧 V2 KNOWN responsibility 做 fail-closed migration guard。
+- **V3**：增加 Responsibility accepted-basis Gate，并对旧 V2 KNOWN responsibility 做 fail-closed migration guard；
+- **V4**：在不回写 V3 的前提下继续收紧：accepted basis 必须有明确 source，`structured_fact / derived_rule` 要形成 KNOWN 必须有显式 derivation rule，同时对 FactRelation / RelationFact 空 provenance 增加 storage trigger 兜底。
 
 Migration runner 顺序执行所有未应用版本，并检查最终版本必须等于 `schemaVersion`，防止“版本号已经升级，但某个 migration 忘记进入执行列表”的静默漂移。
 
@@ -55,9 +56,7 @@ Migration runner 顺序执行所有未应用版本，并检查最终版本必须
 3. 写入 provenance relations；
 4. 更新 `current_facts` pointer。
 
-任一步失败全部回滚。
-
-因此历史 Fact 不被覆盖，Current Truth 也不依赖“最后一条记录”猜测。
+任一步失败全部回滚。因此历史 Fact 不被覆盖，Current Truth 也不依赖“最后一条记录”猜测。
 
 ### 2.3 Relation / Responsibility 分型
 
@@ -66,11 +65,7 @@ Migration runner 顺序执行所有未应用版本，并检查最终版本必须
 - `RelationFact`：calls / connects / supports / available / deployed_at / integrated 等关系；
 - `ResponsibilityFact`：ownership / installation owner / lifecycle owner / resource owner / failure domain / packaging / requirement level / authority / data boundary。
 
-责任状态：
-
-- `KNOWN`
-- `UNKNOWN`
-- `CONFLICT`
+责任状态：`KNOWN / UNKNOWN / CONFLICT`。
 
 稳定规则：
 
@@ -78,6 +73,7 @@ Migration runner 顺序执行所有未应用版本，并检查最终版本必须
 - 所有责任写入必须有 provenance；
 - 没有充分依据时允许保持 `UNKNOWN`；
 - KNOWN responsibility 只允许来自合格 basis；
+- 合格 basis 必须标识实际 `source`；
 - `candidate / LLM inference` 不能作为首次 KNOWN responsibility；
 - `structured_fact / derived_rule` 若要形成 KNOWN responsibility，必须具有显式 `derivation_rule_id`；
 - 已知责任变化必须显式 supersede 当前版本；
@@ -85,59 +81,36 @@ Migration runner 顺序执行所有未应用版本，并检查最终版本必须
 - 同一冲突候选重试不得制造重复历史；
 - conflict history 与 accepted supersession 共用单调历史版本，不采用 latest-write-wins。
 
-当前允许形成 KNOWN responsibility 的 basis 类别：
+当前允许形成 KNOWN responsibility 的 basis 类别：Human Evidence、已接受 Decision、有合法 derivation rule 的结构化事实、正式契约、已接受事实、有明确规则的合法派生。
 
-- Human Evidence；
-- 已接受 Decision；
-- 有合法 derivation rule 的结构化事实；
-- 正式契约；
-- 已接受事实；
-- 有明确规则的合法派生。
+V3/V4 同时在应用写入路径与 SQLite trigger / migration guard 层 fail-closed；后续 #93 再负责验证 provenance reference、derivation rule 与具体 responsibility dimension 是否语义匹配。
 
-V3 同时在应用写入路径与 SQLite trigger 层 fail-closed；后续 #93 再负责验证 provenance reference、derivation rule 与具体 responsibility dimension 是否语义匹配。
+### 2.4 Relation provenance
 
-### 2.4 旧数据迁移安全
+`FactRelation` 与 `RelationFact` 现在使用一致规则：
 
-V3 不会把 V2 中既有的 KNOWN responsibility 自动“洗白”。
+- API 写入缺 provenance 时拒绝；
+- snapshot import 缺 provenance 时拒绝；
+- V4 trigger 对绕过 API 的直接 SQL 空 provenance 再做兜底。
 
-如果旧 KNOWN row：
+这消除了“运行时能写、恢复时不能导入”的不一致。
 
-- 缺少合格 basis；或
-- 使用 `structured_fact / derived_rule` 却没有 derivation rule；
+### 2.5 旧数据迁移安全
 
-则 V3 migration 直接回滚并保持 schema V2，要求显式处理该事实后再升级。
+- V3 不会把 V2 中缺少合格 basis 的 KNOWN responsibility 自动“洗白”；失败时整个 V3 回滚并保持 schema V2。
+- V4 不会把 V3 中 `structured_fact / derived_rule` 但缺 derivation rule、或缺 source 的 KNOWN responsibility 静默继承；失败时整个 V4 回滚并保持 schema V3。
 
-### 2.5 Content-addressed Object
+Migration 版本形成后不再通过改写旧 migration 偷偷改变已经存在 Workspace 的升级语义。
 
-已实现：
+### 2.6 Content-addressed Object
 
-- SHA-256 digest；
-- `.agents/objects/<prefix>/<digest>`；
-- temp + rename 写入；
-- canonical 64-hex digest 校验；
-- 读取时重新校验 digest；
-- 内容被篡改时明确报错；
-- 非 canonical digest 不允许投影到文件路径。
+已实现 SHA-256、`.agents/objects/<prefix>/<digest>`、temp + rename、canonical 64-hex digest 校验、读取时 digest 重校验、篡改检测和非 canonical path 拒绝。
 
-### 2.6 Deterministic Snapshot
+### 2.7 Deterministic Snapshot
 
-当前 snapshot 按稳定 key 排序导出并恢复：
+当前 snapshot 按稳定 key 排序导出并恢复 Facts、Fact Relations、Current Facts、Relation Facts、Responsibility history 与 Current Responsibility pointers。
 
-- Facts；
-- Fact Relations；
-- Current Facts；
-- Relation Facts；
-- Responsibility history；
-- Current Responsibility pointers。
-
-Import 会重新检查：
-
-- Fact payload digest；
-- Relation / responsibility provenance；
-- responsibility state/value 基本合法性；
-- KNOWN responsibility accepted-basis invariant。
-
-因此 snapshot 不能成为绕过正常写入 Gate 的后门。
+Import 会重新检查 Fact payload digest、Relation / responsibility provenance、responsibility state/value 以及 KNOWN responsibility basis，不允许 snapshot 成为绕过正常写入 Gate 的后门。
 
 ## 3. 自动化验证用例
 
@@ -154,9 +127,11 @@ go test ./... -count=1 -v
 
 | 验证 | 对应要求 |
 |---|---|
-| fresh database reaches schema v3 | migration baseline |
-| V1 → V3 且旧 Fact 保留 | forward migration |
+| fresh database reaches schema v4 | migration baseline |
+| V1 → V4 且旧 Fact 保留 | forward migration |
 | V2 含不合格 KNOWN responsibility 时 V3 fail-closed | legacy responsibility guard |
+| V3 含 structured KNOWN 但无 derivation rule 时 V4 fail-closed | incremental migration guard |
+| migration registry == schemaVersion | migration completeness |
 | WAL | crash/durability basis |
 | FTS search | FTS5 |
 | canonical digest / traversal rejection | object path safety |
@@ -172,6 +147,7 @@ go test ./... -count=1 -v
 | responsibility write without provenance rejected | write-time invariant |
 | LLM candidate cannot seed first KNOWN responsibility | system responsibility invariant |
 | structured fact without derivation rule cannot become KNOWN responsibility | relation/responsibility separation |
+| FactRelation / RelationFact empty provenance rejected at API and DB | provenance invariant |
 | implicit known responsibility change becomes conflict | fail-closed |
 | repeated same conflict is idempotent | stable Evidence identity |
 | explicit accepted supersession succeeds after conflict | history + current truth evolution |
@@ -179,42 +155,43 @@ go test ./... -count=1 -v
 
 ## 4. 当前执行验证状态
 
-GitHub Actions workflow：`.github/workflows/factstore-proof.yml`。
+GitHub Actions workflow：`.github/workflows/factstore-proof.yml`，Go 版本固定为 `1.27.1`。
 
-此前多个 workflow run 在任何 step 执行前结束；代表性运行：
+此前多个 workflow run 在任何 step 执行前结束；代表性运行包括：
 
 - run `36379997182` / job `108793602821`；
 - run `36380283573` / job `108794457562`；
 - run `36381072377` / job `108796779517`；
-- run `36382119927` / job `108799867109`。
+- run `36382119927` / job `108799867109`；
+- run `36383045048` / job `108802586205`。
 
 这些运行没有形成有效 Go execution Evidence：没有 checkout/setup-go/gofmt/go test 的实际步骤日志，已单独建立 #95 Support Blocker。
 
-最新 PR run `36382692601` 在本文件更新时处于 `queued`，尚不能视为已取得 runner，更不能视为 PASS。
-
-当前会话的容器环境也不能替代正式 Evidence：它无法访问私有 GitHub 仓库网络，因此不能在本会话中把当前分支作为可信 checkout 运行完整 Go 1.27 测试。
+当前会话的容器环境为 Go 1.23.2，低于项目 Go 1.27 基线；同时容器不能直接访问私有 GitHub 仓库网络，因此不能把当前会话本地执行冒充正式 Go 1.27 branch checkout Evidence。
 
 ## 5. Owner 静态 Review 已发现并修复
 
-1. **Conflict version collision**：conflict history 不能占用后续 accepted supersession 预期版本；改为历史 `MAX(version)+1`。
-2. **Current Truth snapshot gap**：snapshot 必须恢复 `current_facts`。
-3. **Conflict retry duplication**：相同冲突候选重试不得制造新 Fact。
-4. **Fake migration**：schema 变化必须形成真实 forward migration，不能回写 V1。
-5. **Import invariant bypass**：snapshot import 不能绕过 responsibility Gate。
-6. **Object path projection**：任意字符串不能被当作 digest 投影到对象路径。
-7. **Core semantic coverage**：增加 Workspace/Product/Goal/Outcome/Execution/Result/Evidence/Validation 关系链 round-trip。
-8. **First-write responsibility hole**：非空 provenance 不代表有 Authority；LLM candidate 不能作为第一个 KNOWN responsibility。
-9. **Migration immutability**：accepted-basis Gate 不能回写 V2；改为独立 V3。
-10. **Legacy truth laundering**：V3 必须拒绝带有不合格 KNOWN responsibility 的旧 V2 数据，而不是静默继承。
-11. **Structured-fact overreach**：结构化事实不能天然赋予责任；形成 KNOWN responsibility 必须存在 derivation rule。
+1. Conflict version collision；
+2. Current Truth snapshot gap；
+3. Conflict retry duplication；
+4. Fake migration；
+5. Import invariant bypass；
+6. Object path projection；
+7. Core semantic coverage gap；
+8. First-write responsibility hole；
+9. Migration immutability violation；
+10. Legacy truth laundering；
+11. Structured-fact overreach；
+12. FactRelation runtime/import provenance 规则不一致；
+13. schemaVersion 与 migration registry 可能静默失配。
 
 ## 6. 仍需取得的 PASS Evidence
 
 #87 在以下 Evidence 完成前保持 VALIDATION PENDING：
 
-1. 在 Go 1.27 环境真实执行完整 gofmt + `go test ./... -count=1 -v`；
-2. V1→V3 / V2→V3 migration tests PASS；
-3. responsibility basis / relation-responsibility 不变量全部 PASS；
+1. 在 Go 1.27.1 环境真实执行完整 gofmt + `go test ./... -count=1 -v`；
+2. V1→V4、V2→V3 失败回滚、V3→V4 失败回滚 tests PASS；
+3. responsibility basis / relation-responsibility / relation provenance 不变量全部 PASS；
 4. crash recovery helper PASS；
 5. FTS5 在所选 SQLite driver/build 中真实可用；
 6. snapshot / current truth / semantic relation round-trip PASS；
@@ -222,8 +199,6 @@ GitHub Actions workflow：`.github/workflows/factstore-proof.yml`。
 8. 任一真实测试失败先修复并重跑，禁止降低验收条件。
 
 ## 7. Gate
-
-当前判断：
 
 ```text
 Implementation       READY FOR EXECUTION VALIDATION
