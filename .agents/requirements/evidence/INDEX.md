@@ -28,7 +28,7 @@
 | HRE-20260924-020 | 确认 HyAgent 面向 Human、内部多 Agent 交付编排模型 | `HRE-20260924-020-confirm-hyagent-human-facing-delivery-orchestration-model.md` | ACTIVE |
 | HRE-20260924-021 | Human 需求矛盾、二义性与历史保留 | `HRE-20260924-021-human-requirement-conflict-ambiguity-and-history.md` | ACTIVE |
 | HRE-20260924-022 | 确认“历史不可篡改、当前意图持续演进”的需求演进模型 | `HRE-20260924-022-confirm-current-intent-and-history-evolution-model.md` | ACTIVE |
-| HRE-20260924-023 | HyAgent 团队协作更接近 GitHub/GitLab 层而不是 Git 本身 | `HRE-20260924-023-team-collaboration-closer-to-github-gitlab-than-git.md` | ACTIVE |
+| HRE-20260924-023 | HyAgent 团队协作更接近 GitHub/GitLab 层而不是 Git 本身 | `HRE-20260924-023-team-collaboration-closer-to-github-gitlab.md` | ACTIVE |
 | HRE-20260924-024 | HyAgent 单机版像 Git，团队协作版像 GitHub/GitLab | `HRE-20260924-024-single-user-like-git-team-like-github-gitlab.md` | ACTIVE |
 | HRE-20260924-025 | 团队版仍以 HyAgent Desktop 为实际开发与 Agent 交付中心 | `HRE-20260924-025-team-version-remains-desktop-centered.md` | ACTIVE |
 | HRE-20260924-026 | 确认 Desktop-first 的团队版开发与 Agent 交付边界 | `HRE-20260924-026-confirm-desktop-centered-team-delivery-boundary.md` | ACTIVE |
@@ -60,6 +60,7 @@
 | HRE-20260928-025 | Human Technology Selection Gate PASS（Technology Selection V3） | `HRE-20260928-025-human-technology-selection-gate-pass-v3.md` | ACTIVE |
 | HRE-20260928-026 | Human 选择 Qt Commercial 许可与维护路线 | `HRE-20260928-026-human-qt-commercial-policy-decision.md` | ACTIVE |
 | HRE-20260928-027 | 默认本地构建测试；workflow 仅 Human 明确要求后启用 | `HRE-20260928-027-local-build-test-default-workflow-opt-in.md` | ACTIVE |
+| HRE-20260928-028 | 无法直接跨 Agent 调用时必须给出明确 Human 转发包 | `HRE-20260928-028-explicit-human-forwarding-packet-when-cross-agent-unavailable.md` | ACTIVE |
 
 ## 当前 dogfooding 发现
 
@@ -79,3 +80,4 @@
 14. 重要产品要求必须具有可执行的强制或验证机制；不能把“规范已写入文档”当作“产品已经具备该能力”，反复违反已接受要求时应优先修复系统执行机制而不是继续追加提示词。
 15. Human Evidence 文件已经创建但 INDEX 未同步时，事实仍可能无法被可靠枚举；本轮发现 HRE-20260928-022 已存在而索引停在 021，现已补齐 022–025。后续 Evidence 写入必须把 canonical file + index update 视为一个原子治理动作。
 16. Machine Validation 的执行位置本身不能被误当成 Acceptance 语义。默认本地构建/测试即可产生真实 Machine Evidence；workflow/runner 只能在 Human 明确授权并完成流水线设计后成为验证路径，不能反向制造不必要的基础设施 blocker。
+17. Human 不应成为常态 Agent 消息中转，但当当前环境确实没有跨 Agent/本地 Executor 调用能力时，必须提供完整、可直接转发的执行包，而不是让 Human 自行拼接 Issue、分支、命令、证据和停止条件。
