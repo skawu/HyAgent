@@ -3,13 +3,13 @@
 > 状态：**当前技术选型方法**  
 > 触发：`HRE-20260928-008`、`HRE-20260928-009`、`HRE-20260928-011`  
 > 上游：已接受的产品 / 架构 / 详细设计 + 当前 Goal 需求 + 用户与组织约束  
-> 下游：Technology Selection V2 / Human Technology Gate
+> 下游：技术选型 V2 / Human 技术选型评审
 
 ---
 
 # 1. 目的
 
-技术选型不再采用：
+技术选型不得采用：
 
 `HyAgent 需要什么 → 找一个能做的技术 → 定稿`
 
@@ -17,7 +17,7 @@
 
 `用户提出需求 → Agent 熟悉某技术 → 直接给实现方案`
 
-改为：
+正确流程是：
 
 ```text
 需求 / 产品影响
@@ -30,7 +30,7 @@
         ↓
 外部生态基准
         ↓
-标准 / 官方 SDK / 成熟产品 / Framework / Protocol 候选
+标准 / 官方 SDK / 成熟产品 / 框架 / 协议候选
         ↓
 选型标准 + 取舍分析
         ↓
@@ -49,7 +49,7 @@ PoC / 兼容性 / 运维 / License / 安全 Evidence
 
 > **技术选型不是模型的偏好，而是有需求、有依据、有标准、有比较、有用户约束、有验证的工程决策。**
 
-说明：内部机器枚举可继续使用 `BUILD / REUSE / ADAPT / RETIRE`，但 Human-facing 文档、界面、Review 和 Decision 默认使用“自研 / 复用 / 适配 / 退役”。只有在首次定义机器映射或确有跨工具兼容需要时保留英文。
+说明：内部机器枚举可以继续使用 `BUILD / REUSE / ADAPT / RETIRE`，但 Human-facing 文档、界面、Review 和 Decision 默认使用“自研 / 复用 / 适配 / 退役”。
 
 ---
 
@@ -73,35 +73,31 @@ HyAgent 在进入技术选型前必须先判断当前变化等级。
 
 新子系统、运行/数据/安全边界变化、跨模块责任重分配、长期存储/同步/执行机制变化。
 
-必须经过 Architecture Impact / Architecture Decision 后再进入技术选型。
+必须经过架构影响分析和架构决策后再进入技术选型。
 
 ## L3 — 产品/平台级变化
 
 产品定位、核心对象、关键用户流程、团队/企业模式、重大安全/合规/商业边界变化。
 
-必须返回 Product Requirement / Product Design，不允许技术实现直接吸收。
+必须返回产品需求 / 产品设计，不允许技术实现直接吸收。
 
-因此：
-
-> **不是所有事情都走完整重流程，但 HyAgent 必须先判断“这是小实现，还是已经在改变方案/架构/产品”。**
+> **不是所有事情都走完整重流程，但 HyAgent 必须先判断“这是小实现，还是已经在改变方案、架构或产品”。**
 
 ---
 
 # 3. 六级评价
 
-每个技术域都必须从以下六层评价。
-
 ## L1 — 产品 / 需求匹配
 
-它是否真正满足用户目标、场景、Acceptance、非功能要求，并保持已经通过 Gate 的 Product / Goal / Authority / Evidence / Acceptance 语义？
+技术是否真正满足用户目标、场景、验收标准和非功能要求，并保持已经通过评审的 Product / Goal / Authority / Evidence / Acceptance 语义。
 
-如果技术要求反向修改产品语义，直接淘汰或触发技术选型返工，不允许产品迁就实现。
+如果技术要求反向修改产品语义，应淘汰该技术或触发技术选型返工，不能让产品迁就实现。
 
 ## L2 — 架构匹配
 
 是否符合既有责任边界、数据边界、Trust / Authority、Execution Plane、local-first / Desktop-first 等架构约束。
 
-如果当前 Goal 会改变这些边界，必须先做 Architecture Impact，而不是用技术选型偷偷改架构。
+如果当前 Goal 会改变这些边界，必须先做架构影响分析，而不是通过技术选型偷偷改架构。
 
 ## L3 — 生态复用程度
 
@@ -109,12 +105,12 @@ HyAgent 在进入技术选型前必须先判断当前变化等级。
 
 - 开放标准；
 - 官方 SDK；
-- 主流 Framework；
+- 主流框架；
 - 可维护开源实现；
 - 成熟开发者生态；
 - IDE / Debug / Browser / Artifact / Identity 等现有基础设施。
 
-若存在，默认假设是**复用或适配**，而不是自研。
+若存在，默认优先**复用或适配**，而不是自研。
 
 ## L4 — 可靠性 / 安全 / 运维
 
@@ -123,21 +119,21 @@ HyAgent 在进入技术选型前必须先判断当前变化等级。
 - 成熟度；
 - 发布与兼容政策；
 - 安全更新；
-- observability；
-- crash/recovery；
-- offline/local-first；
-- auth/credential/data-egress；
+- 可观测性；
+- crash / recovery；
+- offline / local-first；
+- auth / credential / data-egress；
 - 企业私有化；
 - license / supply chain；
 - upgrade / migration。
 
 ## L5 — 用户 / 组织匹配
 
-技术选型必须显式吸收用户/组织现实：
+技术选型必须显式吸收用户和组织现实：
 
 - 已有技术栈与可复用资产；
 - 团队技能与维护能力；
-- 招聘/培训成本；
+- 招聘 / 培训成本；
 - 部署环境与设备条件；
 - 本地 / 云 / 私有化约束；
 - 采购与 license 接受度；
@@ -146,7 +142,7 @@ HyAgent 在进入技术选型前必须先判断当前变化等级。
 - 企业开发规范 / 安全制度 / 合规要求；
 - 用户对性能、可维护性、交付周期等取舍的偏好。
 
-HyAgent 必须把这些转化为选型约束，而不是简单“用户说什么就选什么”，也不能因为技术上更先进就忽略用户的真实组织条件。
+HyAgent 必须把这些转化为选型约束，而不是简单“用户说什么就选什么”，也不能因为某项技术看起来更先进就忽略用户真实组织条件。
 
 ## L6 — 工程经济性与战略差异化
 
@@ -174,31 +170,31 @@ HyAgent 必须把这些转化为选型约束，而不是简单“用户说什么
 
 # 4. 自研 / 复用 / 适配 / 退役决策规则
 
-## 复用（机器枚举：REUSE）
+## 复用（机器枚举：`REUSE`）
 
-标准或成熟实现可以直接满足需求，HyAgent 只配置/调用。
+标准或成熟实现可以直接满足需求，HyAgent 只配置或调用。
 
 典型：Git、SQLite、PostgreSQL、OIDC、OpenTelemetry、LSP、DAP。
 
-## 适配（机器枚举：ADAPT）
+## 适配（机器枚举：`ADAPT`）
 
-成熟生态解决了 70%–95% 通用问题，HyAgent 只增加自己的产品/治理适配层。
+成熟生态已经解决大部分通用问题，HyAgent 只增加自己的产品或治理适配层。
 
 典型：Provider SDK、MCP、A2A、Playwright、IDE bridge、Agent runtime framework。
 
-## 自研（机器枚举：BUILD）
+## 自研（机器枚举：`BUILD`）
 
 满足至少一个条件：
 
 1. 属于 HyAgent / 用户产品的核心产品语义；
 2. 外部方案无法表达关键 Authority / Product / Acceptance 语义；
-3. 外部方案的约束会破坏关键 Architecture / local-first / sensitive-data boundary；
-4. 可证明自研总成本低于适配/锁定成本；
+3. 外部方案会破坏关键 Architecture / local-first / sensitive-data boundary；
+4. 可证明自研总成本低于适配或锁定成本；
 5. 需要稳定、长期、供应商中立的业务内核。
 
-## 退役（机器枚举：RETIRE）
+## 退役（机器枚举：`RETIRE`）
 
-历史自研或候选能力已有成熟生态替代，而且保留会产生双重协议、双重事实源或额外维护成本时，应退役。
+历史自研或候选能力已经有成熟生态替代，而且继续保留会产生双重协议、双重事实源或额外维护成本时，应退役。
 
 ---
 
@@ -210,9 +206,9 @@ HyAgent 应优先从 Workspace facts、Requirement Evidence、代码、文档、
 
 - 产品边界；
 - 关键架构取舍；
-- 成本/License；
+- 成本 / License；
 - 组织已有技术资产；
-- 安全/数据/部署政策；
+- 安全 / 数据 / 部署政策；
 - 长期维护与供应商策略；
 - 不可逆技术承诺。
 
@@ -222,33 +218,31 @@ HyAgent 应优先从 Workspace facts、Requirement Evidence、代码、文档、
 
 而不是让 Human 自己承担技术方案设计。
 
-因此：
-
 > **充分理解用户，而不是频繁询问用户。**
 
 ---
 
-# 6. 各技术域 Gate 必答问题
+# 6. 各技术域评审必答问题
 
 ## Desktop / IDE
 
 - HyAgent 是否真的需要内置完整代码编辑器？
 - VS Code Extension / Fork 能复用多少？
-- Qt 独立 Product Workbench 是否更符合 Product-centered？
-- 如果用 Qt，怎样复用 IDE/LSP/DAP，而不是自己造 IDE？
+- Qt 独立产品工作台是否更符合 Product-centered？
+- 如果用 Qt，怎样复用 IDE / LSP / DAP，而不是自己造 IDE？
 
-## Model
+## 模型
 
 - 是否有官方 SDK？
-- streaming/tool calling/structured output/MCP/multimodal/reasoning 怎么映射？
-- provider-specific capability 如何保留？
+- streaming / tool calling / structured output / MCP / multimodal / reasoning 如何映射？
+- Provider-specific capability 如何保留？
 - model qualification / fallback 如何实现？
 - data egress / enterprise endpoint / local model 如何兼容？
 
-## Agent Runtime
+## Agent 运行机制
 
-- turn loop、tool loop、handoff、checkpoint、interrupt、HITL、tracing、durability 哪些已有成熟框架？
-- 哪些是 Framework 能提供的机制，哪些必须由 ADS/Goal Stewardship 拥有 Authority？
+- turn loop、tool loop、handoff、checkpoint、interrupt、Human-in-the-loop、tracing、durability 哪些已有成熟框架？
+- 哪些是框架可以提供的机制，哪些必须由 ADS / Goal Stewardship 拥有 Authority？
 - 是否需要 Temporal 级 durable execution，还是本地数据库 + state machine 足够？
 
 ## Tool / MCP
@@ -256,30 +250,30 @@ HyAgent 应优先从 Workspace facts、Requirement Evidence、代码、文档、
 - 能否直接用 MCP？
 - local stdio / remote Streamable HTTP / OAuth 是否满足？
 - HyAgent policy / approval / audit / evidence 放在哪一层？
-- provider-side MCP connector 何时允许？
+- Provider-side MCP connector 何时允许？
 - Native Tool Contract 是否真的必要？
 
-## Agent Interop
+## Agent 互操作
 
 - 外部独立 Agent 是否可用 A2A？
-- 内部 Owner/Executor 是否需要 A2A，还是内部治理 contract 更合适？
+- 内部 Owner / Executor 是否需要 A2A，还是内部治理 contract 更合适？
 
-## Code Intelligence
+## 代码智能
 
 - LSP / DAP / Tree-sitter / existing IDE 是否足够？
 - 禁止无明确差异化价值地重造 language server / debugger。
 
-## Artifact / Capability Package
+## Capability 制品
 
 - OCI Artifact / ORAS 能否承载 capability package？
-- Sigstore/Cosign 能否承担签名/验证？
-- 什么 HyAgent metadata 需要另加 manifest？
+- Sigstore / Cosign 能否承担签名 / 验证？
+- 哪些 HyAgent metadata 需要另加 manifest？
 
 ---
 
 # 7. 评分原则
 
-定量评分只做辅助，避免“总分最高自动获胜”。建议维度：
+定量评分只做辅助，避免“总分最高自动获胜”。
 
 | 维度 | 权重倾向 |
 |---|---:|
@@ -300,21 +294,21 @@ HyAgent 应优先从 Workspace facts、Requirement Evidence、代码、文档、
 
 ---
 
-# 8. Technology Gate 证据要求
+# 8. 技术选型评审证据要求
 
 每个 P0 技术选择必须有：
 
 1. Requirement mapping；
 2. Architecture mapping / impact；
-3. User / Organization Constraints；
+3. 用户 / 组织约束；
 4. 至少 2–3 个现实候选（若确实只有一个标准，说明原因）；
-5. 外部权威/官方资料；
+5. 外部权威 / 官方资料；
 6. **复用 / 适配 / 自研 / 退役**决策；
-7. selection criteria / trade-off；
+7. 选型标准 / 取舍分析；
 8. license / lifecycle / compatibility 说明；
 9. PoC 或可执行验证计划；
 10. failure / fallback / migration path；
 11. 明确“不自研什么”；
 12. 对重大取舍给 Human 的解释与意见记录。
 
-没有这些材料，不得只凭“熟悉”“流行”“最新”“看起来合适”通过 Technology Gate。
+没有这些材料，不得只凭“熟悉”“流行”“最新”“看起来合适”通过技术选型评审。
