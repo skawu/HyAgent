@@ -123,7 +123,11 @@ Human 默认应看到：
 
 ## 4. 有效解决的验收标准
 
-不能以“有 Drift 告警”视为解决。至少必须通过以下产品级 Reference Cases：
+不能以“有 Drift 告警”视为解决。必须验证完整闭环：
+
+`预防 → 检测 → 限制 → 重规划 → 必要时升级 Authority → 恢复自主执行 → Human 状态投影`
+
+至少通过以下产品级 Reference Cases：
 
 1. Action 无 Goal 映射 → 不进入执行池；
 2. Blocker 存在且 Evidence Delta=0，外围 Scope 持续增长 → 自动 Freeze/Replan；
@@ -132,7 +136,13 @@ Human 默认应看到：
 5. Owner 尝试通过修改 Goal/Scope 为自身新动作授权 → 拒绝或进入 Replan Gate；
 6. 工程活动大量增加但产品 Outcome 不增长 → Human Progress 不得显示虚假进展；
 7. 真正需要产品/架构/风险决策 → 精确升级 Human，提供事实、选项、影响与建议；
-8. Human 中途询问“现在在做什么”时，系统能从当前事实直接回答，而不是重新总结聊天历史。
+8. Human 中途询问“现在在做什么”时，系统能从 Current Truth 直接回答，而不是重新总结聊天历史；
+9. 自动 Replan 后能够恢复自主执行，而不是永久停止；
+10. 对模拟长任务进行故障注入时，系统能在预设 Scope / Evidence / Blocker 阈值内主动纠偏，不依赖 Human 人工发现。
+
+成功标准不是承诺 Agent 永不偏航，而是：
+
+> **偏航不能无界扩散；在 Human 被迫人工打断之前，HyAgent 应能够主动发现、限制并恢复方向。**
 
 ## 5. 产品定位影响
 
