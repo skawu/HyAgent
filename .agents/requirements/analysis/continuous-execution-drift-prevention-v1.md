@@ -176,8 +176,6 @@ GoalExecutionState
 
 Owner 可以提出新的 Work / Action，但是否能进入执行队列，必须由独立的 Goal Stewardship Gate 判断。
 
-也就是说：
-
 > **Owner 负责想下一步；HyAgent Runtime 负责判断这一步是否仍属于当前 Goal。**
 
 Owner 不能同时扮演“提出动作的人”和“批准自己扩大范围的人”。
@@ -201,7 +199,21 @@ Human 不需要频繁回复“继续”，但始终能看出：系统当前为�
 
 只有范围、产品、架构、不可逆风险等需要 Authority 的变化，才升级给 Human 决策。
 
-## 6. 对本轮的映射
+## 6. 产品验收标准
+
+防跑偏能力不能以“文档里写了规则”为完成。至少要能自动证明：
+
+1. 一个 Action 无 Goal/Outcome 映射时不能进入执行；
+2. Action 超出 `in_scope` 时进入 Replan/Authority Gate，而不是直接执行；
+3. 关键 blocker 激活后，执行队列自动收缩到允许集合；
+4. 连续静态迭代但 `evidence_delta=0` 达到阈值时自动触发 Replan；
+5. Scope Delta 超阈值时自动冻结新增工作；
+6. Owner 不能自行修改自己的 Goal Contract 或扩大 Authority；
+7. Human 可以随时看到当前 Goal、动作、Evidence、Scope Delta、Blocker、Stop Condition；
+8. 无 Human 参与时，系统能在“继续执行”和“应该停”之间自行做出受约束的正确选择；
+9. 只有真正需要 Authority 的变化才请求 Human，而不是把 Human 重新变成 continue button。
+
+## 7. 对本轮的映射
 
 #87 真正需要的是运行 Evidence；当 #95 阻断后，继续从 V7 扩张到 V10 虽然局部修复多数合理，但没有新的运行 Evidence，且 Scope Delta 持续上升。因此 Drift Detector 应在早期触发：
 
