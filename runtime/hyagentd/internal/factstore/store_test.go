@@ -37,20 +37,14 @@ func TestStoreWALFTSSnapshotAndObjectIntegrity(t *testing.T) {
 	}
 	defer s.Close()
 
-	if v, err := s.SchemaVersion(ctx); err != nil || v != 5 {
+	if v, err := s.SchemaVersion(ctx); err != nil || v != 6 {
 		t.Fatalf("schema=%d err=%v", v, err)
 	}
 	if mode, err := s.JournalMode(ctx); err != nil || mode != "wal" {
 		t.Fatalf("journal_mode=%q err=%v", mode, err)
 	}
 
-	f := Fact{
-		ID:         "hre-1",
-		Type:       "requirement_evidence",
-		Subject:    "camera recovery",
-		Payload:    json.RawMessage(`{"text":"camera recovery must preserve evidence"}`),
-		Provenance: prov("human"),
-	}
+	f := Fact{ID: "hre-1", Type: "requirement_evidence", Subject: "camera recovery", Payload: json.RawMessage(`{"text":"camera recovery must preserve evidence"}`), Provenance: prov("human")}
 	if err := s.PutFact(ctx, f); err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +71,6 @@ func TestStoreWALFTSSnapshotAndObjectIntegrity(t *testing.T) {
 	if err := s.ExportSnapshot(ctx, &snapshot); err != nil {
 		t.Fatal(err)
 	}
-
 	root2 := t.TempDir()
 	s2, err := Open(ctx, root2)
 	if err != nil {
@@ -94,13 +87,16 @@ func TestStoreWALFTSSnapshotAndObjectIntegrity(t *testing.T) {
 }
 
 func TestFactRequiresProvenance(t *testing.T) {
-	s, err := Open(context.Background(), t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer s.Close()
-	if err := s.PutFact(context.Background(), Fact{ID: "no-prov", Type: "test", Subject: "no provenance"}); !errors.Is(err, ErrMissingProvenance) {
-		t.Fatalf("expected ErrMissingProvenance, got %v", err)
+	for _, raw := range []json.RawMessage{nil, json.RawMessage(`{ }`), json.RawMessage(`[ ]`), json.RawMessage(`"source"`)} {
+		s, err := Open(context.Background(), t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = s.PutFact(context.Background(), Fact{ID: "no-prov", Type: "test", Subject: "no provenance", Provenance: raw})
+		s.Close()
+		if err == nil {
+			t.Fatalf("invalid provenance accepted: %s", raw)
+		}
 	}
 }
 
@@ -113,13 +109,7 @@ func TestResponsibilityInvariants(t *testing.T) {
 	defer s.Close()
 
 	component := "local-model-provider"
-	current, err := s.SetResponsibility(ctx, ResponsibilityFact{
-		ComponentID: component,
-		Dimension:   ResponsibilityOwnership,
-		State:       ResponsibilityKnown,
-		Value:       "enterprise",
-		Provenance:  prov("accepted-architecture"),
-	})
+	current, err := s.SetResponsibility(ctx, ResponsibilityFact{ComponentID: component, Dimension: ResponsibilityOwnership, State: ResponsibilityKnown, Value: "enterprise", Provenance: prov("accepted-architecture")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -129,13 +119,7 @@ func TestResponsibilityInvariants(t *testing.T) {
 
 	for i, location := range []string{"remote", "localhost"} {
 		value, _ := json.Marshal(map[string]string{"location": location})
-		if err := s.PutRelationFact(ctx, RelationFact{
-			ID:          "location-" + string(rune('0'+i)),
-			ComponentID: component,
-			Type:        "deployed_at",
-			Value:       value,
-			Provenance:  prov("runtime-observation"),
-		}); err != nil {
+		if err := s.PutRelationFact(ctx, RelationFact{ID: "location-" + string(rune('0'+i)), ComponentID: component, Type: "deployed_at", Value: value, Provenance: prov("runtime-observation")}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -144,21 +128,10 @@ func TestResponsibilityInvariants(t *testing.T) {
 		t.Fatalf("INV-RB-02 violated: %+v err=%v", current, err)
 	}
 
-	if _, err := s.SetResponsibility(ctx, ResponsibilityFact{
-		ComponentID: component,
-		Dimension:   ResponsibilityResourceOwner,
-		State:       ResponsibilityUnknown,
-		Provenance:  prov("unresolved"),
-	}); err != nil {
+	if _, err := s.SetResponsibility(ctx, ResponsibilityFact{ComponentID: component, Dimension: ResponsibilityResourceOwner, State: ResponsibilityUnknown, Provenance: prov("unresolved")}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.PutRelationFact(ctx, RelationFact{
-		ID:          "available-1",
-		ComponentID: component,
-		Type:        "available",
-		Value:       json.RawMessage(`{"available":true}`),
-		Provenance:  prov("probe"),
-	}); err != nil {
+	if err := s.PutRelationFact(ctx, RelationFact{ID: "available-1", ComponentID: component, Type: "available", Value: json.RawMessage(`{"available":true}`), Provenance: prov("probe")}); err != nil {
 		t.Fatal(err)
 	}
 	resource, err := s.CurrentResponsibility(ctx, component, ResponsibilityResourceOwner)
@@ -166,13 +139,7 @@ func TestResponsibilityInvariants(t *testing.T) {
 		t.Fatalf("INV-RB-06 violated: %+v err=%v", resource, err)
 	}
 
-	candidate := ResponsibilityFact{
-		ComponentID: component,
-		Dimension:   ResponsibilityOwnership,
-		State:       ResponsibilityKnown,
-		Value:       "hyagent",
-		Provenance:  prov("llm-guess"),
-	}
+	candidate := ResponsibilityFact{ComponentID: component, Dimension: ResponsibilityOwnership, State: ResponsibilityKnown, Value: "hyagent", Provenance: prov("llm-guess")}
 	_, err = s.SetResponsibility(ctx, candidate)
 	if !errors.Is(err, ErrSupersessionNotExplicit) {
 		t.Fatalf("expected explicit supersession error, got %v", err)
@@ -185,7 +152,6 @@ func TestResponsibilityInvariants(t *testing.T) {
 	if err != nil || len(history) != 2 || history[1].State != ResponsibilityConflict {
 		t.Fatalf("conflict history=%+v err=%v", history, err)
 	}
-
 	_, err = s.SetResponsibility(ctx, candidate)
 	if !errors.Is(err, ErrSupersessionNotExplicit) {
 		t.Fatalf("expected retry to remain rejected, got %v", err)
@@ -196,15 +162,7 @@ func TestResponsibilityInvariants(t *testing.T) {
 	}
 
 	v := current.Version
-	changed, err := s.SetResponsibility(ctx, ResponsibilityFact{
-		ComponentID:       component,
-		Dimension:         ResponsibilityOwnership,
-		State:             ResponsibilityKnown,
-		Value:             "hyagent",
-		Provenance:        prov("human-decision"),
-		DerivationRuleID:  "accepted-decision",
-		SupersedesVersion: &v,
-	})
+	changed, err := s.SetResponsibility(ctx, ResponsibilityFact{ComponentID: component, Dimension: ResponsibilityOwnership, State: ResponsibilityKnown, Value: "hyagent", Provenance: prov("human-decision"), DerivationRuleID: "accepted-decision", SupersedesVersion: &v})
 	if err != nil || changed.Value != "hyagent" || changed.Version != 3 {
 		t.Fatalf("controlled supersession=%+v err=%v", changed, err)
 	}
@@ -220,12 +178,7 @@ func TestResponsibilityRequiresProvenance(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	_, err = s.SetResponsibility(context.Background(), ResponsibilityFact{
-		ComponentID: "ide",
-		Dimension:   ResponsibilityLifecycleOwner,
-		State:       ResponsibilityKnown,
-		Value:       "user",
-	})
+	_, err = s.SetResponsibility(context.Background(), ResponsibilityFact{ComponentID: "ide", Dimension: ResponsibilityLifecycleOwner, State: ResponsibilityKnown, Value: "user"})
 	if !errors.Is(err, ErrMissingProvenance) {
 		t.Fatalf("expected ErrMissingProvenance, got %v", err)
 	}
@@ -238,14 +191,7 @@ func TestUntrustedCandidateCannotSeedKnownResponsibility(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-
-	_, err = s.SetResponsibility(ctx, ResponsibilityFact{
-		ComponentID: "new-provider",
-		Dimension:   ResponsibilityOwnership,
-		State:       ResponsibilityKnown,
-		Value:       "hyagent",
-		Provenance:  prov("llm-guess"),
-	})
+	_, err = s.SetResponsibility(ctx, ResponsibilityFact{ComponentID: "new-provider", Dimension: ResponsibilityOwnership, State: ResponsibilityKnown, Value: "hyagent", Provenance: prov("llm-guess")})
 	if !errors.Is(err, ErrUnqualifiedResponsibilityBasis) {
 		t.Fatalf("expected unqualified responsibility basis rejection, got %v", err)
 	}
@@ -265,13 +211,11 @@ func TestTransactionRollback(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO facts(id,fact_type,subject,recorded_at,payload_json,payload_digest,provenance_json) VALUES(?,?,?,?,?,?,?)`,
-		"rollback", "test", "rollback", nowText(), []byte(`{}`), digestBytes([]byte(`{}`)), []byte(prov("test")))
+	_, err = tx.ExecContext(ctx, `INSERT INTO facts(id,fact_type,subject,recorded_at,payload_json,payload_digest,provenance_json) VALUES(?,?,?,?,?,?,?)`, "rollback", "test", "rollback", nowText(), []byte(`{}`), digestBytes([]byte(`{}`)), []byte(prov("test")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -294,18 +238,11 @@ func TestCrashRecoveryCommittedFactSurvives(t *testing.T) {
 		if err != nil {
 			os.Exit(2)
 		}
-		if err := s.PutFact(ctx, Fact{
-			ID:         "crash-fact",
-			Type:       "evidence",
-			Subject:    "committed before abrupt exit",
-			Payload:    json.RawMessage(`{"ok":true}`),
-			Provenance: prov("test"),
-		}); err != nil {
+		if err := s.PutFact(ctx, Fact{ID: "crash-fact", Type: "evidence", Subject: "committed before abrupt exit", Payload: json.RawMessage(`{"ok":true}`), Provenance: prov("test")}); err != nil {
 			os.Exit(3)
 		}
 		os.Exit(0)
 	}
-
 	root := t.TempDir()
 	cmd := exec.Command(os.Args[0], "-test.run=TestCrashRecoveryCommittedFactSurvives")
 	cmd.Env = append(os.Environ(), "HYAGENT_CRASH_HELPER=1", "HYAGENT_CRASH_ROOT="+root)
