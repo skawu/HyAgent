@@ -204,6 +204,9 @@ func (s *Store) GetFact(ctx context.Context, id string) (Fact, error) {
 		&f.LifecycleState, &f.AuthorityContext, &f.Visibility, &payload, &f.PayloadDigest, &prov); err != nil {
 		return Fact{}, err
 	}
+	if digestBytes(payload) != f.PayloadDigest {
+		return Fact{}, fmt.Errorf("factstore: fact %s payload digest mismatch", f.ID)
+	}
 	f.OccurredAt = parseTime(occurred)
 	f.RecordedAt = parseTime(recorded)
 	f.Payload = append(json.RawMessage(nil), payload...)
