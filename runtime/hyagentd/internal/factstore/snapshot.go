@@ -192,9 +192,9 @@ func (s *Store) ImportSnapshot(ctx context.Context, r io.Reader) error {
 		if digestBytes(payload) != f.PayloadDigest {
 			return fmt.Errorf("factstore: fact %s payload digest mismatch", f.ID)
 		}
-		prov, err := normalizeJSON(f.Provenance, `[]`)
+		prov, err := normalizeRequiredProvenance(f.Provenance)
 		if err != nil {
-			return err
+			return fmt.Errorf("fact %s provenance: %w", f.ID, err)
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO facts(id,fact_type,subject,scope,principal,occurred_at,recorded_at,lifecycle_state,authority_context,visibility,payload_json,payload_digest,provenance_json)
 			VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`, f.ID, f.Type, f.Subject, f.Scope, f.Principal, timeText(f.OccurredAt), timeText(f.RecordedAt), f.LifecycleState,
