@@ -23,7 +23,7 @@ var (
 	ErrResponsibilityConflict         = errors.New("factstore: responsibility conflicts with current truth")
 	ErrInvalidResponsibility          = errors.New("factstore: invalid responsibility fact")
 	ErrSupersessionNotExplicit        = errors.New("factstore: changing known responsibility requires explicit supersession")
-	ErrUnqualifiedResponsibilityBasis = errors.New("factstore: known responsibility requires accepted provenance basis")
+	ErrUnqualifiedResponsibilityBasis = errors.New("factstore: responsibility change requires accepted provenance basis")
 )
 
 type Store struct {
@@ -72,6 +72,10 @@ func Open(ctx context.Context, workspaceRoot string) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
+	if err := s.validateStoreInvariants(ctx); err != nil {
+		db.Close()
+		return nil, err
+	}
 	return s, nil
 }
 
@@ -110,6 +114,7 @@ func (s *Store) migrate(ctx context.Context) error {
 		{version: 7, sql: migrationV7},
 		{version: 8, sql: migrationV8},
 		{version: 9, sql: migrationV9},
+		{version: 10, sql: migrationV10},
 	}
 	for _, m := range migrations {
 		if m.version <= current {
@@ -230,8 +235,6 @@ func (s *Store) AddFactRelation(ctx context.Context, r FactRelation) error {
 	return err
 }
 
-// PutRelationFact only mutates relation_facts. This path has no write access to
-// responsibility_facts or responsibility_current.
 func (s *Store) PutRelationFact(ctx context.Context, r RelationFact) error {
 	if r.ID == "" || r.ComponentID == "" || r.Type == "" {
 		return errors.New("factstore: relation fact id/component/type are required")
@@ -252,10 +255,6 @@ func (s *Store) PutRelationFact(ctx context.Context, r RelationFact) error {
 	return err
 }
 
-// SetResponsibility enforces Relation Fact != Responsibility Fact.
-// UNKNOWN may resolve to KNOWN with qualified provenance. KNOWN may change only
-// through explicit supersession. Other incompatible candidates are preserved as
-// CONFLICT while current truth remains unchanged.
 func (s *Store) SetResponsibility(ctx context.Context, next ResponsibilityFact) (ResponsibilityFact, error) {
 	if next.ComponentID == "" || next.Dimension == "" {
 		return ResponsibilityFact{}, ErrInvalidResponsibility
@@ -323,22 +322,34 @@ func (s *Store) SetResponsibility(ctx context.Context, next ResponsibilityFact) 
 		return next, tx.Commit()
 	}
 
-	// Explicit supersession is the transition authority. Whether a derivation
-	// rule is required depends on the provenance basis and is enforced by
-	// validateAcceptedResponsibilityBasis: Human Evidence / accepted decisions /
-	// official contracts do not need a synthetic derivation rule, while
-	// structured/derived bases still do.
-	if current.State == ResponsibilityKnown && next.State == ResponsibilityKnown &&
-		next.SupersedesVersion != nil && *next.SupersedesVersion == current.Version {
+	if current.State == ResponsibilityKnown && next.State == ResponsibilityUnknown {
+		if next.SupersedesVersion == nil || *next.SupersedesVersion != current.Version {
+			return current, ErrSupersessionNotExplicit
+		}
 		next.Version = nextVersion
 		if err := insertResponsibilityTx(ctx, tx, next); err != nil {
-			return ResponsibilityFact{}, err
+			return current, err
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE responsibility_current SET current_version=? WHERE component_id=? AND dimension=?`,
 			next.Version, next.ComponentID, string(next.Dimension)); err != nil {
-			return ResponsibilityFact{}, err
+			return current, err
 		}
 		return next, tx.Commit()
+	}
+
+	if current.State == ResponsibilityKnown && next.State == ResponsibilityKnown &&
+		next.SupersedesVersion != nil && *next.SupersedesVersion == current.Version {
+		if err := validateAcceptedResponsibilityBasis(next); err == nil {
+			next.Version = nextVersion
+			if err := insertResponsibilityTx(ctx, tx, next); err != nil {
+				return ResponsibilityFact{}, err
+			}
+			if _, err := tx.ExecContext(ctx, `UPDATE responsibility_current SET current_version=? WHERE component_id=? AND dimension=?`,
+				next.Version, next.ComponentID, string(next.Dimension)); err != nil {
+				return ResponsibilityFact{}, err
+			}
+			return next, tx.Commit()
+		}
 	}
 
 	conflict := next
@@ -455,13 +466,29 @@ func sameConflictCandidate(a, b ResponsibilityFact) bool {
 	if a.State != ResponsibilityConflict || b.State != ResponsibilityConflict || a.Value != b.Value || a.DerivationRuleID != b.DerivationRuleID {
 		return false
 	}
-	if !bytes.Equal(bytes.TrimSpace(a.Provenance), bytes.TrimSpace(b.Provenance)) {
+	if !jsonEquivalent(a.Provenance, b.Provenance) {
 		return false
 	}
 	if a.SupersedesVersion == nil || b.SupersedesVersion == nil {
 		return a.SupersedesVersion == nil && b.SupersedesVersion == nil
 	}
 	return *a.SupersedesVersion == *b.SupersedesVersion
+}
+
+func jsonEquivalent(a, b []byte) bool {
+	var av, bv any
+	if json.Unmarshal(a, &av) != nil || json.Unmarshal(b, &bv) != nil {
+		return false
+	}
+	ac, err := json.Marshal(av)
+	if err != nil {
+		return false
+	}
+	bc, err := json.Marshal(bv)
+	if err != nil {
+		return false
+	}
+	return bytes.Equal(ac, bc)
 }
 
 type scanner interface {
@@ -488,7 +515,7 @@ func scanResponsibility(s scanner) (ResponsibilityFact, error) {
 }
 
 func insertResponsibilityTx(ctx context.Context, tx *sql.Tx, f ResponsibilityFact) error {
-	if f.State == ResponsibilityKnown {
+	if f.State == ResponsibilityKnown || (f.State == ResponsibilityUnknown && f.Version > 1) {
 		if err := validateAcceptedResponsibilityBasis(f); err != nil {
 			return err
 		}
@@ -555,12 +582,8 @@ func normalizeRequiredProvenance(raw json.RawMessage) ([]byte, error) {
 	if !json.Valid(trimmed) {
 		return nil, ErrInvalidProvenance
 	}
-	normalized, err := normalizeJSON(trimmed, `{}`)
-	if err != nil {
-		return nil, ErrInvalidProvenance
-	}
 	var value any
-	if err := json.Unmarshal(normalized, &value); err != nil {
+	if err := json.Unmarshal(trimmed, &value); err != nil {
 		return nil, ErrInvalidProvenance
 	}
 	switch v := value.(type) {
@@ -575,7 +598,11 @@ func normalizeRequiredProvenance(raw json.RawMessage) ([]byte, error) {
 	default:
 		return nil, ErrInvalidProvenance
 	}
-	return normalized, nil
+	canonical, err := json.Marshal(value)
+	if err != nil {
+		return nil, ErrInvalidProvenance
+	}
+	return canonical, nil
 }
 
 func digestBytes(data []byte) string {
