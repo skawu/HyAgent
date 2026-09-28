@@ -40,6 +40,7 @@
 | HRE-20260928-005 | Human Product Gate PASS（V3 Requirements / V4 Product Design） | `HRE-20260928-005-human-product-gate-pass-v3-v4.md` | ACTIVE |
 | HRE-20260928-006 | Human Architecture Gate PASS（Architecture V2） | `HRE-20260928-006-human-architecture-gate-pass-v2.md` | ACTIVE |
 | HRE-20260928-007 | Human Detailed Design Gate PASS（Detailed Design V1） | `HRE-20260928-007-human-detailed-design-gate-pass-v1.md` | ACTIVE |
+| HRE-20260928-008 | 技术选型必须对照主流方案并优先复用成熟生态 | `HRE-20260928-008-technology-selection-must-benchmark-mainstream-and-reuse-ecosystem.md` | ACTIVE |
 
 ## 当前 dogfooding 发现
 
