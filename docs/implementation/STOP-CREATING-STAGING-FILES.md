@@ -1,1 +1,0 @@
-This temporary marker exists only to record that WBS V2 governance preparation has completed. No additional staging documents should be created; subsequent governance changes belong in canonical WBS documents and GitHub issues.
