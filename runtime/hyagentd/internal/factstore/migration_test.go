@@ -9,52 +9,36 @@ import (
 	"testing"
 )
 
+func testMigrations() []struct {
+	version int
+	sql     string
+} {
+	return []struct {
+		version int
+		sql     string
+	}{
+		{1, migrationV1},
+		{2, migrationV2},
+		{3, migrationV3},
+		{4, migrationV4},
+		{5, migrationV5},
+		{6, migrationV6},
+		{7, migrationV7},
+		{8, migrationV8},
+	}
+}
+
 func prepareSchemaVersion(t *testing.T, ctx context.Context, db *sql.DB, version int) {
 	t.Helper()
-	if _, err := db.ExecContext(ctx, migrationV1); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.ExecContext(ctx, `INSERT INTO schema_migrations(version,applied_at) VALUES(1,?)`, nowText()); err != nil {
-		t.Fatal(err)
-	}
-	if version >= 2 {
-		if _, err := db.ExecContext(ctx, migrationV2); err != nil {
-			t.Fatal(err)
+	for _, m := range testMigrations() {
+		if m.version > version {
+			break
 		}
-		if _, err := db.ExecContext(ctx, `INSERT INTO schema_migrations(version,applied_at) VALUES(2,?)`, nowText()); err != nil {
-			t.Fatal(err)
+		if _, err := db.ExecContext(ctx, m.sql); err != nil {
+			t.Fatalf("apply legacy migration v%d: %v", m.version, err)
 		}
-	}
-	if version >= 3 {
-		if _, err := db.ExecContext(ctx, migrationV3); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := db.ExecContext(ctx, `INSERT INTO schema_migrations(version,applied_at) VALUES(3,?)`, nowText()); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if version >= 4 {
-		if _, err := db.ExecContext(ctx, migrationV4); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := db.ExecContext(ctx, `INSERT INTO schema_migrations(version,applied_at) VALUES(4,?)`, nowText()); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if version >= 5 {
-		if _, err := db.ExecContext(ctx, migrationV5); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := db.ExecContext(ctx, `INSERT INTO schema_migrations(version,applied_at) VALUES(5,?)`, nowText()); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if version >= 6 {
-		if _, err := db.ExecContext(ctx, migrationV6); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := db.ExecContext(ctx, `INSERT INTO schema_migrations(version,applied_at) VALUES(6,?)`, nowText()); err != nil {
-			t.Fatal(err)
+		if _, err := db.ExecContext(ctx, `INSERT INTO schema_migrations(version,applied_at) VALUES(?,?)`, m.version, nowText()); err != nil {
+			t.Fatalf("record legacy migration v%d: %v", m.version, err)
 		}
 	}
 }
@@ -73,7 +57,7 @@ func openLegacyDB(t *testing.T, ctx context.Context, root string, version int) (
 	return db, stateDir
 }
 
-func TestForwardMigrationV1ToV7PreservesFacts(t *testing.T) {
+func TestForwardMigrationV1ToV8PreservesFacts(t *testing.T) {
 	ctx := context.Background()
 	root := t.TempDir()
 	db, _ := openLegacyDB(t, ctx, root, 1)
@@ -96,7 +80,7 @@ func TestForwardMigrationV1ToV7PreservesFacts(t *testing.T) {
 	}
 	defer s.Close()
 	version, err := s.SchemaVersion(ctx)
-	if err != nil || version != 7 {
+	if err != nil || version != 8 {
 		t.Fatalf("schema after migration=%d err=%v", version, err)
 	}
 	got, err := s.GetFact(ctx, "v1-fact")
@@ -123,6 +107,8 @@ func TestForwardMigrationV1ToV7PreservesFacts(t *testing.T) {
 		"facts_append_only_delete",
 		"responsibility_facts_append_only_update",
 		"responsibility_facts_append_only_delete",
+		"responsibility_state_value_required",
+		"responsibility_history_lineage_required",
 	} {
 		var trigger string
 		if err := s.db.QueryRowContext(ctx,
