@@ -30,13 +30,19 @@ Provider Adapter
  ├─ OpenAI
  ├─ Anthropic
  ├─ Gemini
- ├─ OpenAI-compatible / local
+ ├─ Local / Private Model API
  └─ Future providers
 ```
 
 Provider Adapter 负责 credential / endpoint、request/response mapping、streaming normalization、structured output、tool call mapping、usage metadata、provider errors/retry hints、capability descriptor、retention/region/egress metadata。
 
 Goal identity、Requirement/Product facts、Owner Authority、Work/Review/Acceptance、Tool side-effect authorization、Experience promotion 始终属于 HyAgent。
+
+稳定边界：
+
+> **HyAgent 接入模型 API，不拥有模型推理 Runtime。**
+
+模型 Provider 可以部署在公网、企业内网、局域网或 `localhost`。即使 endpoint 位于本机，模型推理服务的进程、GPU/显存/内存、模型文件、升级和生命周期仍属于模型 Provider / Runtime 自身，除非未来另有明确产品要求把某个 Runtime 纳入 HyAgent 产品本体。
 
 ---
 
@@ -67,13 +73,26 @@ Goal identity、Requirement/Product facts、Owner Authority、Work/Review/Accept
 
 决策：**Go GenAI SDK REUSE；ADK OPTIONAL ADAPT。**
 
-## OpenAI-compatible / local model
+## Local / Private Model API
 
-作为独立 Adapter 类别，不假定“兼容 OpenAI API = 能力与 OpenAI 等同”；仍需真实 capability probe / certification。
+本地模型不是一种特殊的 HyAgent Runtime 模式，而只是模型 Provider 的一种部署位置。
+
+HyAgent 必须支持通过 Provider Adapter 接入：
+
+- OpenAI-compatible local/private endpoint；
+- 具有自身 API 的本地/私有模型服务；
+- 企业内部模型网关；
+- 后续新增的其他模型服务。
+
+HyAgent 不假定“兼容 OpenAI API = 能力与 OpenAI 等同”；任何本地/私有 Provider 仍需真实 capability probe / qualification。
+
+HyAgent 默认不负责安装、启动、停止、升级 Ollama、vLLM、llama.cpp server 或其他模型推理 Runtime，也不把其硬件资源消耗计入 HyAgent Core 最低配置。
 
 ## 结论
 
 当前没有证据要求因为 Provider SDK 而放弃 Go `hyagentd`。OpenAI、Anthropic、Google 以及 MCP 都有官方 Go 路线，因此 Go 仍是 Local Runtime 的强候选；但具体 agent framework 可以通过独立 adapter/worker 使用 Python/TypeScript，而不是迫使核心 runtime 改语言。
+
+这里的 `Local Runtime` 指 HyAgent 自身 `hyagentd`，不指本地模型推理 Runtime。
 
 ---
 
@@ -216,17 +235,20 @@ Official Provider SDK / MCP SDK / A2A SDK              REUSE
 # 9. Technology Proof
 
 1. OpenAI / Anthropic / Gemini Go SDK 在统一 normalized event contract 下跑通 streaming + tools + structured output；
-2. provider-specific capability 不因统一接口丢失；
-3. official MCP Go SDK 跑通 local stdio、remote HTTP、auth、cancel/progress；
-4. Tool Gateway 能在 MCP call 前执行 Authority/Egress/Approval；
-5. provider-managed remote MCP 与 HyAgent-managed MCP 做 latency/security/evidence 对比；
-6. HyAgent MCP Server 被 VS Code/Cursor 类客户端消费；
-7. A2A v1 remote agent discovery/task/artifact/stream PoC；
-8. Model Qualification 用实际 benchmark/eval，而不是手工 feature table。
+2. 至少一个 Local / Private Model API endpoint 通过 Provider Adapter 接入，并完成 capability probe；
+3. provider-specific capability 不因统一接口丢失；
+4. official MCP Go SDK 跑通 local stdio、remote HTTP、auth、cancel/progress；
+5. Tool Gateway 能在 MCP call 前执行 Authority/Egress/Approval；
+6. provider-managed remote MCP 与 HyAgent-managed MCP 做 latency/security/evidence 对比；
+7. HyAgent MCP Server 被 VS Code/Cursor 类客户端消费；
+8. A2A v1 remote agent discovery/task/artifact/stream PoC；
+9. Model Qualification 用实际 benchmark/eval，而不是手工 feature table。
+
+本地/私有模型 Proof 只验证 API 接入与能力识别，不要求 HyAgent 部署或管理模型 Runtime。
 
 ---
 
-# 10. 明确不自研
+# 10. 明确不自研 / 不承担
 
 V1 不自研：
 - OpenAI/Anthropic/Gemini REST SDK；
@@ -234,6 +256,14 @@ V1 不自研：
 - A2A wire protocol；
 - 一套替代 MCP 的通用 Tool Plugin Protocol；
 - 用模型厂商 session 代替 HyAgent canonical facts。
+
+V1 默认也不承担：
+- 本地模型下载与模型文件管理；
+- 本地模型推理引擎安装/升级；
+- GPU/显存调度；
+- 模型 Runtime 生命周期管理。
+
+这些属于模型 Provider / Runtime 产品边界。HyAgent 只通过 API/Adapter 接入。
 
 ---
 
