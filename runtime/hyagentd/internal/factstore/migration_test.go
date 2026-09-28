@@ -33,9 +33,17 @@ func prepareSchemaVersion(t *testing.T, ctx context.Context, db *sql.DB, version
 			t.Fatal(err)
 		}
 	}
+	if version >= 4 {
+		if _, err := db.ExecContext(ctx, migrationV4); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.ExecContext(ctx, `INSERT INTO schema_migrations(version,applied_at) VALUES(4,?)`, nowText()); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
-func TestForwardMigrationV1ToV4PreservesFacts(t *testing.T) {
+func TestForwardMigrationV1ToV5PreservesFacts(t *testing.T) {
 	ctx := context.Background()
 	root := t.TempDir()
 	stateDir := filepath.Join(root, ".agents", "state")
@@ -67,7 +75,7 @@ func TestForwardMigrationV1ToV4PreservesFacts(t *testing.T) {
 	defer s.Close()
 
 	version, err := s.SchemaVersion(ctx)
-	if err != nil || version != 4 {
+	if err != nil || version != 5 {
 		t.Fatalf("schema after migration=%d err=%v", version, err)
 	}
 	got, err := s.GetFact(ctx, "v1-fact")
@@ -87,6 +95,9 @@ func TestForwardMigrationV1ToV4PreservesFacts(t *testing.T) {
 		"responsibility_known_requires_complete_basis",
 		"fact_relation_requires_provenance",
 		"relation_fact_requires_provenance",
+		"fact_requires_provenance",
+		"responsibility_current_rejects_conflict_insert",
+		"responsibility_current_rejects_conflict_update",
 	} {
 		var trigger string
 		if err := s.db.QueryRowContext(ctx, `SELECT name FROM sqlite_master WHERE type='trigger' AND name=?`, name).Scan(&trigger); err != nil || trigger != name {
@@ -102,7 +113,6 @@ func TestForwardMigrationV2RejectsUnqualifiedKnownResponsibility(t *testing.T) {
 	if err := os.MkdirAll(stateDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-
 	db, err := sql.Open("sqlite", filepath.Join(stateDir, "hyagent.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -124,24 +134,11 @@ func TestForwardMigrationV2RejectsUnqualifiedKnownResponsibility(t *testing.T) {
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
-
 	if s, err := Open(ctx, root); err == nil {
 		s.Close()
 		t.Fatal("v3 migration accepted unqualified legacy KNOWN responsibility")
 	}
-
-	raw, err := sql.Open("sqlite", filepath.Join(stateDir, "hyagent.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer raw.Close()
-	var version int
-	if err := raw.QueryRowContext(ctx, `SELECT COALESCE(MAX(version),0) FROM schema_migrations`).Scan(&version); err != nil {
-		t.Fatal(err)
-	}
-	if version != 2 {
-		t.Fatalf("failed v3 migration must roll back atomically, schema=%d", version)
-	}
+	assertSchemaVersion(t, ctx, stateDir, 2)
 }
 
 func TestForwardMigrationV3RejectsStructuredKnownWithoutRule(t *testing.T) {
@@ -151,7 +148,6 @@ func TestForwardMigrationV3RejectsStructuredKnownWithoutRule(t *testing.T) {
 	if err := os.MkdirAll(stateDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-
 	db, err := sql.Open("sqlite", filepath.Join(stateDir, "hyagent.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -173,22 +169,94 @@ func TestForwardMigrationV3RejectsStructuredKnownWithoutRule(t *testing.T) {
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
-
 	if s, err := Open(ctx, root); err == nil {
 		s.Close()
 		t.Fatal("v4 migration accepted structured KNOWN responsibility without derivation rule")
 	}
+	assertSchemaVersion(t, ctx, stateDir, 3)
+}
 
-	raw, err := sql.Open("sqlite", filepath.Join(stateDir, "hyagent.db"))
+func TestForwardMigrationV4RejectsFactWithoutProvenance(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	stateDir := filepath.Join(root, ".agents", "state")
+	if err := os.MkdirAll(stateDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open("sqlite", filepath.Join(stateDir, "hyagent.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer raw.Close()
-	var version int
-	if err := raw.QueryRowContext(ctx, `SELECT COALESCE(MAX(version),0) FROM schema_migrations`).Scan(&version); err != nil {
+	prepareSchemaVersion(t, ctx, db, 4)
+	payload := []byte(`{}`)
+	if _, err := db.ExecContext(ctx, `INSERT INTO facts(id,fact_type,subject,recorded_at,payload_json,payload_digest,provenance_json)
+		VALUES(?,?,?,?,?,?,?)`, "legacy-no-prov", "test", "legacy", nowText(), payload, digestBytes(payload), []byte(`[]`)); err != nil {
+		db.Close()
 		t.Fatal(err)
 	}
-	if version != 3 {
-		t.Fatalf("failed v4 migration must roll back atomically, schema=%d", version)
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if s, err := Open(ctx, root); err == nil {
+		s.Close()
+		t.Fatal("v5 migration accepted legacy fact without provenance")
+	}
+	assertSchemaVersion(t, ctx, stateDir, 4)
+}
+
+func TestForwardMigrationV4RejectsConflictAsCurrentResponsibility(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	stateDir := filepath.Join(root, ".agents", "state")
+	if err := os.MkdirAll(stateDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open("sqlite", filepath.Join(stateDir, "hyagent.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	prepareSchemaVersion(t, ctx, db, 4)
+	if _, err := db.ExecContext(ctx, `INSERT INTO responsibility_facts(
+		component_id,dimension,version,state,value,provenance_json,derivation_rule_id,recorded_at
+	) VALUES(?,?,?,?,?,?,?,?)`, "provider", "ownership", 1, "KNOWN", "enterprise",
+		[]byte(`{"source":"accepted-architecture","basis_kind":"accepted_fact"}`), "", nowText()); err != nil {
+		db.Close()
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO responsibility_facts(
+		component_id,dimension,version,state,value,provenance_json,derivation_rule_id,supersedes_version,recorded_at
+	) VALUES(?,?,?,?,?,?,?,?,?)`, "provider", "ownership", 2, "CONFLICT", "hyagent",
+		[]byte(`{"source":"llm-guess","basis_kind":"candidate"}`), "", 1, nowText()); err != nil {
+		db.Close()
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO responsibility_current(component_id,dimension,current_version) VALUES(?,?,?)`,
+		"provider", "ownership", 2); err != nil {
+		db.Close()
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if s, err := Open(ctx, root); err == nil {
+		s.Close()
+		t.Fatal("v5 migration accepted CONFLICT as current responsibility")
+	}
+	assertSchemaVersion(t, ctx, stateDir, 4)
+}
+
+func assertSchemaVersion(t *testing.T, ctx context.Context, stateDir string, want int) {
+	t.Helper()
+	db, err := sql.Open("sqlite", filepath.Join(stateDir, "hyagent.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var got int
+	if err := db.QueryRowContext(ctx, `SELECT COALESCE(MAX(version),0) FROM schema_migrations`).Scan(&got); err != nil {
+		t.Fatal(err)
+	}
+	if got != want {
+		t.Fatalf("schema version=%d want=%d", got, want)
 	}
 }
