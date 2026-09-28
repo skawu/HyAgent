@@ -1,0 +1,30 @@
+{
+  "schema_version": 4,
+  "status": "CURRENT_PRODUCT_MAPPING_PENDING_HUMAN_PRODUCT_GATE",
+  "target_requirements": "docs/product/hyagent-product-requirements-v4.md",
+  "target_requirements_registry": "docs/product/requirements/target-product-requirements-registry-v4.json",
+  "product_design": "docs/product/hyagent-product-design-v5.md",
+  "human_product_gate": "PENDING",
+  "mapping_rule": "Every TPR-* requirement is mapped by stable family prefix to one or more Product Design V5 sections. P0 requirements additionally require downstream enforcement and validation traceability before implementation acceptance.",
+  "families": {
+    "TPR-CORE": {"requirement_count": 8, "product_design_sections": ["产品定义", "产品运行的核心闭环", "要求执行闭环：设计必须回答‘怎样保证做到’", "责任边界：关系事实不能自动变成责任事实", "交付与验收"]},
+    "TPR-FORM": {"requirement_count": 5, "product_design_sections": ["Desktop 是正式完整产品", "工作空间：事实与真实工程环境", "Desktop 安装、进程与资源体验", "单机版、团队版与企业版"]},
+    "TPR-OBJ": {"requirement_count": 5, "product_design_sections": ["产品定义", "工作空间：事实与真实工程环境", "产品工作台：Human-facing 长期中心", "目标工作台不是任务面板"]},
+    "TPR-BASE": {"requirement_count": 4, "product_design_sections": ["工作空间：事实与真实工程环境", "产品工作台：Human-facing 长期中心", "关键用户旅程"]},
+    "TPR-REQ": {"requirement_count": 7, "product_design_sections": ["原始需求、当前需求与历史", "产品运行的核心闭环", "面向 Human 的语言"]},
+    "TPR-VIEW": {"requirement_count": 7, "product_design_sections": ["Home：Human 注意力中心", "产品工作台：Human-facing 长期中心", "面向 Human 的语言", "产品进度：结果优先，不用任务数量制造进度"]},
+    "TPR-GOAL": {"requirement_count": 8, "product_design_sections": ["目标工作台不是任务面板", "目标合同：持续执行的稳定锚点", "动作准入：防止局部正确累积成整体跑偏", "连续目标守护与偏航控制", "局部故障与阻塞恢复"]},
+    "TPR-AGENT": {"requirement_count": 5, "product_design_sections": ["动作准入：防止局部正确累积成整体跑偏", "多 Agent 交付"]},
+    "TPR-PROG": {"requirement_count": 8, "product_design_sections": ["连续目标守护与偏航控制", "产品进度：结果优先，不用任务数量制造进度", "Home：Human 注意力中心"]},
+    "TPR-ACC": {"requirement_count": 6, "product_design_sections": ["交付与验收", "要求执行闭环：设计必须回答‘怎样保证做到’"]},
+    "TPR-MODEL": {"requirement_count": 5, "product_design_sections": ["模型与 Provider", "责任边界：关系事实不能自动变成责任事实", "Desktop 安装、进程与资源体验"]},
+    "TPR-CAP": {"requirement_count": 8, "product_design_sections": ["工程方案形成：先理解问题，再选择技术", "软件开发能力中心", "经验与产品学习"]},
+    "TPR-EXP": {"requirement_count": 5, "product_design_sections": ["经验与产品学习", "单机版、团队版与企业版"]},
+    "TPR-TEAM": {"requirement_count": 8, "product_design_sections": ["单机版、团队版与企业版", "关键用户旅程"]},
+    "TPR-ENT": {"requirement_count": 5, "product_design_sections": ["单机版、团队版与企业版", "经验与产品学习", "关键用户旅程"]}
+  },
+  "expected_requirement_count": 94,
+  "mapped_requirement_count": 94,
+  "coverage": "100% by family",
+  "architecture_delta_status": "HOLD_PENDING_HUMAN_PRODUCT_GATE"
+}
