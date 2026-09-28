@@ -1,0 +1,146 @@
+{
+  "schema_version": 3,
+  "status": "CURRENT_PRE_PRODUCT_GATE",
+  "target_requirements": "docs/product/hyagent-product-requirements-v3.md",
+  "target_requirements_registry": "docs/product/requirements/target-product-requirements-registry-v3.json",
+  "product_design": "docs/product/hyagent-product-design-v4.md",
+  "mapping_rule": "Every TPR-* requirement is mapped by its stable family prefix to one or more Product Design V4 sections. This is product-level traceability only; realization sequencing and technical architecture remain separate and HOLD until Human Product Gate.",
+  "families": {
+    "TPR-CORE": {
+      "requirement_count": 6,
+      "product_design_sections": [
+        "最终产品定义",
+        "核心产品心智",
+        "Requirement Evidence 与当前产品意图",
+        "Acceptance：Engineering 与 Product 分离",
+        "HyAgent Delivery：多 Owner / Executor 在产品内部工作",
+        "Experience：越做越有经验，而不是越做越自以为是"
+      ]
+    },
+    "TPR-FORM": {
+      "requirement_count": 4,
+      "product_design_sections": [
+        "Desktop 是正式产品入口",
+        "Conversation / Assistant",
+        "单机版：像 Git 一样本地完整",
+        "团队版：多个完整 Desktop + 协作中心"
+      ]
+    },
+    "TPR-OBJ": {
+      "requirement_count": 5,
+      "product_design_sections": [
+        "核心产品心智",
+        "Workspace：产品事实与开发环境容器",
+        "Product：Human-facing 长期中心",
+        "Goal Focus：阶段性产品变化工作区"
+      ]
+    },
+    "TPR-BASE": {
+      "requirement_count": 4,
+      "product_design_sections": [
+        "Workspace：产品事实与开发环境容器",
+        "Product：Human-facing 长期中心",
+        "关键用户旅程 A：0→1 产品",
+        "关键用户旅程 B：已有产品"
+      ]
+    },
+    "TPR-REQ": {
+      "requirement_count": 6,
+      "product_design_sections": [
+        "Conversation / Assistant",
+        "Requirement Evidence 与当前产品意图",
+        "Product Workspace 的八个信息域"
+      ]
+    },
+    "TPR-VIEW": {
+      "requirement_count": 7,
+      "product_design_sections": [
+        "Home：Human Attention Center",
+        "Product：Human-facing 长期中心",
+        "Product Workspace 的八个信息域",
+        "Conversation / Assistant",
+        "Alignment：HyAgent 必须持续回答‘有没有走偏’",
+        "Delivery：面向产品结果，而不是工程变更清单"
+      ]
+    },
+    "TPR-GOAL": {
+      "requirement_count": 5,
+      "product_design_sections": [
+        "Goal Focus：阶段性产品变化工作区",
+        "Goal 的 Human-facing 生命周期",
+        "关键用户旅程 A：0→1 产品",
+        "关键用户旅程 B：已有产品"
+      ]
+    },
+    "TPR-AGENT": {
+      "requirement_count": 4,
+      "product_design_sections": [
+        "HyAgent Delivery：多 Owner / Executor 在产品内部工作"
+      ]
+    },
+    "TPR-PROG": {
+      "requirement_count": 6,
+      "product_design_sections": [
+        "Product Progress：拒绝假百分比",
+        "Alignment：HyAgent 必须持续回答‘有没有走偏’",
+        "Home：Human Attention Center"
+      ]
+    },
+    "TPR-ACC": {
+      "requirement_count": 6,
+      "product_design_sections": [
+        "Delivery：面向产品结果，而不是工程变更清单",
+        "Acceptance：Engineering 与 Product 分离",
+        "Goal 的 Human-facing 生命周期"
+      ]
+    },
+    "TPR-MODEL": {
+      "requirement_count": 4,
+      "product_design_sections": [
+        "模型体验",
+        "HyAgent Delivery：多 Owner / Executor 在产品内部工作"
+      ]
+    },
+    "TPR-CAP": {
+      "requirement_count": 6,
+      "product_design_sections": [
+        "Development Capability Center",
+        "未知开发类型与能力形成",
+        "企业能力成长与再利用"
+      ]
+    },
+    "TPR-EXP": {
+      "requirement_count": 5,
+      "product_design_sections": [
+        "Experience：越做越有经验，而不是越做越自以为是",
+        "企业能力成长与再利用",
+        "关键用户旅程 D：企业能力形成"
+      ]
+    },
+    "TPR-TEAM": {
+      "requirement_count": 8,
+      "product_design_sections": [
+        "团队版：多个完整 Desktop + 协作中心",
+        "Team Shared Truth",
+        "Team Authority",
+        "团队产品语义冲突",
+        "关键用户旅程 C：团队协作"
+      ]
+    },
+    "TPR-ENT": {
+      "requirement_count": 5,
+      "product_design_sections": [
+        "企业版：沉淀企业核心软件工程能力",
+        "企业能力成长与再利用",
+        "Team / Enterprise 不改变 Desktop 核心工作方式",
+        "关键用户旅程 D：企业能力形成"
+      ]
+    }
+  },
+  "expected_requirement_count": 81,
+  "mapped_requirement_count": 81,
+  "coverage": "100% by family",
+  "architecture_status": "HOLD",
+  "technology_selection_status": "HOLD",
+  "implementation_wbs_status": "HOLD"
+}
