@@ -8,8 +8,8 @@ This repository is dogfooding the HyAgent workspace model while HyAgent itself i
 
 - `requirements/evidence/` — raw Human Requirement Evidence and provenance captured before analysis.
 - `requirements/analysis/` — Owner Requirements Analysis derived from Evidence. This area may synthesize, reconcile, classify, and assess current product intent, but MUST NOT rewrite or replace raw Human Evidence.
-- `decisions/product/` — accepted Human/Product Authority decisions that change the active product/engineering mainline. Decision records MUST point back to their supporting Evidence and MUST NOT replace raw Human Evidence.
-- `decisions/architecture/` — accepted Human/Architecture Authority decisions that establish or change the active Internal Architecture baseline. Decision records MUST point back to Human Evidence and must not silently imply Technology Selection.
+- `decisions/product/` — accepted Human/Product Authority decisions that change the active product/engineering mainline.
+- `decisions/architecture/` — accepted Human/Architecture Authority decisions that establish or change the active Internal Architecture baseline.
 - `decisions/design/` — accepted Human Detailed Design decisions that establish object/state/contract baselines before Technology Selection.
 
 Additional areas such as goals, reviews, execution, validation, delivery, and learning may be introduced only when their product semantics are sufficiently clear through requirements discussion and self-hosting evidence.
@@ -27,6 +27,7 @@ A conversation may produce evidence, but the conversation itself is not the pers
 - Target Product Requirements：`docs/product/hyagent-product-requirements-v3.md`
 - Target Product Design：`docs/product/hyagent-product-design-v4.md`
 - Product Gate Decision：`decisions/product/HYDEC-20260928-001-human-product-gate-pass-v3-v4.md`
+- Product baseline amendment：`docs/product/solution-formation-discipline-v1.md`
 
 ### Architecture
 
@@ -41,20 +42,24 @@ A conversation may produce evidence, but the conversation itself is not the pers
 
 ## Current Technology mainline
 
-Technology Selection V1 was an inside-out candidate derived from accepted Product / Architecture / Detailed Design. Human correction `HRE-20260928-008` identified a missing outside-in ecosystem benchmark and Build/Reuse analysis.
+Human correction `HRE-20260928-008` identified that Technology Selection must not remain inside the HyAgent-only design space; `HRE-20260928-009/010` further established that HyAgent itself and future user-facing solution delivery must not jump from a requirement directly to a preferred implementation without impact-depth analysis, architecture where needed, explicit selection criteria, external benchmark and Human constraints.
 
-Therefore current Technology state is:
+Technology V1 was therefore returned to REWORK. External benchmarks have now produced Technology Selection V2.
 
-- Technology Gate：**REWORK / EXTERNAL BENCHMARK REQUIRED**
+Current state:
+
+- Technology Selection V2：**PASS CANDIDATE / HUMAN GATE PENDING**
 - Implementation WBS：**HOLD**
 - Current entry：`docs/technology/README.md`
-- External benchmark：`docs/technology/technology-ecosystem-benchmark-v1.md`
-- Selection criteria：`docs/technology/technology-selection-criteria-v2.md`
-- Reuse boundary：`docs/technology/technology-reuse-boundary-v1.md`
-- Model / MCP benchmark：`docs/technology/model-mcp-integration-benchmark-v1.md`
+- Candidate：`docs/technology/technology-selection-v2.md`
+- Gate：`docs/technology/technology-gate-v2.md`
+- Proof Plan：`docs/technology/technology-validation-plan-v2.md`
+- Selection Method：`docs/technology/technology-selection-criteria-v2.md`
 
 Current mainline:
 
-`Accepted Detailed Design V1 → External Ecosystem Benchmark → Technology Selection V2 → Human Technology Gate → Implementation WBS`
+`Accepted Detailed Design V1 → Technology Selection V2 → Human Technology Gate → Implementation WBS / Phase 0 Technology Proof`
 
-Technology Selection MUST NOT proceed as a closed HyAgent-only exercise. Mainstream protocols, official provider SDKs, agent runtimes, IDE protocols and mature infrastructure must be benchmarked before deciding BUILD / REUSE / ADAPT / RETIRE.
+Stable technology principle:
+
+> **Reuse mechanisms; own HyAgent semantics.** Mainstream standards, official provider SDKs, IDE protocols, MCP/A2A, artifact/signing and mature infrastructure are preferred unless they cannot preserve accepted HyAgent Product/Authority semantics.
