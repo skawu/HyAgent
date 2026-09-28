@@ -1,6 +1,6 @@
 package factstore
 
-const schemaVersion = 5
+const schemaVersion = 6
 
 const migrationV1 = `
 CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -106,9 +106,7 @@ CREATE TABLE IF NOT EXISTS current_facts (
 `
 
 const migrationV3 = `
-CREATE TABLE _migration_v3_responsibility_guard (
-    ok INTEGER NOT NULL CHECK(ok = 1)
-);
+CREATE TABLE _migration_v3_responsibility_guard (ok INTEGER NOT NULL CHECK(ok = 1));
 INSERT INTO _migration_v3_responsibility_guard(ok)
 SELECT 0 FROM responsibility_facts
 WHERE state = 'KNOWN'
@@ -127,9 +125,7 @@ END;
 `
 
 const migrationV4 = `
-CREATE TABLE _migration_v4_responsibility_guard (
-    ok INTEGER NOT NULL CHECK(ok = 1)
-);
+CREATE TABLE _migration_v4_responsibility_guard (ok INTEGER NOT NULL CHECK(ok = 1));
 INSERT INTO _migration_v4_responsibility_guard(ok)
 SELECT 0 FROM responsibility_facts
 WHERE state = 'KNOWN'
@@ -172,24 +168,13 @@ END;
 `
 
 const migrationV5 = `
--- All durable semantic facts and relations must remain traceable. Legacy empty
--- provenance fails closed instead of being silently promoted into the new store.
-CREATE TABLE _migration_v5_traceability_guard (
-    ok INTEGER NOT NULL CHECK(ok = 1)
-);
+CREATE TABLE _migration_v5_traceability_guard (ok INTEGER NOT NULL CHECK(ok = 1));
 INSERT INTO _migration_v5_traceability_guard(ok)
-SELECT 0 FROM facts
-WHERE LOWER(TRIM(CAST(provenance_json AS TEXT))) IN ('','[]','{}','null')
-LIMIT 1;
+SELECT 0 FROM facts WHERE LOWER(TRIM(CAST(provenance_json AS TEXT))) IN ('','[]','{}','null') LIMIT 1;
 INSERT INTO _migration_v5_traceability_guard(ok)
-SELECT 0 FROM fact_relations
-WHERE LOWER(TRIM(CAST(provenance_json AS TEXT))) IN ('','[]','{}','null')
-LIMIT 1;
+SELECT 0 FROM fact_relations WHERE LOWER(TRIM(CAST(provenance_json AS TEXT))) IN ('','[]','{}','null') LIMIT 1;
 INSERT INTO _migration_v5_traceability_guard(ok)
-SELECT 0 FROM relation_facts
-WHERE LOWER(TRIM(CAST(provenance_json AS TEXT))) IN ('','[]','{}','null')
-LIMIT 1;
--- A conflict is historical evidence, never Current Responsibility.
+SELECT 0 FROM relation_facts WHERE LOWER(TRIM(CAST(provenance_json AS TEXT))) IN ('','[]','{}','null') LIMIT 1;
 INSERT INTO _migration_v5_traceability_guard(ok)
 SELECT 0
 FROM responsibility_current rc
@@ -233,4 +218,87 @@ WHEN EXISTS (
 BEGIN
     SELECT RAISE(ABORT, 'factstore: conflict cannot become current responsibility');
 END;
+`
+
+const migrationV6 = `
+-- V6 closes whitespace/scalar provenance bypasses. Provenance is a structured
+-- evidence reference: it must be a valid, non-empty JSON object or array.
+CREATE TABLE _migration_v6_provenance_guard (ok INTEGER NOT NULL CHECK(ok = 1));
+INSERT INTO _migration_v6_provenance_guard(ok)
+SELECT 0 FROM facts WHERE
+CASE
+  WHEN json_valid(CAST(provenance_json AS TEXT)) = 0 THEN 1
+  WHEN json_type(CAST(provenance_json AS TEXT)) = 'object' THEN NOT EXISTS(SELECT 1 FROM json_each(CAST(provenance_json AS TEXT)))
+  WHEN json_type(CAST(provenance_json AS TEXT)) = 'array' THEN json_array_length(CAST(provenance_json AS TEXT)) = 0
+  ELSE 1
+END LIMIT 1;
+INSERT INTO _migration_v6_provenance_guard(ok)
+SELECT 0 FROM fact_relations WHERE
+CASE
+  WHEN json_valid(CAST(provenance_json AS TEXT)) = 0 THEN 1
+  WHEN json_type(CAST(provenance_json AS TEXT)) = 'object' THEN NOT EXISTS(SELECT 1 FROM json_each(CAST(provenance_json AS TEXT)))
+  WHEN json_type(CAST(provenance_json AS TEXT)) = 'array' THEN json_array_length(CAST(provenance_json AS TEXT)) = 0
+  ELSE 1
+END LIMIT 1;
+INSERT INTO _migration_v6_provenance_guard(ok)
+SELECT 0 FROM relation_facts WHERE
+CASE
+  WHEN json_valid(CAST(provenance_json AS TEXT)) = 0 THEN 1
+  WHEN json_type(CAST(provenance_json AS TEXT)) = 'object' THEN NOT EXISTS(SELECT 1 FROM json_each(CAST(provenance_json AS TEXT)))
+  WHEN json_type(CAST(provenance_json AS TEXT)) = 'array' THEN json_array_length(CAST(provenance_json AS TEXT)) = 0
+  ELSE 1
+END LIMIT 1;
+INSERT INTO _migration_v6_provenance_guard(ok)
+SELECT 0 FROM responsibility_facts WHERE
+CASE
+  WHEN json_valid(CAST(provenance_json AS TEXT)) = 0 THEN 1
+  WHEN json_type(CAST(provenance_json AS TEXT)) = 'object' THEN NOT EXISTS(SELECT 1 FROM json_each(CAST(provenance_json AS TEXT)))
+  WHEN json_type(CAST(provenance_json AS TEXT)) = 'array' THEN json_array_length(CAST(provenance_json AS TEXT)) = 0
+  ELSE 1
+END LIMIT 1;
+DROP TABLE _migration_v6_provenance_guard;
+
+DROP TRIGGER IF EXISTS fact_requires_provenance;
+DROP TRIGGER IF EXISTS fact_relation_requires_provenance;
+DROP TRIGGER IF EXISTS relation_fact_requires_provenance;
+
+CREATE TRIGGER fact_requires_provenance
+BEFORE INSERT ON facts
+WHEN CASE
+  WHEN json_valid(CAST(NEW.provenance_json AS TEXT)) = 0 THEN 1
+  WHEN json_type(CAST(NEW.provenance_json AS TEXT)) = 'object' THEN NOT EXISTS(SELECT 1 FROM json_each(CAST(NEW.provenance_json AS TEXT)))
+  WHEN json_type(CAST(NEW.provenance_json AS TEXT)) = 'array' THEN json_array_length(CAST(NEW.provenance_json AS TEXT)) = 0
+  ELSE 1
+END
+BEGIN SELECT RAISE(ABORT, 'factstore: fact provenance must be non-empty structured JSON'); END;
+
+CREATE TRIGGER fact_relation_requires_provenance
+BEFORE INSERT ON fact_relations
+WHEN CASE
+  WHEN json_valid(CAST(NEW.provenance_json AS TEXT)) = 0 THEN 1
+  WHEN json_type(CAST(NEW.provenance_json AS TEXT)) = 'object' THEN NOT EXISTS(SELECT 1 FROM json_each(CAST(NEW.provenance_json AS TEXT)))
+  WHEN json_type(CAST(NEW.provenance_json AS TEXT)) = 'array' THEN json_array_length(CAST(NEW.provenance_json AS TEXT)) = 0
+  ELSE 1
+END
+BEGIN SELECT RAISE(ABORT, 'factstore: fact relation provenance must be non-empty structured JSON'); END;
+
+CREATE TRIGGER relation_fact_requires_provenance
+BEFORE INSERT ON relation_facts
+WHEN CASE
+  WHEN json_valid(CAST(NEW.provenance_json AS TEXT)) = 0 THEN 1
+  WHEN json_type(CAST(NEW.provenance_json AS TEXT)) = 'object' THEN NOT EXISTS(SELECT 1 FROM json_each(CAST(NEW.provenance_json AS TEXT)))
+  WHEN json_type(CAST(NEW.provenance_json AS TEXT)) = 'array' THEN json_array_length(CAST(NEW.provenance_json AS TEXT)) = 0
+  ELSE 1
+END
+BEGIN SELECT RAISE(ABORT, 'factstore: relation fact provenance must be non-empty structured JSON'); END;
+
+CREATE TRIGGER responsibility_fact_requires_provenance
+BEFORE INSERT ON responsibility_facts
+WHEN CASE
+  WHEN json_valid(CAST(NEW.provenance_json AS TEXT)) = 0 THEN 1
+  WHEN json_type(CAST(NEW.provenance_json AS TEXT)) = 'object' THEN NOT EXISTS(SELECT 1 FROM json_each(CAST(NEW.provenance_json AS TEXT)))
+  WHEN json_type(CAST(NEW.provenance_json AS TEXT)) = 'array' THEN json_array_length(CAST(NEW.provenance_json AS TEXT)) = 0
+  ELSE 1
+END
+BEGIN SELECT RAISE(ABORT, 'factstore: responsibility provenance must be non-empty structured JSON'); END;
 `
