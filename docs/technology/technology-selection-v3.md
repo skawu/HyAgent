@@ -1,13 +1,14 @@
-# HyAgent Technology Selection V3 — Current Candidate
+# HyAgent Technology Selection V3 — Current Accepted Baseline
 
-> 状态：**OWNER PASS / HUMAN TECHNOLOGY GATE PENDING**  
+> 状态：**HUMAN PASS / CURRENT ACCEPTED TECHNOLOGY BASELINE**  
+> Human Decision：`.agents/decisions/technology/HYDEC-20260928-006-human-technology-selection-gate-pass-v3.md`  
 > 上游产品：Requirements V4 / Product Design V5 — PASS  
 > 上游架构：Internal Architecture V3 — PASS  
 > 上游详细设计：Detailed Design V2 — PASS  
 > 历史技术基线：Technology Selection V2 — Human PASS / historical accepted  
 > Delta：`technology-selection-v3-delta-impact-analysis.md`  
 > External Refresh：`technology-ecosystem-refresh-20260928.md`  
-> Implementation WBS：**HOLD**
+> Implementation WBS：**DELTA REPLAN AUTHORIZED**
 
 ## 1. V3 技术原则
 
@@ -18,7 +19,7 @@
 5. **技术选型必须服务已形成的 Engineering Solution，而不是反过来让框架定义需求。**
 6. **历史实现是 Evidence，不是 current authorization。**
 
-## 2. Current Candidate Stack
+## 2. Current Accepted Stack
 
 ```text
 HyAgent Desktop
@@ -317,7 +318,7 @@ Problem / Goal
 
 ## 20. Implementation Re-entry Rule
 
-Human Technology Gate PASS 后，不直接“恢复旧 WBS”。
+Human Technology Gate 已 PASS，但不直接“恢复旧 WBS”。
 
 必须先对每个已有 implementation item 分类：
 
@@ -327,12 +328,12 @@ Human Technology Gate PASS 后，不直接“恢复旧 WBS”。
 - RETIRE；
 - DEFER。
 
-#87 / PR #94 当前预判：**REUSE + REVALIDATE + EXTEND**，最终以 Technology Gate 后的 delta review 为准。
+#87 / PR #94 当前预判：**REUSE + REVALIDATE + EXTEND**，最终以 Implementation WBS V2 delta review 为准。
 
-## 21. Owner Conclusion
+## 21. Accepted Conclusion
 
-**PASS CANDIDATE。**
+**PASS / CURRENT ACCEPTED TECHNOLOGY BASELINE。**
 
-Technology Selection V3 没有发现需要降低 Product/Architecture/Detailed Design 语义才能实现的冲突；核心栈保持稳定，新增责任均可在现有 Qt/Go/SQLite/gRPC/SDK/semantic-sync 架构中显式实现。
+Human 已选择 1 / PASS。Technology Selection V3 没有发现需要降低 Product/Architecture/Detailed Design 语义才能实现的冲突；核心栈保持稳定，新增责任均可在现有 Qt/Go/SQLite/gRPC/SDK/semantic-sync 架构中显式实现。
 
-进入 Human Technology Gate 前，Implementation WBS 保持 HOLD。
+Implementation 已获准进入 WBS delta replan；任何已有代码仍需按新 baseline 重新计算 execution authorization 与 Evidence Gate。
