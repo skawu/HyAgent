@@ -1,14 +1,16 @@
 # HyAgent Detailed Design Gate V2
 
 > Owner Review：**PASS**  
-> Human Detailed Design Gate：**HUMAN_DECISION**  
+> Human Detailed Design Gate：**PASS / ACCEPTED**  
 > Upstream Product：Requirements V4 / Product Design V5 / PASS  
 > Upstream Architecture：Internal Architecture V3 / PASS  
 > Detailed Design：`hyagent-detailed-design-v2.md`  
 > Delta Analysis：`detailed-design-v2-delta-impact-analysis.md`  
 > Traceability：`detailed-design-traceability-v2.json`  
 > Reference Cases：`detailed-design-reference-cases-v2.md`  
-> Technology Selection：HOLD
+> Human Decision：`../../.agents/decisions/design/HYDEC-20260928-005-human-detailed-design-gate-pass-v2.md`  
+> Technology Selection：**ACTIVE / RECONCILIATION REQUIRED**  
+> Implementation WBS：**HOLD until Technology Gate**
 
 ## 1. Gate 目标
 
@@ -46,19 +48,19 @@
 
 Detailed Design V2 已经把 Architecture V3 新增责任收敛为稳定的实现前契约。继续在 Detailed Design 阶段增加数据库表、IPC API、框架名或进程实现会越过当前阶段边界。
 
-## 4. Human Detailed Design Gate
+## 4. Human Detailed Design Gate 决议
 
-### 选项 1 — PASS（Owner Recommendation）
+Human 选择：**1 — PASS**。
 
-认可 Detailed Design V2 为新的 current Detailed Design baseline：
+因此：
 
-- V1 保留 historical accepted provenance；
-- Technology Selection 重新 **ACTIVE / ALLOWED TO PROCEED**；
-- 下一步对既有 Technology Selection V1 做基线失效检查与 V2 增量协调，而不是从零选型；
-- Implementation WBS 继续 HOLD，直到 Technology Gate。
+- Detailed Design V2 = **ACCEPTED CURRENT DETAILED DESIGN BASELINE**；
+- Detailed Design V1 保留 historical accepted provenance；
+- Technology Selection 重新 **ACTIVE**，但必须先对既有 Technology Selection V2 做 baseline invalidation / delta reconciliation；
+- 旧 Technology Selection V2 的技术结论不得因历史 PASS 自动继承为 current；
+- Implementation WBS 与现有执行 Issue 保持 **HOLD**，直到新的 Technology Gate 通过；
+- 技术协调不得反向降低 Product V5 / Architecture V3 / Detailed Design V2 的语义要求。
 
-### 选项 2 — REWORK
+当前主线：
 
-认为 V2 的对象/契约/责任边界仍存在方向性问题；指出问题后留在 Detailed Design 修正。
-
-Owner Recommendation：**1 / PASS**。
+`Accepted Product V5 → Accepted Architecture V3 → Accepted Detailed Design V2 → Technology Selection Reconciliation → Human Technology Gate → Implementation Resume/Replan`
