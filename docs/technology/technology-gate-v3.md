@@ -1,16 +1,18 @@
 # HyAgent Technology Selection Gate V3
 
 > Owner Review：**PASS**  
-> Human Technology Gate：**HUMAN_DECISION**  
+> Human Technology Gate：**PASS**  
+> Human Selection：**1**  
+> Decision：`.agents/decisions/technology/HYDEC-20260928-006-human-technology-selection-gate-pass-v3.md`  
 > Product：Requirements V4 / Product Design V5 — PASS  
 > Architecture：Internal Architecture V3 — PASS  
 > Detailed Design：Detailed Design V2 — PASS  
-> Technology Candidate：`technology-selection-v3.md`  
+> Technology Baseline：`technology-selection-v3.md` — **CURRENT ACCEPTED**  
 > Delta Analysis：`technology-selection-v3-delta-impact-analysis.md`  
 > Traceability：`technology-traceability-v3.json`  
 > Validation Plan：`technology-validation-plan-v3.md`  
 > External Refresh：`technology-ecosystem-refresh-20260928.md`  
-> Implementation WBS：**HOLD**
+> Implementation WBS：**DELTA REPLAN AUTHORIZED**
 
 ## 1. Gate 目标
 
@@ -50,7 +52,7 @@
 
 ## 3. Owner 结论
 
-**PASS CANDIDATE。**
+**PASS。**
 
 Technology Selection V3 的实质不是换技术栈，而是把新的产品/架构纪律落实到现有技术栈中：
 
@@ -60,20 +62,25 @@ Technology Selection V3 的实质不是换技术栈，而是把新的产品/架�
 - MCP/A2A 按当前官方生态刷新；
 - Existing implementation 进入 revalidation，而不是删除或无条件继续。
 
-## 4. Human Technology Gate
+## 4. Human Technology Gate Result
 
-### 选项 1 — PASS（Owner Recommendation）
+Human 选择：**1 / PASS**。
 
-接受 Technology Selection V3 为 current technology baseline：
+因此：
 
+- Technology Selection V3 成为 **current accepted technology baseline**；
 - Technology Selection V2 保留 historical accepted provenance；
-- Implementation WBS 重新解锁，但必须先做 WBS delta replan；
-- #87 / PR #94 先执行 V3 delta review，再决定恢复验证/修改；
+- Implementation WBS 解除全局 HOLD，但必须先执行 WBS delta replan；
+- #87 / PR #94 必须先执行 V3 delta review，再决定恢复验证/修改；
 - Phase 0 使用 `technology-validation-plan-v3.md` 的 TP-01..TP-26；
 - 任何 hard blocker 失败都返回 Technology REWORK，不降低上游语义。
 
-### 选项 2 — REWORK
+## 5. Downstream Rule
 
-认为当前技术承载方式仍有方向性问题；保持 Implementation HOLD，修正 Technology V3 后重新 Gate。
+Human PASS 不等于既有实现自动 PASS。
 
-Owner Recommendation：**1 / PASS**。
+每个已有 Implementation Item 必须被重新分类为：
+
+`REUSE AS-IS / REUSE+EXTEND / REWORK / RETIRE / DEFER`
+
+并重新计算 dependency、Allowed Work Set、Execution Evidence 与 Acceptance Gate。
