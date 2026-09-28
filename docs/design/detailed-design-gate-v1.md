@@ -1,12 +1,13 @@
 # HyAgent Detailed Design Gate V1
 
-> 状态：**PASS CANDIDATE / READY FOR HUMAN DETAILED DESIGN GATE**  
+> 状态：**PASS / ACCEPTED BY HUMAN**  
 > Product Gate：PASS  
 > Architecture Gate：PASS  
 > Detailed Design：`hyagent-detailed-design-v1.md`  
 > Architecture → Detailed Design：`detailed-design-traceability-v1.json`  
 > Reference Cases：`detailed-design-reference-cases-v1.md`  
-> Technology Selection：HOLD  
+> Human Decision：`.agents/decisions/design/HYDEC-20260928-003-human-detailed-design-gate-pass-v1.md`  
+> Technology Selection：ACTIVE / ALLOWED TO PROCEED  
 > Implementation WBS：HOLD
 
 ---
@@ -72,53 +73,13 @@ Detailed Design Gate 判断：
 
 ---
 
-## 4. Technology Selection 现在可以回答的问题
+## 4. Human Gate 结论
 
-Detailed Design PASS 后，Technology Selection 才有足够清晰的评价问题：
+Owner 结论：PASS CANDIDATE。Human 在 2026-09-28 明确选择 **1 — PASS**。
 
-- 哪种 Desktop 技术最适合本地工具/多窗口/设备/长期后台工作？
-- canonical facts / projections / large payload 分别适合什么存储？
-- 本地模块边界需要 library / process / service 到什么程度？
-- Desktop 与 Team Server 的 semantic sync 用什么协议与数据模型？
-- 如何实现 local-first / offline / reconnect / conflict？
-- Agent / Model / Tool 扩展采用什么 SDK / plugin / process boundary？
-- 如何实现 mutation isolation / sandbox / worktree / transaction？
-- Team Server / Web 使用什么技术栈？
-- Capability package 如何物理打包 / 签名 / 版本化？
+因此：
 
-技术选型应服务这些已稳定的语义，而不能反向改变它们。
-
----
-
-## 5. 仍未在 Detailed Design 决定的事项
-
-- Qt / Electron / Tauri / WebView 等 UI 技术；
-- C++ / Rust / Go / TypeScript 等实现语言；
-- SQLite / PostgreSQL / RocksDB / 文件存储；
-- REST / gRPC / WebSocket / message bus；
-- CRDT / OT / Git-like sync / transaction log；
-- Agent SDK / MCP / provider SDK 具体组合；
-- Docker / sandbox / worktree 等具体执行隔离技术；
-- Team Server 部署拓扑；
-- 第一版 Slice / WBS。
-
----
-
-## 6. Owner Gate 结论
-
-Owner 结论：**PASS CANDIDATE**。
-
-理由：
-
-1. Architecture V2 的 9 个稳定责任域已全部有 Detailed Design contract；
-2. 关键对象、状态、Authority、Evidence 和跨域关系已经足够清楚，可以评价技术方案；
-3. 10 个 Reference Case 全部闭合；
-4. 未发现需要反向修改 Product / Architecture 基线的问题；
-5. Detailed Design 没有提前绑定技术实现。
-
-因此提交 Human Detailed Design Gate。
-
-Human Gate 选项：
-
-- **PASS**：Detailed Design V1 成为当前详细设计基线，正式解锁 Technology Selection；
-- **REWORK**：指出对象 / 状态 / 契约 / 边界问题，继续在 Detailed Design 层修正，Technology Selection 继续 HOLD。
+- Detailed Design V1 = **ACCEPTED CURRENT BASELINE**；
+- Technology Selection = **ACTIVE / ALLOWED TO PROCEED**；
+- Implementation WBS = **HOLD**，直到 Technology Selection 完成其 Gate；
+- 后续技术方案不得反向改变已接受的 Product / Architecture / Detailed Design 语义。
