@@ -11,6 +11,7 @@
 | `hyagent-p0-1-human-facing-product-workspace-v1.md` | P0-1 Human-facing 当前产品工作区 | READY FOR DERIVATION |
 | `hyagent-p0-2-goal-progress-acceptance-v1.md` | P0-2 Goal / Progress / Acceptance | READY FOR DERIVATION |
 | `hyagent-p0-3-team-shared-truth-authority-v1.md` | P0-3 团队共享事实与 Authority | READY FOR DERIVATION |
+| `hyagent-p1-capability-growth-governance-v1.md` | P1 能力增长与治理 | READY FOR DERIVATION |
 
 ## 当前分析主线
 
@@ -19,6 +20,7 @@
 3. P0-1 Human-facing 当前产品工作区已完成第一轮收敛；
 4. P0-2 Goal / Progress / Acceptance 已完成第一轮收敛；
 5. P0-3 团队共享事实与 Authority 已完成第一轮收敛；
-6. 下一优先级：开发能力与可信等级 → 学习/经验 → 企业能力沉淀 → 模型资格与降级体验；
-7. Target Product Requirements 尚未最终形成；
-8. Internal Technical Architecture / Technology Selection / Implementation WBS 继续 HOLD。
+6. P1 开发能力 / Experience / Enterprise Capability / Model Qualification 已完成第一轮收敛；
+7. Requirements Analysis 已达到可派生 Target Product Requirements 的程度；
+8. 下一主线：形成新的 Target Product Requirements 基线，然后进入 Target Product Design；
+9. Internal Technical Architecture / Technology Selection / Implementation WBS 继续 HOLD。
