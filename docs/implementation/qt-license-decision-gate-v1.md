@@ -2,7 +2,8 @@
 
 > Source：`../technology/qt-6.8-license-lts-supply-chain-precheck-v1.md`  
 > Scope：#92 / TP-20  
-> Human Decision：**1 / Commercial Qt — ACCEPTED 2026-09-28**
+> Human Decision：**1 / Commercial Qt — ACCEPTED 2026-09-28**  
+> Decision Fact：`.agents/decisions/technology/HYDEC-20260928-007-qt-commercial-license-maintenance-route.md`
 
 ## Accepted Decision
 
