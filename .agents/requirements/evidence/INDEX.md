@@ -35,6 +35,7 @@
 | HRE-20260924-027 | 确认完成、交付与验收方向 | `HRE-20260924-027-confirm-completion-delivery-acceptance-direction.md` | ACTIVE |
 | HRE-20260928-001 | 确认“越做越有经验，而不是越做越自以为是”的学习原则 | `HRE-20260928-001-confirm-learning-principle-experience-without-overgeneralization.md` | ACTIVE |
 | HRE-20260928-002 | 企业版沉淀企业核心价值与跨产品、跨组织能力 | `HRE-20260928-002-enterprise-core-value-and-cross-product-capability-accumulation.md` | ACTIVE |
+| HRE-20260928-003 | 已验证开发模式与可扩展能力边界 | `HRE-20260928-003-verified-development-modes-and-extensibility-boundary.md` | ACTIVE |
 
 ## 当前 dogfooding 发现
 
