@@ -1,0 +1,209 @@
+package factstore
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+)
+
+type ResponsibilityCurrentRef struct {
+	ComponentID string                  `json:"component_id"`
+	Dimension   ResponsibilityDimension `json:"dimension"`
+	Version     int64                   `json:"version"`
+}
+
+type Snapshot struct {
+	SchemaVersion         int                        `json:"schema_version"`
+	Facts                 []Fact                     `json:"facts"`
+	FactRelations         []FactRelation             `json:"fact_relations"`
+	RelationFacts         []RelationFact             `json:"relation_facts"`
+	ResponsibilityFacts   []ResponsibilityFact       `json:"responsibility_facts"`
+	ResponsibilityCurrent []ResponsibilityCurrentRef `json:"responsibility_current"`
+}
+
+func (s *Store) ExportSnapshot(ctx context.Context, w io.Writer) error {
+	snap, err := s.snapshot(ctx)
+	if err != nil {
+		return err
+	}
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	return enc.Encode(snap)
+}
+
+func (s *Store) snapshot(ctx context.Context) (Snapshot, error) {
+	var out Snapshot
+	v, err := s.SchemaVersion(ctx)
+	if err != nil {
+		return out, err
+	}
+	out.SchemaVersion = v
+
+	rows, err := s.db.QueryContext(ctx, `SELECT id,fact_type,subject,scope,principal,occurred_at,recorded_at,lifecycle_state,
+		authority_context,visibility,payload_json,payload_digest,provenance_json FROM facts ORDER BY id`)
+	if err != nil {
+		return out, err
+	}
+	for rows.Next() {
+		var f Fact
+		var occurred, recorded string
+		var payload, prov []byte
+		if err := rows.Scan(&f.ID, &f.Type, &f.Subject, &f.Scope, &f.Principal, &occurred, &recorded,
+			&f.LifecycleState, &f.AuthorityContext, &f.Visibility, &payload, &f.PayloadDigest, &prov); err != nil {
+			rows.Close()
+			return out, err
+		}
+		f.OccurredAt, f.RecordedAt = parseTime(occurred), parseTime(recorded)
+		f.Payload, f.Provenance = append(json.RawMessage(nil), payload...), append(json.RawMessage(nil), prov...)
+		out.Facts = append(out.Facts, f)
+	}
+	if err := rows.Close(); err != nil {
+		return out, err
+	}
+
+	rows, err = s.db.QueryContext(ctx, `SELECT id,from_fact_id,relation_type,to_fact_id,provenance_json,recorded_at FROM fact_relations ORDER BY id`)
+	if err != nil {
+		return out, err
+	}
+	for rows.Next() {
+		var r FactRelation
+		var prov []byte
+		var recorded string
+		if err := rows.Scan(&r.ID, &r.FromFactID, &r.Type, &r.ToFactID, &prov, &recorded); err != nil {
+			rows.Close()
+			return out, err
+		}
+		r.Provenance, r.RecordedAt = append(json.RawMessage(nil), prov...), parseTime(recorded)
+		out.FactRelations = append(out.FactRelations, r)
+	}
+	rows.Close()
+
+	rows, err = s.db.QueryContext(ctx, `SELECT id,component_id,relation_type,target_id,value_json,provenance_json,recorded_at FROM relation_facts ORDER BY id`)
+	if err != nil {
+		return out, err
+	}
+	for rows.Next() {
+		var r RelationFact
+		var value, prov []byte
+		var recorded string
+		if err := rows.Scan(&r.ID, &r.ComponentID, &r.Type, &r.TargetID, &value, &prov, &recorded); err != nil {
+			rows.Close()
+			return out, err
+		}
+		r.Value, r.Provenance, r.RecordedAt = append(json.RawMessage(nil), value...), append(json.RawMessage(nil), prov...), parseTime(recorded)
+		out.RelationFacts = append(out.RelationFacts, r)
+	}
+	rows.Close()
+
+	rows, err = s.db.QueryContext(ctx, `SELECT component_id,dimension,version,state,value,provenance_json,derivation_rule_id,supersedes_version,recorded_at
+		FROM responsibility_facts ORDER BY component_id,dimension,version`)
+	if err != nil {
+		return out, err
+	}
+	for rows.Next() {
+		f, err := scanResponsibility(rows)
+		if err != nil {
+			rows.Close()
+			return out, err
+		}
+		out.ResponsibilityFacts = append(out.ResponsibilityFacts, f)
+	}
+	rows.Close()
+
+	rows, err = s.db.QueryContext(ctx, `SELECT component_id,dimension,current_version FROM responsibility_current ORDER BY component_id,dimension`)
+	if err != nil {
+		return out, err
+	}
+	for rows.Next() {
+		var r ResponsibilityCurrentRef
+		var dim string
+		if err := rows.Scan(&r.ComponentID, &dim, &r.Version); err != nil {
+			rows.Close()
+			return out, err
+		}
+		r.Dimension = ResponsibilityDimension(dim)
+		out.ResponsibilityCurrent = append(out.ResponsibilityCurrent, r)
+	}
+	rows.Close()
+	return out, nil
+}
+
+func (s *Store) ImportSnapshot(ctx context.Context, r io.Reader) error {
+	var snap Snapshot
+	dec := json.NewDecoder(r)
+	if err := dec.Decode(&snap); err != nil {
+		return err
+	}
+	if snap.SchemaVersion != schemaVersion {
+		return fmt.Errorf("factstore: snapshot schema %d incompatible with %d", snap.SchemaVersion, schemaVersion)
+	}
+	var count int
+	if err := s.db.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM facts) + (SELECT COUNT(*) FROM responsibility_facts) + (SELECT COUNT(*) FROM relation_facts)`).Scan(&count); err != nil {
+		return err
+	}
+	if count != 0 {
+		return errors.New("factstore: import requires an empty semantic store")
+	}
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	for _, f := range snap.Facts {
+		payload, err := normalizeJSON(f.Payload, `{}`)
+		if err != nil {
+			return err
+		}
+		if digestBytes(payload) != f.PayloadDigest {
+			return fmt.Errorf("factstore: fact %s payload digest mismatch", f.ID)
+		}
+		prov, err := normalizeJSON(f.Provenance, `[]`)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO facts(id,fact_type,subject,scope,principal,occurred_at,recorded_at,lifecycle_state,authority_context,visibility,payload_json,payload_digest,provenance_json)
+			VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`, f.ID, f.Type, f.Subject, f.Scope, f.Principal, timeText(f.OccurredAt), timeText(f.RecordedAt), f.LifecycleState,
+			f.AuthorityContext, f.Visibility, payload, f.PayloadDigest, prov); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO fact_search(fact_id,fact_type,subject,content) VALUES(?,?,?,?)`, f.ID, f.Type, f.Subject, string(payload)); err != nil {
+			return err
+		}
+	}
+	for _, fr := range snap.FactRelations {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO fact_relations(id,from_fact_id,relation_type,to_fact_id,provenance_json,recorded_at) VALUES(?,?,?,?,?,?)`,
+			fr.ID, fr.FromFactID, fr.Type, fr.ToFactID, []byte(fr.Provenance), timeText(fr.RecordedAt)); err != nil {
+			return err
+		}
+	}
+	for _, rf := range snap.RelationFacts {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO relation_facts(id,component_id,relation_type,target_id,value_json,provenance_json,recorded_at) VALUES(?,?,?,?,?,?,?)`,
+			rf.ID, rf.ComponentID, rf.Type, rf.TargetID, []byte(rf.Value), []byte(rf.Provenance), timeText(rf.RecordedAt)); err != nil {
+			return err
+		}
+	}
+	for _, resp := range snap.ResponsibilityFacts {
+		if err := insertResponsibilityTx(ctx, tx, resp); err != nil {
+			return err
+		}
+	}
+	for _, cur := range snap.ResponsibilityCurrent {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO responsibility_current(component_id,dimension,current_version) VALUES(?,?,?)`, cur.ComponentID, string(cur.Dimension), cur.Version); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func (s *Store) CountFacts(ctx context.Context) (int, error) {
+	var n int
+	err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM facts").Scan(&n)
+	return n, err
+}
+
+var _ = sql.ErrNoRows
