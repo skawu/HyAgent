@@ -1,6 +1,6 @@
 package factstore
 
-const schemaVersion = 6
+const schemaVersion = 7
 
 const migrationV1 = `
 CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -221,8 +221,6 @@ END;
 `
 
 const migrationV6 = `
--- V6 closes whitespace/scalar provenance bypasses. Provenance is a structured
--- evidence reference: it must be a valid, non-empty JSON object or array.
 CREATE TABLE _migration_v6_provenance_guard (ok INTEGER NOT NULL CHECK(ok = 1));
 INSERT INTO _migration_v6_provenance_guard(ok)
 SELECT 0 FROM facts WHERE
@@ -301,4 +299,104 @@ WHEN CASE
   ELSE 1
 END
 BEGIN SELECT RAISE(ABORT, 'factstore: responsibility provenance must be non-empty structured JSON'); END;
+`
+
+const migrationV7 = `
+-- Current Truth is a projection over immutable historical facts. Existing
+-- projections must match the referenced Fact type/scope before V7 can apply.
+CREATE TABLE _migration_v7_current_guard (ok INTEGER NOT NULL CHECK(ok = 1));
+INSERT INTO _migration_v7_current_guard(ok)
+SELECT 0
+FROM current_facts c
+LEFT JOIN facts f ON f.id=c.fact_id
+WHERE f.id IS NULL
+   OR TRIM(c.kind)=''
+   OR TRIM(c.subject_key)=''
+   OR c.kind<>f.fact_type
+   OR c.scope<>f.scope
+LIMIT 1;
+DROP TABLE _migration_v7_current_guard;
+
+-- Historical fact identities must already be structurally valid.
+CREATE TABLE _migration_v7_identity_guard (ok INTEGER NOT NULL CHECK(ok = 1));
+INSERT INTO _migration_v7_identity_guard(ok)
+SELECT 0 FROM facts WHERE TRIM(id)='' OR TRIM(fact_type)='' OR TRIM(subject)='' LIMIT 1;
+INSERT INTO _migration_v7_identity_guard(ok)
+SELECT 0 FROM fact_relations WHERE TRIM(id)='' OR TRIM(from_fact_id)='' OR TRIM(relation_type)='' OR TRIM(to_fact_id)='' LIMIT 1;
+INSERT INTO _migration_v7_identity_guard(ok)
+SELECT 0 FROM relation_facts WHERE TRIM(id)='' OR TRIM(component_id)='' OR TRIM(relation_type)='' LIMIT 1;
+INSERT INTO _migration_v7_identity_guard(ok)
+SELECT 0 FROM responsibility_facts WHERE TRIM(component_id)='' OR TRIM(dimension)='' OR version<=0 LIMIT 1;
+DROP TABLE _migration_v7_identity_guard;
+
+CREATE TRIGGER fact_identity_required
+BEFORE INSERT ON facts
+WHEN TRIM(NEW.id)='' OR TRIM(NEW.fact_type)='' OR TRIM(NEW.subject)=''
+BEGIN SELECT RAISE(ABORT, 'factstore: fact id/type/subject are required'); END;
+
+CREATE TRIGGER fact_relation_identity_required
+BEFORE INSERT ON fact_relations
+WHEN TRIM(NEW.id)='' OR TRIM(NEW.from_fact_id)='' OR TRIM(NEW.relation_type)='' OR TRIM(NEW.to_fact_id)=''
+BEGIN SELECT RAISE(ABORT, 'factstore: fact relation identity is required'); END;
+
+CREATE TRIGGER relation_fact_identity_required
+BEFORE INSERT ON relation_facts
+WHEN TRIM(NEW.id)='' OR TRIM(NEW.component_id)='' OR TRIM(NEW.relation_type)=''
+BEGIN SELECT RAISE(ABORT, 'factstore: relation fact identity is required'); END;
+
+CREATE TRIGGER responsibility_fact_identity_required
+BEFORE INSERT ON responsibility_facts
+WHEN TRIM(NEW.component_id)='' OR TRIM(NEW.dimension)='' OR NEW.version<=0
+BEGIN SELECT RAISE(ABORT, 'factstore: responsibility identity/version is required'); END;
+
+CREATE TRIGGER current_fact_projection_required
+BEFORE INSERT ON current_facts
+WHEN TRIM(NEW.kind)=''
+  OR TRIM(NEW.subject_key)=''
+  OR NOT EXISTS (
+      SELECT 1 FROM facts f
+      WHERE f.id=NEW.fact_id AND f.fact_type=NEW.kind AND f.scope=NEW.scope
+  )
+BEGIN SELECT RAISE(ABORT, 'factstore: current fact projection must match fact type and scope'); END;
+
+CREATE TRIGGER current_fact_projection_update_required
+BEFORE UPDATE ON current_facts
+WHEN NEW.kind<>OLD.kind
+  OR NEW.subject_key<>OLD.subject_key
+  OR NEW.scope<>OLD.scope
+  OR NOT EXISTS (
+      SELECT 1 FROM facts f
+      WHERE f.id=NEW.fact_id AND f.fact_type=NEW.kind AND f.scope=NEW.scope
+  )
+BEGIN SELECT RAISE(ABORT, 'factstore: current fact identity is immutable and projection must match fact type/scope'); END;
+
+CREATE TRIGGER current_fact_no_delete
+BEFORE DELETE ON current_facts
+BEGIN SELECT RAISE(ABORT, 'factstore: current fact pointer cannot be deleted; materialize a new current fact instead'); END;
+
+CREATE TRIGGER responsibility_current_identity_immutable
+BEFORE UPDATE ON responsibility_current
+WHEN NEW.component_id<>OLD.component_id OR NEW.dimension<>OLD.dimension
+BEGIN SELECT RAISE(ABORT, 'factstore: responsibility current identity is immutable'); END;
+
+CREATE TRIGGER responsibility_current_no_delete
+BEFORE DELETE ON responsibility_current
+BEGIN SELECT RAISE(ABORT, 'factstore: current responsibility cannot be deleted; materialize UNKNOWN or a new accepted fact'); END;
+
+CREATE TRIGGER facts_append_only_update BEFORE UPDATE ON facts
+BEGIN SELECT RAISE(ABORT, 'factstore: facts are append-only'); END;
+CREATE TRIGGER facts_append_only_delete BEFORE DELETE ON facts
+BEGIN SELECT RAISE(ABORT, 'factstore: facts are append-only'); END;
+CREATE TRIGGER fact_relations_append_only_update BEFORE UPDATE ON fact_relations
+BEGIN SELECT RAISE(ABORT, 'factstore: fact relations are append-only'); END;
+CREATE TRIGGER fact_relations_append_only_delete BEFORE DELETE ON fact_relations
+BEGIN SELECT RAISE(ABORT, 'factstore: fact relations are append-only'); END;
+CREATE TRIGGER relation_facts_append_only_update BEFORE UPDATE ON relation_facts
+BEGIN SELECT RAISE(ABORT, 'factstore: relation facts are append-only'); END;
+CREATE TRIGGER relation_facts_append_only_delete BEFORE DELETE ON relation_facts
+BEGIN SELECT RAISE(ABORT, 'factstore: relation facts are append-only'); END;
+CREATE TRIGGER responsibility_facts_append_only_update BEFORE UPDATE ON responsibility_facts
+BEGIN SELECT RAISE(ABORT, 'factstore: responsibility facts are append-only'); END;
+CREATE TRIGGER responsibility_facts_append_only_delete BEFORE DELETE ON responsibility_facts
+BEGIN SELECT RAISE(ABORT, 'factstore: responsibility facts are append-only'); END;
 `
