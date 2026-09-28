@@ -1,12 +1,13 @@
 {
   "schema_version": 2,
-  "status": "CANDIDATE_REWORK",
+  "status": "SUPERSEDED_BY_V3",
   "target_requirements": "docs/product/hyagent-product-requirements-v2.md",
   "target_requirement_extensions": [],
   "product_design": "docs/product/hyagent-product-design-v3.md",
   "product_design_extensions": [],
+  "superseded_by": "docs/product/requirements/target-requirements-product-design-map-v3.json",
   "realization_profile": "docs/product/product-realization-roadmap-v1.md",
-  "mapping_rule": "Every PR-* requirement is mapped by its stable family prefix. Requirement truth is independent from roadmap sequencing and Gate/support blockers. Product Learning, Role Journey and full coverage requirements are consolidated into the main PRD/Product Design baseline; supporting reviews remain evidence only and do not become parallel authority.",
+  "mapping_rule": "Historical V2 mapping retained only for audit. Current target requirement/product design traceability is V3 -> Product Design V4.",
   "families": {
     "PR-G": {"product_design_sections":["最终产品定义","长期产品心智"],"roadmap_sections":["Slice 0","Slice 1","Slice 2","Slice 3","Slice 4+"]},
     "PR-U": {"product_design_sections":["用户与角色","Role Journey / User Operating Model Reconciliation"],"roadmap_sections":["Slice 0","Slice 1","Slice 2","Slice 3"]},
