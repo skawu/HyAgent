@@ -37,7 +37,7 @@ func TestStoreWALFTSSnapshotAndObjectIntegrity(t *testing.T) {
 	}
 	defer s.Close()
 
-	if v, err := s.SchemaVersion(ctx); err != nil || v != 2 {
+	if v, err := s.SchemaVersion(ctx); err != nil || v != 3 {
 		t.Fatalf("schema=%d err=%v", v, err)
 	}
 	if mode, err := s.JournalMode(ctx); err != nil || mode != "wal" {
@@ -175,7 +175,6 @@ func TestResponsibilityInvariants(t *testing.T) {
 		t.Fatalf("conflict history=%+v err=%v", history, err)
 	}
 
-	// Retrying the same candidate must not manufacture another conflict fact.
 	_, err = s.SetResponsibility(ctx, candidate)
 	if !errors.Is(err, ErrSupersessionNotExplicit) {
 		t.Fatalf("expected retry to remain rejected, got %v", err)
@@ -236,8 +235,8 @@ func TestUntrustedCandidateCannotSeedKnownResponsibility(t *testing.T) {
 		Value:       "hyagent",
 		Provenance:  prov("llm-guess"),
 	})
-	if err == nil {
-		t.Fatal("untrusted candidate seeded KNOWN responsibility truth")
+	if !errors.Is(err, ErrUnqualifiedResponsibilityBasis) {
+		t.Fatalf("expected unqualified responsibility basis rejection, got %v", err)
 	}
 	if _, err := s.CurrentResponsibility(ctx, "new-provider", ResponsibilityOwnership); !errors.Is(err, sql.ErrNoRows) {
 		t.Fatalf("untrusted candidate created current responsibility: %v", err)
@@ -293,7 +292,6 @@ func TestCrashRecoveryCommittedFactSurvives(t *testing.T) {
 		}); err != nil {
 			os.Exit(3)
 		}
-		// Intentionally skip Close to emulate abrupt process termination after commit.
 		os.Exit(0)
 	}
 
