@@ -44,9 +44,21 @@ Goal Contract
 
 ## 2. Phase 0A — Governance + Semantic Runtime Hard Blockers
 
-### P0A-00 Local Execution Harness
+### P0A-00 Local Execution Readiness（执行就绪前置 + ADS 拥有的执行契约）
 
-目标：提供真实、可复现的本地 Go 1.27.x execution environment。
+**所有权边界（Issue #108）**：
+
+```text
+environment prerequisite != HyAgent-owned product subsystem
+related to execution != owned by HyAgent
+required by current work != HyAgent product capability
+```
+
+- **ADS 拥有**：本地执行与 Evidence 契约 —— 什么算作可信执行 Evidence、命令结果如何判定与分类、失败如何 fail-closed。canonical 定义见 `AGENTS.md` § Validation execution policy / Validation command result truthfulness（Issue #105），实现与符合性证据见 Issue #104。
+- **ADS/HyAgent 不拥有**：宿主/项目所需外部工具链的安装、provisioning、包管理、下载与 cache。项目 toolchain 是否存在属于**环境前置条件**（可由项目或 Executor 用外部/本地 provisioning 机制满足），其存在不自动产生 ADS/HyAgent 产品子系统。
+- ADS 对项目 toolchain 的角色是**观察与记录**，不是提供：见 `docs/architecture/project-intelligence-and-freshness.md` §2.3 与 ownership 表（`compiler version` → `observed + version-bound`）。
+
+环境前置条件的实际获取方式（环境修复）只作为 Execution Evidence 的 provenance，不构成 ADS Core 能力；因此 #103 已按此边界 **RETIRED / NOT PLANNED**。本项不得被实现为通用 toolchain manager / bootstrap / 包管理器 / cache 服务。
 
 默认执行位置：Executor/开发机本地工作树。不得为了普通 build/test Evidence 等待 workflow runner。
 
@@ -213,7 +225,7 @@ V3 新 semantic facts 进入 Shared Truth 时必须保持 Authority / provenance
 ## 7. Current Dependency Graph
 
 ```text
-P0A-00 Local Execution Harness
+P0A-00 Local Execution Readiness
    ↓
 P0A-01 #87 Factstore
    ├─────────────┐
@@ -236,6 +248,8 @@ P0B/P0C → MVS
 P0A-09 #92 的许可路线已决策，可继续并行准备 release-readiness Evidence。
 
 本图只表达**技术依赖顺序**，不构成执行授权。技术依赖被清除（例如 #87 Engineering Acceptance）不等于对应任务已被准入或已被授权执行。
+
+P0A-00 是"执行就绪前置 + ADS 拥有的执行/Evidence 契约"，**不是** HyAgent 拥有的 toolchain 子系统（Issue #108）：宿主工具链缺失是环境前置条件，不自动转化为 ADS/HyAgent 产品能力。
 
 ## 8. Current Blocker / Allowed Work Set
 
