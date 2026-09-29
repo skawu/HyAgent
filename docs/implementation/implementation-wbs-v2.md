@@ -235,13 +235,25 @@ P0B/P0C → MVS
 
 P0A-09 #92 的许可路线已决策，可继续并行准备 release-readiness Evidence。
 
+本图只表达**技术依赖顺序**，不构成执行授权。技术依赖被清除（例如 #87 Engineering Acceptance）不等于对应任务已被准入或已被授权执行。
+
 ## 8. Current Blocker / Allowed Work Set
 
-#95 不再是主执行链 blocker。当前 #87 的唯一执行缺口是：**尚未取得目标 HEAD 上的真实本地 Go 1.27.x build/test Evidence**。
+#95 已 RETIRED（historical workflow runner blocker）。#87 已完成 Engineering Acceptance，当前状态为 `ENGINEERING ACCEPTED / INTEGRATION PENDING`：**factstore 技术阻塞已清除**。
 
-**BLOCKED：**#87 Engineering Acceptance、#94 merge、依赖 #87 PASS 的 runtime implementation，直到本地测试 Evidence 完整并经 Owner Review。
+**当前阶段：**ADS 自校验 / 确定性治理硬化 / 迁移与 Conformance 收口。HyAgent 产品实现（#100 Goal Guard、#93 Responsibility / Resource Attribution、#101 Requirement Realization）保持 `HOLD — PRODUCT IMPLEMENTATION NOT STARTED`。
 
-**ALLOWED / NEXT：**本地验证 #87 V11 → 根据真实结果修复确定性缺陷或进入 V3 最小 persistence delta → 重跑本地测试 → Owner Review。
+必须保持的语义区分（Issue #107）：
+
+```text
+technical blocker cleared  !=  work admitted  !=  execution authorized
+```
+
+#87 通过只说明"技术阻塞已清除"，**不**自动准入或授权 #100 / #93 / #101。解除 HOLD 需要**独立的阶段授权**（Human 明确决定，或另行成立的 product-implementation phase authority），不由本 WBS 的依赖图、"#87 PASS"或聊天中的"继续"推导。
+
+**BLOCKED / HOLD：**#100 / #93 / #101 及其下游 #88～#91 的产品运行时实现。
+
+**ALLOWED / NEXT：**ADS 迁移/收口与 Conformance、治理级确定性硬化、#87 `INTEGRATION PENDING` 部分按 Owner 决定推进集成。
 
 不得因为 workflow 不可用而停止，也不得用静态 Review 替代缺失的本地执行 Evidence。
 
@@ -260,12 +272,17 @@ P0A-09 #92 的许可路线已决策，可继续并行准备 release-readiness Ev
 
 ## 10. Current Entry
 
+当前阶段仍为 **ADS 自校验 / 确定性治理硬化 / 迁移与 Conformance 收口**。
+
+#87 状态：`ENGINEERING ACCEPTED / INTEGRATION PENDING` —— 技术阻塞已清除，但**不构成对 #100 / #93 / #101 的准入或执行授权**。#100 Goal Guard、#93 Responsibility / Resource Attribution、#101 Requirement Realization 保持 `HOLD — PRODUCT IMPLEMENTATION NOT STARTED`。
+
 当前执行入口：
 
-1. Executor 在 `impl/p0a-02-semantic-fact-repository` 本地工作树确认 HEAD 与 Go 1.27.x；
-2. 执行 `go mod download`、gofmt check、`go test ./... -count=1 -v`，并按 `AGENTS.md` § Validation execution policy / Validation command result truthfulness 逐条判定命令结果（resolved / started / exit accepted / assertion satisfied）；
-3. 将 OS/toolchain/HEAD/commands/results 作为 Execution Evidence 回填 #87；
-4. PASS → 做 V3 最小 persistence delta；FAIL → 只修 Evidence 暴露的确定性缺陷；
-5. 完成后再解锁 #100 / #93，随后进入 #101 / #88 主链。
+1. ADS 迁移 / 收口与 Conformance 工作（阶段边界见 `docs/roadmap/ads-stage-scope-and-migration.md`）；
+2. 治理层确定性收口：canonical 文本与执行语义（例如 #104 / #105 / #107）；
+3. #87 `INTEGRATION PENDING` 部分按 Owner 决定推进集成，且不连带解除 #100 / #93 / #101 的 HOLD；
+4. 进入 Phase 0A 产品运行时实现（#100 → #93 / #101 → #88 ...）需要**独立的阶段授权**；不得因为 #87 通过、依赖图箭头或"继续"指令而自动进入。
+
+历史记录（保留 provenance）：#87 的本地验证入口为 `go mod download`、gofmt check、`go test ./... -count=1 -v`，逐条按 `AGENTS.md` § Validation execution policy / Validation command result truthfulness 判定（resolved / started / exit accepted / assertion satisfied）；该入口已真实执行并完成 Engineering Acceptance。
 
 除非 Human 之后明确提出使用 workflow 流水线，否则本 WBS 不把 workflow/runner 作为验证或验收依赖。

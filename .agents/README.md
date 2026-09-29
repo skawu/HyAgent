@@ -78,23 +78,27 @@ Human Evidence：`requirements/evidence/HRE-20260928-027-local-build-test-defaul
 
 ## 当前实施主线
 
-Implementation WBS V2 已生效：
+Implementation WBS V2 已生效；当前阶段为 **ADS 自校验 / 确定性治理硬化 / 迁移与 Conformance 收口**：
 
 - WBS：`docs/implementation/implementation-wbs-v2.md`
 - Delta：`docs/implementation/implementation-wbs-v2-delta-impact-analysis.md`
 - GitHub 主线：#86
-- 当前执行入口：#87 / PR #94 `Semantic Fact Repository V3 Base`
-- #87 当前状态：**ACTIVE / LOCAL RUN PENDING**
+- #87 / PR #94 `Semantic Fact Repository V3 Base`：**ENGINEERING ACCEPTED / INTEGRATION PENDING**（factstore 技术阻塞已清除）
 - #95 historical workflow runner blocker：**RETIRED / CLOSED / NOT PLANNED**
-- #100 Goal Guard 与 #93 Responsibility/Resource Attribution 等待 #87 Engineering Acceptance
-- #101 Requirement Realization 等待 #87 / #100
-- #88～#91 按 WBS V2 依赖继续 BLOCKED
+- #100 Goal Guard、#93 Responsibility / Resource Attribution、#101 Requirement Realization：**HOLD — PRODUCT IMPLEMENTATION NOT STARTED**
+- #88～#91：按 WBS V2 技术依赖继续 BLOCKED
 - #92 Qt Commercial release-readiness Evidence 可并行推进
+
+语义区分（Issue #107，必须保持）：
+
+`technical blocker cleared != work admitted != execution authorized`
+
+#87 通过不自动准入或授权 #100 / #93 / #101；解除 HOLD 需要**独立的阶段授权**（Human 明确决定，或另行成立的 product-implementation phase authority）。
 
 当前主线：
 
-`Accepted Product V5 → Architecture V3 → Detailed Design V2 → Technology V3 → WBS V2 Phase 0A → MVS-01 → 真实用户试用 → Evidence 驱动复评`
+`Accepted Product V5 → Architecture V3 → Detailed Design V2 → Technology V3 → ADS 自校验 / 治理硬化 / Conformance →（独立阶段授权后）WBS V2 Phase 0A 产品实现 → MVS-01 → 真实用户试用 → Evidence 驱动复评`
 
-#87 除事实持久化外，必须支持 Responsibility Boundary Fact，并验证 `localhost != ownership`、`relation != responsibility` 等系统不变量；当前先完成 V11 的真实本地 Go 1.27.x build/test Evidence。
+#87 除事实持久化外，必须支持 Responsibility Boundary Fact，并验证 `localhost != ownership`、`relation != responsibility` 等系统不变量。
 
 Human-facing 文档与界面优先使用中文主称；机器枚举、Schema、代码标识和第三方正式技术名称保持英文稳定。
