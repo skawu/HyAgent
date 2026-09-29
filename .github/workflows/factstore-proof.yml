@@ -22,8 +22,14 @@ jobs:
         with:
           go-version: '1.27.1'
           cache: false
+      # Optional, non-authoritative pipeline. Local build/test remains the default
+      # validation path (AGENTS.md > Validation execution policy). This step reuses the
+      # deterministic command-result classifier from Issue #104 so that a missing or
+      # failing gofmt can never be reported as a formatting PASS: PASS requires the
+      # binary to resolve, the process to start, the exit status to be accepted, and the
+      # semantic assertion to hold.
       - name: Verify formatting
-        run: test -z "$(gofmt -l .)"
+        run: python3 ../../tools/execution/validation_result.py --assert empty-output -- gofmt -l .
       - name: Download dependencies
         run: go mod download
       - name: Unit and invariant tests
