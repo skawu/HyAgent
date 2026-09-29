@@ -110,14 +110,26 @@ Import 不得绕过：
 
 ## 3. 自动化验证范围
 
-验证命令：
+验证命令（Issue #104 起，每条验证命令都必须经过
+`command resolution → process invocation → exit-code validation → stdout/stderr capture → semantic assertion evaluation`；
+只有 binary resolved ∧ process started ∧ exit status accepted ∧ semantic assertion satisfied 同时成立才允许 PASS）：
 
 ```bash
 cd runtime/hyagentd
-go mod download
-test -z "$(gofmt -l .)"
-go test ./... -count=1 -v
+python ../../tools/execution/validation_result.py --assert exit-zero    -- go mod download
+python ../../tools/execution/validation_result.py --assert empty-output -- gofmt -l .
+python ../../tools/execution/validation_result.py --assert exit-zero    -- go test ./... -count=1 -v
 ```
+
+分类器状态与退出码：`PASS`(0) / `ASSERTION_FAILED`(2，formatter 子类型 `FORMAT_DIRTY`) /
+`COMMAND_FAILED`(3) / `TOOL_NOT_FOUND`(4)。
+
+被禁止的旧写法（Issue #104）：`test -z "$(gofmt -l .)"`。
+`gofmt` 不存在时命令替换产出空串，`test -z ""` 成功，于是"检查根本没执行"被读成"检查通过"。
+空输出只有在 binary resolved ∧ process started ∧ exit status accepted 之后才允许参与判定，
+`TOOL_NOT_FOUND` / `COMMAND_FAILED` 既不得降级为普通断言失败，更不得成为 PASS。
+
+#104 符合性证据：`python tools/execution/conformance_104_command_result.py`（Case A–D + 原始 false-PASS 复现，8/8）。
 
 当前测试代码覆盖：
 
