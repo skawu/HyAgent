@@ -70,7 +70,7 @@ PASS：在目标分支/HEAD 上真实执行 dependency restore、gofmt check、`
 
 ### P0A-01 Semantic Fact Repository V3 Base
 
-Issue：#87 / PR #94
+Issue：#87 / PR #110（原 PR #94 已 superseded 关闭，见 #109）
 
 分类：REUSE + EXTEND + REVALIDATE。
 

@@ -19,7 +19,7 @@
 
 - #86 — WBS V2 总治理：ACTIVE
 - #95 — historical Actions Runner blocker：**RETIRED / CLOSED / NOT PLANNED**
-- #87 / PR #94 — Semantic Fact Repository：REUSE + EXTEND + REVALIDATE；**ENGINEERING ACCEPTED / INTEGRATION PENDING**（技术阻塞已清除）
+- #87 / PR #110 — Semantic Fact Repository：REUSE + EXTEND + REVALIDATE；**ENGINEERING ACCEPTED / INTEGRATION PENDING**（技术阻塞已清除；原 PR #94 已 superseded 关闭）
 - #100 — Goal Guard / Admission / Drift / Blocking：**HOLD — PRODUCT IMPLEMENTATION NOT STARTED**
 - #101 — Requirement Realization：**HOLD — PRODUCT IMPLEMENTATION NOT STARTED**
 - #93 — Responsibility / Resource Attribution：REUSE + EXTEND；**HOLD — PRODUCT IMPLEMENTATION NOT STARTED**
@@ -39,7 +39,7 @@
 当前因此：
 
 - #87 的真实本地 Go 1.27.x 验证已完成并取得 Engineering Acceptance（`INTEGRATION PENDING`）；
-- #94 是否 merge 按 Owner 的集成决定推进，与 #100 / #93 / #101 的 HOLD 相互独立；
+- 集成 PR #110（clean stacked，基于治理分支）是否推进 merge 按 Owner 决定，与 #100 / #93 / #101 的 HOLD 相互独立；
 - 禁止把静态 Review 冒充真实 Execution Evidence；
 - 禁止继续无界扩展 #87 schema；
 - workflow 状态不参与当前 Engineering Acceptance。
