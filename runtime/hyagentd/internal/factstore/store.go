@@ -115,6 +115,7 @@ func (s *Store) migrate(ctx context.Context) error {
 		{version: 8, sql: migrationV8},
 		{version: 9, sql: migrationV9},
 		{version: 10, sql: migrationV10},
+		{version: 11, sql: migrationV11},
 	}
 	for _, m := range migrations {
 		if m.version <= current {

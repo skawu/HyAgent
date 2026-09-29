@@ -6,9 +6,23 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 )
 
 var ErrObjectDigestMismatch = errors.New("factstore: object digest mismatch")
+
+// Committing a content-addressed object is a compare-and-set of an immutable
+// name. When several writers race for the same digest, the loser must observe
+// the winner's content rather than fail, so the commit is re-checked with a
+// short bounded retry. The window exists on platforms whose rename cannot
+// atomically replace a target that another writer is replacing at the same
+// instant (notably Windows, where it surfaces as ERROR_ACCESS_DENIED), and it
+// also covers the brief interval in which the target is momentarily absent
+// while a competing replace is in flight.
+const (
+	objectCommitRetries    = 100
+	objectCommitRetryDelay = 2 * time.Millisecond
+)
 
 func (s *Store) PutObject(data []byte) (string, error) {
 	digest := digestBytes(data)
@@ -46,12 +60,22 @@ func (s *Store) PutObject(data []byte) (string, error) {
 		// On platforms where rename does not replace an existing target (notably
 		// Windows), another writer may have committed the same digest first. That
 		// race is success iff the target is already the exact content requested.
-		existing, readErr := os.ReadFile(path)
-		if readErr == nil {
-			if digestBytes(existing) == digest {
-				return digest, nil
+		for attempt := 0; attempt < objectCommitRetries; attempt++ {
+			existing, readErr := os.ReadFile(path)
+			if readErr == nil {
+				if digestBytes(existing) == digest {
+					return digest, nil
+				}
+				return "", ErrObjectDigestMismatch
 			}
-			return "", ErrObjectDigestMismatch
+			if errors.Is(readErr, os.ErrNotExist) {
+				// No writer has committed the target yet; retry this rename so a
+				// transient failure does not lose an otherwise valid commit.
+				if retryErr := os.Rename(tmpName, path); retryErr == nil {
+					return digest, nil
+				}
+			}
+			time.Sleep(objectCommitRetryDelay)
 		}
 		return "", err
 	}

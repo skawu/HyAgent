@@ -46,9 +46,9 @@ type RelationFact struct {
 type ResponsibilityState string
 
 const (
-	ResponsibilityKnown      ResponsibilityState = "KNOWN"
-	ResponsibilityUnknown    ResponsibilityState = "UNKNOWN"
-	ResponsibilityConflict   ResponsibilityState = "CONFLICT"
+	ResponsibilityKnown    ResponsibilityState = "KNOWN"
+	ResponsibilityUnknown  ResponsibilityState = "UNKNOWN"
+	ResponsibilityConflict ResponsibilityState = "CONFLICT"
 )
 
 type ResponsibilityDimension string

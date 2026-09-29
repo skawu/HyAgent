@@ -19,7 +19,7 @@ type Snapshot struct {
 	SchemaVersion         int                        `json:"schema_version"`
 	Facts                 []Fact                     `json:"facts"`
 	FactRelations         []FactRelation             `json:"fact_relations"`
-	CurrentFacts          []CurrentFactRef            `json:"current_facts"`
+	CurrentFacts          []CurrentFactRef           `json:"current_facts"`
 	RelationFacts         []RelationFact             `json:"relation_facts"`
 	ResponsibilityFacts   []ResponsibilityFact       `json:"responsibility_facts"`
 	ResponsibilityCurrent []ResponsibilityCurrentRef `json:"responsibility_current"`

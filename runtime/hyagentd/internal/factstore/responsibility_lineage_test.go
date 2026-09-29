@@ -93,7 +93,7 @@ func TestSnapshotRejectsBrokenResponsibilityLineageAtomically(t *testing.T) {
 			{
 				ComponentID: "provider", Dimension: ResponsibilityOwnership, Version: 2,
 				State: ResponsibilityKnown, Value: "hyagent",
-				Provenance: json.RawMessage(`{"source":"human-decision","basis_kind":"accepted_decision"}`),
+				Provenance:       json.RawMessage(`{"source":"human-decision","basis_kind":"accepted_decision"}`),
 				DerivationRuleID: "accepted-decision", SupersedesVersion: int64Ptr(99),
 			},
 		},
