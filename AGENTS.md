@@ -33,6 +33,52 @@ For Human product/requirement statements:
 
 Canonical Human Evidence: `HRE-20260928-027`.
 
+### Validation command result truthfulness
+
+This rule is provider-neutral and executor-independent: it constrains how the *result* of a validation command may be interpreted, not which tool, shell or pipeline runs it. It applies to every validation command whose result may contribute Machine Evidence or PASS, in any project.
+
+Any such command must pass through:
+
+```text
+command resolution
+→ process invocation
+→ exit-code validation
+→ stdout/stderr capture
+→ semantic assertion evaluation
+```
+
+PASS may be produced only when all of the following hold simultaneously:
+
+```text
+binary resolved
+AND process started
+AND exit status accepted
+AND semantic assertion satisfied
+```
+
+These outcomes must remain mutually distinguishable and must never collapse into PASS:
+
+```text
+TOOL_NOT_FOUND      the binary could not be resolved
+COMMAND_FAILED      the process could not be started, or its exit status was rejected
+ASSERTION_FAILED    the command ran and exited acceptably, but the semantic assertion did not hold
+PASS                resolved + started + exit accepted + assertion satisfied
+```
+
+Domain-specific semantic failures may refine `ASSERTION_FAILED`; a formatter gate may report `FORMAT_DIRTY`.
+
+Explicitly prohibited:
+
+```text
+empty output => PASS
+```
+
+Output-derived predicates (including "the captured output is empty") may participate in the verdict only after command resolution, process invocation and exit-status acceptance have already succeeded. A missing tool must never be reported as an ordinary assertion failure, and never as PASS.
+
+Downstream packets, tasks, WBS items and validation recipes must reference this rule instead of embedding shell-specific truth logic such as `test -z "$(tool ...)"` or `captured_output.count == 0`, which report PASS when nothing was executed at all.
+
+Provenance: Issue #104 (owned-scope execution-layer repair; commit `f05eb4545ec974f71c19c278c1b97f638527bfd7`, conformance `tools/execution/conformance_104_command_result.py` on the implementation branch) and the governance promotion Issue #105. This rule extends the policy above; it does not replace semantic validation, Requirement Realization, Owner Review, Human Authority or Engineering Acceptance.
+
 ## Executor dispatch / handoff policy
 
 - When work requires a local Executor and an authorized direct cross-Agent/local-Agent dispatch channel is available, the Owner should dispatch directly rather than making the Human relay ordinary Agent messages.

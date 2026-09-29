@@ -39,7 +39,8 @@ Goal Contract
 - 本地构建 + 本地测试是默认 Machine Validation；
 - workflow/CI 不是默认 Gate，也不得因 runner 缺失冻结主线；
 - 只有 Human 明确提出使用 workflow 流水线时，才先与 Human 沟通流水线目标、job、环境、Evidence 与 Gate，再启用该路径；
-- Local PASS 仍只是 Machine Evidence，不替代语义验证、Requirement Realization、Owner Review、Human Authority 或 Engineering Acceptance。
+- Local PASS 仍只是 Machine Evidence，不替代语义验证、Requirement Realization、Owner Review、Human Authority 或 Engineering Acceptance；
+- 每条验证命令的结果判定遵循 `AGENTS.md` § Validation execution policy / Validation command result truthfulness（command resolution → process invocation → exit-code validation → stdout/stderr capture → semantic assertion）；禁止从输出为空推导 PASS，禁止把 `TOOL_NOT_FOUND` / `COMMAND_FAILED` 降级为普通断言失败。
 
 ## 2. Phase 0A — Governance + Semantic Runtime Hard Blockers
 
@@ -50,6 +51,8 @@ Goal Contract
 默认执行位置：Executor/开发机本地工作树。不得为了普通 build/test Evidence 等待 workflow runner。
 
 PASS：在目标分支/HEAD 上真实执行 dependency restore、gofmt check、`go test ./... -count=1 -v`，并记录 OS/toolchain/HEAD/command/result。需要平台特定验证时，在对应本地目标平台执行并归档 Evidence。
+
+每条命令的结果必须按 canonical 规则判定（`AGENTS.md` § Validation execution policy / Validation command result truthfulness）：`binary resolved ∧ process started ∧ exit status accepted ∧ semantic assertion satisfied` 才允许 PASS；`TOOL_NOT_FOUND` / `COMMAND_FAILED` / `ASSERTION_FAILED` 必须保持可区分，且不得从输出为空推导 PASS。
 
 历史 #95 仅记录此前 workflow runner 不可用事实；按 Human 决策已退休，不再阻断主链。
 
@@ -260,7 +263,7 @@ P0A-09 #92 的许可路线已决策，可继续并行准备 release-readiness Ev
 当前执行入口：
 
 1. Executor 在 `impl/p0a-02-semantic-fact-repository` 本地工作树确认 HEAD 与 Go 1.27.x；
-2. 执行 `go mod download`、gofmt check、`go test ./... -count=1 -v`；
+2. 执行 `go mod download`、gofmt check、`go test ./... -count=1 -v`，并按 `AGENTS.md` § Validation execution policy / Validation command result truthfulness 逐条判定命令结果（resolved / started / exit accepted / assertion satisfied）；
 3. 将 OS/toolchain/HEAD/commands/results 作为 Execution Evidence 回填 #87；
 4. PASS → 做 V3 最小 persistence delta；FAIL → 只修 Evidence 暴露的确定性缺陷；
 5. 完成后再解锁 #100 / #93，随后进入 #101 / #88 主链。

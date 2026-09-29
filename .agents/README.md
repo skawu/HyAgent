@@ -74,6 +74,8 @@ Human Evidence：`requirements/evidence/HRE-20260928-027-local-build-test-defaul
 - 只有 Human 明确要求 workflow 时，才先与 Human 沟通并设计 pipeline jobs、环境、Evidence 与 Gate；
 - Local PASS 只是 Machine Evidence，不替代 Owner Review、Requirement Realization、Engineering Acceptance 或 Human Authority。
 
+命令结果的判定规则（command resolution → process invocation → exit-code validation → stdout/stderr capture → semantic assertion；`TOOL_NOT_FOUND` / `COMMAND_FAILED` / `ASSERTION_FAILED` / `PASS`）**不在本文件重复定义**；canonical 定义见 `AGENTS.md` § Validation execution policy / Validation command result truthfulness（Issue #105）。
+
 ## 当前实施主线
 
 Implementation WBS V2 已生效：
