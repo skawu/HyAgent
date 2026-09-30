@@ -1,0 +1,202 @@
+{
+  "case-valid-contract.json": {
+    "gate": "PASS",
+    "must_include": [],
+    "must_mention": []
+  },
+  "case-valid-result.json": {
+    "gate": "PASS",
+    "must_include": [],
+    "must_mention": []
+  },
+  "case-missing-scope.json": {
+    "gate": "REWORK",
+    "must_include": [
+      "MISSING_FIELD"
+    ],
+    "must_mention": [
+      "allowed_scope"
+    ]
+  },
+  "case-missing-baseline.json": {
+    "gate": "REWORK",
+    "must_include": [
+      "MISSING_FIELD"
+    ],
+    "must_mention": [
+      "baseline"
+    ]
+  },
+  "case-missing-authority.json": {
+    "gate": "REWORK",
+    "must_include": [
+      "MISSING_FIELD"
+    ],
+    "must_mention": [
+      "authority"
+    ]
+  },
+  "case-missing-allowed-mutation.json": {
+    "gate": "REWORK",
+    "must_include": [
+      "MISSING_FIELD"
+    ],
+    "must_mention": [
+      "allowed_mutation"
+    ]
+  },
+  "case-missing-validation.json": {
+    "gate": "REWORK",
+    "must_include": [
+      "MISSING_FIELD"
+    ],
+    "must_mention": [
+      "validation"
+    ]
+  },
+  "case-missing-evidence.json": {
+    "gate": "REWORK",
+    "must_include": [
+      "MISSING_FIELD"
+    ],
+    "must_mention": [
+      "evidence"
+    ]
+  },
+  "case-missing-stop-conditions.json": {
+    "gate": "REWORK",
+    "must_include": [
+      "MISSING_FIELD"
+    ],
+    "must_mention": [
+      "stop_conditions"
+    ]
+  },
+  "case-missing-result-format.json": {
+    "gate": "REWORK",
+    "must_include": [
+      "MISSING_FIELD"
+    ],
+    "must_mention": [
+      "result_format"
+    ]
+  },
+  "case-baseline-not-applicable-without-reason.json": {
+    "gate": "REWORK",
+    "must_include": [
+      "EMPTY_FIELD"
+    ],
+    "must_mention": [
+      "baseline"
+    ]
+  },
+  "case-authority-without-dispatch-source.json": {
+    "gate": "REWORK",
+    "must_include": [
+      "MISSING_FIELD"
+    ],
+    "must_mention": [
+      "dispatch_source"
+    ]
+  },
+  "case-unknown-version.json": {
+    "gate": "REWORK",
+    "must_include": [
+      "UNKNOWN_VERSION"
+    ],
+    "must_mention": [
+      "contract_version"
+    ]
+  },
+  "case-unknown-artifact-kind.json": {
+    "gate": "REWORK",
+    "must_include": [
+      "UNKNOWN_ARTIFACT_KIND"
+    ],
+    "must_mention": [
+      "artifact_kind"
+    ]
+  },
+  "case-false-pass-not-run.json": {
+    "gate": "REWORK",
+    "must_include": [
+      "FALSE_PASS"
+    ],
+    "must_mention": [
+      "NOT_RUN"
+    ]
+  },
+  "case-false-pass-tool-not-found.json": {
+    "gate": "REWORK",
+    "must_include": [
+      "FALSE_PASS"
+    ],
+    "must_mention": [
+      "TOOL_NOT_FOUND"
+    ]
+  },
+  "case-false-pass-command-failed.json": {
+    "gate": "REWORK",
+    "must_include": [
+      "FALSE_PASS"
+    ],
+    "must_mention": [
+      "COMMAND_FAILED"
+    ]
+  },
+  "case-false-pass-assertion-failed.json": {
+    "gate": "REWORK",
+    "must_include": [
+      "FALSE_PASS"
+    ],
+    "must_mention": [
+      "ASSERTION_FAILED"
+    ]
+  },
+  "case-not-run-as-pass.json": {
+    "gate": "REWORK",
+    "must_include": [
+      "EMPTY_FIELD",
+      "NOT_RUN_AS_PASS"
+    ],
+    "must_mention": [
+      "NOT_RUN"
+    ]
+  },
+  "case-pass-claim-with-non-pass-record.json": {
+    "gate": "REWORK",
+    "must_include": [
+      "PASS_WITH_NON_PASS_RECORD"
+    ],
+    "must_mention": [
+      "TOOL_NOT_FOUND"
+    ]
+  },
+  "case-unknown-state.json": {
+    "gate": "REWORK",
+    "must_include": [
+      "INVALID_STATE"
+    ],
+    "must_mention": [
+      "GOFMT_PASS"
+    ]
+  },
+  "case-exit-code-inconsistent.json": {
+    "gate": "REWORK",
+    "must_include": [
+      "EXIT_CODE_INVALID_FOR_STATE"
+    ],
+    "must_mention": [
+      "exit_code"
+    ]
+  },
+  "case-self-report-acceptance.json": {
+    "gate": "REWORK",
+    "must_include": [
+      "SELF_REPORT_ACCEPTANCE"
+    ],
+    "must_mention": [
+      "acceptance"
+    ]
+  }
+}

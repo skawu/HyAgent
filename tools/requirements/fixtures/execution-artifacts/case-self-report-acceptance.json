@@ -1,0 +1,52 @@
+{
+  "artifact_kind": "execution_result",
+  "contract_version": 1,
+  "execution_id": "ADS-EXEC-EXAMPLE-001",
+  "contract_ref": "docs/implementation/execution-contract-v1.md#v1",
+  "baseline": {
+    "repository": "skawu/HyAgent",
+    "branch": "docs/hyagent-architecture-design-v1",
+    "head": "d8301401cd0d86ffde5bbcf47fecacee1383c937"
+  },
+  "final": {
+    "repository": "skawu/HyAgent",
+    "branch": "docs/hyagent-architecture-design-v1",
+    "head": "d8301401cd0d86ffde5bbcf47fecacee1383c937"
+  },
+  "actions": [
+    "added the execution/result artifacts",
+    "ran the validator conformance suite"
+  ],
+  "changed_paths": [
+    "docs/implementation/execution-contract-v1.md",
+    "tools/requirements/validate_execution_artifacts.py"
+  ],
+  "validation": [
+    {
+      "command": "python tools/requirements/validate_execution_artifacts.py --root . --conformance",
+      "state": "PASS",
+      "exit_code": 0,
+      "assertion": "validator gate == PASS",
+      "pass_claim": true,
+      "evidence_ref": "report:validator"
+    },
+    {
+      "command": "gofmt -l .",
+      "state": "PASS",
+      "exit_code": 0,
+      "assertion": "no Go source requires formatting",
+      "pass_claim": true,
+      "evidence_ref": "report:formatter"
+    }
+  ],
+  "evidence_refs": [
+    "report:validator"
+  ],
+  "deviations": [],
+  "blockers": [],
+  "human_decisions": [],
+  "verification_claim": "PASS",
+  "terminal_status": "STOP_CONDITION_A",
+  "recommendation": "PASS recommendation only; acceptance belongs to Owner review.",
+  "acceptance": "ACCEPTED"
+}

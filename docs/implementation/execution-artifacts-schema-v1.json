@@ -1,0 +1,107 @@
+{
+  "schema": "ads-execution-artifacts",
+  "current_version": 1,
+  "known_versions": [1],
+  "authority": {
+    "canonical": "AGENTS.md",
+    "policy_sections": [
+      "Executor dispatch / handoff policy",
+      "Validation execution policy / Validation command result truthfulness"
+    ],
+    "human_readable": [
+      "docs/implementation/execution-contract-v1.md",
+      "docs/implementation/result-evidence-contract-v1.md"
+    ],
+    "note": "Versioned projection of AGENTS.md. AGENTS.md wins on conflict. This file adds no new governance semantics."
+  },
+  "artifact_kinds": {
+    "execution_contract": {
+      "required_const": { "artifact_kind": "execution_contract" },
+      "required_int": ["contract_version"],
+      "required_non_empty_strings": ["execution_id", "goal"],
+      "required_non_empty_lists": ["allowed_scope", "forbidden_scope", "allowed_mutation", "stop_conditions"],
+      "required_objects": {
+        "baseline": {
+          "any_of_keys": [
+            ["repository", "branch", "head"],
+            ["not_applicable"]
+          ]
+        },
+        "authority": { "required_keys": ["dispatch_source"] },
+        "validation": { "required_keys": ["entrypoint", "required"] },
+        "evidence": { "required_keys": ["required"] },
+        "result_format": { "required_keys": ["required"] }
+      },
+      "optional_objects": {
+        "amendment": { "required_keys": ["supersedes"] }
+      },
+      "optional_bools": ["owner_review_required"]
+    },
+    "execution_result": {
+      "required_const": { "artifact_kind": "execution_result" },
+      "required_int": ["contract_version"],
+      "required_non_empty_strings": ["execution_id", "contract_ref", "verification_claim", "terminal_status", "recommendation"],
+      "required_lists": ["actions", "changed_paths", "evidence_refs", "deviations", "blockers", "human_decisions"],
+      "required_non_empty_lists": ["validation"],
+      "required_objects": {
+        "baseline": {
+          "any_of_keys": [
+            ["repository", "branch", "head"],
+            ["not_applicable"]
+          ]
+        },
+        "final": {
+          "any_of_keys": [
+            ["repository", "branch", "head"],
+            ["not_applicable"]
+          ]
+        }
+      }
+    }
+  },
+  "validation_record": {
+    "required_non_empty_strings": ["command", "state", "assertion", "evidence_ref"],
+    "required_keys": ["exit_code"],
+    "required_bools": ["pass_claim"],
+    "pass_state": "PASS",
+    "state_field": "state",
+    "pass_claim_field": "pass_claim",
+    "exit_code_field": "exit_code",
+    "exit_code_accepted": [0],
+    "exit_code_required_null_states": ["NOT_RUN", "TOOL_NOT_FOUND"]
+  },
+  "validation_states": [
+    "PASS",
+    "ASSERTION_FAILED",
+    "FORMAT_DIRTY",
+    "COMMAND_FAILED",
+    "TOOL_NOT_FOUND",
+    "NOT_RUN"
+  ],
+  "pass_states": ["PASS"],
+  "verification_claims": ["PASS", "REWORK", "HUMAN_DECISION", "NOT_RUN"],
+  "forbidden_self_acceptance_fields": [
+    "acceptance",
+    "engineering_acceptance",
+    "accepted",
+    "accepted_by",
+    "human_acceptance"
+  ],
+  "error_codes": {
+    "MISSING_ARTIFACT": "a required artifact (schema, contract or result instance) is absent",
+    "INVALID_JSON": "file is not parseable JSON",
+    "UNKNOWN_VERSION": "contract_version is not in known_versions",
+    "UNKNOWN_ARTIFACT_KIND": "artifact_kind is not a known kind",
+    "MISSING_FIELD": "a required field is absent",
+    "EMPTY_FIELD": "a required field is present but empty",
+    "INVALID_FIELD_TYPE": "a field has the wrong type",
+    "NOT_APPLICABLE_NOT_DECLARED": "the field must be present or explicitly declare not_applicable with a reason",
+    "INVALID_STATE": "validation state is not in validation_states",
+    "FALSE_PASS": "pass_claim is true while the recorded state is not PASS",
+    "NOT_RUN_AS_PASS": "a PASS verification claim has no validation records",
+    "PASS_WITH_NON_PASS_RECORD": "verification_claim is PASS while at least one record is not PASS",
+    "INVALID_VERIFICATION_CLAIM": "verification_claim is not in verification_claims",
+    "SELF_REPORT_ACCEPTANCE": "result declares its own acceptance; self-report is evidence input, not Acceptance authority",
+    "EXIT_CODE_INVALID_FOR_STATE": "exit_code does not match the recorded state"
+  }
+}

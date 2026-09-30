@@ -1,0 +1,50 @@
+{
+  "artifact_kind": "execution_contract",
+  "contract_version": 1,
+  "execution_id": "ADS-EXEC-EXAMPLE-001",
+  "goal": "Example instance shape for the v1 ADS Execution Contract.",
+  "allowed_scope": [
+    "read canonical repository facts",
+    "author the governance artifact and its validator"
+  ],
+  "forbidden_scope": [
+    "HyAgent product runtime",
+    "CI/workflow mutation",
+    "history rewrite"
+  ],
+  "baseline": {
+    "repository": "skawu/HyAgent",
+    "branch": "docs/hyagent-architecture-design-v1",
+    "head": "d8301401cd0d86ffde5bbcf47fecacee1383c937"
+  },
+  "authority": {
+    "dispatch_source": "Owner Execution Packet (Issue #8)"
+  },
+  "allowed_mutation": [
+    "add the execution/result artifacts + validator + fixtures"
+  ],
+  "evidence": {
+    "required": [
+      "validator JSON report",
+      "git HEAD before/after",
+      "changed path list"
+    ]
+  },
+  "stop_conditions": [
+    "A: artifacts validated, committed and fast-forward pushed",
+    "C: authority conflict"
+  ],
+  "result_format": {
+    "required": [
+      "Status",
+      "HEAD-before",
+      "HEAD-after",
+      "Files changed",
+      "Validation",
+      "Commit",
+      "Push",
+      "Recommendation"
+    ]
+  },
+  "owner_review_required": true
+}

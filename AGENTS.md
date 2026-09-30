@@ -87,6 +87,7 @@ Provenance: Issue #104 (owned-scope execution-layer repair; commit `f05eb4545ec9
 - Before using Human forwarding, the Owner must complete all work that can be done in its own environment. Human forwarding is a capability fallback, not a way to offload Owner analysis, planning, review, or integration.
 - Once the Human confirms that the packet has been transferred, the Owner must treat the local work as **DISPATCHED / WAITING EXECUTOR EVIDENCE**, not repeatedly ask the Human to re-transfer or press “continue”.
 - After Executor output returns, the Owner resumes synthesis, review, acceptance/rework, and next-step dispatch; Human is not responsible for manually reconciling Executor results.
+- The versioned, machine-checkable projection of this policy is `docs/implementation/execution-contract-v1.md` together with `docs/implementation/result-evidence-contract-v1.md` (schema `docs/implementation/execution-artifacts-schema-v1.json`), validated fail-closed by `tools/requirements/validate_execution_artifacts.py`. The artifact is a projection only: this file wins on conflict.
 
 Canonical Human Evidence: `HRE-20260928-028`.
 

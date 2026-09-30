@@ -12,6 +12,7 @@
 - WBS：`implementation-wbs-v2.md`
 - Delta：`implementation-wbs-v2-delta-impact-analysis.md`
 - Technology Proof：`../technology/technology-validation-plan-v3.md` — TP-01..TP-26
+- Execution / Result-Evidence contract：`execution-contract-v1.md`、`result-evidence-contract-v1.md`（机器可读 `execution-artifacts-schema-v1.json`；fail-closed validator `tools/requirements/validate_execution_artifacts.py`）— Issue #8
 
 `implementation-wbs-v1.md` 保留 historical provenance，不再作为 current execution plan。
 
