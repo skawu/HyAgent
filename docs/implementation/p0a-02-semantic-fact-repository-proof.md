@@ -11,7 +11,7 @@
 > **Reconciliation note（#117 integration refresh）**：本文件是 #87 unit 的**原始实现/验证 evidence**。
 > 其上方的「状态 / Static Review / 结论」块与 §7 Gate 表反映**撰写当时**的状态，已被后续接受事实取代，
 > 仅作溯源保留，不构成当前状态声明。
-> 当前状态权威：`docs/implementation/README.md` —— #87 = **ENGINEERING ACCEPTED / INTEGRATION PENDING**；
+> 当前状态权威：`docs/implementation/README.md` —— #87 = **ENGINEERING ACCEPTED / INTEGRATED**（PR #118 已合并，merge `8e630c5`）；
 > #100 / #93 / #101 = **HOLD — PRODUCT IMPLEMENTATION NOT STARTED**；#88 / #89 / #90 / #91 = BLOCKED。
 > 集成载体：#117 授权的 replacement integration PR（原 PR #110 已在其建立并验证后标记 superseded）。
 > 本文件的验收口径（§3 / §6）与技术证据（§2 / §5）继续有效。

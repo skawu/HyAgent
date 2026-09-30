@@ -83,7 +83,7 @@ Implementation WBS V2 已生效；当前阶段为 **ADS 自校验 / 确定性治
 - WBS：`docs/implementation/implementation-wbs-v2.md`
 - Delta：`docs/implementation/implementation-wbs-v2-delta-impact-analysis.md`
 - GitHub 主线：#86
-- #87 / PR #110 `Semantic Fact Repository V3 Base`：**ENGINEERING ACCEPTED / INTEGRATION PENDING**（factstore 技术阻塞已清除；集成 PR = #110 clean stacked，原 PR #94 已 superseded 关闭）
+- #87 / PR #118 `Semantic Fact Repository V3 Base`：**ENGINEERING ACCEPTED / INTEGRATED**（factstore 技术阻塞已清除；集成 PR #118 已合并到当前治理分支，merge `8e630c5`；历史载体 PR #94 → PR #110 均已 superseded 关闭）
 - #95 historical workflow runner blocker：**RETIRED / CLOSED / NOT PLANNED**
 - #100 Goal Guard、#93 Responsibility / Resource Attribution、#101 Requirement Realization：**HOLD — PRODUCT IMPLEMENTATION NOT STARTED**
 - #88～#91：按 WBS V2 技术依赖继续 BLOCKED

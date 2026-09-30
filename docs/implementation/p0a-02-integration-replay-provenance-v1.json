@@ -35,7 +35,7 @@
       "path": "docs/implementation/p0a-02-semantic-fact-repository-proof.md",
       "class": "CONFLICT_REQUIRES_RECONCILIATION",
       "reason": "the replayed evidence document carried an authoring-time status/gate block (IMPLEMENTED / VALIDATION PENDING; \"不得标记 PASS\"; §7 gate table with #87 ACTIVE, PR #94 DRAFT, #88/#93 BLOCKED) that the current branch supersedes",
-      "resolution": "evidence kept verbatim; one reconciliation note added pointing status authority at docs/implementation/README.md (#87 ENGINEERING ACCEPTED / INTEGRATION PENDING; #100/#93/#101 HOLD; #88/#89/#90/#91 BLOCKED) and at the #117 replacement integration PR; no status invented"
+      "resolution": "evidence kept verbatim; one reconciliation note added pointing status authority at docs/implementation/README.md (#87 ENGINEERING ACCEPTED / INTEGRATION PENDING at #117 authoring time, superseded by post_merge_closure; #100/#93/#101 HOLD; #88/#89/#90/#91 BLOCKED) and at the #117 replacement integration PR; no status invented"
     }
   ],
   "excluded": {
@@ -240,5 +240,11 @@
       "sha256": "38d05c68ac92d1e28d3b7cbbc391ee253eb29edb0b2aa68a0f12491d3b13095a",
       "stale_blob": "79bbff3d671b5c87ca54587c66762aca8b55581a"
     }
-  ]
+  ],
+  "post_merge_closure": {
+    "merge_commit": "8e630c573f3ac7d4fba47432635e8c17ace58d7e",
+    "pr": 118,
+    "proof_doc_sha256_after_closure": "e110d3a85e54420a91132e25cf8e144bbb6837cf307128493aa994677c7eab8c",
+    "note": "PR #118 merged; current projections now state #87 ENGINEERING ACCEPTED / INTEGRATED. Original replay fields preserved as the record of the #117 operation."
+  }
 }

@@ -1,5 +1,9 @@
 # HyAgent P0A Current Execution State V2
 
+> **状态：HISTORICAL SNAPSHOT（as-of 2026-09-28）** —— 本文件记录该时点执行状态，不再作为 current state 权威。
+> 当前权威：`docs/implementation/README.md`、`docs/implementation/implementation-wbs-v2.md`
+> （#87 = `ENGINEERING ACCEPTED / INTEGRATED`，PR #118 已合并，merge `8e630c5`）。
+
 > Date：2026-09-28  
 > Current Goal：建立 WBS V2 的最小可验证 Governance/Semantic Runtime 主干  
 > Current Mainline Blocker：#95 GitHub Actions runner unavailable  

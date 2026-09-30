@@ -61,11 +61,11 @@ HyAgent Desktop 是完整产品；本地 Workspace、产品理解、Goal、Agent
 
 - `docs/implementation/implementation-wbs-v2.md`
 - #86：Implementation 主线
-- #87：Semantic Fact Repository —— **ENGINEERING ACCEPTED / INTEGRATION PENDING**（技术阻塞已清除）
+- #87：Semantic Fact Repository —— **ENGINEERING ACCEPTED / INTEGRATED**（技术阻塞已清除；PR #118 已合并到当前治理分支，merge `8e630c5`）
 - #88～#92：按依赖 BLOCKED
 - #93：Responsibility Boundary Gate —— **HOLD — PRODUCT IMPLEMENTATION NOT STARTED**
 - #100 Goal Guard、#101 Requirement Realization：**HOLD — PRODUCT IMPLEMENTATION NOT STARTED**
-- 阶段语义：`technical blocker cleared != work admitted != execution authorized`；#87 通过不自动解锁 #100 / #93 / #101，解除 HOLD 需要独立阶段授权（Issue #107）
+- 阶段语义：`technical blocker cleared != work admitted != execution authorized`；#87 通过不自动解锁 #100 / #93 / #101，解除 HOLD 需要独立阶段授权（Issue #107）；#88～#91 同理，只按其自身 current authority 判断，不由 #87 集成推导
 
 当前首要系统不变量之一：
 

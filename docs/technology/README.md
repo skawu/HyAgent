@@ -6,7 +6,7 @@
 > 详细设计评审：Detailed Design V2 — PASS  
 > 技术评审：Technology Selection V3 — PASS  
 > 历史技术基线：Technology Selection V2 — historical accepted  
-> Implementation：**#87 ENGINEERING ACCEPTED / INTEGRATION PENDING**（PR #110）；HyAgent 产品实现 **HOLD**
+> Implementation：**#87 ENGINEERING ACCEPTED / INTEGRATED**（PR #118 已合并，merge `8e630c5`）；HyAgent 产品实现 **HOLD**
 
 技术选型继续遵循两条证据链：
 

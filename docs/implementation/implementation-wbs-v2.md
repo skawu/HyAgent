@@ -253,7 +253,7 @@ P0A-00 是"执行就绪前置 + ADS 拥有的执行/Evidence 契约"，**不是*
 
 ## 8. Current Blocker / Allowed Work Set
 
-#95 已 RETIRED（historical workflow runner blocker）。#87 已完成 Engineering Acceptance，当前状态为 `ENGINEERING ACCEPTED / INTEGRATION PENDING`：**factstore 技术阻塞已清除**。
+#95 已 RETIRED（historical workflow runner blocker）。#87 已完成 Engineering Acceptance，当前状态为 `ENGINEERING ACCEPTED / INTEGRATED`：**factstore 技术阻塞已清除**。
 
 **当前阶段：**ADS 自校验 / 确定性治理硬化 / 迁移与 Conformance 收口。HyAgent 产品实现（#100 Goal Guard、#93 Responsibility / Resource Attribution、#101 Requirement Realization）保持 `HOLD — PRODUCT IMPLEMENTATION NOT STARTED`。
 
@@ -267,7 +267,7 @@ technical blocker cleared  !=  work admitted  !=  execution authorized
 
 **BLOCKED / HOLD：**#100 / #93 / #101 及其下游 #88～#91 的产品运行时实现。
 
-**ALLOWED / NEXT：**ADS 迁移/收口与 Conformance、治理级确定性硬化、#87 `INTEGRATION PENDING` 部分按 Owner 决定推进集成。
+**ALLOWED / NEXT：**ADS 迁移/收口与 Conformance、治理级确定性硬化、#87 集成已收口（PR #118 已合并）。
 
 不得因为 workflow 不可用而停止，也不得用静态 Review 替代缺失的本地执行 Evidence。
 
@@ -288,13 +288,13 @@ technical blocker cleared  !=  work admitted  !=  execution authorized
 
 当前阶段仍为 **ADS 自校验 / 确定性治理硬化 / 迁移与 Conformance 收口**。
 
-#87 状态：`ENGINEERING ACCEPTED / INTEGRATION PENDING` —— 技术阻塞已清除，但**不构成对 #100 / #93 / #101 的准入或执行授权**。#100 Goal Guard、#93 Responsibility / Resource Attribution、#101 Requirement Realization 保持 `HOLD — PRODUCT IMPLEMENTATION NOT STARTED`。
+#87 状态：`ENGINEERING ACCEPTED / INTEGRATED` —— 技术阻塞已清除，但**不构成对 #100 / #93 / #101 的准入或执行授权**。#100 Goal Guard、#93 Responsibility / Resource Attribution、#101 Requirement Realization 保持 `HOLD — PRODUCT IMPLEMENTATION NOT STARTED`。
 
 当前执行入口：
 
 1. ADS 迁移 / 收口与 Conformance 工作（阶段边界见 `docs/roadmap/ads-stage-scope-and-migration.md`）；
 2. 治理层确定性收口：canonical 文本与执行语义（例如 #104 / #105 / #107）；
-3. #87 `INTEGRATION PENDING` 部分按 Owner 决定推进集成，且不连带解除 #100 / #93 / #101 的 HOLD；
+3. #87 集成已收口（PR #118 已合并），且不连带解除 #100 / #93 / #101 的 HOLD；
 4. 进入 Phase 0A 产品运行时实现（#100 → #93 / #101 → #88 ...）需要**独立的阶段授权**；不得因为 #87 通过、依赖图箭头或"继续"指令而自动进入。
 
 历史记录（保留 provenance）：#87 的本地验证入口为 `go mod download`、gofmt check、`go test ./... -count=1 -v`，逐条按 `AGENTS.md` § Validation execution policy / Validation command result truthfulness 判定（resolved / started / exit accepted / assertion satisfied）；该入口已真实执行并完成 Engineering Acceptance。
