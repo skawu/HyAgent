@@ -3,14 +3,16 @@
 > 当前状态：**HUMAN PRODUCT GATE — PASS（Requirements V4 / Product Design V5）**
 > Target Product Requirements：**V4 ACCEPTED BASELINE**
 > Target Product Design：**V5 ACCEPTED BASELINE**
-> Internal Architecture：**V2 ACTIVE / HUMAN ARCHITECTURE GATE PENDING**
-> Technology Selection / Detailed Design / Implementation WBS：**HOLD**
+> Internal Architecture：**V3 ACCEPTED / HUMAN ARCHITECTURE GATE PASS**
+> Detailed Design：**V2 ACCEPTED / HUMAN DETAILED DESIGN GATE PASS**
+> Technology Selection：**V3 ACCEPTED / HUMAN TECHNOLOGY GATE PASS**
+> Implementation WBS：**delta replan ACTIVE / HyAgent 产品实现 HOLD**
 
 ---
 
 ## 当前正式主线
 
-`Requirement Evidence → Requirements Analysis → Accepted Target Product Requirements V4 → Accepted Target Product Design V5 → Internal Architecture V2 → Human Architecture Gate`
+`Requirement Evidence → Requirements Analysis → Accepted Target Product Requirements V4 → Accepted Target Product Design V5 → Accepted Internal Architecture V3 → Accepted Detailed Design V2 → Accepted Technology Selection V3 → Implementation WBS`
 
 Human Product Gate Decision（当前）：
 
@@ -104,16 +106,17 @@ Desktop 是实际开发与 Agent 交付中心；Team Server / Web 承载 Shared 
 
 ## 当前 Architecture 主线
 
-产品 Gate 已通过，Internal Architecture 已解锁。
+产品 Gate 已通过；Internal Architecture V3 已由 Human 接受（`HYDEC-20260928-004` / `HRE-20260928-023`）。Architecture V2 保留历史已接受来源地位，不再作为当前架构基线。
 
 当前 Architecture 入口：
 
-- `docs/architecture/hyagent-internal-architecture-v2.md`
-- `docs/architecture/architecture-v2-requirements-traceability.json`
-- `docs/architecture/architecture-v2-reference-cases.md`
-- `docs/architecture/architecture-gate-v2.md`
+- `docs/architecture/hyagent-internal-architecture-v3.md`
+- `docs/architecture/architecture-v3-requirements-traceability.json`
+- `docs/architecture/architecture-v3-delta-reference-cases.md`
+- `docs/architecture/architecture-v3-delta-impact-analysis.md`
+- `docs/architecture/architecture-gate-v3.md`
 
-Owner Architecture Gate：**PASS CANDIDATE**  
-Human Architecture Gate：**PENDING**
+Owner Architecture Gate：**PASS**
+Human Architecture Gate：**PASS**
 
-在 Human Architecture Gate PASS 前，不进入 Technology Selection、Detailed Design 或 Implementation WBS。
+下游 Detailed Design V2（`HYDEC-20260928-005`）与 Technology Selection V3（`HYDEC-20260928-006`）已各自通过其 Human Gate。当前阶段与实现授权以 `docs/implementation/README.md` 为准：HyAgent 产品实现保持 **HOLD**，不因上游 Gate PASS 自动解锁。

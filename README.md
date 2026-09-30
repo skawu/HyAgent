@@ -48,12 +48,12 @@ HyAgent Desktop 是完整产品；本地 Workspace、产品理解、Goal、Agent
 - Product solution-formation amendment：`docs/product/solution-formation-discipline-v1.md`
 - Product responsibility-boundary amendment：`docs/product/product-baseline-amendment-responsibility-boundary-discipline-v1.md`
 - Human 产品评审：PASS
-- Internal Architecture：`docs/architecture/hyagent-internal-architecture-v2.md`
+- Internal Architecture：`docs/architecture/hyagent-internal-architecture-v3.md`（Human Architecture Gate PASS）
 - Human 架构评审：PASS
-- Detailed Design：`docs/design/hyagent-detailed-design-v1.md`
+- Detailed Design：`docs/design/hyagent-detailed-design-v2.md`（Human Detailed Design Gate PASS）
 - Responsibility Boundary Invariants：`docs/design/responsibility-boundary-invariants-v1.md`
 - Human 详细设计评审：PASS
-- Technology Selection V2：PASS / ACCEPTED
+- Technology Selection V3：PASS / ACCEPTED
 
 ## 当前主线
 

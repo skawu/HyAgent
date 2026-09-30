@@ -1,17 +1,17 @@
 # HyAgent Detailed Design
 
-> 当前主线：**Detailed Design V2 增量协调 / ACTIVE**  
+> 当前状态：**Detailed Design V2 — Human PASS / CURRENT ACCEPTED BASELINE**
 > Current Product Baseline：Requirements V4 + Product Design V5 / PASS  
 > Current Architecture Baseline：Internal Architecture V3 / PASS  
 > Previous Detailed Design：V1 / HISTORICAL ACCEPTED BASELINE  
-> Technology Selection：**HOLD**，直到 Detailed Design V2 通过 Gate  
-> Implementation WBS：HOLD
+> Technology Selection：**V3 PASS / CURRENT ACCEPTED**（`HYDEC-20260928-006`）
+> Implementation WBS：delta replan ACTIVE；HyAgent 产品实现 **HOLD**
 
 ## 当前目标
 
 Detailed Design V1 已在 Architecture V2 基线上通过 Human Gate，其稳定语义继续复用，不做无理由重写。
 
-Architecture V3 已由 Human 接受，因此当前必须增量细化以下新增架构责任：
+Architecture V3 由 Human 接受后（`HYDEC-20260928-004`），Detailed Design V2 已完成对以下新增架构责任的增量协调，并通过 Human Detailed Design Gate（`HYDEC-20260928-005` / `HRE-20260928-024`）：
 
 - Goal Contract；
 - Requirement Realization Contract；
@@ -38,9 +38,9 @@ Architecture V3 已由 Human 接受，因此当前必须增量细化以下新增
 - `detailed-design-traceability-v1.json`
 - `detailed-design-gate-v1.md`
 
-## V2 Active Work
+## V2 Current Accepted Baseline
 
-V2 必须优先做 **delta reconciliation**，而不是复制 V1 后机械扩写。当前应形成：
+V2 采用 **delta reconciliation**，而不是复制 V1 后机械扩写。已接受基线（Human Detailed Design Gate PASS：`HYDEC-20260928-005`）为：
 
 1. `detailed-design-v2-delta-impact-analysis.md`；
 2. `hyagent-detailed-design-v2.md`；
@@ -49,4 +49,4 @@ V2 必须优先做 **delta reconciliation**，而不是复制 V1 后机械扩写
 5. `detailed-design-reference-cases-v2.md`；
 6. `detailed-design-gate-v2.md`。
 
-只有 V2 Owner Gate 收敛后才提交 Human Detailed Design Gate。
+Owner Detailed Design Gate 与 Human Detailed Design Gate 均已通过；V1 保留历史已接受来源地位，不再作为当前基线。

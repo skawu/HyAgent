@@ -1,20 +1,21 @@
 # HyAgent 内部技术架构
 
-> 当前状态：**Architecture V2 ACCEPTED / HUMAN ARCHITECTURE GATE PASS**  
+> 当前状态：**Architecture V3 ACCEPTED / HUMAN ARCHITECTURE GATE PASS**
 > Product Gate：**PASS**  
 > 产品需求基线：`docs/product/hyagent-product-requirements-v4.md`
 > 产品设计基线：`docs/product/hyagent-product-design-v5.md`
-> 当前架构：`hyagent-internal-architecture-v2.md`  
-> Architecture Decision：`.agents/decisions/architecture/HYDEC-20260928-001-human-architecture-gate-pass-v2.md`  
-> Detailed Design：**ACTIVE**  
-> Technology Selection：**HOLD until Detailed Design stabilizes contracts and constraints**  
-> Implementation WBS：**HOLD**
+> 当前架构：`hyagent-internal-architecture-v3.md`
+> Architecture Decision：`.agents/decisions/architecture/HYDEC-20260928-004-human-architecture-gate-pass-v3.md`
+> 历史架构基线：Architecture V2 — historical accepted（已被 V3 取代为当前基线）
+> Detailed Design：**V2 ACCEPTED / HUMAN DETAILED DESIGN GATE PASS**
+> Technology Selection：**V3 ACCEPTED / HUMAN TECHNOLOGY GATE PASS**
+> Implementation WBS：**delta replan ACTIVE / HyAgent 产品实现 HOLD**
 
 本目录承载 HyAgent 的内部技术架构设计。
 
 当前主线：
 
-`Accepted Target Product Requirements V4 → Accepted Product Design V5 → Accepted Internal Architecture V2 → Detailed Design → Technology Selection → Implementation WBS`
+`Accepted Target Product Requirements V4 → Accepted Product Design V5 → Accepted Internal Architecture V3 → Accepted Detailed Design V2 → Accepted Technology Selection V3 → Implementation WBS（delta replan）`
 
 ---
 
@@ -22,14 +23,15 @@
 
 | 文档 | 用途 |
 |---|---|
-| `hyagent-internal-architecture-v2.md` | **当前 Internal Architecture 正式主基线。** 从 V3/V4 产品基线重新推导九个稳定责任域、Desktop/Server 运行平面、事实/Authority/执行/能力边界 |
-| `architecture-v2-requirements-traceability.json` | 81 条 Target Product Requirements → Architecture V2 责任域覆盖；81/81 |
-| `architecture-v2-reference-cases.md` | 8 个关键 Reference Case：0→1、已有产品、本地敏感工程、团队语义冲突、未知开发能力、企业能力、模型切换、未来 Runner |
-| `architecture-gate-v2.md` | Architecture Gate V2；Owner PASS + Human PASS |
+| `hyagent-internal-architecture-v3.md` | **当前 Internal Architecture 正式主基线**（Human Architecture Gate PASS：`HYDEC-20260928-004`）。在 V2 稳定主干上增量承接 Requirements V4 / Product Design V5 |
+| `architecture-v3-requirements-traceability.json` | Requirements V4 → Architecture V3 责任域追踪基线 |
+| `architecture-v3-delta-reference-cases.md` | Architecture V3 delta Reference Cases |
+| `architecture-v3-delta-impact-analysis.md` | V2 → V3 delta 影响分析 |
+| `architecture-gate-v3.md` | Architecture Gate V3；Owner PASS + Human PASS |
 
 ---
 
-## V2 架构核心
+## V2 架构核心（V2 稳定主干；当前由 V3 增量承接）
 
 ### 九个稳定责任域
 
@@ -72,6 +74,19 @@
 
 ---
 
+## V2 历史架构（HISTORICAL ACCEPTED PROVENANCE）
+
+Architecture V2 曾通过 Human Architecture Gate（`HYDEC-20260928-001` / `HRE-20260928-006`），该接受事实继续有效并保留；但 `HYDEC-20260928-004` 已明确：**Architecture V3 成为当前已接受的内部架构基线，V2 作为当前基线被取代**，仅保留历史已接受来源地位。
+
+- `hyagent-internal-architecture-v2.md`
+- `architecture-v2-requirements-traceability.json`
+- `architecture-v2-reference-cases.md`
+- `architecture-gate-v2.md`
+
+V2 继续作为 V3 delta 的上游稳定主干与历史验证输入，不再作为当前 Architecture Authority。
+
+---
+
 ## V1 历史架构
 
 目录中以下 V1 文档继续保留，作为历史设计、验证经验和反例输入：
@@ -100,12 +115,11 @@
 
 ## 当前 Gate 状态
 
-- Human Product Gate：PASS
-- Architecture V2 Traceability：PASS（81/81 by family）
-- Architecture V2 Reference Cases：PASS（8/8）
-- Owner Architecture Gate：PASS
-- Human Architecture Gate：**PASS**
-- Internal Architecture V2：**ACCEPTED**
-- Detailed Design：**ACTIVE**
-- Technology Selection：HOLD（等待 Detailed Design 明确稳定 contracts / data / state / runtime constraints）
-- Implementation WBS：HOLD
+- Human Product Gate：PASS（Requirements V4 / Product Design V5）
+- Owner Architecture Gate V3：PASS
+- Human Architecture Gate：**PASS**（`HYDEC-20260928-004` / `HRE-20260928-023`）
+- Internal Architecture V3：**ACCEPTED / CURRENT**
+- Human Detailed Design Gate：**PASS**（Detailed Design V2 — `HYDEC-20260928-005` / `HRE-20260928-024`）
+- Human Technology Selection Gate：**PASS**（Technology Selection V3 — `HYDEC-20260928-006` / `HRE-20260928-025`）
+- Implementation WBS：delta replan ACTIVE；HyAgent 产品实现 **HOLD**（当前阶段：ADS 自校验 / 确定性治理硬化 / 迁移与 Conformance 收口 — 见 `docs/implementation/README.md`）
+- Historical（接受事实保留，不再作为当前基线）：Architecture V2、Detailed Design V1、Technology Selection V2

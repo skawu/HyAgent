@@ -1,12 +1,12 @@
 # HyAgent 内部技术架构 V3 — Goal-Guarded Product-aligned Architecture
 
-> 状态：CURRENT INTERNAL ARCHITECTURE CANDIDATE / PRE-HUMAN-ARCHITECTURE-GATE  
+> 状态：CURRENT ACCEPTED INTERNAL ARCHITECTURE BASELINE / HUMAN ARCHITECTURE GATE PASS（`HYDEC-20260928-004` / `HRE-20260928-023`）
 > 上游产品需求：`docs/product/hyagent-product-requirements-v4.md`（94 条，Human Product Gate PASS）  
 > 上游产品设计：`docs/product/hyagent-product-design-v5.md`（Human Product Gate PASS）  
 > 前置分析：`docs/architecture/architecture-v3-delta-impact-analysis.md`  
-> 上一版：`hyagent-internal-architecture-v2.md`（Human Architecture Gate PASS）  
-> Technology Selection：HOLD  
-> Detailed Design：HOLD PENDING V3 ARCHITECTURE RECONCILIATION
+> 上一版：`hyagent-internal-architecture-v2.md`（Human Architecture Gate PASS；现保留历史已接受来源地位，不再作为当前基线）
+> Detailed Design：Detailed Design V2 — Human PASS / CURRENT ACCEPTED（`HYDEC-20260928-005`）
+> Technology Selection：Technology Selection V3 — Human PASS / CURRENT ACCEPTED（`HYDEC-20260928-006`）
 
 ---
 
