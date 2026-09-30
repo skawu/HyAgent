@@ -1,0 +1,244 @@
+{
+  "artifact": "p0a-02-integration-replay-provenance-v1",
+  "authority": {
+    "issue": "skawu/HyAgent#117",
+    "goal": "reconcile accepted #87 + #104 + #106 onto the current governance baseline"
+  },
+  "base": {
+    "branch": "docs/hyagent-architecture-design-v1",
+    "commit": "5b42cd2d870589d9297ee82ef1a9b69b5ccf1484",
+    "subject": "migration: give the reference corpus an explicit harness and record its measured state (#116)"
+  },
+  "stale_source": {
+    "pr": 110,
+    "branch": "integration/p0a-02-semantic-fact-repository-clean",
+    "commit": "8f88ed88c84df18161275b19f60193e9a20f9984",
+    "subject": "ci: prevent missing formatter from passing factstore proof (#106)",
+    "merge_base_with_base": "1ea8eae463b19591f31c8954ff06779ae73976a9"
+  },
+  "accepted_provenance": {
+    "issue_87_semantic_source": "f3ddd3418",
+    "issue_87_replay_commit": "98c6090e2daee12edd576b2334d2b7c56288273e",
+    "issue_104_commit": "a7aa12fbdfcb34edb9bb8afbd3118a8c8d53cbd6",
+    "issue_106_commit": "8f88ed88c84df18161275b19f60193e9a20f9984"
+  },
+  "classification": {
+    "REPLAY_REQUIRED": 28,
+    "ALREADY_PRESENT_EQUIVALENT": 0,
+    "CURRENT_BASE_OWNS_NEWER": 0,
+    "STALE_PROJECTION_EXCLUDE": 0,
+    "UNRELATED_EXCLUDE": 0,
+    "CONFLICT_REQUIRES_RECONCILIATION": 1
+  },
+  "reconciliation": [
+    {
+      "path": "docs/implementation/p0a-02-semantic-fact-repository-proof.md",
+      "class": "CONFLICT_REQUIRES_RECONCILIATION",
+      "reason": "the replayed evidence document carried an authoring-time status/gate block (IMPLEMENTED / VALIDATION PENDING; \"不得标记 PASS\"; §7 gate table with #87 ACTIVE, PR #94 DRAFT, #88/#93 BLOCKED) that the current branch supersedes",
+      "resolution": "evidence kept verbatim; one reconciliation note added pointing status authority at docs/implementation/README.md (#87 ENGINEERING ACCEPTED / INTEGRATION PENDING; #100/#93/#101 HOLD; #88/#89/#90/#91 BLOCKED) and at the #117 replacement integration PR; no status invented"
+    }
+  ],
+  "excluded": {
+    "stale_wbs_or_status_indexes_copied": 0,
+    "huayan_migration_history_copied": 0,
+    "accepted_semantic_artifacts_touched": []
+  },
+  "files": [
+    {
+      "path": ".github/workflows/factstore-proof.yml",
+      "class": "REPLAY_REQUIRED",
+      "source_commit": "8f88ed8 (#106)",
+      "sha256": "cc7425ba2b82a102b3bcd07a1e5fa2153dbcdd16a5485a08eca1b56c6aadef52",
+      "stale_blob": "3f1c4cdbdbf3b8fc5560b18cecc15f37ab3d1864"
+    },
+    {
+      "path": "docs/implementation/p0a-02-semantic-fact-repository-proof.md",
+      "class": "REPLAY_REQUIRED",
+      "source_commit": "98c6090 (#109 replays accepted #87 V11 unit) + a7aa12f (#104 truthfulness support)",
+      "sha256": "462b4c183fe80b38f8e089cd5617d51b15089d5dc8d3444a9ed1de68c8d87bed",
+      "stale_blob": "c0cf486e3b23453e92296e1100433cbd270e9178"
+    },
+    {
+      "path": "runtime/hyagentd/go.mod",
+      "class": "REPLAY_REQUIRED",
+      "source_commit": "98c6090 (#109 / accepted #87)",
+      "sha256": "222587cd49086c0ba65bf256586463152d73a8d4d906d727c51e8dea1f09048f",
+      "stale_blob": "6effc3471554b09c5ff7cfa6d8b779553ee2046b"
+    },
+    {
+      "path": "runtime/hyagentd/go.sum",
+      "class": "REPLAY_REQUIRED",
+      "source_commit": "98c6090 (#109 / accepted #87)",
+      "sha256": "18a54762bd1150b1f6674d784cc4e7801e283513fb9027c24cf8ca6f77ad024a",
+      "stale_blob": "83ad0ca781107d6fe8fc8e6709fe6849f3641e08"
+    },
+    {
+      "path": "runtime/hyagentd/internal/factstore/current.go",
+      "class": "REPLAY_REQUIRED",
+      "source_commit": "98c6090 (#109 / accepted #87)",
+      "sha256": "55949e587db4cdca7c0b519ad54047112a2cd9fdb284258ca536393747a4b4c4",
+      "stale_blob": "932c00e88f8b3134e7f9cb32382e838626a33f27"
+    },
+    {
+      "path": "runtime/hyagentd/internal/factstore/current_responsibility_guard_test.go",
+      "class": "REPLAY_REQUIRED",
+      "source_commit": "98c6090 (#109 / accepted #87)",
+      "sha256": "0bea64268ae161e83d1e2441a5e21e7bf2af048f70c8da7c72002a0a4cfd6ddf",
+      "stale_blob": "bed548dd019c60cd5f7490195826e0e8a494004d"
+    },
+    {
+      "path": "runtime/hyagentd/internal/factstore/current_responsibility_latest_test.go",
+      "class": "REPLAY_REQUIRED",
+      "source_commit": "98c6090 (#109 / accepted #87)",
+      "sha256": "50c90d9e13203548416102d4717c40c74f063aab919c242ac36fd130b1776138",
+      "stale_blob": "87d1ec267007de95d257078164766163bba1d63f"
+    },
+    {
+      "path": "runtime/hyagentd/internal/factstore/current_test.go",
+      "class": "REPLAY_REQUIRED",
+      "source_commit": "98c6090 (#109 / accepted #87)",
+      "sha256": "131c3cc8f8ff9b618e0c5f38563e7342137dc0dba3aa32ec981af68fb6c7eb1e",
+      "stale_blob": "5e61f255dfd3fa32c1bc0f63b71556073dd1129e"
+    },
+    {
+      "path": "runtime/hyagentd/internal/factstore/integrity.go",
+      "class": "REPLAY_REQUIRED",
+      "source_commit": "98c6090 (#109 / accepted #87)",
+      "sha256": "9564fe357a3f79e0cd6e16226d78f1968be239dc5007c90138b7be7a10bdb5cb",
+      "stale_blob": "fde1f7467deed049314fee63f6301b1ac2d127ab"
+    },
+    {
+      "path": "runtime/hyagentd/internal/factstore/migration_test.go",
+      "class": "REPLAY_REQUIRED",
+      "source_commit": "98c6090 (#109 / accepted #87)",
+      "sha256": "63237d0515e9bbccbf27e5b96d471cb24b8aeacffed608d1362f9b05b640f341",
+      "stale_blob": "f909fbe956cdc8d5f9215f2d1686b547756a70fc"
+    },
+    {
+      "path": "runtime/hyagentd/internal/factstore/object_store.go",
+      "class": "REPLAY_REQUIRED",
+      "source_commit": "98c6090 (#109 / accepted #87)",
+      "sha256": "f4c7c9155db5ee15390d362714037e282de1abc0bf283dab16d72c16a8c980ca",
+      "stale_blob": "21e0afa17acc23afa783352de25f288c31c0dbb4"
+    },
+    {
+      "path": "runtime/hyagentd/internal/factstore/object_store_test.go",
+      "class": "REPLAY_REQUIRED",
+      "source_commit": "98c6090 (#109 / accepted #87)",
+      "sha256": "0dc98639afbfcf3ff40a7cbf0e5f141fe8c7245fc0d88ec157a9aec1a4b23d22",
+      "stale_blob": "bbc0804570b7d0087dd70957ecb5a1c2257e110e"
+    },
+    {
+      "path": "runtime/hyagentd/internal/factstore/relation_provenance_test.go",
+      "class": "REPLAY_REQUIRED",
+      "source_commit": "98c6090 (#109 / accepted #87)",
+      "sha256": "cf6e24cab269efb023063d7e961a842f3145d0bfa4272db8e0506ff8aba4134d",
+      "stale_blob": "9088a356fc61ed39185ef3226a85d782842d49e8"
+    },
+    {
+      "path": "runtime/hyagentd/internal/factstore/responsibility_authority_integrity_test.go",
+      "class": "REPLAY_REQUIRED",
+      "source_commit": "98c6090 (#109 / accepted #87)",
+      "sha256": "c90be0d0f7d724602faa806a2adaca4a36b00a65e4727b697c6c86aebaef0cd5",
+      "stale_blob": "ba1a14dfbad6970d761944cb078ad0226adb2db9"
+    },
+    {
+      "path": "runtime/hyagentd/internal/factstore/responsibility_basis_test.go",
+      "class": "REPLAY_REQUIRED",
+      "source_commit": "98c6090 (#109 / accepted #87)",
+      "sha256": "67cc297af8b2936bc9c98d4c5e226676c1535a9b1c709312cfa110b7650323df",
+      "stale_blob": "6c97e0835f1904d9d063ee276ae05d55f8cdfe64"
+    },
+    {
+      "path": "runtime/hyagentd/internal/factstore/responsibility_lineage_test.go",
+      "class": "REPLAY_REQUIRED",
+      "source_commit": "98c6090 (#109 / accepted #87)",
+      "sha256": "73a904a664c56fa5cb445ce2f149ca88d9a0a3e5255c7bffeecbf2d160261f68",
+      "stale_blob": "c7c6436690f92a4ead03f59d65c1d03600b39443"
+    },
+    {
+      "path": "runtime/hyagentd/internal/factstore/schema.go",
+      "class": "REPLAY_REQUIRED",
+      "source_commit": "98c6090 (#109 / accepted #87)",
+      "sha256": "0484c6f919f295cb482b4656d35dbe6f3b435b5769d1c7dfeb12f78781b0b024",
+      "stale_blob": "1ce5845c365c88942dc254db81bd233844583c2d"
+    },
+    {
+      "path": "runtime/hyagentd/internal/factstore/semantic_immutability_test.go",
+      "class": "REPLAY_REQUIRED",
+      "source_commit": "98c6090 (#109 / accepted #87)",
+      "sha256": "e06ce8c504844e6ef4e1c8204e900a90664cc8e05a7fdb246a9f828a7309d83d",
+      "stale_blob": "423cbc0d34e892d2e628740b4cf8695016163299"
+    },
+    {
+      "path": "runtime/hyagentd/internal/factstore/semantic_kinds_test.go",
+      "class": "REPLAY_REQUIRED",
+      "source_commit": "98c6090 (#109 / accepted #87)",
+      "sha256": "d0476922e6474e0181d3e14486d3dd1b8ae82c66896c2ae21bccdb675f7d1e71",
+      "stale_blob": "8f235510584dfc6447a0eccbb6a6957579d4d9f6"
+    },
+    {
+      "path": "runtime/hyagentd/internal/factstore/snapshot.go",
+      "class": "REPLAY_REQUIRED",
+      "source_commit": "98c6090 (#109 / accepted #87)",
+      "sha256": "8d11606768d5409f279a6e98d3157fe97ce0d170b06eb62cf639498d257e0cd2",
+      "stale_blob": "a03a49e9f5457717327087eb9ddf20c73fa0f39a"
+    },
+    {
+      "path": "runtime/hyagentd/internal/factstore/snapshot_invariant_test.go",
+      "class": "REPLAY_REQUIRED",
+      "source_commit": "98c6090 (#109 / accepted #87)",
+      "sha256": "4ab271c4c56d46d7b2c687efae39c6b692e8028de12b3f49737990fa9b4636a9",
+      "stale_blob": "2094a90e98b3867f1cda4a2918282daf56bf11c0"
+    },
+    {
+      "path": "runtime/hyagentd/internal/factstore/startup_authority_integrity_test.go",
+      "class": "REPLAY_REQUIRED",
+      "source_commit": "98c6090 (#109 / accepted #87)",
+      "sha256": "3009b865cd964603a54a2b9cd623055d4ac687527df7c0e8e1f85342d79a18df",
+      "stale_blob": "1c37d33606d61a1c3ad2a45bedd438d1355a53a6"
+    },
+    {
+      "path": "runtime/hyagentd/internal/factstore/store.go",
+      "class": "REPLAY_REQUIRED",
+      "source_commit": "98c6090 (#109 / accepted #87)",
+      "sha256": "ffcbbefca7233c988d28141e807ba06ede2cc0c93e14eff02cfd1cc8b4b207bc",
+      "stale_blob": "91714d2b84950ae224d62b4a6f08e73082295eea"
+    },
+    {
+      "path": "runtime/hyagentd/internal/factstore/store_test.go",
+      "class": "REPLAY_REQUIRED",
+      "source_commit": "98c6090 (#109 / accepted #87)",
+      "sha256": "b2ff094903399c7b196300d27831845802e11f35d8706ada5297198a525e8fc7",
+      "stale_blob": "32ffea1a41b552e98268f0859c714cb7c729aacf"
+    },
+    {
+      "path": "runtime/hyagentd/internal/factstore/types.go",
+      "class": "REPLAY_REQUIRED",
+      "source_commit": "98c6090 (#109 / accepted #87)",
+      "sha256": "f24d83ed0a41c880e94981ea15577cad0ee42a1d9ffa8df427a421d26b04a055",
+      "stale_blob": "0dbc4c567e0dd2cf2db53384d18dd3b1965b0a16"
+    },
+    {
+      "path": "runtime/hyagentd/internal/factstore/v3_persistence_contract_test.go",
+      "class": "REPLAY_REQUIRED",
+      "source_commit": "98c6090 (#109 / accepted #87)",
+      "sha256": "0dde7bd1d49ce806f32c4f02eff7c2d806e0fad6b83bd940eb82e6cfce9f5e53",
+      "stale_blob": "c03200485ca55fd82cc6afda7a3a356debd87c83"
+    },
+    {
+      "path": "tools/execution/conformance_104_command_result.py",
+      "class": "REPLAY_REQUIRED",
+      "source_commit": "a7aa12f (#104)",
+      "sha256": "4f4ae7bf554ea6b8de4bd0284807653b34586af5da671920026102a40bb452c8",
+      "stale_blob": "45cf8803f1dae0d631afeef4a943cd0b3bf3ae6b"
+    },
+    {
+      "path": "tools/execution/validation_result.py",
+      "class": "REPLAY_REQUIRED",
+      "source_commit": "a7aa12f (#104)",
+      "sha256": "38d05c68ac92d1e28d3b7cbbc391ee253eb29edb0b2aa68a0f12491d3b13095a",
+      "stale_blob": "79bbff3d671b5c87ca54587c66762aca8b55581a"
+    }
+  ]
+}
