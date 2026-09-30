@@ -4,7 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"sync/atomic"
 	"time"
+
+	"github.com/skawu/HyAgent/runtime/hyagentd/internal/factstore"
 )
 
 // Governed mutation classes (P1 rework). A bounded action that changes durable Goal Guard state must
@@ -23,6 +27,7 @@ var (
 	ErrGrantInvalid          = errors.New("goalguard: admission grant is not valid for this guard instance")
 	ErrGrantConsumed         = errors.New("goalguard: admission grant was already consumed")
 	ErrMutationClassMismatch = errors.New("goalguard: admission grant does not authorize this mutation class")
+	ErrAuthorityNotAllow     = errors.New("goalguard: admission authority does not come from an ALLOW decision")
 	ErrStaleAuthority        = errors.New("goalguard: admission grant no longer matches current goal facts")
 )
 
@@ -43,6 +48,10 @@ func knownMutationClass(class string) bool {
 // the decision was made under, and it is single-use. It is deliberately NOT a secret/token security
 // system; the purpose is to make bypassing the correct call path structurally impossible, not to
 // defend against an adversary who already has write access to the process.
+//
+// Consumption timing (P1 atomicity rework): the authority is consumed only after the governed mutation's
+// factstore transaction has committed. A rolled-back or failed mutation leaves the authority usable, so
+// a legitimate action stays retryable instead of being burned without a durable effect.
 type Grant struct {
 	nonce         string
 	goalID        string
@@ -101,76 +110,8 @@ func (g *Guard) issueGrant(decision AdmissionDecision, mutationClass string) *Gr
 	return grant
 }
 
-// consumeGrant validates an authority artifact against the current facts and burns it. Every rejection
-// returns before any store write, so a refused mutation has provably zero side effect.
-func (g *Guard) consumeGrant(ctx context.Context, grant *Grant, want string) (CurrentGoal, error) {
-	if grant == nil {
-		return CurrentGoal{}, ErrAdmissionRequired
-	}
-	if grant.consumed {
-		return CurrentGoal{}, ErrGrantConsumed
-	}
-	registered, ok := g.grants[grant.nonce]
-	if !ok || registered != grant {
-		return CurrentGoal{}, ErrGrantInvalid
-	}
-	if want != "" && grant.mutationClass != want {
-		return CurrentGoal{}, ErrMutationClassMismatch
-	}
-	if grant.outcome != Allow {
-		return CurrentGoal{}, ErrMutationClassMismatch
-	}
-	current, err := g.CurrentGoal(ctx)
-	if err != nil {
-		return CurrentGoal{}, err
-	}
-	if current.GoalID != grant.goalID {
-		return CurrentGoal{}, ErrStaleAuthority
-	}
-	if current.Revision != grant.revision {
-		return CurrentGoal{}, ErrStaleAuthority
-	}
-	if current.GuardState != grant.guardState {
-		return CurrentGoal{}, ErrStaleAuthority
-	}
-	// Durable re-verification: the authority must still be backed by the persisted ALLOW decision.
-	fact, err := g.store.GetFact(ctx, grant.decisionFact)
-	if err != nil {
-		return CurrentGoal{}, ErrGrantInvalid
-	}
-	var payload admissionPayload
-	if err := json.Unmarshal(fact.Payload, &payload); err != nil {
-		return CurrentGoal{}, ErrGrantInvalid
-	}
-	if payload.Decision != Allow || payload.Request.GoalID != grant.goalID ||
-		payload.Revision != grant.revision || payload.GuardState != grant.guardState ||
-		payload.Request.ActionID != grant.actionID ||
-		payload.Request.MutationClass != grant.mutationClass {
-		return CurrentGoal{}, ErrGrantInvalid
-	}
-	grant.consumed = true
-	delete(g.grants, grant.nonce)
-	return current, nil
-}
-
-func newNonce() string {
-	return time.Now().UTC().Format("20060102T150405.000000000") + "-" + pseudoRandom()
-}
-
-func pseudoRandom() string {
-	// Local, non-security nonce source: uniqueness is what the single-use registry needs.
-	n := time.Now().UnixNano()
-	const digits = "0123456789abcdefghijklmnopqrstuvwxyz"
-	var out [8]byte
-	for i := range out {
-		out[i] = digits[n%int64(len(digits))]
-		n /= int64(len(digits))
-	}
-	return string(out[:])
-}
-
-// VerifyGrant is a read-only check used by tests and diagnostics; it does not consume the authority.
-func (g *Guard) VerifyGrant(ctx context.Context, grant *Grant, want string) error {
+// precheckGrant is the read-free authority validation (existence, single-use, mutation class, outcome).
+func (g *Guard) precheckGrant(grant *Grant, want string) error {
 	if grant == nil {
 		return ErrAdmissionRequired
 	}
@@ -183,13 +124,98 @@ func (g *Guard) VerifyGrant(ctx context.Context, grant *Grant, want string) erro
 	if want != "" && grant.mutationClass != want {
 		return ErrMutationClassMismatch
 	}
-	current, err := g.CurrentGoal(ctx)
+	if grant.outcome != Allow {
+		return ErrAuthorityNotAllow
+	}
+	return nil
+}
+
+// verifyGrant re-checks the authority against the current facts and the persisted decision, using the
+// caller's reader so the check happens against the same snapshot the mutation writes into.
+func (g *Guard) verifyGrant(ctx context.Context, r factReader, grant *Grant, want string, current CurrentGoal) error {
+	if want != "" && grant.mutationClass != want {
+		return ErrMutationClassMismatch
+	}
+	if grant.goalID != current.GoalID || grant.revision != current.Revision ||
+		grant.guardState != current.GuardState {
+		return ErrStaleAuthority
+	}
+	// Durable re-verification: the authority must still be backed by the persisted ALLOW decision.
+	fact, err := r.GetFact(ctx, grant.decisionFact)
+	if err != nil {
+		return ErrGrantInvalid
+	}
+	var payload admissionPayload
+	if err := json.Unmarshal(fact.Payload, &payload); err != nil {
+		return ErrGrantInvalid
+	}
+	if payload.Decision != Allow || payload.Request.GoalID != grant.goalID ||
+		payload.Revision != grant.revision || payload.GuardState != grant.guardState ||
+		payload.Request.ActionID != grant.actionID ||
+		payload.Request.MutationClass != grant.mutationClass {
+		return ErrGrantInvalid
+	}
+	return nil
+}
+
+// burnGrant consumes an authority after its mutation committed.
+func (g *Guard) burnGrant(grant *Grant) {
+	if grant == nil {
+		return
+	}
+	grant.consumed = true
+	delete(g.grants, grant.nonce)
+}
+
+// withGovernedMutation runs one governed mutation as a single factstore transaction:
+//
+//   - the authority is validated before anything is written;
+//   - the current facts are read inside the transaction and the authority is re-verified against them,
+//     so wrong goal / stale revision / wrong action / wrong class / non-ALLOW / guard-state mismatch all
+//     fail closed with zero side effect;
+//   - fn performs every write of the logical mutation through the transaction handle;
+//   - only a committed mutation consumes the authority. A returned error means rollback, so the
+//     authority stays usable and the call is retryable.
+func (g *Guard) withGovernedMutation(ctx context.Context, grant *Grant, want string,
+	fn func(tx factWriter, current CurrentGoal) error) error {
+	if err := g.precheckGrant(grant, want); err != nil {
+		return err
+	}
+	if err := g.store.WithTx(ctx, func(tx *factstore.Tx) error {
+		current, err := g.currentGoal(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if err := g.verifyGrant(ctx, tx, grant, want, current); err != nil {
+			return err
+		}
+		return fn(tx, current)
+	}); err != nil {
+		return err
+	}
+	g.burnGrant(grant)
+	return nil
+}
+
+// VerifyGrant is a read-only authority check used by tests and diagnostics; it does not consume the
+// authority and does not write anything.
+func (g *Guard) VerifyGrant(ctx context.Context, grant *Grant, want string) error {
+	if err := g.precheckGrant(grant, want); err != nil {
+		return err
+	}
+	current, err := g.currentGoal(ctx, g.store)
 	if err != nil {
 		return err
 	}
-	if current.GoalID != grant.goalID || current.Revision != grant.revision ||
-		current.GuardState != grant.guardState {
-		return ErrStaleAuthority
-	}
-	return nil
+	return g.verifyGrant(ctx, g.store, grant, want, current)
+}
+
+// grantNonceCounter makes authority handles unique within a process. A clause derived from the clock
+// alone is not enough: two grants minted in the same clock tick would collide and the second would
+// silently displace the first in the registry, which would let a stale authority be reported as invalid
+// instead of stale (and would lose an otherwise valid authority).
+var grantNonceCounter atomic.Uint64
+
+func newNonce() string {
+	return fmt.Sprintf("%d-%d", time.Now().UTC().UnixNano(), grantNonceCounter.Add(1))
 }

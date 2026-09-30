@@ -2,6 +2,7 @@ package factstore
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -23,6 +24,21 @@ type CurrentFactRef struct {
 // relations, and the corresponding current-truth pointer. If any relation or
 // pointer update fails, none of the writes become visible.
 func (s *Store) ResolveCurrentFact(ctx context.Context, kind, subjectKey, scope string, f Fact, relations []FactRelation) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := resolveCurrentFactTx(ctx, tx, kind, subjectKey, scope, f, relations); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// resolveCurrentFactTx is the single implementation of a current-fact resolve, shared by
+// Store.ResolveCurrentFact (its own transaction) and Tx.ResolveCurrentFact (the caller's transaction),
+// so a caller-supplied transaction and a standalone call apply exactly the same rules.
+func resolveCurrentFactTx(ctx context.Context, tx *sql.Tx, kind, subjectKey, scope string, f Fact, relations []FactRelation) error {
 	if strings.TrimSpace(kind) == "" || strings.TrimSpace(subjectKey) == "" {
 		return errors.New("factstore: current fact kind and subject key are required")
 	}
@@ -43,12 +59,6 @@ func (s *Store) ResolveCurrentFact(ctx context.Context, kind, subjectKey, scope 
 	if f.RecordedAt.IsZero() {
 		f.RecordedAt = time.Now().UTC()
 	}
-
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
 
 	if _, err := tx.ExecContext(ctx, `INSERT INTO facts(
 		id,fact_type,subject,scope,principal,occurred_at,recorded_at,lifecycle_state,
@@ -87,11 +97,16 @@ func (s *Store) ResolveCurrentFact(ctx context.Context, kind, subjectKey, scope 
 		kind, subjectKey, scope, f.ID, nowText()); err != nil {
 		return fmt.Errorf("update current fact pointer: %w", err)
 	}
-	return tx.Commit()
+	return nil
 }
 
 func (s *Store) CurrentFact(ctx context.Context, kind, subjectKey, scope string) (Fact, error) {
-	row := s.db.QueryRowContext(ctx, `SELECT f.id,f.fact_type,f.subject,f.scope,f.principal,f.occurred_at,f.recorded_at,
+	return currentFactRow(ctx, s.db, kind, subjectKey, scope)
+}
+
+// currentFactRow reads a current-truth projection through any row querier.
+func currentFactRow(ctx context.Context, q rowQuerier, kind, subjectKey, scope string) (Fact, error) {
+	row := q.QueryRowContext(ctx, `SELECT f.id,f.fact_type,f.subject,f.scope,f.principal,f.occurred_at,f.recorded_at,
 		f.lifecycle_state,f.authority_context,f.visibility,f.payload_json,f.payload_digest,f.provenance_json
 		FROM current_facts c JOIN facts f ON f.id=c.fact_id
 		WHERE c.kind=? AND c.subject_key=? AND c.scope=?`, kind, subjectKey, scope)

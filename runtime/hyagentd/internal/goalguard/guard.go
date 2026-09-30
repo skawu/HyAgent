@@ -10,7 +10,19 @@ import (
 	"github.com/skawu/HyAgent/runtime/hyagentd/internal/factstore"
 )
 
-// Errors are all fail-closed: a call returning one of these has produced no state change.
+// Errors are all fail-closed with respect to durable state:
+// a call returning one of these has produced no committed state change.
+//
+// This holds because every Goal Guard mutation validates and writes inside a single factstore
+// transaction, and the value it returns is read back inside that same transaction: for the
+// infrastructure errors above there is no code path that commits and then reports an error. A failure at
+// any stage rolls the whole logical mutation back, and a failed governed mutation does not consume its
+// admission authority, so a legitimate action stays retryable.
+//
+// One deliberate exception is documented where it applies: Execute's action failure (see Execute) — the
+// admission decision is evidence and is committed before the caller's action runs, so an action error is
+// reported after a committed decision. That is not a half-committed Goal Guard mutation: the mutation is
+// the decision itself, and the guard's own state is untouched by the action.
 var (
 	ErrInvalidRequest  = errors.New("goalguard: invalid admission request")
 	ErrNoGoal          = errors.New("goalguard: no current goal")
@@ -18,6 +30,23 @@ var (
 	ErrNotAdmitted     = errors.New("goalguard: action was not admitted")
 	ErrInvalidContract = errors.New("goalguard: invalid goal contract")
 )
+
+// factReader is the read surface Goal Guard needs. Both the store and an open transaction satisfy it, so
+// reads can happen inside the same transaction as the writes they guard.
+type factReader interface {
+	GetFact(ctx context.Context, id string) (factstore.Fact, error)
+	CurrentFact(ctx context.Context, kind, subjectKey, scope string) (factstore.Fact, error)
+}
+
+// factWriter is the write surface. It is satisfied by *factstore.Store (its own transaction per call)
+// and by *factstore.Tx (the caller's transaction), which is what makes one logical Goal Guard mutation
+// one atomic factstore transaction.
+type factWriter interface {
+	factReader
+	PutFact(ctx context.Context, f factstore.Fact) error
+	ResolveCurrentFact(ctx context.Context, kind, subjectKey, scope string, f factstore.Fact,
+		relations []factstore.FactRelation) error
+}
 
 // Guard is the current guard state reader/writer for one workspace scope.
 type Guard struct {
@@ -27,6 +56,9 @@ type Guard struct {
 	// process-local on purpose: an authority that was not issued here can never authorize a governed
 	// mutation, and a stale authority cannot be replayed after a restart.
 	grants map[string]*Grant
+	// fault is a deterministic fault-injection point used by the atomicity tests. Production code never
+	// sets it (nil means "no failure"); it exists so rollback behaviour is proven rather than assumed.
+	fault func(stage string) error
 }
 
 // Open attaches the guard to an existing workspace using the accepted #87 factstore (no new store).
@@ -54,6 +86,14 @@ func (g *Guard) Scope() string  { return g.scope }
 
 // SchemaVersion reports the reused factstore schema version (read-only diagnostic).
 func (g *Guard) SchemaVersion(ctx context.Context) (int, error) { return g.store.SchemaVersion(ctx) }
+
+// failAt runs the injected fault-injection hook for one stage (no-op in production).
+func (g *Guard) failAt(stage string) error {
+	if g.fault == nil {
+		return nil
+	}
+	return g.fault(stage)
+}
 
 // provenance builds the mandatory fact provenance. factstore fails closed on missing/malformed
 // provenance (contract invariant P7), so every write goes through here.
@@ -87,6 +127,9 @@ func revisionFactID(goalID string, revision int64) string {
 // that already has a current goal refuses to bootstrap another one, so this method can never be used as
 // a general mutation bypass after the first goal exists. Every product-level governed mutation must go
 // through Admit() and present the resulting Grant.
+//
+// Atomicity: the revision, its current projection, the current-goal pointer and the initial guard state
+// are written in one factstore transaction, so a failure at any stage leaves no half-initialised goal.
 func (g *Guard) BootstrapGoal(ctx context.Context, goalID string, contract GoalContract) (CurrentGoal, error) {
 	if goalID == "" {
 		return CurrentGoal{}, fmt.Errorf("%w: goal id is required", ErrInvalidRequest)
@@ -94,38 +137,76 @@ func (g *Guard) BootstrapGoal(ctx context.Context, goalID string, contract GoalC
 	if contract.ExpectedOutcome == "" {
 		return CurrentGoal{}, fmt.Errorf("%w: expected outcome is required (TPR-GOAL-006)", ErrInvalidContract)
 	}
-	if existing, err := g.CurrentGoal(ctx); err == nil && existing.GoalID != "" {
-		return CurrentGoal{}, fmt.Errorf("%w: goal %s already exists (rev %d); bootstrap is only available in the pre-goal state",
-			ErrInvalidRequest, existing.GoalID, existing.Revision)
-	}
-	payload, err := json.Marshal(goalRevisionPayload{
-		GoalID: goalID, Revision: 1, Contract: contract, CreatedAt: time.Now().UTC(),
+	var result CurrentGoal
+	err := g.store.WithTx(ctx, func(tx *factstore.Tx) error {
+		if existing, err := g.currentGoalID(ctx, tx); err == nil && existing != "" {
+			return fmt.Errorf("%w: goal %s already exists; bootstrap is only available in the pre-goal state",
+				ErrInvalidRequest, existing)
+		}
+		if err := g.resolveGoalRevision(ctx, tx, goalID, 1, contract, "", 0); err != nil {
+			return err
+		}
+		if err := g.failAt("bootstrap.revision"); err != nil {
+			return err
+		}
+		if err := g.writeCurrentGoalPointer(ctx, tx, goalID); err != nil {
+			return err
+		}
+		if err := g.failAt("bootstrap.pointer"); err != nil {
+			return err
+		}
+		if err := g.failAt("bootstrap.guard_state"); err != nil {
+			return err
+		}
+		if err := g.writeGuardStateProvenance(ctx, tx, goalID, 1, GuardActive, nil, "goal bootstrap"); err != nil {
+			return err
+		}
+		var err error
+		result, err = g.currentGoal(ctx, tx)
+		return err
 	})
 	if err != nil {
 		return CurrentGoal{}, err
 	}
-	prov, err := provenance(KindGoalRevision, map[string]any{"goal_id": goalID, "revision": 1,
-		"path": "bootstrap", "authority": "goal-guard bootstrap (pre-goal state)"})
-	if err != nil {
-		return CurrentGoal{}, err
-	}
-	fact := factstore.Fact{
-		ID: revisionFactID(goalID, 1), Type: KindGoalRevision, Subject: goalID, Scope: g.scope,
-		Provenance: prov, Payload: payload, RecordedAt: time.Now().UTC(),
-	}
-	if err := g.store.ResolveCurrentFact(ctx, KindGoalRevision, goalID, g.scope, fact, nil); err != nil {
-		return CurrentGoal{}, err
-	}
-	if err := g.writeCurrentGoalPointer(ctx, goalID); err != nil {
-		return CurrentGoal{}, err
-	}
-	if err := g.writeGuardState(ctx, goalID, 1, GuardActive, nil); err != nil {
-		return CurrentGoal{}, err
-	}
-	return g.CurrentGoal(ctx)
+	return result, nil
 }
 
-func (g *Guard) writeCurrentGoalPointer(ctx context.Context, goalID string) error {
+// resolveGoalRevision appends one revision fact and makes it the current goal revision.
+func (g *Guard) resolveGoalRevision(ctx context.Context, w factWriter, goalID string, revision int64,
+	contract GoalContract, previousFactID string, previousRevision int64) error {
+	payload, err := json.Marshal(goalRevisionPayload{
+		GoalID: goalID, Revision: revision, Contract: contract, PreviousFactID: previousFactID,
+		Previous: previousRevision, CreatedAt: time.Now().UTC(),
+	})
+	if err != nil {
+		return err
+	}
+	extra := map[string]any{"goal_id": goalID, "revision": revision}
+	if previousRevision == 0 {
+		extra["path"] = "bootstrap"
+		extra["authority"] = "goal-guard bootstrap (pre-goal state)"
+	} else {
+		extra["expected_revision"] = previousRevision
+	}
+	prov, err := provenance(KindGoalRevision, extra)
+	if err != nil {
+		return err
+	}
+	var relations []factstore.FactRelation
+	if previousFactID != "" {
+		relations = []factstore.FactRelation{{
+			ID:         fmt.Sprintf("goal:%s:supersedes:%d", goalID, revision),
+			FromFactID: revisionFactID(goalID, revision), Type: "supersedes", ToFactID: previousFactID,
+			Provenance: prov, RecordedAt: time.Now().UTC(),
+		}}
+	}
+	return w.ResolveCurrentFact(ctx, KindGoalRevision, goalID, g.scope, factstore.Fact{
+		ID: revisionFactID(goalID, revision), Type: KindGoalRevision, Subject: goalID,
+		Scope: g.scope, Provenance: prov, Payload: payload, RecordedAt: time.Now().UTC(),
+	}, relations)
+}
+
+func (g *Guard) writeCurrentGoalPointer(ctx context.Context, w factWriter, goalID string) error {
 	payload, err := json.Marshal(map[string]any{"goal_id": goalID})
 	if err != nil {
 		return err
@@ -134,7 +215,7 @@ func (g *Guard) writeCurrentGoalPointer(ctx context.Context, goalID string) erro
 	if err != nil {
 		return err
 	}
-	return g.store.ResolveCurrentFact(ctx, KindCurrentGoal, currentGoalSubjectKey, g.scope, factstore.Fact{
+	return w.ResolveCurrentFact(ctx, KindCurrentGoal, currentGoalSubjectKey, g.scope, factstore.Fact{
 		ID: "goal:current", Type: KindCurrentGoal, Subject: currentGoalSubjectKey, Scope: g.scope,
 		Provenance: prov, Payload: payload, RecordedAt: time.Now().UTC(),
 	}, nil)
@@ -142,50 +223,40 @@ func (g *Guard) writeCurrentGoalPointer(ctx context.Context, goalID string) erro
 
 const currentGoalSubjectKey = "current-goal"
 
-// ReviseGoal appends revision expected+1 and makes it current, keeping every earlier revision
-// readable (acceptance scenario 2). A stale expectation is rejected without side effects (scenario 10).
+// ReviseGoal appends the next revision and makes it current, keeping every earlier revision readable
+// (acceptance scenario 2). A stale or missing authority is rejected without side effects (scenario 10).
+//
+// Atomicity: the new revision, its current projection and the guard-state row become visible together;
+// on failure the previous revision stays current and the authority is not consumed.
 func (g *Guard) ReviseGoal(ctx context.Context, grant *Grant, contract GoalContract) (CurrentGoal, error) {
-	// Governed mutation: requires an ALLOW admission authority for exactly this mutation class. The
-	// grant binds the goal revision the decision was made under, so a stale authority fails closed
-	// here, before any write.
-	current, err := g.consumeGrant(ctx, grant, MutationGoalRevision)
-	if err != nil {
-		return CurrentGoal{}, err
-	}
-	if contract.ExpectedOutcome == "" {
-		return CurrentGoal{}, fmt.Errorf("%w: expected outcome is required (TPR-GOAL-006)", ErrInvalidContract)
-	}
-	if current.Revision == 0 {
-		return CurrentGoal{}, fmt.Errorf("%w: no current revision to revise", ErrNoGoal)
-	}
-	expectedRevision := current.Revision
-	next := current.Revision + 1
-	payload, err := json.Marshal(goalRevisionPayload{
-		GoalID: current.GoalID, Revision: next, Contract: contract,
-		PreviousFactID: current.FactID, Previous: current.Revision, CreatedAt: time.Now().UTC(),
+	var result CurrentGoal
+	err := g.withGovernedMutation(ctx, grant, MutationGoalRevision, func(tx factWriter, current CurrentGoal) error {
+		if contract.ExpectedOutcome == "" {
+			return fmt.Errorf("%w: expected outcome is required (TPR-GOAL-006)", ErrInvalidContract)
+		}
+		if current.Revision == 0 {
+			return fmt.Errorf("%w: no current revision to revise", ErrNoGoal)
+		}
+		next := current.Revision + 1
+		if err := g.resolveGoalRevision(ctx, tx, current.GoalID, next, contract, current.FactID, current.Revision); err != nil {
+			return err
+		}
+		if err := g.failAt("revise.revision"); err != nil {
+			return err
+		}
+		if err := g.failAt("revise.guard_state"); err != nil {
+			return err
+		}
+		if err := g.writeGuardStateProvenance(ctx, tx, current.GoalID, next, GuardActive, nil,
+			"goal revision"); err != nil {
+			return err
+		}
+		var err error
+		result, err = g.currentGoal(ctx, tx)
+		return err
 	})
 	if err != nil {
 		return CurrentGoal{}, err
 	}
-	prov, err := provenance(KindGoalRevision, map[string]any{
-		"goal_id": current.GoalID, "revision": next, "expected_revision": expectedRevision,
-	})
-	if err != nil {
-		return CurrentGoal{}, err
-	}
-	relations := []factstore.FactRelation{{
-		ID:         fmt.Sprintf("goal:%s:supersedes:%d", current.GoalID, next),
-		FromFactID: revisionFactID(current.GoalID, next), Type: "supersedes", ToFactID: current.FactID,
-		Provenance: prov, RecordedAt: time.Now().UTC(),
-	}}
-	if err := g.store.ResolveCurrentFact(ctx, KindGoalRevision, current.GoalID, g.scope, factstore.Fact{
-		ID: revisionFactID(current.GoalID, next), Type: KindGoalRevision, Subject: current.GoalID,
-		Scope: g.scope, Provenance: prov, Payload: payload, RecordedAt: time.Now().UTC(),
-	}, relations); err != nil {
-		return CurrentGoal{}, err
-	}
-	if err := g.writeGuardState(ctx, current.GoalID, next, GuardActive, nil); err != nil {
-		return CurrentGoal{}, err
-	}
-	return g.CurrentGoal(ctx)
+	return result, nil
 }

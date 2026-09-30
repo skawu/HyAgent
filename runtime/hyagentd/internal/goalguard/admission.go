@@ -12,6 +12,14 @@ import (
 // Execute is the only entry point through which a bounded action may mutate the workspace. It asks
 // for admission first and never calls apply when the action was not admitted, so a proposal can
 // never become an authorization (acceptance scenarios 3, 4, 5, 9).
+//
+// Error semantics (deliberate, and the one place where an error is reported after a committed write):
+// the admission decision is committed before apply runs, because the decision is the evidence of why
+// the action was allowed. If apply itself fails, its error is returned together with that committed
+// decision. That is not a half-committed Goal Guard mutation — the guard's logical mutation is the
+// decision, it is complete, and the action's own effects are the action's responsibility (the
+// workspace-level result/evidence path, not this package). All other errors in this package are
+// fail-closed with no committed state change.
 func (g *Guard) Execute(ctx context.Context, req AdmissionRequest, apply func() error) (AdmissionDecision, error) {
 	decision, err := g.Admit(ctx, req)
 	if err != nil {
@@ -100,11 +108,15 @@ func (g *Guard) Admit(ctx context.Context, req AdmissionRequest) (AdmissionDecis
 	}
 	if !inScopeByClass(current.Contract, req.ActionClass) && !advancesRequiredEvidence(current.Contract, req) {
 		if req.ServesOutcome != "" || len(req.AdvancesEvidence) > 0 {
-			if err := g.recordDeferredWork(ctx, current, req); err != nil {
-				return AdmissionDecision{}, err
-			}
-			return g.recordDecision(ctx, current, req, Defer,
-				[]string{"valuable but outside the current goal; keep in the future work pool (TPR-GOAL-007)"})
+			// The future-work record and the decision that produced it are one logical outcome.
+			return g.recordDecisionExtra(ctx, current, req, Defer,
+				[]string{"valuable but outside the current goal; keep in the future work pool (TPR-GOAL-007)"},
+				func(w factWriter) error {
+					if err := g.recordDeferredWork(ctx, w, current, req); err != nil {
+						return err
+					}
+					return g.failAt("defer.record")
+				})
 		}
 		return g.recordDecision(ctx, current, req, Block, []string{"action is outside the current goal scope"})
 	}
@@ -170,21 +182,30 @@ func (g *Guard) driftFailClosed(ctx context.Context, current CurrentGoal, req Ad
 	if err != nil {
 		return AdmissionDecision{}, err
 	}
-	if err := g.store.ResolveCurrentFact(ctx, KindDriftAssessment, current.GoalID, g.scope, factstore.Fact{
-		ID: fmt.Sprintf("goal:%s:drift:%s", current.GoalID, req.ActionID), Type: KindDriftAssessment,
-		Subject: current.GoalID, Scope: g.scope, Provenance: prov, Payload: payload,
-		RecordedAt: time.Now().UTC(),
-	}, nil); err != nil {
-		return AdmissionDecision{}, err
+	// The drift assessment, the internal freeze and the decision that reports them are one logical
+	// outcome, so they are written in a single transaction: a half-recorded drift (frozen guard without
+	// its decision, or the reverse) is not observable.
+	reason := "drift detected: " + req.ActionID + ", criteria=" + fmt.Sprint(criteria)
+	extra := func(w factWriter) error {
+		if err := w.ResolveCurrentFact(ctx, KindDriftAssessment, current.GoalID, g.scope, factstore.Fact{
+			ID: fmt.Sprintf("goal:%s:drift:%s", current.GoalID, req.ActionID), Type: KindDriftAssessment,
+			Subject: current.GoalID, Scope: g.scope, Provenance: prov, Payload: payload,
+			RecordedAt: time.Now().UTC(),
+		}, nil); err != nil {
+			return err
+		}
+		if err := g.failAt("drift.assessment"); err != nil {
+			return err
+		}
+		// Internal deterministic transition of the guard itself (not an external mutation request), so
+		// it does not recurse into admission; it records its origin and reasons for provenance.
+		if err := g.failAt("drift.freeze"); err != nil {
+			return err
+		}
+		return g.freezeInternal(ctx, w, current, reason, "internal drift guard")
 	}
-	// Internal deterministic transition of the guard itself (not an external mutation request), so it
-	// does not recurse into admission; it records its origin and reasons for provenance.
-	if err := g.freezeInternal(ctx, "drift detected: "+req.ActionID+", criteria="+fmt.Sprint(criteria),
-		"internal drift guard"); err != nil {
-		return AdmissionDecision{}, err
-	}
-	return g.recordDecision(ctx, current, req, RequireReplan,
-		append([]string{"drift detected, guard frozen"}, criteria...))
+	return g.recordDecisionExtra(ctx, current, req, RequireReplan,
+		append([]string{"drift detected, guard frozen"}, criteria...), extra)
 }
 
 func deltaText(hit bool) string {
@@ -197,32 +218,57 @@ func deltaText(hit bool) string {
 // recordDecision persists every decision as an append-only fact with provenance.
 func (g *Guard) recordDecision(ctx context.Context, current CurrentGoal, req AdmissionRequest,
 	outcome AdmissionOutcome, reasons []string) (AdmissionDecision, error) {
-	state, err := g.GuardState(ctx)
+	return g.recordDecisionExtra(ctx, current, req, outcome, reasons, nil)
+}
+
+// recordDecisionExtra persists one admission decision together with the facts that belong to the same
+// logical outcome (an internal drift freeze, a deferred-work record). Everything is written in one
+// transaction, and the guard state recorded in the decision is read inside that transaction after the
+// co-writes, so the decision always describes the state it actually produced. A failure at any stage
+// leaves nothing visible.
+func (g *Guard) recordDecisionExtra(ctx context.Context, current CurrentGoal, req AdmissionRequest,
+	outcome AdmissionOutcome, reasons []string, extra func(factWriter) error) (AdmissionDecision, error) {
+	var decision AdmissionDecision
+	err := g.store.WithTx(ctx, func(tx *factstore.Tx) error {
+		if extra != nil {
+			if err := extra(tx); err != nil {
+				return err
+			}
+		}
+		state, err := g.guardStateFor(ctx, tx, current.GoalID)
+		if err != nil {
+			return err
+		}
+		payload, err := json.Marshal(admissionPayload{Request: req, Decision: outcome, Reasons: reasons,
+			Revision: current.Revision, GuardState: state, DecidedAt: time.Now().UTC(),
+			ContractID: ProvenanceContractID})
+		if err != nil {
+			return err
+		}
+		prov, err := provenance(KindAdmissionDecision, map[string]any{"goal_id": current.GoalID,
+			"action_id": req.ActionID, "outcome": string(outcome)})
+		if err != nil {
+			return err
+		}
+		factID := fmt.Sprintf("goal:%s:admission:%s:%s", current.GoalID, req.ActionID, state)
+		if err := g.failAt("decision.write"); err != nil {
+			return err
+		}
+		if err := tx.ResolveCurrentFact(ctx, KindAdmissionDecision, current.GoalID, g.scope, factstore.Fact{
+			ID: factID, Type: KindAdmissionDecision, Subject: current.GoalID, Scope: g.scope,
+			Provenance: prov, Payload: payload, RecordedAt: time.Now().UTC(),
+		}, nil); err != nil {
+			return err
+		}
+		decision = AdmissionDecision{ActionID: req.ActionID, GoalID: current.GoalID, Revision: current.Revision,
+			GuardState: state, Outcome: outcome, Reasons: reasons, FactID: factID,
+			DecidedAt: time.Now().UTC(), ContractID: ProvenanceContractID,
+			Allowed: outcome == Allow}
+		return nil
+	})
 	if err != nil {
 		return AdmissionDecision{}, err
 	}
-	payload, err := json.Marshal(admissionPayload{Request: req, Decision: outcome, Reasons: reasons,
-		Revision: current.Revision, GuardState: state, DecidedAt: time.Now().UTC(),
-		ContractID: ProvenanceContractID})
-	if err != nil {
-		return AdmissionDecision{}, err
-	}
-	prov, err := provenance(KindAdmissionDecision, map[string]any{"goal_id": current.GoalID,
-		"action_id": req.ActionID, "outcome": string(outcome)})
-	if err != nil {
-		return AdmissionDecision{}, err
-	}
-	factID := fmt.Sprintf("goal:%s:admission:%s:%s", current.GoalID, req.ActionID, state)
-	if err := g.store.ResolveCurrentFact(ctx, KindAdmissionDecision, current.GoalID, g.scope, factstore.Fact{
-		ID: factID, Type: KindAdmissionDecision, Subject: current.GoalID, Scope: g.scope,
-		Provenance: prov, Payload: payload, RecordedAt: time.Now().UTC(),
-	}, nil); err != nil {
-		return AdmissionDecision{}, err
-	}
-	decision := AdmissionDecision{ActionID: req.ActionID, GoalID: current.GoalID, Revision: current.Revision,
-		GuardState: state, Outcome: outcome, Reasons: reasons, FactID: factID,
-		DecidedAt: time.Now().UTC(), ContractID: ProvenanceContractID,
-		Allowed: outcome == Allow}
 	if decision.Allowed {
 		// Only an ALLOW outcome produces mutation authority, and only for a declared mutation intent.
 		decision.Grant = g.issueGrant(decision, req.MutationClass)

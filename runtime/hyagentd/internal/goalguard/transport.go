@@ -57,8 +57,9 @@ type DeferredWorkCandidate struct {
 type deferredWorkPayload = DeferredWorkCandidate
 
 // recordDeferredWork persists a deferred work candidate (accepted contract Scope item 7). It never
-// expands the current goal (TPR-GOAL-007).
-func (g *Guard) recordDeferredWork(ctx context.Context, current CurrentGoal, req AdmissionRequest) error {
+// expands the current goal (TPR-GOAL-007). It writes through the caller's transaction so it becomes
+// visible together with the decision that produced it.
+func (g *Guard) recordDeferredWork(ctx context.Context, w factWriter, current CurrentGoal, req AdmissionRequest) error {
 	payload, err := json.Marshal(deferredWorkPayload{
 		GoalID: current.GoalID, ActionID: req.ActionID, ActionClass: req.ActionClass,
 		ServesOutcome: req.ServesOutcome,
@@ -73,7 +74,7 @@ func (g *Guard) recordDeferredWork(ctx context.Context, current CurrentGoal, req
 	if err != nil {
 		return err
 	}
-	return g.store.ResolveCurrentFact(ctx, KindDeferredWork, current.GoalID, g.scope, factstore.Fact{
+	return w.ResolveCurrentFact(ctx, KindDeferredWork, current.GoalID, g.scope, factstore.Fact{
 		ID:   fmt.Sprintf("goal:%s:deferred:%s:%d", current.GoalID, req.ActionID, time.Now().UnixNano()),
 		Type: KindDeferredWork, Subject: current.GoalID, Scope: g.scope, Provenance: prov,
 		Payload: payload, RecordedAt: time.Now().UTC(),

@@ -156,6 +156,29 @@ FROZEN_REPLAN_REQUIRED --显式 replan（切片外）--> ACTIVE
   一律 fail closed，且**零副作用**。
 - **内部转移**：bootstrap 初始状态与内部 drift freeze 走私有写入路径，外部调用者无法调用同一不受限 writer；
   其 provenance 记录 `origin` 与 `reasons`，说明转移由谁、为何发生。
+
+### 原子性边界（P1 durable atomicity rework）
+
+- **一个逻辑 mutation = 一个 Factstore 事务**。所有 Goal Guard mutation 都通过 `factstore.WithTx` 执行：
+  commit 时全部 durable facts 与 current projection 一起可见，任一步失败整体回滚，不存在 half-committed
+  current truth，restart 后也观察不到半状态。返回给调用者的值在**同一事务内**读回，因此不存在
+  “已 commit 但读回失败却返回 error”的通路。
+- **已覆盖的复合 mutation**：`BootstrapGoal`（revision + current-goal pointer + guard state）、
+  `ReviseGoal`（revision + guard state）、`SetBlockingBoundary`（blocking boundary + 派生 allowed work set）、
+  `MutateGuardState` / `SetAllowedWorkSet`（经受控事务）、`Admit` 的 drift 路径（drift assessment +
+  internal freeze + decision）与 DEFER 路径（deferred work + decision）。单事实 mutation 不额外包装。
+- **Factstore 最小扩展**：新增事务作用域句柄 `Store.WithTx(ctx, fn(*Tx) error)`，`Tx` 提供
+  `PutFact` / `ResolveCurrentFact` / `GetFact` / `CurrentFact`。它复用同一 SQLite 事务与同一套单事实实现
+  （`putFactTx` / `resolveCurrentFactTx` 同时服务 `Store` 与 `Tx`），因此不新增第二套 persistence、
+  不改变既有单事实语义、SchemaVersion 仍为 11、无 migration。
+- **grant 消费时机**：authority 只在该 mutation 的事务**成功 commit 后**才被消费（burn）；rollback 或持久化失败
+  时 authority 保持可用（合法动作可重试）；authority validation 失败（wrong goal / stale revision /
+  wrong action / wrong class / 非 ALLOW / 已消费 / guard-state 不匹配）不执行 mutation 也不消费；
+  已成功 commit 的 authority 不可再次使用（`ErrGrantConsumed`）。
+- **明确的例外**：`Execute` 的 `apply` 失败可能在 decision 已 commit 之后返回错误 —— decision 本身是准入证据，
+  必须先落盘；这不属于 half-committed guard mutation。其余 error 均为 fail-closed、无已提交状态变更。
+- **可测性**：Guard 暴露仅测试可用的故障注入点（unexported `fault(stage)`），使每个阶段的回滚都可被
+  **确定性**证明，而不是依赖“SQLite 大概会失败”。
 - `RequiresEvidence` 为真而 `ValidationRequirement` 为空 ⇒ fail closed（BLOCK）。
 - WORKFLOW（或 REMOTE_RUNNER）binding 无显式授权 ⇒ BLOCK；Human 已请求但流水线设计未完成 ⇒ HUMAN_AUTHORITY_REQUIRED。
 - transport 不可用但存在已授权等价 transport ⇒ 不升级为 blocker（PASS §11）。
