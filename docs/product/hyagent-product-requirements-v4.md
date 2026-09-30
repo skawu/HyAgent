@@ -1,6 +1,6 @@
 # HyAgent 产品需求文档 V4
 
-> 状态：当前长期目标产品需求基线 / 待本轮 Human 产品评审  
+> 状态：当前长期目标产品需求基线 / HUMAN PRODUCT GATE PASS（`HYDEC-20260928-002`；证据 `HRE-20260928-022`）  
 > 前置分析：`.agents/requirements/analysis/hyagent-requirements-convergence-v4.md`  
 > 上一版：`hyagent-product-requirements-v3.md`  
 > 当前需求数：**94**（V3 的 81 条全部保留，新增 13 条）

@@ -1,114 +1,150 @@
 #!/usr/bin/env python3
+"""Validate the CURRENT accepted product-requirements baseline: structure and binding integrity.
+
+Issue #113: this validator was hard-bound to the superseded V1 carriers
+(`product-requirements-registry-v1.json`, `requirements-baseline-manifest-v1.json`,
+`product-design-traceability-v1.json`, `hyagent-product-requirements-v1.md`) and to a
+byte-level `git_blob_sha` manifest. Its REWORK therefore said nothing about the accepted
+baseline. Binding is now resolved from the accepted supersession chain
+(`accepted_product_baseline.resolve`), and the checks that remain semantically valid are
+applied to whatever carrier that chain designates.
+
+Carrier-specific checks that were removed (Issue #113), with reasons:
+- `requirements-baseline-manifest-v1.json` byte-level `git_blob_sha` bindings: the V1
+  manifest binds V1/V2 artifacts; blob-pinning every accepted document would make the
+  validator fail on any legitimate projection edit (it is a carrier artifact, not product
+  semantics) and V4/V5 declares no such manifest;
+- V1 registry `parts[]` indirection and `baseline_id` equality with the V1 traceability
+  mapping: the accepted V4 registry has no `parts`/`baseline_id`; the equivalent integrity
+  is now the registry <-> mapping <-> requirements cross-binding below;
+- `**State：**`-style per-requirement lifecycle metadata: the accepted V4 carrier expresses
+  importance/provenance in its own structure, so demanding V1 metadata would be a carrier
+  expectation overriding accepted product baselines.
+
+Usage:
+    python tools/requirements/validate_product_requirements.py --root .
+"""
 from __future__ import annotations
-import argparse, hashlib, json, re, sys
+import argparse, json, re, sys
 from collections import Counter
 from pathlib import Path
 
-ALLOWED_PRIORITY={"P0","P1","P2"}
-ALLOWED_STATE={"ACCEPTED","CANDIDATE","SUPERSEDED","REJECTED"}
-REQ_HEADING_RE=re.compile(r"^###\s+(PR-[A-Z]+-\d{3})[：:]",re.M)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.dont_write_bytecode = True  # keep the repository free of __pycache__ noise (no .gitignore here)
+import accepted_product_baseline as apb  # noqa: E402
 
-def load_json(p:Path): return json.loads(p.read_text(encoding="utf-8"))
-def git_blob_sha(p:Path):
-    b=p.read_bytes()
-    return hashlib.sha1(f"blob {len(b)}\0".encode()+b).hexdigest()
+REQ_HEADING_RE = re.compile(r"^###\s+(TPR-[A-Z]+-\d{3})\s*[—-]", re.M)
 
-def main():
-    ap=argparse.ArgumentParser()
-    ap.add_argument("--root",default=".")
+COUNTER_KEYS = [
+    "binding_error", "missing_artifact", "duplicate_requirement_id", "requirements_total_mismatch",
+    "mapping_registry_mismatch", "family_count_mismatch", "family_coverage_mismatch",
+    "empty_design_sections", "unparseable_requirements",
+]
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--root", default=".")
     ap.add_argument("--report")
-    a=ap.parse_args()
-    root=Path(a.root).resolve()
-    idxp=root/"docs/product/requirements/product-requirements-registry-v1.json"
-    evp=root/"docs/product/requirements/requirement-evidence-ledger-v1.json"
-    mapp=root/"docs/product/requirements/product-design-traceability-v1.json"
-    manp=root/"docs/product/requirements/requirements-baseline-manifest-v1.json"
-    prdp=root/"docs/product/hyagent-product-requirements-v1.md"
-    required=[idxp,evp,mapp,manp,prdp]
-    errors=[]
-    counters={k:0 for k in [
-        "duplicate_requirement_id","missing_p0_provenance","missing_p0_lifecycle",
-        "missing_p0_acceptance","invalid_priority","unmapped_p0_requirement",
-        "stale_mapping","missing_registry_id_in_prd","unregistered_prd_requirement",
-        "unknown_provenance_ref","requirements_total_mismatch"
-    ]}
-    for p in required:
-        if not p.exists(): errors.append(f"missing artifact: {p.relative_to(root)}")
-    if errors:
-        out={"gate":"REWORK","counters":counters,"errors":errors}
-        print(json.dumps(out,ensure_ascii=False,indent=2)); return 1
+    a = ap.parse_args()
+    root = Path(a.root).resolve()
 
-    idx=load_json(idxp); ledger=load_json(evp); mapping=load_json(mapp); manifest=load_json(manp)
-    reqs=[]
-    for rel in idx["parts"]:
-        p=root/rel
-        if not p.exists():
-            errors.append(f"missing registry part: {rel}"); continue
-        reqs.extend(load_json(p)["requirements"])
+    counters = {k: 0 for k in COUNTER_KEYS}
+    errors: list[str] = []
+    codes: list[str] = []
 
-    if len(reqs)!=idx.get("requirements_total"):
-        counters["requirements_total_mismatch"]=1
-        errors.append(f"requirements total mismatch: index={idx.get('requirements_total')} actual={len(reqs)}")
+    def err(code, msg):
+        codes.append(code)
+        if code in counters:
+            counters[code] += 1
+        else:
+            counters["binding_error"] += 1
+        errors.append(f"[{code}] {msg}")
 
-    ids=[r["id"] for r in reqs]
-    dup=[rid for rid,n in Counter(ids).items() if n>1]
-    counters["duplicate_requirement_id"]=len(dup)
-    errors += [f"duplicate requirement id: {x}" for x in dup]
+    binding, binding_errors = apb.resolve(root)
+    for code, msg in binding_errors:
+        err(code, msg)
+    if binding is None:
+        out = {"gate": "REWORK", "binding": None, "counters": counters, "errors": errors}
+        text = json.dumps(out, ensure_ascii=False, indent=2)
+        print(text)
+        if a.report:
+            Path(a.report).write_text(text + "\n", encoding="utf-8")
+        return 1
 
-    eids={e["id"] for e in ledger["evidence"]}
-    for r in reqs:
-        rid=r["id"]; pr=r.get("priority"); st=r.get("state"); prov=r.get("provenance") or []
-        if pr not in ALLOWED_PRIORITY:
-            counters["invalid_priority"]+=1; errors.append(f"invalid priority: {rid}={pr}")
-        if st not in ALLOWED_STATE:
-            if pr=="P0": counters["missing_p0_lifecycle"]+=1
-            errors.append(f"invalid/missing lifecycle: {rid}={st}")
-        for ref in prov:
-            if ref not in eids:
-                counters["unknown_provenance_ref"]+=1; errors.append(f"unknown provenance: {rid}->{ref}")
-        if pr=="P0":
-            if not prov:
-                counters["missing_p0_provenance"]+=1; errors.append(f"missing P0 provenance: {rid}")
-            if not st:
-                counters["missing_p0_lifecycle"]+=1; errors.append(f"missing P0 lifecycle: {rid}")
-            if not str(r.get("acceptance") or "").strip():
-                counters["missing_p0_acceptance"]+=1; errors.append(f"missing P0 acceptance: {rid}")
-            if not r.get("product_design_refs"):
-                counters["unmapped_p0_requirement"]+=1; errors.append(f"unmapped P0 requirement: {rid}")
+    reg = binding["registry_data"]
+    mapping = binding["mapping_data"]
+    reqs_path = root / binding["requirements"]
+    design_path = root / binding["product_design"]
 
-    prd_ids=set(REQ_HEADING_RE.findall(prdp.read_text(encoding="utf-8")))
-    reg_ids=set(ids)
-    missing=sorted(reg_ids-prd_ids); extra=sorted(prd_ids-reg_ids)
-    counters["missing_registry_id_in_prd"]=len(missing)
-    counters["unregistered_prd_requirement"]=len(extra)
-    errors += [f"registry id missing in PRD: {x}" for x in missing]
-    errors += [f"PRD id missing in registry: {x}" for x in extra]
+    for rel in (binding["requirements"], binding["product_design"],
+                binding["mapping"], binding["gate_evidence"], binding["gate_decision"]):
+        if not (root / rel).exists():
+            err("MISSING_ARTIFACT", rel)
 
-    if mapping.get("requirements_baseline_id")!=idx.get("baseline_id"):
-        counters["stale_mapping"]+=1; errors.append("mapping baseline_id != registry baseline_id")
+    req_ids = REQ_HEADING_RE.findall(reqs_path.read_text(encoding="utf-8"))
+    if not req_ids:
+        err("UNPARSEABLE_REQUIREMENTS",
+            f"no requirement headings found in {binding['requirements']}")
 
-    for art in manifest.get("artifacts",[]):
-        p=root/art["path"]
-        if not p.exists():
-            counters["stale_mapping"]+=1; errors.append(f"bound artifact missing: {art['path']}"); continue
-        actual=git_blob_sha(p)
-        if actual!=art["git_blob_sha"]:
-            counters["stale_mapping"]+=1
-            errors.append(f"stale binding: {art['path']} expected={art['git_blob_sha']} actual={actual}")
+    for x in sorted(r for r, n in Counter(req_ids).items() if n > 1):
+        err("DUPLICATE_REQUIREMENT_ID", x)
 
-    out={
-        "gate":"PASS" if not errors else "REWORK",
-        "requirements_total":len(reqs),
-        "p0_total":sum(r["priority"]=="P0" for r in reqs),
-        "accepted_total":sum(r["state"]=="ACCEPTED" for r in reqs),
-        "candidate_total":sum(r["state"]=="CANDIDATE" for r in reqs),
-        "counters":counters,
-        "errors":errors
+    if len(req_ids) != binding["expected_requirement_count"]:
+        err("REQUIREMENTS_TOTAL_MISMATCH",
+            f"registry expected={binding['expected_requirement_count']} actual={len(req_ids)}")
+
+    if mapping.get("target_requirements_registry") != binding["registry"]:
+        err("MAPPING_REGISTRY_MISMATCH",
+            f"{binding['mapping']} binds {mapping.get('target_requirements_registry')} "
+            f"instead of {binding['registry']}")
+
+    actual_families = Counter("-".join(i.split("-")[:-1]) for i in req_ids)
+    families = mapping.get("families") or {}
+    for fam, spec in families.items():
+        want = spec.get("requirement_count")
+        got = actual_families.get(fam, 0)
+        if want != got:
+            err("FAMILY_COUNT_MISMATCH", f"{fam}: mapping={want} requirements={got}")
+        if not spec.get("product_design_sections"):
+            err("EMPTY_DESIGN_SECTIONS", f"{fam} maps to no product design section")
+    for fam in sorted(set(actual_families) - set(families)):
+        err("FAMILY_COVERAGE_MISMATCH", f"{fam} present in requirements but unmapped")
+
+    declared = sum((s.get("requirement_count") or 0) for s in families.values())
+    if declared != binding["expected_requirement_count"]:
+        err("FAMILY_COUNT_MISMATCH",
+            f"mapping families sum={declared} registry expected={binding['expected_requirement_count']}")
+    for key in ("expected_requirement_count", "mapped_requirement_count"):
+        if mapping.get(key) != binding["expected_requirement_count"]:
+            err("REQUIREMENTS_TOTAL_MISMATCH",
+                f"mapping {key}={mapping.get(key)} registry expected={binding['expected_requirement_count']}")
+
+    out = {
+        "gate": "PASS" if not errors else "REWORK",
+        "binding": {
+            "registry": binding["registry"],
+            "registry_id": binding["registry_id"],
+            "requirements": binding["requirements"],
+            "product_design": binding["product_design"],
+            "mapping": binding["mapping"],
+            "gate_decision": binding["gate_decision"],
+            "resolved_by": "accepted supersession chain (not filename age)",
+        },
+        "requirements_total": len(req_ids),
+        "families_total": len(families),
+        "p0_markers": len(re.findall(r"【P0】", reqs_path.read_text(encoding="utf-8"))),
+        "mapping_declared_total": declared,
+        "counters": counters,
+        "error_codes": sorted(set(codes)),
+        "errors": errors,
     }
-    text=json.dumps(out,ensure_ascii=False,indent=2)
+    text = json.dumps(out, ensure_ascii=False, indent=2)
     print(text)
-    if a.report: Path(a.report).write_text(text+"\n",encoding="utf-8")
+    if a.report:
+        Path(a.report).write_text(text + "\n", encoding="utf-8")
     return 0 if not errors else 1
 
-if __name__=="__main__":
+
+if __name__ == "__main__":
     sys.exit(main())

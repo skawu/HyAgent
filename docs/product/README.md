@@ -1,18 +1,23 @@
 # HyAgent Product Baseline
 
-> 当前状态：**HUMAN PRODUCT GATE — PASS**  
-> Target Product Requirements：**V3 ACCEPTED BASELINE**  
-> Target Product Design：**V4 ACCEPTED BASELINE**  
-> Internal Architecture：**V2 ACTIVE / HUMAN ARCHITECTURE GATE PENDING**  
+> 当前状态：**HUMAN PRODUCT GATE — PASS（Requirements V4 / Product Design V5）**
+> Target Product Requirements：**V4 ACCEPTED BASELINE**
+> Target Product Design：**V5 ACCEPTED BASELINE**
+> Internal Architecture：**V2 ACTIVE / HUMAN ARCHITECTURE GATE PENDING**
 > Technology Selection / Detailed Design / Implementation WBS：**HOLD**
 
 ---
 
 ## 当前正式主线
 
-`Requirement Evidence → Requirements Analysis → Accepted Target Product Requirements V3 → Accepted Target Product Design V4 → Internal Architecture V2 → Human Architecture Gate`
+`Requirement Evidence → Requirements Analysis → Accepted Target Product Requirements V4 → Accepted Target Product Design V5 → Internal Architecture V2 → Human Architecture Gate`
 
-Human Product Gate Decision：
+Human Product Gate Decision（当前）：
+
+- `.agents/requirements/evidence/HRE-20260928-022-human-product-gate-pass-v4-v5.md`
+- `.agents/decisions/product/HYDEC-20260928-002-human-product-gate-pass-v4-v5.md`
+
+上一轮 Human Product Gate（V3 / V4，已被 V4 / V5 取代，保留追溯）：
 
 - `.agents/requirements/evidence/HRE-20260928-005-human-product-gate-pass-v3-v4.md`
 - `.agents/decisions/product/HYDEC-20260928-001-human-product-gate-pass-v3-v4.md`
@@ -27,18 +32,18 @@ Human Product Gate Decision：
    `.agents/requirements/evidence/INDEX.md`
 2. **Requirements Analysis**  
    `.agents/requirements/analysis/INDEX.md`
-3. **Target Product Requirements V3**  
-   `docs/product/hyagent-product-requirements-v3.md`
-4. **Target Product Design V4**  
-   `docs/product/hyagent-product-design-v4.md`
-5. **Requirement Registry V3**  
-   `docs/product/requirements/target-product-requirements-registry-v3.json`
-6. **Requirements → Product Design Mapping V3**  
-   `docs/product/requirements/target-requirements-product-design-map-v3.json`
+3. **Target Product Requirements V4**
+   `docs/product/hyagent-product-requirements-v4.md`
+4. **Target Product Design V5**
+   `docs/product/hyagent-product-design-v5.md`
+5. **Requirement Registry V4**
+   `docs/product/requirements/target-product-requirements-registry-v4.json`
+6. **Requirements → Product Design Mapping V4**
+   `docs/product/requirements/target-requirements-product-design-map-v4.json`
 
-当前 Target Product Requirements 共 **81 条**，V3 → V4 产品级映射 **81/81**。
+当前 Target Product Requirements 共 **94 条**，V4 → V5 产品级映射 **94/94**。
 
-V2 Requirements、V3 以前的 Product Design 和旧 Registry/Mapping 继续保留为历史输入，不再作为当前 Product Authority。
+V3 Requirements、V4 及更早的 Product Design 和旧 Registry/Mapping 继续保留为历史输入，不再作为当前 Product Authority。
 
 ---
 

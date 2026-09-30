@@ -1,6 +1,6 @@
 # HyAgent 产品设计文档 V5
 
-> 状态：当前长期目标产品设计基线 / 待本轮 Human 产品评审  
+> 状态：当前长期目标产品设计基线 / HUMAN PRODUCT GATE PASS（`HYDEC-20260928-002`；证据 `HRE-20260928-022`）  
 > 上游：`docs/product/hyagent-product-requirements-v4.md`  
 > 上一版：`hyagent-product-design-v4.md`  
 > 本版目的：在保留 V4 已接受产品主干的基础上，把连续目标守护、要求执行闭环、责任边界、Desktop 可运行性和工程方案形成纪律回收到统一产品设计。

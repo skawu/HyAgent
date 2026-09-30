@@ -43,8 +43,8 @@ HyAgent Desktop 是完整产品；本地 Workspace、产品理解、Goal、Agent
 
 ## 当前已通过评审的基线
 
-- Product Requirements：`docs/product/hyagent-product-requirements-v3.md`
-- Product Design：`docs/product/hyagent-product-design-v4.md`
+- Product Requirements：`docs/product/hyagent-product-requirements-v4.md`（Human Product Gate PASS）
+- Product Design：`docs/product/hyagent-product-design-v5.md`（Human Product Gate PASS）
 - Product solution-formation amendment：`docs/product/solution-formation-discipline-v1.md`
 - Product responsibility-boundary amendment：`docs/product/product-baseline-amendment-responsibility-boundary-discipline-v1.md`
 - Human 产品评审：PASS

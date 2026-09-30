@@ -2,8 +2,8 @@
 
 > 当前状态：**Architecture V2 ACCEPTED / HUMAN ARCHITECTURE GATE PASS**  
 > Product Gate：**PASS**  
-> 产品需求基线：`docs/product/hyagent-product-requirements-v3.md`  
-> 产品设计基线：`docs/product/hyagent-product-design-v4.md`  
+> 产品需求基线：`docs/product/hyagent-product-requirements-v4.md`
+> 产品设计基线：`docs/product/hyagent-product-design-v5.md`
 > 当前架构：`hyagent-internal-architecture-v2.md`  
 > Architecture Decision：`.agents/decisions/architecture/HYDEC-20260928-001-human-architecture-gate-pass-v2.md`  
 > Detailed Design：**ACTIVE**  
@@ -14,7 +14,7 @@
 
 当前主线：
 
-`Accepted Target Product Requirements V3 → Accepted Product Design V4 → Accepted Internal Architecture V2 → Detailed Design → Technology Selection → Implementation WBS`
+`Accepted Target Product Requirements V4 → Accepted Product Design V5 → Accepted Internal Architecture V2 → Detailed Design → Technology Selection → Implementation WBS`
 
 ---
 
