@@ -1,0 +1,58 @@
+{
+ "tools/governance/bindings/.agents/adapters/manifest.json": {
+  "source_path": ".agents/adapters/manifest.json",
+  "source_blob_sha1": "cc7aad4677eaa1ea3a290cd3207cfc9880df9291",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "category": "HYAGENT_PROVIDER_OR_EXECUTOR_BINDING",
+  "transform": "path genericization only; host/project assumptions NOT yet removed"
+ },
+ "tools/governance/bindings/.agents/adapters/opencode/agents/huayan-executor.md": {
+  "source_path": ".agents/adapters/opencode/agents/huayan-executor.md",
+  "source_blob_sha1": "c97f0a844bc79c9b4b1ce63a0aa23ea485f9dc42",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "category": "HYAGENT_PROVIDER_OR_EXECUTOR_BINDING",
+  "transform": "path genericization only; host/project assumptions NOT yet removed"
+ },
+ "tools/governance/bindings/.agents/adapters/opencode/agents/huayan-projection.md.tmpl": {
+  "source_path": ".agents/adapters/opencode/agents/huayan-projection.md.tmpl",
+  "source_blob_sha1": "7cc915145cb71a35a6da4e83f19530f001332d49",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "category": "HYAGENT_PROVIDER_OR_EXECUTOR_BINDING",
+  "transform": "path genericization only; host/project assumptions NOT yet removed"
+ },
+ "tools/governance/bindings/.agents/adapters/opencode/agents/office-deliverable.md": {
+  "source_path": ".agents/adapters/opencode/agents/office-deliverable.md",
+  "source_blob_sha1": "6dca532912c629fd05a9c04ad6052a60bd0dd5a9",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "category": "HYAGENT_PROVIDER_OR_EXECUTOR_BINDING",
+  "transform": "path genericization only; host/project assumptions NOT yet removed"
+ },
+ "tools/governance/bindings/.agents/adapters/opencode/tools/ads.ts": {
+  "source_path": ".agents/adapters/opencode/tools/ads.ts",
+  "source_blob_sha1": "bb046a003b3cd639bd000d73f1e446d3447ce37d",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "category": "HYAGENT_PROVIDER_OR_EXECUTOR_BINDING",
+  "transform": "path genericization only; host/project assumptions NOT yet removed"
+ },
+ "tools/governance/bindings/.agents/scripts/sync-agent-assets.ps1": {
+  "source_path": ".agents/scripts/sync-agent-assets.ps1",
+  "source_blob_sha1": "73bb96a98604c0ec919c24a1cb6283d27c3c2a13",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "category": "HYAGENT_PROVIDER_OR_EXECUTOR_BINDING",
+  "transform": "path genericization only; host/project assumptions NOT yet removed"
+ },
+ "tools/governance/bindings/.agents/scripts/sync-agent-assets.sh": {
+  "source_path": ".agents/scripts/sync-agent-assets.sh",
+  "source_blob_sha1": "3e39998d4d780e7dfe8ea96a1e3a8dd70d0ac568",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "category": "HYAGENT_PROVIDER_OR_EXECUTOR_BINDING",
+  "transform": "path genericization only; host/project assumptions NOT yet removed"
+ },
+ "tools/governance/bindings/.agents/scripts/sync_agent_assets.py": {
+  "source_path": ".agents/scripts/sync_agent_assets.py",
+  "source_blob_sha1": "b2e5bf62af9838578c352e073657783d06321ec6",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "category": "HYAGENT_PROVIDER_OR_EXECUTOR_BINDING",
+  "transform": "path genericization only; host/project assumptions NOT yet removed"
+ }
+}

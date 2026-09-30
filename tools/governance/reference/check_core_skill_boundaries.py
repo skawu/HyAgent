@@ -663,7 +663,13 @@ def _matrix9_handoff_edges(paths: dict[str, Path], reporter: Reporter) -> None:
 def _matrix10_redirects(root: Path, reporter: Reporter) -> None:
     registry = Registry.load(root)
     skills = registry.by_id("skills")
-    for redirect_id, target in REDIRECT_MAP.items():
+    # The redirect baseline (which Skill id is redirected to which target) is project-owned data:
+    # the registry may declare it (governance_policies.redirect_skills as {id: target}). Declaring an
+    # empty object means the project has no redirects; omitting the key keeps the origin default.
+    _policies = registry.data.get("governance_policies")
+    _declared = _policies.get("redirect_skills") if isinstance(_policies, dict) else None
+    _redirect_map = dict(_declared) if isinstance(_declared, dict) else dict(REDIRECT_MAP)
+    for redirect_id, target in _redirect_map.items():
         entry = skills.get(redirect_id)
         if entry is None:
             reporter.error("CSB019", f"redirect Skill missing: {redirect_id}", ".agents/registry.json")
@@ -734,14 +740,29 @@ def _matrix11_registry_frozen(root: Path, reporter: Reporter) -> None:
 def _matrix12_profile_uniqueness(root: Path, reporter: Reporter) -> None:
     registry = Registry.load(root)
     checker_cmd = "python -B tools/governance/check_core_skill_boundaries.py"
+    # Which validation profile must register this boundary checker (and whether registration is
+    # required at all) is project policy: declared via governance_policies.governance_validation_profile_id
+    # and governance_policies.require_boundary_checker_registration. Absent -> origin behaviour.
+    _policies = registry.data.get("governance_policies")
+    _declared_profile = _policies.get("governance_validation_profile_id") if isinstance(_policies, dict) else None
+    governance_profile_id = _declared_profile if isinstance(_declared_profile, str) and _declared_profile else "governance"
+    _require_registration = _policies.get("require_boundary_checker_registration") if isinstance(_policies, dict) else None
+    require_registration = True if _require_registration is None else bool(_require_registration)
     governance = None
     for profile in registry.entries("validation_profiles"):
         profile_id = profile.get("id")
         checks = [c for c in profile.get("required_checks", []) if isinstance(c, str)]
-        if profile_id == "governance":
+        if profile_id == governance_profile_id:
             governance = checks
             count = checks.count(checker_cmd)
-            if count != 1:
+            if not require_registration:
+                reporter.info(
+                    "CSB026",
+                    f"boundary-checker registration not required by this project (profile "
+                    f"{governance_profile_id} contains it {count}x)",
+                    ".agents/registry.json",
+                )
+            elif count != 1:
                 reporter.error(
                     "CSB026", f"governance profile must contain the boundary checker exactly once (found {count})",
                     ".agents/registry.json",

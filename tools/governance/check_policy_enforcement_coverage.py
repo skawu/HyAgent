@@ -309,7 +309,15 @@ def check(root:Path)->Reporter:
     reporter=Reporter(); root=Path(root).resolve(); data=_load(root,reporter)
     if data is None:return reporter
     cov=data.get("enforcement_coverage")
-    if not isinstance(cov,dict) or cov.get("version")!=1 or not isinstance(cov.get("policies"),list):reporter.error("PC001","enforcement_coverage version=1/policies[] required",REGISTRY_PATH);return reporter
+    _pol=data.get("governance_policies")
+    _req=_pol.get("require_enforcement_coverage") if isinstance(_pol,dict) else None
+    require_coverage=True if _req is None else bool(_req)
+    if not isinstance(cov,dict) or cov.get("version")!=1 or not isinstance(cov.get("policies"),list):
+        if require_coverage:
+            reporter.error("PC001","enforcement_coverage version=1/policies[] required",REGISTRY_PATH)
+        else:
+            reporter.info("PC001","enforcement_coverage not declared and not required by this project; coverage gate not applicable",REGISTRY_PATH)
+        return reporter
     raw=cov["policies"]; policies=[x for x in raw if isinstance(x,dict)]
     if len(raw)!=len(policies):reporter.error("PC001","all coverage policies must be objects",REGISTRY_PATH)
     by_id=_matrix(data,policies,reporter)

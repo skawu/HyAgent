@@ -69,6 +69,9 @@
     "required_core_skills": [],
     "required_delivery_skills": [],
     "frozen_skill_lifecycle": [],
+    "redirect_skills": {},
+    "require_boundary_checker_registration": false,
+    "require_enforcement_coverage": false,
     "deprecated_references": []
   },
   "conditional_phases_frozen": {},

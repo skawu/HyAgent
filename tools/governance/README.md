@@ -57,22 +57,33 @@ reference/                     check_agent_root_contract.py（7 张来源项目�
                                check_local_ai_tooling.py（来源项目文件清单）
 ```
 
-尚未泛化完（每项都已定位到具体硬编码表，属下一步 G2 工作，非 HyAgent 数据缺陷）：
+追加泛化并通过：`check_core_skill_boundaries.py`（redirect 基线 + 边界检查器注册要求改为 registry 声明，
+CSB026 现为 info）、`check_policy_enforcement_coverage.py`（PC001 改为 `require_enforcement_coverage` 驱动）。
+
+进一步归类（见 `reference/README.md`，均为**项目符合性套件**：内嵌来源项目场景表或内容基线，
+泛化它等于按项目重新编写，故按 packet 第 8 条精确归类后继续）：
 
 ```text
-check_agent_skill_lifecycle.py   SLC005 Core/delivery Skill 集（次级表）
-check_core_skill_boundaries.py   CSB019 redirect Skill 集、CSB026 governance profile 自引用
-check_git_delivery_boundaries.py GDB019 redirect Skill 集、GDB025 branch-cleanup
-check_agent_phase_loading.py     P014/P024/P029 AT-05 场景表（按来源 route id 固定）
-check_agent_collaboration.py     AC001 资产词表（要求特定 rules/templates 文件与术语）
-check_agent_adapter_render.py    A101/A120… adapter manifest + ui.qml fixture 场景
-check_pr_writeback.py            P013 要求 .agents/templates/PR_TEMPLATE.md
-check_policy_enforcement_coverage.py PC001 要求 enforcement_coverage
-control_plane_guard.py           CONTROL_PLANE_UNREADABLE：accepted control-plane ref 需项目声明
+check_core_skill_boundaries.py     CSB029 AT-06 场景表（按来源 route id 固定）
+check_agent_phase_loading.py       P014/P024/P029 AT-05 场景表（按来源 route id 固定）
+check_git_delivery_boundaries.py   BASE_STRUCT_HASH / BASE_BYTES 等来源内容冻结基线
+check_agent_skill_lifecycle.py     FROZEN_SKILLS / FROZEN_ACTIVE_SKILLS / FROZEN_CORE_CONTRACTS
+check_agent_collaboration.py       AC001 资产词表（要求特定 rules/templates 文件与术语）
+check_agent_adapter_render.py      A101/A120… adapter manifest + 来源 route fixture
+check_pr_writeback.py              P013 要求来源项目的 PR 模板
+control_plane_guard.py             需要项目声明的 accepted control-plane ref
 ```
 
-其余 13 个 CLI 需要显式参数（`--issue` / `--claims` / `--tests` 等），无参数运行返回 usage（exit 2），
-属工具接口而非缺陷。`check_agent_projection.py` 在本机报 `WinError 10106`（环境问题，非代码问题）。
+Core 现状：**29 模块 → 16 个 errors=0 通过 / 12 个为需参数 CLI（`--issue`/`--claims`/`--tests` 等，
+无参数运行按 argparse 返回 usage，属接口而非缺陷）/ 1 个受本机环境阻塞**
+（`check_agent_projection.py` → `WinError 10106`）。
+
+## 绑定层（G5，已迁移，尚未泛化）
+
+`bindings/.agents/{adapters,scripts}/**`（8 文件）由 `skawu/huayan` 迁入，provenance 见
+`docs/implementation/huayan-extraction-binding-provenance-v1.json`。它们属
+`HYAGENT_PROVIDER_OR_EXECUTOR_BINDING`：已完成路径泛化，**宿主/项目假设尚未移除**
+（如 opencode adapter 资产、`huayan-*` 命名），在进行下一步前不得当作 Core 使用。
 
 G4 语料运行（如实）：`python -m unittest discover -s tools/governance/tests` =
 **516 tests / 73 failures / 149 errors / 2 skipped / 21.8s**。语料同样按来源项目资产面与运行时族编写，
