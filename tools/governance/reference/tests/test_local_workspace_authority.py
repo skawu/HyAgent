@@ -4,7 +4,9 @@ import importlib.util
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+# #116 P2-H1: the checker is Core-owned (tools/governance/), this test is reference evidence;
+# parents[2] resolves to tools/governance after the ownership split.
+ROOT = Path(__file__).resolve().parents[2]
 MODULE = ROOT / "check_local_workspace_authority.py"
 spec = importlib.util.spec_from_file_location("check_local_workspace_authority", MODULE)
 assert spec and spec.loader

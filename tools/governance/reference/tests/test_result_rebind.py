@@ -18,7 +18,7 @@ import native_v2 as nv2
 import native_v2_result as nvr
 import native_v2_owner as owner
 from agent_governance import work_control_v2 as wc
-from agent_governance import work_control_v2_owner as wo
+import work_control_v2_owner as wo
 
 HEAD_OLD = "a" * 40          # head bound by the consumed waiting-review Result
 HEAD_NEW = "b" * 40          # reviewed head of the correction (live PR head)

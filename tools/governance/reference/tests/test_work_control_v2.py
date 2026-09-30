@@ -9,7 +9,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from agent_governance import work_control_v2 as wc  # noqa: E402
-from agent_governance import work_control_v2_owner as owner  # noqa: E402
+import work_control_v2_owner as owner  # noqa: E402
 
 
 def control(**over):

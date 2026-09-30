@@ -16,7 +16,7 @@ if str(ROOT) not in sys.path:
 import native_v2_owner as owner
 import owner_disposition as disp
 from agent_governance import work_control_v2 as wc
-from agent_governance import work_control_v2_owner as wo
+import work_control_v2_owner as wo
 
 HEAD = "b" * 40
 OLD_DISPATCH = "d" * 32

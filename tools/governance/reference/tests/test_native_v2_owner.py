@@ -14,7 +14,7 @@ if str(ROOT) not in sys.path:
 import native_v2 as nv_mod  # noqa: E402
 import native_v2_owner as adapter  # noqa: E402
 from agent_governance import work_control_v2 as wc  # noqa: E402
-from agent_governance import work_control_v2_owner as owner  # noqa: E402
+import work_control_v2_owner as owner  # noqa: E402
 
 
 def issue_body(**over):

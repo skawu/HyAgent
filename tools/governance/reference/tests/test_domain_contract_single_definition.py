@@ -27,7 +27,7 @@ import native_v2_result as result_v2  # noqa: E402
 import self_discovery_core as sdc  # noqa: E402
 from agent_governance import packet_precheck as pp  # noqa: E402
 from agent_governance import work_control_v2 as wc  # noqa: E402
-from agent_governance import work_control_v2_owner as owner  # noqa: E402
+import work_control_v2_owner as owner  # noqa: E402
 
 DISPATCH = "d" * 32
 HEAD = "b" * 40

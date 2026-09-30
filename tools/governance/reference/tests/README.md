@@ -20,32 +20,44 @@ rule names, frozen hashes or route ids.
 Run from a HyAgent-only checkout (`PYTHONPATH=tools/governance`):
 
 ```text
-collection       622 tests collected, 43 collection errors
-run (--continue-on-collection-errors)
-                 275 failed, 343 passed, 3 skipped, 55 errors, 113 subtests passed
+collection (before the self-inflicted fixes)   622 tests collected, 43 collection errors
+collection (after them, current)               657 tests collected, 41 collection errors
+run (--continue-on-collection-errors)          275 failed, 343 passed, 3 skipped, 55 errors, 113 subtests passed
 ```
 
 Neither number is a Phase 2/Phase 3 target: the corpus was migrated from the origin project and its
 expectations belong to that project. The run is recorded so the boundary stays visible instead of being
 hidden or averaged into a headline.
 
-Collection-error taxonomy:
+Collection-error taxonomy (corrected after the fixes; an earlier revision of this file described the
+`prepare_ready*` case as a path artifact, which was wrong — those modules are simply not in this
+repository):
 
 ```text
-origin-only runtime family, never migrated   native_v2*, executor_host_broker/launcher, owner_dispatcher,
-                                            acceptance_decision, check_execution_contract,
-                                            check_text_encoding, bootstrap_remote_main,
-                                            _local_execution_bootstrap_impl   -> REFERENCE_ONLY
-ownership-split path assumption              tests compute ROOT = parents[1] and expect the tool next to
-                                            them (prepare_ready.py, prepare_ready_v2.py,
-                                            check_local_workspace_authority.py) while those tools are Core
-                                            -> harness artifact of the split, no gate impact
-G3 relocation                                test imports `from agent_governance import
-                                            work_control_v2_owner`; the module now lives in
-                                            reference/runtime-dependent/  -> reference-side import to update
+FIXED — self-inflicted by the ownership split / relocation
+  check_local_workspace_authority   the checker is Core-owned; the reference test resolved it next to
+                                    itself -> now resolves to tools/governance/  (collectable)
+  work_control_v2_owner             module moved to reference/runtime-dependent/ while reference tests
+                                    kept `from agent_governance import work_control_v2_owner` -> bare
+                                    import (the harness conftest already exposes that directory)
+  net effect                        +35 collectable tests, 2 fewer error files; the other files that
+                                    imported work_control_v2_owner now fail later, on a never-migrated
+                                    module, so they stay REFERENCE_ONLY
+
+REMAINING — origin-only, cannot be resolved here (no path or import fix exists)
+  never migrated into HyAgent        _local_execution_bootstrap_impl, acceptance_decision,
+                                    bootstrap_remote_main, check_execution_contract, check_text_encoding,
+                                    executor_host_broker, executor_host_launcher, native_v2,
+                                    native_v2_continuation, native_v2_owner, native_v2_result,
+                                    owner_dispatcher, owner_v2, self_discovery, self_discovery_core,
+                                    validation_runner
+  referenced but never present       prepare_ready.py, prepare_ready_v2.py (their two tests are the last
+                                    FileNotFoundError pair)
+  -> REFERENCE_ONLY. Resolving these means migrating the origin runtime family, which is out of scope
+     for this migration (it is the #100/#93/#101 surface) and is deliberately not attempted.
 ```
 
 The harness conftest in this directory puts `tools/governance`, this directory and
 `reference/runtime-dependent` on `sys.path`, so reference tests whose subject module *was* migrated can
-still be collected. Fixing the remaining three categories would only cosmetically raise a number that is
-deliberately not part of any PASS gate; it is recorded here as evidence rather than worked around.
+still be collected. The remaining errors only affect a number that is deliberately not part of any PASS
+gate; they are recorded here as evidence rather than worked around.
