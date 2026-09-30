@@ -1,0 +1,71 @@
+{
+  "schema_version": 4,
+  "name": "HyAgent ADS governance registry",
+  "authority": {
+    "root_contract": "AGENTS.md",
+    "human_index": ".agents/README.md",
+    "task_source": "GitHub Issue / Pull Request",
+    "product_entry": "docs/product/README.md",
+    "machine_facts": [
+      "docs/",
+      "tools/",
+      ".agents/"
+    ]
+  },
+  "status_values": [
+    "active",
+    "restricted",
+    "manual-only",
+    "redirected",
+    "retired",
+    "needs-review"
+  ],
+  "phase_enum": [
+    "intake",
+    "plan",
+    "implement",
+    "validate",
+    "review",
+    "deliver",
+    "complete"
+  ],
+  "rules": [],
+  "cross_cutting_rules": [],
+  "skills": [],
+  "memory_layers": [],
+  "validation_profiles": [
+    {
+      "id": "governance",
+      "canonical_source": "AGENTS.md",
+      "required_checks": [
+        "python tools/requirements/validate_execution_artifacts.py"
+      ]
+    },
+    {
+      "id": "product-baseline",
+      "canonical_source": "docs/product/README.md",
+      "required_checks": [
+        "python tools/requirements/validate_product_requirements.py --root .",
+        "python tools/requirements/validate_long_term_product_requirements.py --root ."
+      ]
+    },
+    {
+      "id": "governance-toolkit",
+      "canonical_source": "tools/governance/README.md",
+      "required_checks": [
+        "python tools/governance/check_agent_assets.py",
+        "python tools/governance/check_agent_routes.py"
+      ]
+    }
+  ],
+  "task_routes": [],
+  "adapters": [],
+  "external_assets": [],
+  "governance_policies": {
+    "required_routes": [],
+    "deprecated_references": []
+  },
+  "enforcement_coverage": {},
+  "instruction_scopes": [],
+  "phase_skills_frozen": {}
+}

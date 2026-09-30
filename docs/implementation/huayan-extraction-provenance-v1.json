@@ -1,0 +1,812 @@
+{
+ "tools/governance/_bootstrap_remote_main_impl.py": {
+  "source_path": "tools/ai-governance/_bootstrap_remote_main_impl.py",
+  "source_blob_sha1": "7a2bd023dd86c69f15acf5968e74a2e2f345ad00",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/agent_governance/__init__.py": {
+  "source_path": "tools/ai-governance/agent_governance/__init__.py",
+  "source_blob_sha1": "c5b29682896eab7e1c930a7f80bc9f13e46d4d28",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/agent_governance/_github_store_core.py": {
+  "source_path": "tools/ai-governance/agent_governance/_github_store_core.py",
+  "source_blob_sha1": "acc6cfb6ca28a5fba6830d2db2bb02ea5315b8e0",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/agent_governance/adapter_render.py": {
+  "source_path": "tools/ai-governance/agent_governance/adapter_render.py",
+  "source_blob_sha1": "76007a9118c5856fd9540e61b0dc115b0b79988c",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/agent_governance/agent_result.py": {
+  "source_path": "tools/ai-governance/agent_governance/agent_result.py",
+  "source_blob_sha1": "4e5335d6a9f9ec8d3406087ca28401af827acb94",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/agent_governance/context.py": {
+  "source_path": "tools/ai-governance/agent_governance/context.py",
+  "source_blob_sha1": "04e366127a72a4af3d7150123b6fd9067ce649dc",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/agent_governance/diagnostics.py": {
+  "source_path": "tools/ai-governance/agent_governance/diagnostics.py",
+  "source_blob_sha1": "c713e070045f2dd392e98a24fd43c56826e662ce",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/agent_governance/github_store.py": {
+  "source_path": "tools/ai-governance/agent_governance/github_store.py",
+  "source_blob_sha1": "d4c2e2714a7ef57d037be775ba071f9764e082fa",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/agent_governance/markdown.py": {
+  "source_path": "tools/ai-governance/agent_governance/markdown.py",
+  "source_blob_sha1": "0ec07a910d877bd5f186411fd459eefb9ebd4906",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/agent_governance/observable_process.py": {
+  "source_path": "tools/ai-governance/agent_governance/observable_process.py",
+  "source_blob_sha1": "22ece03dab16f72e0444943c08aaa5bf636d99b1",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/agent_governance/packet_precheck.py": {
+  "source_path": "tools/ai-governance/agent_governance/packet_precheck.py",
+  "source_blob_sha1": "31e6dcd62d33812842732d6c00133d3935061b71",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/agent_governance/projection.py": {
+  "source_path": "tools/ai-governance/agent_governance/projection.py",
+  "source_blob_sha1": "3cca31b7610150cd30d13b15bb77dd42f9e7068a",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/agent_governance/ready_admission.py": {
+  "source_path": "tools/ai-governance/agent_governance/ready_admission.py",
+  "source_blob_sha1": "e818592879e33d172aed1ed5f88e851fa7915bcf",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/agent_governance/registry.py": {
+  "source_path": "tools/ai-governance/agent_governance/registry.py",
+  "source_blob_sha1": "9ed818268cb65b6b30f0f28033e97ce168e4b99a",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/agent_governance/repository.py": {
+  "source_path": "tools/ai-governance/agent_governance/repository.py",
+  "source_blob_sha1": "fda9b8d593145f8721c2623561ee688e55273d5d",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/agent_governance/repository_profile.py": {
+  "source_path": "tools/ai-governance/agent_governance/repository_profile.py",
+  "source_blob_sha1": "9584ea3a0dff89058c13dbec4b8a9a34f50fcc12",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/agent_governance/runtime_gate.py": {
+  "source_path": "tools/ai-governance/agent_governance/runtime_gate.py",
+  "source_blob_sha1": "ed379acd6ea2d3f27bceb18848dca85368ada3ae",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/agent_governance/work_control_v2.py": {
+  "source_path": "tools/ai-governance/agent_governance/work_control_v2.py",
+  "source_blob_sha1": "a3be108811d7d8aee7a1a41387b45e732e3e10a9",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/agent_governance/work_control_v2_owner.py": {
+  "source_path": "tools/ai-governance/agent_governance/work_control_v2_owner.py",
+  "source_blob_sha1": "197d8b44090de972bb9b48da152155d1ecd8bcb8",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/agent_governance/workspace_entry.py": {
+  "source_path": "tools/ai-governance/agent_governance/workspace_entry.py",
+  "source_blob_sha1": "07b8ff94e9fda1f72cf09491d54f3b08ffdbbe06",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/agent_governance/workspace_ownership.py": {
+  "source_path": "tools/ai-governance/agent_governance/workspace_ownership.py",
+  "source_blob_sha1": "ee49594c92bcde1d21130074e19ee15859eb18bc",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/apply_action_plan.py": {
+  "source_path": "tools/ai-governance/apply_action_plan.py",
+  "source_blob_sha1": "6ff34b265c95fe6f9c63c01c7dc6b734289b726f",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/check_agent_adapter_render.py": {
+  "source_path": "tools/ai-governance/check_agent_adapter_render.py",
+  "source_blob_sha1": "4d9e3c4a45acdbe8a28172983fe9ced1990b8b14",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/check_agent_assets.py": {
+  "source_path": "tools/ai-governance/check_agent_assets.py",
+  "source_blob_sha1": "b242ca7735738ce24b365ea7127cf906e41e7888",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/check_agent_collaboration.py": {
+  "source_path": "tools/ai-governance/check_agent_collaboration.py",
+  "source_blob_sha1": "678fb6e6b515ede9f8efd29021c4bd550393c253",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/check_agent_command_freshness.py": {
+  "source_path": "tools/ai-governance/check_agent_command_freshness.py",
+  "source_blob_sha1": "00af63ebefce885e1d5944e0c1d66e5fb51b211d",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/check_agent_context.py": {
+  "source_path": "tools/ai-governance/check_agent_context.py",
+  "source_blob_sha1": "11abf2837ab0e74fa484ec1769c21099a76e3b62",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/check_agent_instruction_scopes.py": {
+  "source_path": "tools/ai-governance/check_agent_instruction_scopes.py",
+  "source_blob_sha1": "cebe2293afed32f073794f348f9a7be7c345a3f7",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/check_agent_memory.py": {
+  "source_path": "tools/ai-governance/check_agent_memory.py",
+  "source_blob_sha1": "3501d0c8d97fa8b0dca9ae81cf74cc5d340720fb",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/check_agent_phase_loading.py": {
+  "source_path": "tools/ai-governance/check_agent_phase_loading.py",
+  "source_blob_sha1": "9df2ce12efc1f1ed91c11a48bf63ff6cf5dfe1ae",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/check_agent_projection.py": {
+  "source_path": "tools/ai-governance/check_agent_projection.py",
+  "source_blob_sha1": "0def7e3efbced26c3aeb92dcc13d17fe72f30a16",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/check_agent_references.py": {
+  "source_path": "tools/ai-governance/check_agent_references.py",
+  "source_blob_sha1": "632922cf53454cbf2a054dcb673f1c77a82be328",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/check_agent_root_contract.py": {
+  "source_path": "tools/ai-governance/check_agent_root_contract.py",
+  "source_blob_sha1": "7990c20de857976273bf949bd4e1b34b05941559",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/check_agent_routes.py": {
+  "source_path": "tools/ai-governance/check_agent_routes.py",
+  "source_blob_sha1": "fa8a69011efe95f4d385d428ebfff5fb317f3b1d",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/check_agent_skill_format.py": {
+  "source_path": "tools/ai-governance/check_agent_skill_format.py",
+  "source_blob_sha1": "439c88341832f101575263a8cd346e87edeacaaf",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/check_agent_skill_lifecycle.py": {
+  "source_path": "tools/ai-governance/check_agent_skill_lifecycle.py",
+  "source_blob_sha1": "1b27bc8c1ce03a61df01d0e41452fd764173ecab",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/check_agent_tool_neutrality.py": {
+  "source_path": "tools/ai-governance/check_agent_tool_neutrality.py",
+  "source_blob_sha1": "10af09625c708bffee896b45c87d40bc30bc2c4a",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/check_atomic_issue.py": {
+  "source_path": "tools/ai-governance/check_atomic_issue.py",
+  "source_blob_sha1": "e91d506a85ed3f654dbc7f79d7d605cdda148810",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/check_claim_arbitration.py": {
+  "source_path": "tools/ai-governance/check_claim_arbitration.py",
+  "source_blob_sha1": "400f2bf81f8b84ece8eafce1f64830606590745a",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/check_core_skill_boundaries.py": {
+  "source_path": "tools/ai-governance/check_core_skill_boundaries.py",
+  "source_blob_sha1": "e759bc4961e0459021a72db777f0a285d4579e44",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/check_git_delivery_boundaries.py": {
+  "source_path": "tools/ai-governance/check_git_delivery_boundaries.py",
+  "source_blob_sha1": "401eeb0ef43da56548b32f9f39d4ad5c8d92a167",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/check_local_ai_tooling.py": {
+  "source_path": "tools/ai-governance/check_local_ai_tooling.py",
+  "source_blob_sha1": "15a11d896ae9836d38c05ed250a7efe61d2444ab",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/check_local_execution_bootstrap.py": {
+  "source_path": "tools/ai-governance/check_local_execution_bootstrap.py",
+  "source_blob_sha1": "ca4792231efef6d72d0d49021577f937301ae586",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/check_local_workspace_authority.py": {
+  "source_path": "tools/ai-governance/check_local_workspace_authority.py",
+  "source_blob_sha1": "31144b06e4547648321a83a557024d3b755bc314",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/check_merge_gate.py": {
+  "source_path": "tools/ai-governance/check_merge_gate.py",
+  "source_blob_sha1": "aee479e8a5d5503f07d29cec28d8294c017b22b3",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/check_owner_delegation_gate.py": {
+  "source_path": "tools/ai-governance/check_owner_delegation_gate.py",
+  "source_blob_sha1": "63b6fb9d1f703fbb146dcf598d2e67e2c3f2df0b",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/check_packet_executable.py": {
+  "source_path": "tools/ai-governance/check_packet_executable.py",
+  "source_blob_sha1": "eba8a9536b70c98cb16bbcc6331726f28b96d55d",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/check_policy_enforcement_coverage.py": {
+  "source_path": "tools/ai-governance/check_policy_enforcement_coverage.py",
+  "source_blob_sha1": "b1be9394062b0919a265fbf6370c140a43db4297",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/check_pr_writeback.py": {
+  "source_path": "tools/ai-governance/check_pr_writeback.py",
+  "source_blob_sha1": "8a5ba56a72ec05a8501331a87e01ef8e67aa15ec",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/check_ready_admission.py": {
+  "source_path": "tools/ai-governance/check_ready_admission.py",
+  "source_blob_sha1": "0f3a6193d6f9e6810487afba93edd85cba4c2a7d",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/check_runtime_action_gate.py": {
+  "source_path": "tools/ai-governance/check_runtime_action_gate.py",
+  "source_blob_sha1": "1ac8e0f4acc663f343d0d85342b6bab228169a09",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/classify_pr.py": {
+  "source_path": "tools/ai-governance/classify_pr.py",
+  "source_blob_sha1": "2bcd214ee0aca5f7eff96bc58786853af9634ec7",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/collect_baseline.py": {
+  "source_path": "tools/ai-governance/collect_baseline.py",
+  "source_blob_sha1": "280dcf473337d823f0a96b1b154be6f57bc91a5c",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/control_plane_guard.py": {
+  "source_path": "tools/ai-governance/control_plane_guard.py",
+  "source_blob_sha1": "6318aeafe32ac13ffb84d258e136d1dfa2239dd1",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/generate_action_plan.py": {
+  "source_path": "tools/ai-governance/generate_action_plan.py",
+  "source_blob_sha1": "9ec9ad6b45e293a7a5ef83f826bd9b795a06bf40",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/local_execution_bootstrap.py": {
+  "source_path": "tools/ai-governance/local_execution_bootstrap.py",
+  "source_blob_sha1": "c373257267a7ef34f625b361ff78b353f2ddb00c",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/render_agent_adapter.py": {
+  "source_path": "tools/ai-governance/render_agent_adapter.py",
+  "source_blob_sha1": "e1005122bf377b859a8c0bf00999fc1087b1d0c6",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/show_agent_context.py": {
+  "source_path": "tools/ai-governance/show_agent_context.py",
+  "source_blob_sha1": "eeea5e6fe5d6ab7d84164f238353629bda31492f",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/show_agent_projection.py": {
+  "source_path": "tools/ai-governance/show_agent_projection.py",
+  "source_blob_sha1": "105ad7e832759d1e6da148e5036f358f20c47e0c",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/sync_current_state.py": {
+  "source_path": "tools/ai-governance/sync_current_state.py",
+  "source_blob_sha1": "1fe39e9bbc1dd23afb342f1eb5520084b73cf71a",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/sync_project_options.py": {
+  "source_path": "tools/ai-governance/sync_project_options.py",
+  "source_blob_sha1": "a0ceb42527ff49de0f7f221305c78327d3ddc55f",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/temp_workspace_guard.py": {
+  "source_path": "tools/ai-governance/temp_workspace_guard.py",
+  "source_blob_sha1": "75fbdcb6417b3b18f3c1ac9ae6bd5c2899e1e4c2",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/__init__.py": {
+  "source_path": "tools/ai-governance/tests/__init__.py",
+  "source_blob_sha1": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/conftest.py": {
+  "source_path": "tools/ai-governance/tests/conftest.py",
+  "source_blob_sha1": "00e64039fc3f210233a6e2d33959069d7d7980db",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/fixtures/stage_aware_local_bootstrap_cases.json": {
+  "source_path": "tools/ai-governance/tests/fixtures/stage_aware_local_bootstrap_cases.json",
+  "source_blob_sha1": "063729030c0b92b770c0d889384155ce002cefa1",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_agent_adapter_render.py": {
+  "source_path": "tools/ai-governance/tests/test_agent_adapter_render.py",
+  "source_blob_sha1": "c3b3be84f491df93f59d1d319ae450678e5a70f0",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_agent_collaboration.py": {
+  "source_path": "tools/ai-governance/tests/test_agent_collaboration.py",
+  "source_blob_sha1": "673738f8c9fe40c5953101be2efd9fb5d6db3570",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_agent_context.py": {
+  "source_path": "tools/ai-governance/tests/test_agent_context.py",
+  "source_blob_sha1": "f035ce3653ec255194938b8e554528462c35193a",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_agent_phase_loading.py": {
+  "source_path": "tools/ai-governance/tests/test_agent_phase_loading.py",
+  "source_blob_sha1": "93bd5c625e057a536a9886c20cd056c119963f5a",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_agent_projection.py": {
+  "source_path": "tools/ai-governance/tests/test_agent_projection.py",
+  "source_blob_sha1": "844102f3b32602933c62f6e10268aff2d2407aa5",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_agent_result.py": {
+  "source_path": "tools/ai-governance/tests/test_agent_result.py",
+  "source_blob_sha1": "806aa5fec04b8a1c584d5f97c28a41efbacc87fb",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_agent_root_contract.py": {
+  "source_path": "tools/ai-governance/tests/test_agent_root_contract.py",
+  "source_blob_sha1": "2bdedd564d4fe470ef669d88a06a372f427183d7",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_agent_skill_lifecycle.py": {
+  "source_path": "tools/ai-governance/tests/test_agent_skill_lifecycle.py",
+  "source_blob_sha1": "3789d9ca7dd662bde5f9a73ea45a5838ab67fe7b",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_bootstrap_remote_main.py": {
+  "source_path": "tools/ai-governance/tests/test_bootstrap_remote_main.py",
+  "source_blob_sha1": "1f430e1b99f335afafc7cbedc839212162d5f1d6",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_claim_arbitration.py": {
+  "source_path": "tools/ai-governance/tests/test_claim_arbitration.py",
+  "source_blob_sha1": "59397b2d68cfe0f28d5cd302667b06f1d59308ec",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_control_plane_guard.py": {
+  "source_path": "tools/ai-governance/tests/test_control_plane_guard.py",
+  "source_blob_sha1": "8d365f64a8962c2d96878ec9fdf58905b9903b36",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_convergence_correction.py": {
+  "source_path": "tools/ai-governance/tests/test_convergence_correction.py",
+  "source_blob_sha1": "81bbca863d9aeeff142cb69640141a634cf9c7d1",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_core_skill_boundaries.py": {
+  "source_path": "tools/ai-governance/tests/test_core_skill_boundaries.py",
+  "source_blob_sha1": "10749b2e06b6c6e4a08d3fdd7fe61825b88a1ad5",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_developer_generic_trigger.py": {
+  "source_path": "tools/ai-governance/tests/test_developer_generic_trigger.py",
+  "source_blob_sha1": "0cc7670b7e8978719848cdca745b69ae801fd880",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_developer_work_session.py": {
+  "source_path": "tools/ai-governance/tests/test_developer_work_session.py",
+  "source_blob_sha1": "887b9c61648849b92ab04456e6c23cdc38a04750",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_domain_contract_single_definition.py": {
+  "source_path": "tools/ai-governance/tests/test_domain_contract_single_definition.py",
+  "source_blob_sha1": "bb1905bb465e1c1b8999f3b98e116d22586544fc",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_execution_contract.py": {
+  "source_path": "tools/ai-governance/tests/test_execution_contract.py",
+  "source_blob_sha1": "62bc25cbbf098968687f343fb1cd60a2c3385941",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_executor_host_broker.py": {
+  "source_path": "tools/ai-governance/tests/test_executor_host_broker.py",
+  "source_blob_sha1": "7d258e9720de3f596d0c55f75a25dfdfdc4b8468",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_executor_host_broker_run.py": {
+  "source_path": "tools/ai-governance/tests/test_executor_host_broker_run.py",
+  "source_blob_sha1": "350b98fe627d6b775ac809339f42b41258b97e23",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_executor_host_broker_terminal.py": {
+  "source_path": "tools/ai-governance/tests/test_executor_host_broker_terminal.py",
+  "source_blob_sha1": "1327201b341289ecf3a2415098332aabd9dae810",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_executor_host_launcher.py": {
+  "source_path": "tools/ai-governance/tests/test_executor_host_launcher.py",
+  "source_blob_sha1": "035bacc1bc5fedbe235e5662a13f10e02e1eddb4",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_executor_host_launcher_hardening.py": {
+  "source_path": "tools/ai-governance/tests/test_executor_host_launcher_hardening.py",
+  "source_blob_sha1": "ddc90139c56ff4a96be22910f6d2e4b97797b627",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_executor_host_maintenance_proof.py": {
+  "source_path": "tools/ai-governance/tests/test_executor_host_maintenance_proof.py",
+  "source_blob_sha1": "23b600421714d20f69b0852ec9f583ebc817cbb6",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_executor_host_runtime_isolation.py": {
+  "source_path": "tools/ai-governance/tests/test_executor_host_runtime_isolation.py",
+  "source_blob_sha1": "5c49a528af5424096e1011dfcde2e0ec4b373873",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_executor_host_terminal_runtime_binding.py": {
+  "source_path": "tools/ai-governance/tests/test_executor_host_terminal_runtime_binding.py",
+  "source_blob_sha1": "985671f4c270ccf591d8b3e59d1459069d0fb154",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_git_delivery_boundaries.py": {
+  "source_path": "tools/ai-governance/tests/test_git_delivery_boundaries.py",
+  "source_blob_sha1": "6a2217ba9e9184e9c02ff315d933216d133efbe6",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_github_store.py": {
+  "source_path": "tools/ai-governance/tests/test_github_store.py",
+  "source_blob_sha1": "0799c644c8218df69d31c7c2dfd2e8fa7f92a3ff",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_github_store_root_binding.py": {
+  "source_path": "tools/ai-governance/tests/test_github_store_root_binding.py",
+  "source_blob_sha1": "d9f16b756a9974fa4df96992937096899b0eae14",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_github_store_transcript_isolation.py": {
+  "source_path": "tools/ai-governance/tests/test_github_store_transcript_isolation.py",
+  "source_blob_sha1": "243091c1f3c1229f18e69dec2a011494cfd0db48",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_governance.py": {
+  "source_path": "tools/ai-governance/tests/test_governance.py",
+  "source_blob_sha1": "c0f61416efd7388c2f6ac064bde43c67e47ce6fc",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_instruction_scopes.py": {
+  "source_path": "tools/ai-governance/tests/test_instruction_scopes.py",
+  "source_blob_sha1": "4a6742bc1562c12bfbd6af6bb304e06d6ffc5973",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_local_execution_adapter.py": {
+  "source_path": "tools/ai-governance/tests/test_local_execution_adapter.py",
+  "source_blob_sha1": "901090815d0c6c4a105d4a71d90ab90bb21d6153",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_local_execution_bootstrap.py": {
+  "source_path": "tools/ai-governance/tests/test_local_execution_bootstrap.py",
+  "source_blob_sha1": "ff4e2a25e360d393d7ef99f23056f10fd38708a0",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_local_workspace_authority.py": {
+  "source_path": "tools/ai-governance/tests/test_local_workspace_authority.py",
+  "source_blob_sha1": "cadf768352e0cf4038aa535208d6c23f9c26f6c7",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_local_workspace_contract.py": {
+  "source_path": "tools/ai-governance/tests/test_local_workspace_contract.py",
+  "source_blob_sha1": "2c0c5612c5844b7e54c6036ffee673fa905b89ff",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_machine_authority_receipt.py": {
+  "source_path": "tools/ai-governance/tests/test_machine_authority_receipt.py",
+  "source_blob_sha1": "09d724f052fb8c37819235295b1a8d2948b82775",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_main_completion_baseline.py": {
+  "source_path": "tools/ai-governance/tests/test_main_completion_baseline.py",
+  "source_blob_sha1": "1a4f78a6db8a373a36e0536adc393799dceef815",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_mandatory_evidence.py": {
+  "source_path": "tools/ai-governance/tests/test_mandatory_evidence.py",
+  "source_blob_sha1": "14662c18f5f7e77e4be69f381d241a7ca5c0bd57",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_native_v2.py": {
+  "source_path": "tools/ai-governance/tests/test_native_v2.py",
+  "source_blob_sha1": "da9231ff04a85447be755d3f4fefc753053111a9",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_native_v2_cutover.py": {
+  "source_path": "tools/ai-governance/tests/test_native_v2_cutover.py",
+  "source_blob_sha1": "56f20f5f2b0202f8922d940cc288d46a89072e24",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_native_v2_owner.py": {
+  "source_path": "tools/ai-governance/tests/test_native_v2_owner.py",
+  "source_blob_sha1": "74482890a5b37d1fda6c72de5cd4f75cce7accc9",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_native_v2_result.py": {
+  "source_path": "tools/ai-governance/tests/test_native_v2_result.py",
+  "source_blob_sha1": "43c6e38558e88029fdee6b5d244bb02126c23132",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_native_v2_roles.py": {
+  "source_path": "tools/ai-governance/tests/test_native_v2_roles.py",
+  "source_blob_sha1": "2ea60d311607edbf161700cd69f606b1125e5a34",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_observable_process.py": {
+  "source_path": "tools/ai-governance/tests/test_observable_process.py",
+  "source_blob_sha1": "fce4988f14a9273121813fb311836290e2ac3ab0",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_observable_progress_contract.py": {
+  "source_path": "tools/ai-governance/tests/test_observable_progress_contract.py",
+  "source_blob_sha1": "80cbb26aa994750a5aae565cc19c0462511eb717",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_owner_delegation_gate.py": {
+  "source_path": "tools/ai-governance/tests/test_owner_delegation_gate.py",
+  "source_blob_sha1": "ebb074aa8d072e4dbdecb7f3e4217640faa22fd2",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_owner_dispatcher.py": {
+  "source_path": "tools/ai-governance/tests/test_owner_dispatcher.py",
+  "source_blob_sha1": "d6d2fc5e59c7bc0b99dd4c474f27d0efab311deb",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_owner_dispatcher_orchestrator.py": {
+  "source_path": "tools/ai-governance/tests/test_owner_dispatcher_orchestrator.py",
+  "source_blob_sha1": "19240ed76e482227273cb2931dd383c382ce40b4",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_owner_intake_bounds.py": {
+  "source_path": "tools/ai-governance/tests/test_owner_intake_bounds.py",
+  "source_blob_sha1": "223973d4c657368162a0723b96f869293ba2dff5",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_packet_precheck.py": {
+  "source_path": "tools/ai-governance/tests/test_packet_precheck.py",
+  "source_blob_sha1": "94bdf496e6c097084e826d7113246da84cbf1f28",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_policy_enforcement_coverage.py": {
+  "source_path": "tools/ai-governance/tests/test_policy_enforcement_coverage.py",
+  "source_blob_sha1": "e2a676e0b3743c08c161285bebfe617d34b5afac",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_preflight_registry.py": {
+  "source_path": "tools/ai-governance/tests/test_preflight_registry.py",
+  "source_blob_sha1": "c761301d063c88b40d3d61abbcd1ded3089079f7",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_prepare_ready.py": {
+  "source_path": "tools/ai-governance/tests/test_prepare_ready.py",
+  "source_blob_sha1": "275774f09b391ed90ff041a39f7c67ce59fbc5d4",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_prepare_ready_v2.py": {
+  "source_path": "tools/ai-governance/tests/test_prepare_ready_v2.py",
+  "source_blob_sha1": "5d1cd67cf93455db32de9f73ef6808fa6ddcb687",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_private_repo_ci_status_policy.py": {
+  "source_path": "tools/ai-governance/tests/test_private_repo_ci_status_policy.py",
+  "source_blob_sha1": "543e27dd802c76cfaae92ca71764daa75c33255f",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_project_planning_route.py": {
+  "source_path": "tools/ai-governance/tests/test_project_planning_route.py",
+  "source_blob_sha1": "74527846cf667f63e51c010e0f6312197716eedc",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_ready_admission.py": {
+  "source_path": "tools/ai-governance/tests/test_ready_admission.py",
+  "source_blob_sha1": "52d33ffd4d57594ca3cf46fa3a4727df334c9d97",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_repository_profile.py": {
+  "source_path": "tools/ai-governance/tests/test_repository_profile.py",
+  "source_blob_sha1": "4c2d83e854e14c83034333096f0a45c41cf25523",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_result_rebind.py": {
+  "source_path": "tools/ai-governance/tests/test_result_rebind.py",
+  "source_blob_sha1": "c70762eca81f5a356d54448379ed7e65e7961a4e",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_role_authority_neutrality.py": {
+  "source_path": "tools/ai-governance/tests/test_role_authority_neutrality.py",
+  "source_blob_sha1": "465d20bd0d2ad8df795d7421a16a954f0a1a617a",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_runtime_action_gate.py": {
+  "source_path": "tools/ai-governance/tests/test_runtime_action_gate.py",
+  "source_blob_sha1": "9b773529df4520b3044e250391239c6f0a5a2873",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_self_discovery.py": {
+  "source_path": "tools/ai-governance/tests/test_self_discovery.py",
+  "source_blob_sha1": "e7d1401f0fb4a981349fa6cfa596da4da0d49d80",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_sync_project_options.py": {
+  "source_path": "tools/ai-governance/tests/test_sync_project_options.py",
+  "source_blob_sha1": "ed8b9a13cfdea4ae71b0ec20f7285a8ced215606",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_task_evaluation.py": {
+  "source_path": "tools/ai-governance/tests/test_task_evaluation.py",
+  "source_blob_sha1": "864e1567775415ebbff3c9400075e9b43b9fcf5d",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_wbs_governance_contracts.py": {
+  "source_path": "tools/ai-governance/tests/test_wbs_governance_contracts.py",
+  "source_blob_sha1": "ac1595e5e04987d313ad1b1016a231f2f2827b93",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_work_control_v2.py": {
+  "source_path": "tools/ai-governance/tests/test_work_control_v2.py",
+  "source_blob_sha1": "681221113630226e7024ddf352689dec941a08c2",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_workspace_entry.py": {
+  "source_path": "tools/ai-governance/tests/test_workspace_entry.py",
+  "source_blob_sha1": "15d7d5db1122124273915feea82e17c1c7b45ae4",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/tests/test_workspace_ownership.py": {
+  "source_path": "tools/ai-governance/tests/test_workspace_ownership.py",
+  "source_blob_sha1": "c48b5968772508c85f75e80811ce1cecc4eb0793",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/validate_issue.py": {
+  "source_path": "tools/ai-governance/validate_issue.py",
+  "source_blob_sha1": "ddde6c64c2b50092f3977e11e05f2680670e1e21",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ },
+ "tools/governance/validation_tiers.py": {
+  "source_path": "tools/ai-governance/validation_tiers.py",
+  "source_blob_sha1": "ae2a912bc0f3e0a0dd114d394189b487521cf27e",
+  "source_baseline": "skawu/huayan@2bc6f2dd",
+  "transform": "path/prefix genericization"
+ }
+}
