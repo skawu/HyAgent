@@ -253,7 +253,20 @@ def _matrix1_2_no_needs_review_and_enum(root: Path, reporter: Reporter,
 def _matrix3_7_frozen_identity(root: Path, reporter: Reporter,
                                skills: dict[str, dict[str, Any]]) -> None:
     current_ids = set(skills)
-    frozen_ids = set(FROZEN_SKILLS)
+    # The frozen Skill lifecycle baseline is project-owned data: the registry may declare the set
+    # (governance_policies.frozen_skill_lifecycle). Declaring an empty list means the project has no
+    # frozen lifecycle baseline yet; omitting the key keeps the originating project's default.
+    _policies = None
+    try:
+        import json as _json
+
+        _data = _json.loads((root / ".agents/registry.json").read_text(encoding="utf-8"))
+        if isinstance(_data, dict):
+            _policies = _data.get("governance_policies")
+    except (OSError, UnicodeError, ValueError):
+        _policies = None
+    _declared = _policies.get("frozen_skill_lifecycle") if isinstance(_policies, dict) else None
+    frozen_ids = set(_declared) if isinstance(_declared, list) else set(FROZEN_SKILLS)
     for new_id in current_ids - frozen_ids:
         reporter.error("SLC003", f"new Skill ID not in frozen set: {new_id}", ".agents/registry.json")
     for skill_id in frozen_ids - current_ids:

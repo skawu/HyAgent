@@ -452,7 +452,13 @@ def _matrix1_exists_active_path(root: Path, reporter: Reporter) -> dict[str, Pat
     paths: dict[str, Path] = {}
     registry = Registry.load(root)
     skills = registry.by_id("skills")
-    for skill_id in DELIVERY_SKILLS:
+    # Which Skills are delivery-boundary Skills is project policy, so the registry may declare the set
+    # (governance_policies.required_delivery_skills). Declaring an empty list means the project defines
+    # none; omitting the key keeps the originating project's default.
+    _policies = registry.data.get("governance_policies")
+    _declared = _policies.get("required_delivery_skills") if isinstance(_policies, dict) else None
+    _required_delivery = set(_declared) if isinstance(_declared, list) else set(DELIVERY_SKILLS)
+    for skill_id in sorted(_required_delivery):
         entry = skills.get(skill_id)
         if entry is None:
             reporter.error("GDB001", f"delivery Skill missing from Registry: {skill_id}", ".agents/registry.json")

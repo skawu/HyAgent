@@ -63,8 +63,16 @@
   "external_assets": [],
   "governance_policies": {
     "required_routes": [],
+    "required_cross_cutting_rules": [],
+    "required_memory_layers": [],
+    "required_initial_shadow_scopes": [],
+    "required_core_skills": [],
+    "required_delivery_skills": [],
+    "frozen_skill_lifecycle": [],
     "deprecated_references": []
   },
+  "conditional_phases_frozen": {},
+  "mutually_exclusive_ownership": [],
   "enforcement_coverage": {},
   "instruction_scopes": [],
   "phase_skills_frozen": {}

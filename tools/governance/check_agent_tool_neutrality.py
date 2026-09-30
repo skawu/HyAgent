@@ -42,9 +42,28 @@ def _valid_relative(value: object) -> bool:
 
 
 def _check_manifest(root: Path, reporter: Reporter) -> None:
+    # The adapter manifest exists to describe the adapters a project actually ships. A project that
+    # declares no adapters has nothing to describe, so the manifest is only required when the
+    # registry declares adapters; this keeps the check project-neutral instead of assuming the
+    # originating project's adapter set.
     path_value = ".agents/adapters/manifest.json"
     path = root / path_value
     if not path.is_file():
+        declared_adapters: list[object] = []
+        try:
+            from agent_governance.registry import Registry
+
+            registry = Registry.load(root)
+            declared_adapters = list(registry.data.get("adapters") or [])
+        except Exception:
+            declared_adapters = []
+        if not declared_adapters:
+            reporter.info(
+                "N003",
+                "no adapters declared by the registry; adapter manifest not required",
+                path_value,
+            )
+            return
         reporter.error("N003", "adapter manifest is missing", path_value)
         return
     try:

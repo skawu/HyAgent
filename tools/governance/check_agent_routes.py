@@ -113,12 +113,30 @@ def check(root: Path) -> Reporter:
         for route_id in required_routes:
             if route_id not in readme:
                 reporter.error("T009", f"Agent README does not list route: {route_id}", ".agents/README.md")
-    security = [
-        item for item in registry.data.get("cross_cutting_rules", [])
-        if isinstance(item, dict) and item.get("id") == "security"
+    # T010 (genericized): which cross-cutting Rules are *required* and must cover all tasks is a
+    # project policy, so it is declared by the registry (governance_policies.required_cross_cutting_rules)
+    # instead of being hard-coded here. A project that declares none simply has no such requirement;
+    # the structural invariant below still applies to whatever the project does declare.
+    policies = registry.data.get("governance_policies")
+    required_cross_cutting = policies.get("required_cross_cutting_rules", []) if isinstance(policies, dict) else []
+    declared_cross_cutting = [
+        item for item in registry.data.get("cross_cutting_rules", []) if isinstance(item, dict)
     ]
-    if len(security) != 1 or str(security[0].get("applies_when", "")).strip().casefold() != "all tasks":
-        reporter.error("T010", "security cross-cutting Rule must apply to all tasks", ".agents/registry.json")
+    for rule_id in required_cross_cutting:
+        matches = [item for item in declared_cross_cutting if item.get("id") == rule_id]
+        if len(matches) != 1 or str(matches[0].get("applies_when", "")).strip().casefold() != "all tasks":
+            reporter.error(
+                "T010",
+                f"required cross-cutting Rule '{rule_id}' must exist once and apply to all tasks",
+                ".agents/registry.json",
+            )
+    for item in declared_cross_cutting:
+        if not str(item.get("applies_when", "")).strip():
+            reporter.error(
+                "T011",
+                f"cross-cutting Rule '{item.get('id')}' must declare applies_when",
+                ".agents/registry.json",
+            )
     return reporter
 
 

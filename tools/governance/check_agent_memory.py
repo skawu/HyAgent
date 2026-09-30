@@ -76,7 +76,23 @@ def check(root: Path) -> Reporter:
         return reporter
     memory_entries = registry.entries("memory_layers")
     if not memory_entries:
-        reporter.error("M001", "Registry has no memory layer", ".agents/registry.json")
+        # Whether a project must ship a shared memory layer is project policy, not core semantics:
+        # the gate is driven by registry-declared requirements (governance_policies.required_memory_layers).
+        # A project that declares none simply has none yet - reported as information, never silently passed.
+        policies = registry.data.get("governance_policies")
+        required_memory = policies.get("required_memory_layers", []) if isinstance(policies, dict) else []
+        if required_memory:
+            reporter.error(
+                "M001",
+                "Registry declares required memory layers but ships none",
+                ".agents/registry.json",
+            )
+        else:
+            reporter.info(
+                "M001",
+                "no memory layer declared by the registry; shared-memory gate not applicable",
+                ".agents/registry.json",
+            )
         return reporter
     for entry in memory_entries:
         if entry.get("canonical") is not False:

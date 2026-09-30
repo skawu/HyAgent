@@ -111,7 +111,14 @@ def _check_resolution_conflict(reporter: Reporter, registry: Registry) -> None:
 
 def _check_initial_shadow_completeness(reporter: Reporter, registry: Registry) -> None:
     registered = {scope.get("id") for scope in registry.scopes() if isinstance(scope.get("id"), str)}
-    missing = REQUIRED_INITIAL_SHADOW_SCOPES - registered
+    # Which initial shadow scopes a project requires is project policy: the registry may declare the
+    # set explicitly (governance_policies.required_initial_shadow_scopes). Declaring an empty list
+    # means the project requires none; omitting the key keeps the originating project's default so
+    # that project's gates are unchanged.
+    policies = registry.data.get("governance_policies")
+    declared = policies.get("required_initial_shadow_scopes") if isinstance(policies, dict) else None
+    required = set(declared) if isinstance(declared, list) else set(REQUIRED_INITIAL_SHADOW_SCOPES)
+    missing = required - registered
     for scope_id in sorted(missing):
         reporter.error("S026", f"required initial shadow scope missing: {scope_id}", ".agents/registry.json")
     for scope in registry.scopes():

@@ -527,7 +527,7 @@ def _frozen_conditional_phases(registry: Registry, route_id: str, skill_id: str)
         if route is not None and "owner-gate" in {s for s in route.get("skills", []) if isinstance(s, str)}:
             # release.delivery drives owner-gate as a required Skill; no window here.
             return ()
-    return FROZEN_CONDITIONAL_PHASES.get(skill_id, ())
+    return frozen_conditional_phases(registry).get(skill_id, ())
 
 
 def resolve_phase_skill_plan(
@@ -695,7 +695,7 @@ def resolve_phase_skill_plan(
     # plan context is an ownership conflict and MUST fail closed. This is an explicit
     # conflict declaration, not an implicit "disable one when the other is chosen".
     selected_set = set(selected)
-    for pair in MUTUALLY_EXCLUSIVE_OWNERSHIP:
+    for pair in mutually_exclusive_ownership(registry):
         both = sorted(pair & selected_set)
         if len(both) == 2:
             diagnostics.append(
@@ -996,6 +996,40 @@ def collect_conflict_validation(registry: Registry) -> list[tuple[str, str, str]
     return issues
 
 
+def frozen_conditional_phases(registry: Registry) -> dict[str, tuple[str, ...]]:
+    """Per-conditional-Skill phase windows, taken from the registry being validated.
+
+    Same boundary as ``frozen_phase_skills``: which conditional Skills exist and in which phases
+    they may load is a project-owned drift baseline (``conditional_phases_frozen``), not library
+    semantics. A registry that declares the key (even as an empty object) owns the answer; a
+    registry that omits it falls back to the origin default.
+    """
+    declared = registry.data.get("conditional_phases_frozen")
+    if not isinstance(declared, dict):
+        return FROZEN_CONDITIONAL_PHASES
+    return {
+        str(skill_id): tuple(str(p) for p in window) if isinstance(window, list) else ()
+        for skill_id, window in declared.items()
+    }
+
+
+def mutually_exclusive_ownership(registry: Registry) -> frozenset[frozenset[str]]:
+    """Skill pairs that must never be selected together, taken from the registry being validated.
+
+    Declared by the project (``mutually_exclusive_ownership``, a list of id pairs); when the key is
+    absent the origin default applies. A project that declares an empty list owns the answer: it
+    has no such ownership conflicts.
+    """
+    declared = registry.data.get("mutually_exclusive_ownership")
+    if not isinstance(declared, list):
+        return MUTUALLY_EXCLUSIVE_OWNERSHIP
+    pairs = set()
+    for item in declared:
+        if isinstance(item, list) and len(item) == 2 and all(isinstance(x, str) for x in item):
+            pairs.add(frozenset(item))
+    return frozenset(pairs)
+
+
 def frozen_phase_skills(registry: Registry) -> dict[str, dict[str, tuple[str, ...]]]:
     """Per-route frozen phase matrix, taken from the registry that is being validated.
 
@@ -1109,7 +1143,7 @@ def _check_phase_skill_matrix(reporter: Reporter, registry: Registry) -> None:
                 # release.delivery drives owner-gate as required; phases list must be empty.
                 expected: tuple[str, ...] = ()
             else:
-                expected = FROZEN_CONDITIONAL_PHASES.get(skill_id, ())
+                expected = frozen_conditional_phases(registry).get(skill_id, ())
             if tuple(phases) != expected:
                 reporter.error(
                     "R100",

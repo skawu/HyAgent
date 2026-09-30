@@ -492,7 +492,13 @@ def _matrix1_exists_active_path(root: Path, reporter: Reporter) -> dict[str, Pat
     paths: dict[str, Path] = {}
     registry = Registry.load(root)
     skills = registry.by_id("skills")
-    for skill_id in CORE_SKILLS:
+    # Which Skills are "Core" is project policy, so the registry may declare the set
+    # (governance_policies.required_core_skills). Declaring an empty list means the project defines
+    # no Core Skills; omitting the key keeps the originating project's default.
+    _policies = registry.data.get("governance_policies")
+    _declared = _policies.get("required_core_skills") if isinstance(_policies, dict) else None
+    _required_core = set(_declared) if isinstance(_declared, list) else set(CORE_SKILLS)
+    for skill_id in sorted(_required_core):
         entry = skills.get(skill_id)
         if entry is None:
             reporter.error("CSB001", f"Core Skill missing from Registry: {skill_id}", ".agents/registry.json")

@@ -33,10 +33,10 @@ from agent_governance.projection import (
     resolve_agent_projection,
 )
 from agent_governance.registry import (
-    FROZEN_CONDITIONAL_PHASES,
     PHASE_ENUM,
     Registry,
     RegistryError,
+    frozen_conditional_phases,
     frozen_phase_skills,
     resolve_phase_skill_plan,
     validate_registry,
@@ -181,7 +181,7 @@ def _check_frozen_mappings(reporter: Reporter, registry: Registry) -> None:
             if skill_id == "owner-gate" and skill_id in declared:
                 expected: tuple[str, ...] = ()
             else:
-                expected = FROZEN_CONDITIONAL_PHASES.get(skill_id, ())
+                expected = frozen_conditional_phases(registry).get(skill_id, ())
             if isinstance(phases, list) and tuple(phases) != expected:
                 reporter.error(
                     "P011",
