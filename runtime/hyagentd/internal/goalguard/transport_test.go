@@ -20,7 +20,7 @@ func evidenceReq(action string) AdmissionRequest {
 func TestPASS11UnavailableTransportWithEquivalentIsAllowed(t *testing.T) {
 	g, _ := newGuard(t)
 	ctx := context.Background()
-	if _, err := g.CreateGoal(ctx, "goal-local-pipeline", baseContract()); err != nil {
+	if _, err := g.BootstrapGoal(ctx, "goal-local-pipeline", baseContract()); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	req := evidenceReq("act-transport-1")
@@ -43,7 +43,7 @@ func TestPASS11UnavailableTransportWithEquivalentIsAllowed(t *testing.T) {
 func TestPASS12WorkflowWithoutHumanAuthorityNotAdmitted(t *testing.T) {
 	g, _ := newGuard(t)
 	ctx := context.Background()
-	if _, err := g.CreateGoal(ctx, "goal-local-pipeline", baseContract()); err != nil {
+	if _, err := g.BootstrapGoal(ctx, "goal-local-pipeline", baseContract()); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	req := evidenceReq("act-transport-2")
@@ -62,7 +62,7 @@ func TestPASS12WorkflowWithoutHumanAuthorityNotAdmitted(t *testing.T) {
 func TestPASS13WorkflowRequestedNeedsPipelineDesign(t *testing.T) {
 	g, _ := newGuard(t)
 	ctx := context.Background()
-	if _, err := g.CreateGoal(ctx, "goal-local-pipeline", baseContract()); err != nil {
+	if _, err := g.BootstrapGoal(ctx, "goal-local-pipeline", baseContract()); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	req := evidenceReq("act-transport-3")
@@ -82,7 +82,7 @@ func TestPASS13WorkflowRequestedNeedsPipelineDesign(t *testing.T) {
 func TestValidationRequirementMissingFailsClosed(t *testing.T) {
 	g, _ := newGuard(t)
 	ctx := context.Background()
-	if _, err := g.CreateGoal(ctx, "goal-local-pipeline", baseContract()); err != nil {
+	if _, err := g.BootstrapGoal(ctx, "goal-local-pipeline", baseContract()); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	req := evidenceReq("act-no-req")
@@ -104,7 +104,7 @@ func TestValidationRequirementMissingFailsClosed(t *testing.T) {
 func TestDeferredWorkCandidateRecorded(t *testing.T) {
 	g, _ := newGuard(t)
 	ctx := context.Background()
-	if _, err := g.CreateGoal(ctx, "goal-local-pipeline", baseContract()); err != nil {
+	if _, err := g.BootstrapGoal(ctx, "goal-local-pipeline", baseContract()); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	req := goalReq("act-future", 1, "docs.refresh")

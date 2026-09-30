@@ -41,10 +41,32 @@ func goalReq(action string, revision int64, class string) AdmissionRequest {
 		AdvancesEvidence: []string{"ev.setup-time"}, MutatesWorkspace: true}
 }
 
+// mutationGrant mints an admission authority for one governed mutation by submitting a declared
+// mutation intent through Admit. Tests must not be able to shortcut this: a Grant can only be produced
+// by an ALLOW decision.
+func mutationGrant(t *testing.T, g *Guard, action, class string) *Grant {
+	t.Helper()
+	ctx := context.Background()
+	current, err := g.CurrentGoal(ctx)
+	if err != nil {
+		t.Fatalf("current goal: %v", err)
+	}
+	req := AdmissionRequest{ActionID: action, GoalID: current.GoalID, ExpectedRevision: current.Revision,
+		MutationClass: class, MutatesWorkspace: true}
+	decision, err := g.Admit(ctx, req)
+	if err != nil {
+		t.Fatalf("admit mutation intent: %v", err)
+	}
+	if decision.Outcome != Allow || decision.Grant == nil {
+		t.Fatalf("expected an ALLOW grant for %s, got outcome=%s grant=%v", class, decision.Outcome, decision.Grant)
+	}
+	return decision.Grant
+}
+
 // Scenario 1: create Goal rev1 -> current rev1.
 func TestScenario01CreateGoalRevisionOneIsCurrent(t *testing.T) {
 	g, _ := newGuard(t)
-	created, err := g.CreateGoal(context.Background(), "goal-local-pipeline", baseContract())
+	created, err := g.BootstrapGoal(context.Background(), "goal-local-pipeline", baseContract())
 	if err != nil {
 		t.Fatalf("create goal: %v", err)
 	}
@@ -59,12 +81,13 @@ func TestScenario01CreateGoalRevisionOneIsCurrent(t *testing.T) {
 // Scenario 2: accepted revision rev2 keeps rev1 readable.
 func TestScenario02ReviseKeepsHistory(t *testing.T) {
 	g, _ := newGuard(t)
-	if _, err := g.CreateGoal(context.Background(), "goal-local-pipeline", baseContract()); err != nil {
+	if _, err := g.BootstrapGoal(context.Background(), "goal-local-pipeline", baseContract()); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	next := baseContract()
 	next.Acceptance = []string{"setup time measured twice", "cache hit ratio recorded"}
-	revised, err := g.ReviseGoal(context.Background(), 1, next)
+	revised, err := g.ReviseGoal(context.Background(),
+		mutationGrant(t, g, "act-rev2", MutationGoalRevision), next)
 	if err != nil {
 		t.Fatalf("revise: %v", err)
 	}
@@ -86,7 +109,7 @@ func TestScenario02ReviseKeepsHistory(t *testing.T) {
 // Scenario 3: allowed bounded action is admitted.
 func TestScenario03AllowedActionAdmitted(t *testing.T) {
 	g, dir := newGuard(t)
-	if _, err := g.CreateGoal(context.Background(), "goal-local-pipeline", baseContract()); err != nil {
+	if _, err := g.BootstrapGoal(context.Background(), "goal-local-pipeline", baseContract()); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	applied := false
@@ -108,13 +131,14 @@ func TestScenario03AllowedActionAdmitted(t *testing.T) {
 // Scenario 4: action outside the allowed work set is blocked.
 func TestScenario04OutsideAllowedWorkSetBlocked(t *testing.T) {
 	g, dir := newGuard(t)
-	if _, err := g.CreateGoal(context.Background(), "goal-local-pipeline", baseContract()); err != nil {
+	if _, err := g.BootstrapGoal(context.Background(), "goal-local-pipeline", baseContract()); err != nil {
 		t.Fatalf("create: %v", err)
 	}
-	if err := g.SetAllowedWorkSet(context.Background(), AllowedWorkSet{
-		AllowedWork:   []string{"pipeline.cache"},
-		ForbiddenWork: []string{"docs.write"},
-	}); err != nil {
+	if err := g.SetAllowedWorkSet(context.Background(),
+		mutationGrant(t, g, "act-set-allowed", MutationAllowedWorkSet), AllowedWorkSet{
+			AllowedWork:   []string{"pipeline.cache"},
+			ForbiddenWork: []string{"docs.write"},
+		}); err != nil {
 		t.Fatalf("set allowed work set: %v", err)
 	}
 	req := goalReq("act-docs", 1, "docs.write")
@@ -141,7 +165,7 @@ func TestScenario04OutsideAllowedWorkSetBlocked(t *testing.T) {
 // Scenario 5: a drift action fails closed with evidence and no side effect.
 func TestScenario05DriftFailsClosed(t *testing.T) {
 	g, dir := newGuard(t)
-	if _, err := g.CreateGoal(context.Background(), "goal-local-pipeline", baseContract()); err != nil {
+	if _, err := g.BootstrapGoal(context.Background(), "goal-local-pipeline", baseContract()); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	rogue := AdmissionRequest{ActionID: "act-rogue", GoalID: "goal-local-pipeline", ExpectedRevision: 1,
@@ -164,7 +188,7 @@ func TestScenario05DriftFailsClosed(t *testing.T) {
 		t.Fatal("drift action wrote a file")
 	}
 	// reviewable evidence exists
-	if _, err := g.Store().GetFact(context.Background(), "goal:goal-local-pipeline:drift:act-rogue"); err != nil {
+	if _, err := g.store.GetFact(context.Background(), "goal:goal-local-pipeline:drift:act-rogue"); err != nil {
 		t.Fatalf("drift assessment evidence missing: %v", err)
 	}
 }
@@ -172,7 +196,7 @@ func TestScenario05DriftFailsClosed(t *testing.T) {
 // Scenario 6: drift does not mutate the current goal.
 func TestScenario06DriftDoesNotMutateGoal(t *testing.T) {
 	g, _ := newGuard(t)
-	if _, err := g.CreateGoal(context.Background(), "goal-local-pipeline", baseContract()); err != nil {
+	if _, err := g.BootstrapGoal(context.Background(), "goal-local-pipeline", baseContract()); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	before, err := g.CurrentGoal(context.Background())
@@ -199,7 +223,7 @@ func TestScenario06DriftDoesNotMutateGoal(t *testing.T) {
 // Scenario 7: drift freezes the guard into FROZEN_REPLAN_REQUIRED and blocks further mutation.
 func TestScenario07DriftFreezesAndRequiresReplan(t *testing.T) {
 	g, _ := newGuard(t)
-	if _, err := g.CreateGoal(context.Background(), "goal-local-pipeline", baseContract()); err != nil {
+	if _, err := g.BootstrapGoal(context.Background(), "goal-local-pipeline", baseContract()); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	rogue := AdmissionRequest{ActionID: "act-rogue3", GoalID: "goal-local-pipeline", ExpectedRevision: 1,

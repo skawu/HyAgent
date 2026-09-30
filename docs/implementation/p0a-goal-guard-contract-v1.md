@@ -137,6 +137,25 @@ FROZEN_REPLAN_REQUIRED --显式 replan（切片外）--> ACTIVE
 判定顺序（`internal/goalguard/admission.go`）：请求合法 → goal 非空 → revision 必须 current → 非法边界/阻塞扩张（drift）→ frozen 守卫 → 声明的 scope/boundary 变更 → transport 规则 → 允许集合禁做项 → 未声明工作（drift）→ DEFER → ALLOW。
 
 - 只有 `ALLOW` 允许执行副作用；`Execute()` 是唯一执行入口，未获准入时**不调用** action（`proposal != authorization`）。
+
+### 授权边界（P1 rework：admission bypass closure）
+
+- **无可写 Store 出口**：`Guard` 不提供任何返回 `*factstore.Store` 的方法或导出字段。普通调用者只能读投影
+  （`CurrentGoal` / `GuardState` / `History` / `CurrentBlockingBoundary` / `CurrentAllowedWorkSet` / `SchemaVersion`），
+  或通过 governed API 变更状态；writable store 仅在本包内部的 persistence 助手中可达。
+- **bootstrap 与 governed mutation 分离**：`BootstrapGoal` 是唯一非受控写入，且**仅限 pre-goal 状态**
+  （已存在 current Goal 时直接拒绝），因此不能作为首个 Goal 建立之后的 mutation 绕过口。
+- **Admission Grant（authority artifact）**：只有 `ALLOW` 且请求声明了 governed mutation intent 时才产生
+  Grant —— opaque 类型、字段不可导出（普通调用者无法用结构体字面量伪造）、**单次使用**，并绑定
+  `GoalID` / goal revision / `ActionID` / mutation class / `GuardState` / admission outcome / decision fact id；
+  消费时还会回查持久化决定事实，故无法用未签发的 authority 冒充。它不是 secret/token 安全系统，
+  目的只是让绕过正确调用路径在结构上不可能。
+- **governed mutation classes**：`goal.revision` · `blocking.boundary` · `allowed.work.set` · `guard.state`。
+  `ReviseGoal` / `SetBlockingBoundary` / `SetAllowedWorkSet` / `MutateGuardState` 均要求对应 class 的 Grant；
+  wrong goal / stale revision / wrong action / wrong mutation class / 非 ALLOW / 已消费 / guard-state 不匹配
+  一律 fail closed，且**零副作用**。
+- **内部转移**：bootstrap 初始状态与内部 drift freeze 走私有写入路径，外部调用者无法调用同一不受限 writer；
+  其 provenance 记录 `origin` 与 `reasons`，说明转移由谁、为何发生。
 - `RequiresEvidence` 为真而 `ValidationRequirement` 为空 ⇒ fail closed（BLOCK）。
 - WORKFLOW（或 REMOTE_RUNNER）binding 无显式授权 ⇒ BLOCK；Human 已请求但流水线设计未完成 ⇒ HUMAN_AUTHORITY_REQUIRED。
 - transport 不可用但存在已授权等价 transport ⇒ 不升级为 blocker（PASS §11）。

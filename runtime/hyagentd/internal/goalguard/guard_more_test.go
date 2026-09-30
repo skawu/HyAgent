@@ -19,11 +19,14 @@ func TestScenario08RestartRestoresState(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
-	if _, err := g.CreateGoal(ctx, "goal-local-pipeline", baseContract()); err != nil {
+	if _, err := g.BootstrapGoal(ctx, "goal-local-pipeline", baseContract()); err != nil {
 		t.Fatalf("create: %v", err)
 	}
-	if err := g.Freeze(ctx, []string{"restart precondition"}); err != nil {
-		t.Fatalf("freeze: %v", err)
+	// Drive the guard into FROZEN_REPLAN_REQUIRED through its internal drift transition, so the test
+	// exercises a real state change instead of calling an unrestricted writer.
+	if _, err := g.Admit(ctx, AdmissionRequest{ActionID: "act-drift-8", GoalID: "goal-local-pipeline",
+		ExpectedRevision: 1, ActionClass: "unrelated.refactor", MutatesWorkspace: true}); err != nil {
+		t.Fatalf("drift admit: %v", err)
 	}
 	before, err := g.CurrentGoal(ctx)
 	if err != nil {
@@ -59,7 +62,7 @@ func TestScenario08RestartRestoresState(t *testing.T) {
 func TestScenario09ProposalIsNotAuthorization(t *testing.T) {
 	g, dir := newGuard(t)
 	ctx := context.Background()
-	if _, err := g.CreateGoal(ctx, "goal-local-pipeline", baseContract()); err != nil {
+	if _, err := g.BootstrapGoal(ctx, "goal-local-pipeline", baseContract()); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	req := goalReq("act-direct", 1, "pipeline.cache")
@@ -88,11 +91,12 @@ func TestScenario09ProposalIsNotAuthorization(t *testing.T) {
 func TestScenario10StaleRevisionRefused(t *testing.T) {
 	g, _ := newGuard(t)
 	ctx := context.Background()
-	if _, err := g.CreateGoal(ctx, "goal-local-pipeline", baseContract()); err != nil {
+	if _, err := g.BootstrapGoal(ctx, "goal-local-pipeline", baseContract()); err != nil {
 		t.Fatalf("create: %v", err)
 	}
-	if _, err := g.ReviseGoal(ctx, 7, baseContract()); !errors.Is(err, ErrStaleRevision) {
-		t.Fatalf("expected ErrStaleRevision, got %v", err)
+	// a governed mutation without an admission authority is refused with zero side effect
+	if _, err := g.ReviseGoal(ctx, nil, baseContract()); !errors.Is(err, ErrAdmissionRequired) {
+		t.Fatalf("expected ErrAdmissionRequired without a grant, got %v", err)
 	}
 	current, err := g.CurrentGoal(ctx)
 	if err != nil {
@@ -115,14 +119,14 @@ func TestScenario10StaleRevisionRefused(t *testing.T) {
 func TestScenario11MissingProvenanceFailsClosed(t *testing.T) {
 	g, _ := newGuard(t)
 	ctx := context.Background()
-	err := g.Store().ResolveCurrentFact(ctx, KindGoalRevision, "goal-nope", g.Scope(), factstore.Fact{
+	err := g.store.ResolveCurrentFact(ctx, KindGoalRevision, "goal-nope", g.Scope(), factstore.Fact{
 		ID: "goal:goal-nope:rev:1", Type: KindGoalRevision, Subject: "goal-nope", Scope: g.Scope(),
 		Payload: []byte(`{"goal_id":"goal-nope"}`),
 	}, nil)
 	if !errors.Is(err, factstore.ErrMissingProvenance) {
 		t.Fatalf("expected ErrMissingProvenance, got %v", err)
 	}
-	if _, err := g.Store().CurrentFact(ctx, KindGoalRevision, "goal-nope", g.Scope()); err == nil {
+	if _, err := g.store.CurrentFact(ctx, KindGoalRevision, "goal-nope", g.Scope()); err == nil {
 		t.Fatal("a fact without provenance became current")
 	}
 }
@@ -131,17 +135,17 @@ func TestScenario11MissingProvenanceFailsClosed(t *testing.T) {
 func TestScenario12SchemaUnchanged(t *testing.T) {
 	g, _ := newGuard(t)
 	ctx := context.Background()
-	version, err := g.Store().SchemaVersion(ctx)
+	version, err := g.store.SchemaVersion(ctx)
 	if err != nil {
 		t.Fatalf("schema version: %v", err)
 	}
 	if version != 11 {
 		t.Fatalf("expected accepted Factstore V11 schema, got %d", version)
 	}
-	if _, err := g.CreateGoal(ctx, "goal-local-pipeline", baseContract()); err != nil {
+	if _, err := g.BootstrapGoal(ctx, "goal-local-pipeline", baseContract()); err != nil {
 		t.Fatalf("create: %v", err)
 	}
-	after, err := g.Store().SchemaVersion(ctx)
+	after, err := g.store.SchemaVersion(ctx)
 	if err != nil || after != 11 {
 		t.Fatalf("goal guard changed the schema version: %d %v", after, err)
 	}
@@ -152,18 +156,19 @@ func TestScenario12SchemaUnchanged(t *testing.T) {
 func TestBlockingBoundaryShrinksWithoutGlobalFreeze(t *testing.T) {
 	g, _ := newGuard(t)
 	ctx := context.Background()
-	if _, err := g.CreateGoal(ctx, "goal-local-pipeline", baseContract()); err != nil {
+	if _, err := g.BootstrapGoal(ctx, "goal-local-pipeline", baseContract()); err != nil {
 		t.Fatalf("create: %v", err)
 	}
-	allowed, err := g.SetBlockingBoundary(ctx, BlockingBoundary{
-		BlockerID: "blk-cache-store", BlockerType: "infrastructure",
-		BlockedOutcome:             "pipeline setup time reduced by 50%",
-		AffectedWork:               []string{"pipeline.migration"},
-		StillAllowedWork:           []string{"pipeline.cache"},
-		ForbiddenExpansion:         []string{"pipeline.migration"},
-		SafetyAuthorityConsequence: "none", Freshness: "fresh",
-		RecoveryCondition: "cache store reachable again",
-	})
+	allowed, err := g.SetBlockingBoundary(ctx,
+		mutationGrant(t, g, "act-blocker", MutationBlockingBoundary), BlockingBoundary{
+			BlockerID: "blk-cache-store", BlockerType: "infrastructure",
+			BlockedOutcome:             "pipeline setup time reduced by 50%",
+			AffectedWork:               []string{"pipeline.migration"},
+			StillAllowedWork:           []string{"pipeline.cache"},
+			ForbiddenExpansion:         []string{"pipeline.migration"},
+			SafetyAuthorityConsequence: "none", Freshness: "fresh",
+			RecoveryCondition: "cache store reachable again",
+		})
 	if err != nil {
 		t.Fatalf("set blocking boundary: %v", err)
 	}

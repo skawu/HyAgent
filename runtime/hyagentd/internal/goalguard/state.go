@@ -86,14 +86,23 @@ func (g *Guard) GuardState(ctx context.Context) (GuardState, error) {
 	return g.guardStateFor(ctx, goalID)
 }
 
+// writeGuardState records the initial guard state of a freshly bootstrapped goal.
 func (g *Guard) writeGuardState(ctx context.Context, goalID string, revision int64, state GuardState, reasons []string) error {
+	return g.writeGuardStateProvenance(ctx, goalID, revision, state, reasons, "goal bootstrap")
+}
+
+// writeGuardStateProvenance is the private persistence transition for guard state. `origin` records who
+// performed the transition (internal drift freeze vs governed mutation), so the resulting fact explains
+// why the state changed.
+func (g *Guard) writeGuardStateProvenance(ctx context.Context, goalID string, revision int64, state GuardState,
+	reasons []string, origin string) error {
 	payload, err := json.Marshal(guardStatePayload{GoalID: goalID, Revision: revision, State: state,
 		Reasons: reasons, UpdatedAt: time.Now().UTC()})
 	if err != nil {
 		return err
 	}
 	prov, err := provenance(KindGuardState, map[string]any{"goal_id": goalID, "revision": revision,
-		"state": string(state)})
+		"state": string(state), "origin": origin, "reasons": reasons})
 	if err != nil {
 		return err
 	}
@@ -106,13 +115,34 @@ func (g *Guard) writeGuardState(ctx context.Context, goalID string, revision int
 	}, nil)
 }
 
-// Freeze moves the guard into FROZEN_REPLAN_REQUIRED (contract §8). It never mutates the goal.
-func (g *Guard) Freeze(ctx context.Context, reasons []string) error {
+// freezeInternal is the guard's own deterministic state transition, used by the drift path
+// (admission.go) once admission/drift evaluation has already run. It is unexported on purpose: an
+// external caller cannot invoke this unrestricted writer, it must obtain an admission Grant and call
+// MutateGuardState. The transition records why it happened through its provenance and reasons.
+func (g *Guard) freezeInternal(ctx context.Context, reason string, origin string) error {
 	current, err := g.CurrentGoal(ctx)
 	if err != nil {
 		return err
 	}
-	return g.writeGuardState(ctx, current.GoalID, current.Revision, GuardFrozenReplanRequired, reasons)
+	return g.writeGuardStateProvenance(ctx, current.GoalID, current.Revision,
+		GuardFrozenReplanRequired, []string{reason}, origin)
+}
+
+// MutateGuardState is the governed external guard-state mutation (e.g. resuming after replan). It
+// requires an ALLOW admission authority for the guard-state mutation class.
+func (g *Guard) MutateGuardState(ctx context.Context, grant *Grant, state GuardState, reasons []string) (GuardState, error) {
+	if state != GuardActive && state != GuardFrozenReplanRequired {
+		return "", fmt.Errorf("%w: unknown guard state %q", ErrInvalidRequest, state)
+	}
+	current, err := g.consumeGrant(ctx, grant, MutationGuardState)
+	if err != nil {
+		return "", err
+	}
+	if err := g.writeGuardStateProvenance(ctx, current.GoalID, current.Revision, state, reasons,
+		"governed mutation granted by admission decision"); err != nil {
+		return "", err
+	}
+	return state, nil
 }
 
 // History walks the immutable revision chain backwards from the current revision (acceptance
@@ -142,11 +172,17 @@ func (g *Guard) History(ctx context.Context) ([]CurrentGoal, error) {
 
 // SetBlockingBoundary records the structured blocking fact and the derived allowed work set.
 // A blocker shrinks work; it must not freeze unrelated work (Detailed Design V2 §7).
-func (g *Guard) SetBlockingBoundary(ctx context.Context, bound BlockingBoundary) (AllowedWorkSet, error) {
-	current, err := g.CurrentGoal(ctx)
+func (g *Guard) SetBlockingBoundary(ctx context.Context, grant *Grant, bound BlockingBoundary) (AllowedWorkSet, error) {
+	current, err := g.consumeGrant(ctx, grant, MutationBlockingBoundary)
 	if err != nil {
 		return AllowedWorkSet{}, err
 	}
+	return g.setBlockingBoundaryInternal(ctx, current, bound)
+}
+
+// setBlockingBoundaryInternal is the private persistence transition; it is reached only through a
+// grant-verified governed mutation.
+func (g *Guard) setBlockingBoundaryInternal(ctx context.Context, current CurrentGoal, bound BlockingBoundary) (AllowedWorkSet, error) {
 	bound.RecordedAt = time.Now().UTC()
 	payload, err := json.Marshal(bound)
 	if err != nil {
@@ -171,18 +207,25 @@ func (g *Guard) SetBlockingBoundary(ctx context.Context, bound BlockingBoundary)
 		DerivationBasis: []string{"goal_contract", "blocking_boundary", "dependencies", "authority"},
 		RecordedAt:      time.Now().UTC(),
 	}
-	if err := g.SetAllowedWorkSet(ctx, allowed); err != nil {
+	if err := g.setAllowedWorkSetInternal(ctx, current, allowed); err != nil {
 		return AllowedWorkSet{}, err
 	}
 	return allowed, nil
 }
 
-// SetAllowedWorkSet persists the derived allowed work set (never prompt text).
-func (g *Guard) SetAllowedWorkSet(ctx context.Context, allowed AllowedWorkSet) error {
-	current, err := g.CurrentGoal(ctx)
+// SetAllowedWorkSet is the governed allowed-work-set mutation; it requires an ALLOW admission
+// authority for the allowed-work-set mutation class, so no caller can widen or narrow the set without
+// admission.
+func (g *Guard) SetAllowedWorkSet(ctx context.Context, grant *Grant, allowed AllowedWorkSet) error {
+	current, err := g.consumeGrant(ctx, grant, MutationAllowedWorkSet)
 	if err != nil {
 		return err
 	}
+	return g.setAllowedWorkSetInternal(ctx, current, allowed)
+}
+
+// setAllowedWorkSetInternal persists the derived allowed work set (never prompt text).
+func (g *Guard) setAllowedWorkSetInternal(ctx context.Context, current CurrentGoal, allowed AllowedWorkSet) error {
 	allowed.RecordedAt = time.Now().UTC()
 	payload, err := json.Marshal(allowed)
 	if err != nil {

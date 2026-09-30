@@ -43,6 +43,10 @@ func (g *Guard) Admit(ctx context.Context, req AdmissionRequest) (AdmissionDecis
 		return g.recordDecision(ctx, current, req, RequireFactRefresh,
 			[]string{fmt.Sprintf("fact not current: request revision %d, current %d", req.ExpectedRevision, current.Revision)})
 	}
+	if req.MutationClass != "" && !knownMutationClass(req.MutationClass) {
+		return g.recordDecision(ctx, current, req, Block,
+			[]string{"unknown governed mutation intent: " + req.MutationClass})
+	}
 	bound, err := g.CurrentBlockingBoundary(ctx)
 	if err != nil {
 		return AdmissionDecision{}, err
@@ -82,6 +86,14 @@ func (g *Guard) Admit(ctx context.Context, req AdmissionRequest) (AdmissionDecis
 	if allowed != nil && contains(allowed.ForbiddenWork, req.ActionClass) {
 		return g.recordDecision(ctx, current, req, Block, []string{"action class is forbidden by the current allowed work set"})
 	}
+	// A declared governed mutation intent is declared work: it requests a change to Goal Guard state
+	// itself rather than claiming to serve a product outcome, so the scope/outcome drift checks below
+	// do not apply to it. Boundary, frozen, human-authority, transport and forbidden-set checks above
+	// still do.
+	if req.MutationClass != "" {
+		return g.recordDecision(ctx, current, req, Allow,
+			[]string{"admitted governed mutation intent: " + req.MutationClass})
+	}
 	// Undeclared work that neither serves the outcome nor advances required evidence.
 	if criteria := g.undeclaredWorkCriteria(current, req); len(criteria) > 0 {
 		return g.driftFailClosed(ctx, current, req, criteria)
@@ -117,7 +129,7 @@ func (g *Guard) illegalCriteria(current CurrentGoal, req AdmissionRequest, bound
 // undeclaredWorkCriteria returns DR1/DR3: a mutating action that neither declares how it serves the
 // current product outcome nor advances required evidence (Architecture V3 §12 signals).
 func (g *Guard) undeclaredWorkCriteria(current CurrentGoal, req AdmissionRequest) []string {
-	if req.ReadOnly {
+	if req.ReadOnly || req.MutationClass != "" {
 		return nil
 	}
 	if advancesRequiredEvidence(current.Contract, req) {
@@ -165,7 +177,10 @@ func (g *Guard) driftFailClosed(ctx context.Context, current CurrentGoal, req Ad
 	}, nil); err != nil {
 		return AdmissionDecision{}, err
 	}
-	if err := g.Freeze(ctx, append([]string{"drift detected: " + req.ActionID}, criteria...)); err != nil {
+	// Internal deterministic transition of the guard itself (not an external mutation request), so it
+	// does not recurse into admission; it records its origin and reasons for provenance.
+	if err := g.freezeInternal(ctx, "drift detected: "+req.ActionID+", criteria="+fmt.Sprint(criteria),
+		"internal drift guard"); err != nil {
 		return AdmissionDecision{}, err
 	}
 	return g.recordDecision(ctx, current, req, RequireReplan,
@@ -204,10 +219,15 @@ func (g *Guard) recordDecision(ctx context.Context, current CurrentGoal, req Adm
 	}, nil); err != nil {
 		return AdmissionDecision{}, err
 	}
-	return AdmissionDecision{ActionID: req.ActionID, GoalID: current.GoalID, Revision: current.Revision,
+	decision := AdmissionDecision{ActionID: req.ActionID, GoalID: current.GoalID, Revision: current.Revision,
 		GuardState: state, Outcome: outcome, Reasons: reasons, FactID: factID,
 		DecidedAt: time.Now().UTC(), ContractID: ProvenanceContractID,
-		Allowed: outcome == Allow}, nil
+		Allowed: outcome == Allow}
+	if decision.Allowed {
+		// Only an ALLOW outcome produces mutation authority, and only for a declared mutation intent.
+		decision.Grant = g.issueGrant(decision, req.MutationClass)
+	}
+	return decision, nil
 }
 
 func inScopeByClass(contract GoalContract, class string) bool {

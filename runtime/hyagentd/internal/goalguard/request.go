@@ -11,10 +11,14 @@ type AdmissionRequest struct {
 	ServesOutcome    string   `json:"serves_outcome"`
 	AdvancesEvidence []string `json:"advances_evidence"`
 	ActionClass      string   `json:"action_class"`
-	ReadOnly         bool     `json:"read_only"`
-	ChangesScope     bool     `json:"changes_scope"`
-	RequiresHuman    bool     `json:"requires_human"`
-	MutatesWorkspace bool     `json:"mutates_workspace"`
+	// MutationClass declares the governed mutation this action intends to perform (empty for a
+	// non-mutating action). It is part of the admission contract: the issued Grant authorizes exactly
+	// this mutation class, so an authority obtained for one intent cannot be replayed for another.
+	MutationClass    string `json:"mutation_class,omitempty"`
+	ReadOnly         bool   `json:"read_only"`
+	ChangesScope     bool   `json:"changes_scope"`
+	RequiresHuman    bool   `json:"requires_human"`
+	MutatesWorkspace bool   `json:"mutates_workspace"`
 
 	// Validation requirement vs execution transport (accepted contract, "Validation Transport Rule"):
 	// the requirement says what evidence is needed; the transport says where/how it is produced, and
@@ -41,6 +45,9 @@ type AdmissionDecision struct {
 	DecidedAt  time.Time        `json:"decided_at"`
 	ContractID string           `json:"contract_id"`
 	Allowed    bool             `json:"allowed"`
+	// Grant is the single-use admission authority, produced only by an ALLOW outcome. It is the only
+	// mechanical way to perform a governed mutation (see grant.go).
+	Grant *Grant `json:"-"`
 }
 
 type admissionPayload struct {
