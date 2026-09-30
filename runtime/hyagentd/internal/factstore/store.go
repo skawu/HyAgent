@@ -163,6 +163,20 @@ func (s *Store) JournalMode(ctx context.Context) (string, error) {
 }
 
 func (s *Store) PutFact(ctx context.Context, f Fact) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := putFactTx(ctx, tx, f); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// putFactTx appends one fact inside the caller's transaction. It is the single implementation shared by
+// Store.PutFact (its own transaction) and Tx.PutFact (the caller's transaction).
+func putFactTx(ctx context.Context, tx *sql.Tx, f Fact) error {
 	if strings.TrimSpace(f.ID) == "" || strings.TrimSpace(f.Type) == "" || strings.TrimSpace(f.Subject) == "" {
 		return errors.New("factstore: fact id/type/subject are required")
 	}
@@ -177,12 +191,6 @@ func (s *Store) PutFact(ctx context.Context, f Fact) error {
 	if f.RecordedAt.IsZero() {
 		f.RecordedAt = time.Now().UTC()
 	}
-
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
 	if _, err := tx.ExecContext(ctx, `INSERT INTO facts(
 		id,fact_type,subject,scope,principal,occurred_at,recorded_at,lifecycle_state,
 		authority_context,visibility,payload_json,payload_digest,provenance_json
@@ -196,11 +204,16 @@ func (s *Store) PutFact(ctx context.Context, f Fact) error {
 		f.ID, f.Type, f.Subject, string(payload)); err != nil {
 		return fmt.Errorf("index fact %s: %w", f.ID, err)
 	}
-	return tx.Commit()
+	return nil
 }
 
 func (s *Store) GetFact(ctx context.Context, id string) (Fact, error) {
-	row := s.db.QueryRowContext(ctx, `SELECT id,fact_type,subject,scope,principal,occurred_at,recorded_at,
+	return getFactRow(ctx, s.db, id)
+}
+
+// getFactRow reads one fact through any row querier (the store's pool or an open transaction).
+func getFactRow(ctx context.Context, q rowQuerier, id string) (Fact, error) {
+	row := q.QueryRowContext(ctx, `SELECT id,fact_type,subject,scope,principal,occurred_at,recorded_at,
 		lifecycle_state,authority_context,visibility,payload_json,payload_digest,provenance_json
 		FROM facts WHERE id=?`, id)
 	var f Fact
