@@ -31,6 +31,7 @@ from typing import Sequence
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from agent_governance.repository_profile import default_repository_or_empty  # noqa: E402
 from agent_governance.ready_admission import (  # noqa: E402
     ReadyAdmissionError,
     collect_project_admission,
@@ -58,7 +59,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                         help="Issue number of the execution package")
     parser.add_argument("--project-number", type=int, default=2,
                         help="canonical Project number (default: 2)")
-    parser.add_argument("--repo", default="skawu/huayan",
+    parser.add_argument("--repo", default=default_repository_or_empty(),
                         help="owner/repo carrying the Issue")
     parser.add_argument("--owner", default="skawu",
                         help="GraphQL owner login (repository owner)")

@@ -1,10 +1,12 @@
 """Apply an AI governance action plan. Defaults to dry-run and requires --execute for real writes."""
 import argparse, json
+
+from agent_governance.repository_profile import default_repository_or_empty
 from datetime import datetime, timezone
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--repo", default="skawu/huayan")
+    parser.add_argument("--repo", default=default_repository_or_empty())
     parser.add_argument("--plan", default="")
     parser.add_argument("--execute", action="store_true")
     parser.add_argument("--output", choices=["json", "text"], default="json")

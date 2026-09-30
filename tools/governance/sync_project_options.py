@@ -12,6 +12,8 @@ This is a Project schema-evolution actuator, not a product/version planner.
 from __future__ import annotations
 
 import argparse
+
+from agent_governance.repository_profile import default_repository_or_empty
 import json
 import re
 import subprocess
@@ -20,7 +22,7 @@ import tempfile
 from pathlib import Path
 from typing import Any, Sequence
 
-APPROVAL_MARKER = "<!-- huayan-project-options:v1 -->"
+APPROVAL_MARKER = "<!-- the origin project-project-options:v1 -->"
 # Only actual ProjectV2 SINGLE_SELECT fields may be evolved by this tool.
 # `产品版本` is a TEXT field in canonical Project #2 and is intentionally excluded.
 _ALLOWED_FIELDS = frozenset({"WorkType", "ProductStage"})
@@ -331,7 +333,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Sync explicitly Owner-approved ProjectV2 single-select options")
     parser.add_argument("--issue", type=int, required=True)
-    parser.add_argument("--repo", default="skawu/huayan")
+    parser.add_argument("--repo", default=default_repository_or_empty())
     parser.add_argument("--project-number", type=int, default=2)
     parser.add_argument("--project-owner", default="skawu")
     parser.add_argument("--json", action="store_true")

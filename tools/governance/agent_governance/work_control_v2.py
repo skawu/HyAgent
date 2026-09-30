@@ -19,8 +19,8 @@ from dataclasses import asdict, dataclass, field, replace
 from typing import Any
 
 #: Exact canonical marker + payload key for the Work Control v2 block.
-WC_MARKER = "<!-- huayan-work-control:v2 -->"
-PAYLOAD_KEY = "huayan_work_control_v2"
+WC_MARKER = "<!-- the origin project-work-control:v2 -->"
+PAYLOAD_KEY = "the origin project_work_control_v2"
 
 # --- mutable Work Control states -------------------------------------------
 STATE_READY = "ready"

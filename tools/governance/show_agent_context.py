@@ -7,9 +7,9 @@ copies Rule/Skill bodies, and fails closed on invalid input.
 
 Usage examples:
   python tools/governance/show_agent_context.py \\
-    --route ui.qml --phase implement --changed-path apps/designer/qml/Test.qml
+    --route <route-id> --phase <phase> --changed-path <changed/path>
   python tools/governance/show_agent_context.py \\
-    --route ui.qml --phase implement --changed-path apps/designer/qml/Test.qml \\
+    --route <route-id> --phase <phase> --changed-path <changed/path> \\
     --include-shadow --format json
   python tools/governance/show_agent_context.py \\
     --route review.pr --phase review --format text

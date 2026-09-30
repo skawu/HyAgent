@@ -971,7 +971,7 @@ class GitHubWorkStateResolver:
         canonical_branch: str | None = None,
     ) -> None:
         # #2687 R2: identity resolves from the single governance profile when not
-        # injected; no Huayan literal is embedded in the gate.
+        # injected; no the origin project literal is embedded in the gate.
         self._repo = repository_profile.resolve_profile(repository=repo).repository
         self._gh = gh_cmd
         self._git = git_cmd

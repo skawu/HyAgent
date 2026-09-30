@@ -13,7 +13,7 @@ plane:
 * Issue-body CAS write (read basis -> fingerprint proof -> write -> exact
   readback);
 * repository identity as an **explicit constructor input** -- this module never
-  embeds a Huayan repository constant;
+  embeds a the origin project repository constant;
 * explicit separation between read-only (test/fake) transports and the
   production writable capability.
 
@@ -482,7 +482,7 @@ class GitHubStore:
         # writable capability is supplied by the production call site.
         self.write_capability = write_capability
         # Default branch is injected/profile-resolved; the Store never assumes
-        # Huayan's ``main`` (Generic ADS/RyRemote consumers must not inherit it).
+        # the origin project's ``main`` (Generic ADS/RyRemote consumers must not inherit it).
         self.default_branch = str(default_branch or "").strip()
         self._progress = progress
         #: F12: optional reader exposing the carrier's active source-write lease.
@@ -564,7 +564,7 @@ class GitHubStore:
         """Canonical-branch-exact OPEN PR facts (fail-closed).
 
         The ``base`` filter consumes the injected default branch; the Store must
-        not encode a Huayan-specific branch assumption.
+        not encode a the origin project-specific branch assumption.
         """
         if not self.default_branch:
             raise GitHubStoreError(

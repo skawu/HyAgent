@@ -8,9 +8,9 @@ directories, never enables any Adapter, and fails closed on invalid input.
 
 Usage examples:
   python tools/governance/show_agent_projection.py \\
-    --route ui.qml --phase implement --changed-path apps/designer/qml/Test.qml
+    --route <route-id> --phase <phase> --changed-path <changed/path>
   python tools/governance/show_agent_projection.py \\
-    --route ui.qml --phase implement --changed-path apps/designer/qml/Test.qml \\
+    --route <route-id> --phase <phase> --changed-path <changed/path> \\
     --include-shadow --emit-content --format text
   python tools/governance/show_agent_projection.py \\
     --route review.pr --phase review --select-rule documentation-governance \\

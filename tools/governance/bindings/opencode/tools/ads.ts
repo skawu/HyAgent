@@ -1,4 +1,4 @@
-// HUAYAN-MANAGED: opencode-huayan-ads-tools
+// project-MANAGED: opencode-ads-tools
 // Thin OpenCode adapter only. Canonical ADS policy/ownership lives in tools/governance.
 // Intentionally no @opencode-ai/plugin import: OpenCode's registry accepts plain
 // {description,args,execute} definitions, so the governed Host does not depend
@@ -17,9 +17,9 @@ function brokerEnvironment() {
 }
 
 function invoke(operation, payload) {
-  const python = process.env.HUAYAN_ADS_PYTHON
-  const broker = process.env.HUAYAN_ADS_BROKER
-  const root = process.env.HUAYAN_ADS_REPO_ROOT
+  const python = process.env.PROJECT_ENV
+  const broker = process.env.PROJECT_ENV
+  const root = process.env.PROJECT_ENV
   if (!python || !broker || !root) {
     throw new Error("ADS_HOST_CONTEXT_MISSING: maintained Host launcher did not bind broker/python/repo root")
   }
@@ -49,7 +49,7 @@ function invoke(operation, payload) {
 }
 
 export const context = {
-  description: "Read the exact current Huayan ADS Assignment/Authority for this Executor runtime.",
+  description: "Read the exact current PROJECT ADS Assignment/Authority for this Executor runtime.",
   args: {},
   async execute() {
     return invoke("context", {})

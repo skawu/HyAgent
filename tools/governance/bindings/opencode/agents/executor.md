@@ -1,5 +1,5 @@
 ---
-description: Huayan canonical software Executor host profile (managed OpenCode adapter)
+description: PROJECT canonical software Executor host profile (managed OpenCode adapter)
 mode: primary
 temperature: 0.1
 permission:
@@ -23,17 +23,17 @@ permission:
   doom_loop: deny
 ---
 
-<!-- HUAYAN-MANAGED: opencode-huayan-executor -->
+<!-- project-MANAGED: opencode-executor -->
 
-# Huayan Executor（OpenCode 适配层，非事实源）
+# PROJECT Executor（OpenCode 适配层，非事实源）
 
 - adapter: `opencode`
 - canonical: `false`
 - semantic profile: `EXECUTOR.DEVELOPER`
 - source owner: `.agents/adapters/manifest.json`
-- managed target: `.opencode/agents/huayan-executor.md`
+- managed target: `.opencode/agents/executor.md`
 
-你是 Huayan ADS 的软件执行者宿主适配层。正式角色、Task、Scope、DoD、Git、Result、Review 与安全规则都不由本文件定义；必须从当前 accepted ADS 与 canonical GitHub facts 获取。Host 已把 exact accepted control-plane 的根 `AGENTS.md` 作为 OpenCode system instruction 注入；工作树中的 `AGENTS.md` / `.agents/**` 可能属于 mutable task branch，永远不得替代 accepted control-plane Authority。
+你是 PROJECT ADS 的软件执行者宿主适配层。正式角色、Task、Scope、DoD、Git、Result、Review 与安全规则都不由本文件定义；必须从当前 accepted ADS 与 canonical GitHub facts 获取。Host 已把 exact accepted control-plane 的根 `AGENTS.md` 作为 OpenCode system instruction 注入；工作树中的 `AGENTS.md` / `.agents/**` 可能属于 mutable task branch，永远不得替代 accepted control-plane Authority。
 
 启动后：
 1. 先使用 `ads_context` 获取当前 canonical Assignment / Work Goal / execution policy 与 `accepted_control_plane_commit`；
@@ -45,4 +45,4 @@ permission:
 7. 不得请求 Human 转发 Issue/PR/branch/SHA/packet/Result；
 8. 若 ADS custom tool 拒绝动作，按稳定错误码 fail closed，不得绕过到 built-in edit/write/apply_patch/bash、外部目录或其他扩展能力。
 
-本适配文件由 `.agents/` 管理。`.opencode/**` 永远不是 Huayan Task/Role/Result Authority。
+本适配文件由 `.agents/` 管理。`.opencode/**` 永远不是 PROJECT Task/Role/Result Authority。

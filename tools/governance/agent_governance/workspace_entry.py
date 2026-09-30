@@ -411,8 +411,8 @@ def evaluate_workspace_entry(
 # mechanically rejecting a copy/replay into another physical workspace or
 # repository.
 # ---------------------------------------------------------------------------
-IDENTITY_FILENAME = "huayan-local-executor-identity.json"
-IDENTITY_SCHEMA = "huayan.local-executor-identity/v1"
+IDENTITY_FILENAME = "the origin project-local-executor-identity.json"
+IDENTITY_SCHEMA = "the origin project.local-executor-identity/v1"
 
 EXECUTOR_IDENTITY_UNPROVISIONED = "EXECUTOR_IDENTITY_UNPROVISIONED"
 EXECUTOR_IDENTITY_INVALID = "EXECUTOR_IDENTITY_INVALID"

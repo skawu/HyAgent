@@ -117,7 +117,18 @@ def _check_initial_shadow_completeness(reporter: Reporter, registry: Registry) -
     # that project's gates are unchanged.
     policies = registry.data.get("governance_policies")
     declared = policies.get("required_initial_shadow_scopes") if isinstance(policies, dict) else None
-    required = set(declared) if isinstance(declared, list) else set(REQUIRED_INITIAL_SHADOW_SCOPES)
+    if isinstance(declared, list):
+        required = set(declared)
+    else:
+        # Fail closed (#116 P2-H2): a missing declaration is reported, never silently replaced by the
+        # originating project's expectation set.
+        reporter.error(
+            "S025",
+            "governance_policies.required_initial_shadow_scopes must be declared "
+            "(an empty list means the project requires none)",
+            ".agents/registry.json",
+        )
+        required = set()
     missing = required - registered
     for scope_id in sorted(missing):
         reporter.error("S026", f"required initial shadow scope missing: {scope_id}", ".agents/registry.json")

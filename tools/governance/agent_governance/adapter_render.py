@@ -32,7 +32,7 @@ Contract (Issue #1294, NEEDS-REWORK B1-B6):
 
 The renderer never performs Git, never writes tool-private directories beyond
 the manifest-fixed target during an explicit ``--write``, never enables any
-Adapter by default (activation is explicit), and never copies Huayan product
+Adapter by default (activation is explicit), and never copies the origin project product
 facts, root contract, Rule/Skill body or task flows into the template: the
 payload text comes only from ``AgentProjection.emit_content()``.
 """
@@ -74,7 +74,7 @@ APPROVED_TOOL_ROOTS = {"opencode": ".opencode"}
 ADAPTERS_KEY = "adapters"
 PROJECTION_ADAPTERS_KEY = "projection_adapters"
 
-MANAGED_MARKER_PREFIX = "HUAYAN-MANAGED:"
+MANAGED_MARKER_PREFIX = "the origin project-MANAGED:"
 
 _PLACEHOLDER_RE = re.compile(r"\{\{[^}]*\}\}")
 

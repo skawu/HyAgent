@@ -10,4 +10,4 @@ import os
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
-os.environ.setdefault("HUAYAN_ADS_REPO_ROOT", str(_REPO_ROOT))
+os.environ.setdefault("HYAGENT_ADS_REPO_ROOT", str(_REPO_ROOT))

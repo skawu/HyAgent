@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Claim/Lease arbitration core for the huayan_claim v1 machine comment.
+"""Claim/Lease arbitration core for the claim v1 machine comment.
 
 V3-AT02 (#2276): implements the standard Claim/Lease protocol on top of the
 Ready Queue Resolver (#2275).  For a single Execution Package, at most one
@@ -16,7 +16,7 @@ Round-trip reread, lease renewal, and remote-main safety helpers are provided
 here as pure logic so the protocol can be verified without a real GitHub write;
 an integration layer may feed already-fetched comments/PR/remote-head facts in.
 
-Contract source: #2274 `huayan_claim` v1 block.
+Contract source: #2274 `claim` v1 block.
 """
 import sys as _sys
 
@@ -88,16 +88,16 @@ def _parse_utc(value):
 def normalize_claim(claim):
     """Return the inner claim dict, unwrapping a GitHub comment wrapper.
 
-    A claim comment may be given as ``{"huayan_claim": {...}}`` or directly as
+    A claim comment may be given as ``{"claim": {...}}`` or directly as
     the inner object.  All callers must use the normalized inner object so the
     wrapped and unwrapped forms behave identically (no KeyError).
     """
     if not isinstance(claim, dict):
         raise ClaimError("claim is not an object")
-    if "huayan_claim" in claim:
-        inner = claim["huayan_claim"]
+    if "claim" in claim:
+        inner = claim["claim"]
         if not isinstance(inner, dict):
-            raise ClaimError("huayan_claim is not an object")
+            raise ClaimError("claim is not an object")
         return inner
     return claim
 
@@ -120,9 +120,9 @@ def serialize_claim(claim):
 
 
 def validate_claim(claim):
-    """Fail-closed validation of a huayan_claim comment against the v1 contract.
+    """Fail-closed validation of a claim comment against the v1 contract.
 
-    Accepts either the wrapped comment ``{"huayan_claim": {...}}`` or the inner
+    Accepts either the wrapped comment ``{"claim": {...}}`` or the inner
     object.  Requires all fields, strict ints (reject bool), exact 40-hex SHA,
     and parseable, timezone-carrying UTC timestamps.
     """
@@ -298,7 +298,7 @@ def verify_roundtrip(original, reread):
     """Verify a claim survives a write→reread round-trip.
 
     ``original`` is the claim as written; ``reread`` is the claim as reread from
-    GitHub (possibly wrapped in ``{"huayan_claim": ...}``).  Returns True only
+    GitHub (possibly wrapped in ``{"claim": ...}``).  Returns True only
     when the reread is a valid claim whose canonical machine payload exactly
     matches the original, and whose identity fields are unchanged.
     """
@@ -383,8 +383,8 @@ def main(argv=None):
 
 CLAIM_V2_SCHEMA_VERSION = 2
 #: Append-only GitHub comment wire format for Claim v2 facts.
-CLAIM_V2_MARKER = "<!-- huayan-claim:v2 -->"
-CLAIM_V2_PAYLOAD_KEY = "huayan_claim_v2"
+CLAIM_V2_MARKER = "<!-- the origin project-claim:v2 -->"
+CLAIM_V2_PAYLOAD_KEY = "claim_v2"
 
 #: Exactly the frozen v2 field surface (#2575 packet).
 CLAIM_V2_FIELDS = {

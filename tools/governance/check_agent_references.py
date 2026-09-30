@@ -155,7 +155,7 @@ def check(root: Path) -> Reporter:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Check active Huayan governance references and retired paths"
+        description="Check active the origin project governance references and retired paths"
     )
     parser.add_argument("--repo-root", type=Path, default=Path.cwd())
     args = parser.parse_args()

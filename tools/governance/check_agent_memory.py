@@ -80,8 +80,17 @@ def check(root: Path) -> Reporter:
         # the gate is driven by registry-declared requirements (governance_policies.required_memory_layers).
         # A project that declares none simply has none yet - reported as information, never silently passed.
         policies = registry.data.get("governance_policies")
-        required_memory = policies.get("required_memory_layers", []) if isinstance(policies, dict) else []
-        if required_memory:
+        declared = policies.get("required_memory_layers") if isinstance(policies, dict) else None
+        if not isinstance(declared, list):
+            # Fail closed (#116 P2-H2): absence of the declaration is an error, not an implicit
+            # fallback to the originating project's expectation set.
+            reporter.error(
+                "M002",
+                "governance_policies.required_memory_layers must be declared "
+                "(an empty list means the project requires no shared memory layer)",
+                ".agents/registry.json",
+            )
+        elif declared:
             reporter.error(
                 "M001",
                 "Registry declares required memory layers but ships none",
@@ -153,7 +162,7 @@ def check(root: Path) -> Reporter:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Check Huayan shared memory boundaries")
+    parser = argparse.ArgumentParser(description="Check the origin project shared memory boundaries")
     parser.add_argument("--repo-root", type=Path, default=Path.cwd())
     args = parser.parse_args()
     reporter = check(args.repo_root.resolve())

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Synchronize explicitly registered Huayan tool-adapter assets.
+"""Synchronize explicitly registered PROJECT tool-adapter assets.
 
 The manifest is the only synchronization plan. This script never discovers and
 copies every Skill, never accesses the network, and never reads credentials.
@@ -21,7 +21,7 @@ APPROVED_TOOL_ROOTS = {
     "claude": ".claude",
     "omo": ".omo",
 }
-MANAGED_MARKER_PREFIX = "HUAYAN-MANAGED:"
+MANAGED_MARKER_PREFIX = "project-MANAGED:"
 
 
 class ManifestError(ValueError):
@@ -180,7 +180,7 @@ def desired_bytes(root: Path, item: SyncItem) -> bytes:
         return source_bytes
     pointer = (
         f"<!-- {item.managed_marker} -->\n"
-        f"# Managed Huayan Adapter Pointer\n\n"
+        f"# Managed PROJECT Adapter Pointer\n\n"
         f"Canonical source: `{item.source}`\n"
         f"Do not edit this generated file; run `.agents/scripts/sync_agent_assets.py --write`.\n"
     )
@@ -351,7 +351,7 @@ def run_write(
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Check or write manifest-managed Huayan tool adapter assets"
+        description="Check or write manifest-managed PROJECT tool adapter assets"
     )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true", help="read-only drift check (default)")

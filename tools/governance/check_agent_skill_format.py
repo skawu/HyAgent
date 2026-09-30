@@ -104,7 +104,7 @@ def check(root: Path) -> Reporter:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Check Huayan Skill lifecycle format")
+    parser = argparse.ArgumentParser(description="Check the origin project Skill lifecycle format")
     parser.add_argument("--repo-root", type=Path, default=Path.cwd())
     args = parser.parse_args()
     reporter = check(args.repo_root.resolve())

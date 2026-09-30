@@ -118,7 +118,18 @@ def check(root: Path) -> Reporter:
     # instead of being hard-coded here. A project that declares none simply has no such requirement;
     # the structural invariant below still applies to whatever the project does declare.
     policies = registry.data.get("governance_policies")
-    required_cross_cutting = policies.get("required_cross_cutting_rules", []) if isinstance(policies, dict) else []
+    declared_required = policies.get("required_cross_cutting_rules") if isinstance(policies, dict) else None
+    if isinstance(declared_required, list):
+        required_cross_cutting = declared_required
+    else:
+        # Fail closed (#116 P2-H2): never fall back to the originating project's rule expectations.
+        reporter.error(
+            "T012",
+            "governance_policies.required_cross_cutting_rules must be declared "
+            "(an empty list means the project requires no cross-cutting rule)",
+            ".agents/registry.json",
+        )
+        required_cross_cutting = []
     declared_cross_cutting = [
         item for item in registry.data.get("cross_cutting_rules", []) if isinstance(item, dict)
     ]
@@ -141,7 +152,7 @@ def check(root: Path) -> Reporter:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Check Huayan task route policies")
+    parser = argparse.ArgumentParser(description="Check the origin project task route policies")
     parser.add_argument("--repo-root", type=Path, default=Path.cwd())
     args = parser.parse_args()
     reporter = check(args.repo_root.resolve())

@@ -53,91 +53,17 @@ SCOPE_EXECUTABLE_RULE_STATUSES = {"active"}
 # any change MUST be synchronized across Registry, checker, fingerprint and
 # regression tests.
 # ---------------------------------------------------------------------------
-FROZEN_PHASE_SKILLS: dict[str, dict[str, tuple[str, ...]]] = {
-    "governance.agent-assets": {
-        "intake": ("atomic-task-gate", "branch-lifecycle"),
-        "plan": (),
-        "implement": (),
-        "validate": ("validation",),
-        "review": (),
-        "deliver": ("git-commit", "pr"),
-        "complete": ("branch-lifecycle",),
-    },
-    "code.cpp": {
-        "intake": ("atomic-task-gate", "branch-lifecycle"),
-        "plan": (),
-        "implement": ("coding",),
-        "validate": ("validation",),
-        "review": (),
-        "deliver": ("git-commit", "pr"),
-        "complete": ("branch-lifecycle",),
-    },
-    "ui.qml": {
-        "intake": ("atomic-task-gate", "branch-lifecycle"),
-        "plan": (),
-        "implement": ("coding",),
-        "validate": ("validation",),
-        "review": (),
-        "deliver": ("git-commit", "pr"),
-        "complete": ("branch-lifecycle",),
-    },
-    "build.cmake": {
-        "intake": ("atomic-task-gate", "branch-lifecycle"),
-        "plan": (),
-        "implement": ("coding",),
-        "validate": ("validation",),
-        "review": (),
-        "deliver": ("git-commit", "pr"),
-        "complete": ("branch-lifecycle",),
-    },
-    "docs.formal": {
-        "intake": ("atomic-task-gate", "branch-lifecycle"),
-        "plan": (),
-        "implement": ("docs-whisperer",),
-        "validate": ("validation",),
-        "review": (),
-        "deliver": ("git-commit", "pr"),
-        "complete": ("branch-lifecycle",),
-    },
-    "architecture.design": {
-        "intake": ("atomic-task-gate", "branch-lifecycle"),
-        "plan": ("docs-whisperer",),
-        "implement": ("docs-whisperer",),
-        "validate": ("validation",),
-        "review": (),
-        "deliver": ("git-commit", "pr"),
-        "complete": ("branch-lifecycle",),
-    },
-    "review.pr": {
-        "intake": (),
-        "plan": (),
-        "implement": (),
-        "validate": (),
-        "review": ("code-review",),
-        "deliver": (),
-        "complete": (),
-    },
-    "release.delivery": {
-        "intake": ("atomic-task-gate", "branch-lifecycle"),
-        "plan": ("owner-gate",),
-        "implement": (),
-        "validate": ("validation",),
-        "review": (),
-        "deliver": ("owner-gate", "release-executor"),
-        "complete": ("git-commit", "pr"),
-    },
-}
+FROZEN_PHASE_SKILLS: dict[str, object] = {}  # Origin expectation baseline intentionally NOT carried into Core (#116 P2-H3).
+# The originating project's values remain owned by that project; Core requires every project
+# to declare its own baseline (see PROJECT_DECLARED_BASELINES and diagnostic R056).
+
 # Frozen per-conditional-Skill phase windows (schema v4). ``owner-gate`` below is
 # only the *non-release* conditional case; for release.delivery owner-gate is a
 # required Skill driven by FROZEN_PHASE_SKILLS instead.
-FROZEN_CONDITIONAL_PHASES: dict[str, tuple[str, ...]] = {
-    "planning": ("plan",),
-    "qt-cmake-qml-debug": ("implement", "validate"),
-    "huayan-ui-ux": ("plan", "implement", "review"),
-    "owner-gate": ("intake", "plan", "implement", "validate", "review", "deliver"),
-    "wbs-planner": ("plan",),
-    "wbs-reviewer": ("plan",),
-}
+FROZEN_CONDITIONAL_PHASES: dict[str, object] = {}  # Origin expectation baseline intentionally NOT carried into Core (#116 P2-H3).
+# The originating project's values remain owned by that project; Core requires every project
+# to declare its own baseline (see PROJECT_DECLARED_BASELINES and diagnostic R056).
+
 # Mutually-exclusive Skill ownership: two Skills in the same frozen pair must NOT
 # both be explicitly selected in one plan context. The three decomposition/review
 # owners share a single ``architecture.design / plan`` context and must work in
@@ -996,6 +922,17 @@ def collect_conflict_validation(registry: Registry) -> list[tuple[str, str, str]
     return issues
 
 
+PROJECT_DECLARED_BASELINES = (
+    "phase_skills_frozen",
+    "conditional_phases_frozen",
+    "mutually_exclusive_ownership",
+)
+
+# The three origin-baseline constants below are retained ONLY as provenance of where this library
+# came from. They are never applied implicitly any more (#116 P2-H2): a registry that does not
+# declare its own baseline fails closed with R056 instead of inheriting these values.
+
+
 def frozen_conditional_phases(registry: Registry) -> dict[str, tuple[str, ...]]:
     """Per-conditional-Skill phase windows, taken from the registry being validated.
 
@@ -1006,7 +943,7 @@ def frozen_conditional_phases(registry: Registry) -> dict[str, tuple[str, ...]]:
     """
     declared = registry.data.get("conditional_phases_frozen")
     if not isinstance(declared, dict):
-        return FROZEN_CONDITIONAL_PHASES
+        return {}
     return {
         str(skill_id): tuple(str(p) for p in window) if isinstance(window, list) else ()
         for skill_id, window in declared.items()
@@ -1022,7 +959,7 @@ def mutually_exclusive_ownership(registry: Registry) -> frozenset[frozenset[str]
     """
     declared = registry.data.get("mutually_exclusive_ownership")
     if not isinstance(declared, list):
-        return MUTUALLY_EXCLUSIVE_OWNERSHIP
+        return frozenset()
     pairs = set()
     for item in declared:
         if isinstance(item, list) and len(item) == 2 and all(isinstance(x, str) for x in item):
@@ -1042,7 +979,7 @@ def frozen_phase_skills(registry: Registry) -> dict[str, dict[str, tuple[str, ..
     """
     declared = registry.data.get("phase_skills_frozen")
     if not isinstance(declared, dict):
-        return FROZEN_PHASE_SKILLS
+        return {}
     matrix: dict[str, dict[str, tuple[str, ...]]] = {}
     for route_id, plan in declared.items():
         if not isinstance(plan, dict):
@@ -1170,6 +1107,17 @@ def validate_registry(registry: Registry) -> tuple[Diagnostic, ...]:
         reporter.error("R003", f"missing top-level key: {key}", REGISTRY_PATH)
     if data.get("schema_version") != SCHEMA_VERSION:
         reporter.error("R004", f"schema_version must be {SCHEMA_VERSION}", REGISTRY_PATH)
+    # R056 (Issue #116 P2-H2): expectation baselines are project-owned data. A registry that omits
+    # one must fail closed instead of silently inheriting the originating project's baseline, so the
+    # check names the missing declaration explicitly rather than defaulting to the origin project semantics.
+    for key in PROJECT_DECLARED_BASELINES:
+        if key not in data:
+            reporter.error(
+                "R056",
+                f"missing project-declared expectation baseline: {key} "
+                "(declare it explicitly, including as an empty object/list, to own the answer)",
+                REGISTRY_PATH,
+            )
     if data.get("phase_enum") != list(PHASE_ENUM):
         reporter.error("R055", "phase_enum must exactly equal the frozen V2.1 phase enum", REGISTRY_PATH)
     statuses = data.get("status_values")

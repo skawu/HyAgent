@@ -75,7 +75,7 @@ def check(root: Path) -> Reporter:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Check Huayan Registry schema, lifecycle and asset closure"
+        description="Check the origin project Registry schema, lifecycle and asset closure"
     )
     parser.add_argument("--repo-root", type=Path, default=Path.cwd())
     parser.add_argument(

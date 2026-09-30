@@ -332,7 +332,7 @@ def _resolve_input_file(root: Path, file_arg: str) -> tuple[Reporter | None, Pat
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Check a Huayan Issue/Preflight body")
+    parser = argparse.ArgumentParser(description="Check a the origin project Issue/Preflight body")
     parser.add_argument("--file", required=True)
     parser.add_argument("--labels", default="")
     parser.add_argument("--owner-gate", default="")

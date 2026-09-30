@@ -1,4 +1,4 @@
-"""Session-wide atomic ownership for one mutable Huayan workspace.
+"""Session-wide atomic ownership for one mutable the origin project workspace.
 
 ADS Availability recovery (#2776 A1).
 
@@ -19,8 +19,8 @@ import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
-FENCE_FILENAME = "huayan-local-execution-fence.json"
-FENCE_SCHEMA = "huayan.local-execution-fence/v2"
+FENCE_FILENAME = "the origin project-local-execution-fence.json"
+FENCE_SCHEMA = "the origin project.local-execution-fence/v2"
 
 WORKSPACE_OWNERSHIP_HELD = "WORKSPACE_OWNERSHIP_HELD"
 WORKSPACE_OWNERSHIP_UNKNOWN = "WORKSPACE_OWNERSHIP_UNKNOWN"

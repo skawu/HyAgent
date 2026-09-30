@@ -1,6 +1,8 @@
 """Produce a merge gate skeleton report."""
 import sys as _sys
 
+from agent_governance.repository_profile import default_repository_or_empty
+
 # I5（#2745 门禁分治 E）：只读检查器不得生成 __pycache__ 字节码（否则自我触发 R031）。
 _sys.dont_write_bytecode = True
 import argparse, json
@@ -8,7 +10,7 @@ from datetime import datetime, timezone
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--repo", default="skawu/huayan")
+    parser.add_argument("--repo", default=default_repository_or_empty())
     parser.add_argument("--output", choices=["json", "text"], default="json")
     parser.add_argument("--dry-run", action="store_true", default=True)
     parser.add_argument("--pr", type=int, default=0)

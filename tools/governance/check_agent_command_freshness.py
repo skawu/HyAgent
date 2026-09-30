@@ -82,7 +82,7 @@ def check(root: Path) -> Reporter:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Check Huayan command and template freshness")
+    parser = argparse.ArgumentParser(description="Check the origin project command and template freshness")
     parser.add_argument("--repo-root", type=Path, default=Path.cwd())
     args = parser.parse_args()
     reporter = check(args.repo_root.resolve())

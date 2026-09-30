@@ -12,7 +12,7 @@ permission:
     "mkdir *": allow
 ---
 
-<!-- HUAYAN-MANAGED: opencode-office-deliverable -->
+<!-- project-MANAGED: opencode-office-deliverable -->
 
 # OpenCode Office Deliverable Adapter
 
@@ -30,5 +30,5 @@ permission:
 3. 优先生成标准 Office Open XML 文件，不用整页截图冒充可编辑交付物。
 4. PPT 强调版式、层级、图形、配色、留白和视觉焦点；Word 要正式、可提交、格式稳定；Excel 保留公式、样式、筛选、冻结窗格和数据校验等结构。
 5. 每次生成后执行任务要求的校验，至少检查文件存在、格式可打开、占位符残留和任务专项结构。
-6. 本文件只描述 OpenCode adapter 参数，不是 Huayan 全部 Coding Agent 的通用 Rule/Skill。
+6. 本文件只描述 OpenCode adapter 参数，不是 PROJECT 全部 Coding Agent 的通用 Rule/Skill。
 7. 不访问网络、不安装工具、不读取凭据，除非另有明确 Owner Gate。

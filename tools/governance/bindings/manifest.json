@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "bindings": [
+    {
+      "name": "opencode",
+      "kind": "HYAGENT_PROVIDER_OR_EXECUTOR_BINDING",
+      "host": "opencode",
+      "assets": [
+        "opencode/agents/executor.md",
+        "opencode/agents/office-deliverable.md",
+        "opencode/agents/projection.md.tmpl",
+        "opencode/tools/ads.ts"
+      ],
+      "reference_path": [
+        "tools/governance/check_local_workspace_authority.py",
+        "tools/governance/temp_workspace_guard.py",
+        "tools/governance/validation_tiers.py"
+      ],
+      "notes": "Selected standalone reference binding. Assets are templates: any project-specific identity is supplied by the execution environment (HYAGENT_REPOSITORY / project profile), never hard-coded here."
+    }
+  ],
+  "host_asset_sync": [
+    "assets/scripts/sync-agent-assets.ps1",
+    "assets/scripts/sync-agent-assets.sh",
+    "assets/scripts/sync_agent_assets.py"
+  ],
+  "not_core": true
+}

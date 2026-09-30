@@ -2,7 +2,7 @@
 
 Fail-closed machine gate: a ``state=ready`` execution package may only enter
 normal execution when it is MECHANICALLY proven to be admitted to the
-canonical Project (`Huayan 产品开发`, Project #2) exactly once with matching
+canonical Project (`the origin project 产品开发`, Project #2) exactly once with matching
 Owner-defined facts (Work Type / Product Stage / Product Version / Parent
 WBS relation). ``state=ready`` alone is NEVER sufficient (Frozen C).
 
@@ -135,7 +135,7 @@ def parse_expected_from_issue(issue_data: dict) -> ExpectedAdmission:
 
     The #2338-shaped body carries ``Work Type: ...`` / ``Product Stage: ...``
     / ``Product Version: ...`` / ``Parent WBS: #NNNN ...`` / ``Owner Gate:
-    ...`` lines plus a ``huayan_execution`` block whose ``state`` is the
+    ...`` lines plus a ``the origin project_execution`` block whose ``state`` is the
     package state. Missing facts raise (fail-closed) — never guessed.
     """
     body = issue_data.get("body") or ""
@@ -166,7 +166,7 @@ def parse_expected_from_issue(issue_data: dict) -> ExpectedAdmission:
             break
 
     state: str | None = None
-    marker = '"huayan_execution"'
+    marker = '"the origin project_execution"'
     pos = body.find(marker)
     if pos >= 0:
         start = body.find("{", pos)
@@ -184,7 +184,7 @@ def parse_expected_from_issue(issue_data: dict) -> ExpectedAdmission:
                             break
                         # ``start`` may open the inner execution object itself
                         # (marker line) or its wrapper; accept both shapes.
-                        inner = block.get("huayan_execution")
+                        inner = block.get("the origin project_execution")
                         if isinstance(inner, dict):
                             state = inner.get("state")
                         elif isinstance(block.get("state"), str):
@@ -232,7 +232,7 @@ def collect_project_admission(
     if gh_cmd is None:
         raise ReadyAdmissionError("gh_cmd is required (no implicit network)")
     # #2687 R2: identity is resolved from the single governance profile when the
-    # caller does not inject it; no Huayan literal is embedded here.
+    # caller does not inject it; no the origin project literal is embedded here.
     profile = repository_profile.resolve_profile(repository=repo)
     repo = profile.repository
     if owner is None:

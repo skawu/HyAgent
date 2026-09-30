@@ -21,7 +21,7 @@ TERMINAL_STATUSES = frozenset({
 # with a non-greedy brace regex. The latter truncates nested objects at the first
 # inner ``}`` and was exactly the kind of production-path helper bug V3 forbids.
 _EXEC_RE = re.compile(
-    r"<!--\s*huayan-execution:v1\s*-->\s*```(?:json)?\s*(.*?)\s*```",
+    r"<!--\s*the origin project-execution:v1\s*-->\s*```(?:json)?\s*(.*?)\s*```",
     re.DOTALL,
 )
 _READY_RE = re.compile(
@@ -64,12 +64,12 @@ def _json_block(pattern: re.Pattern[str], text: str, name: str) -> dict[str, Any
 
 
 def context_from_issue(issue: int, body: str) -> ResultContext:
-    wrapper = _json_block(_EXEC_RE, body, "huayan-execution")
+    wrapper = _json_block(_EXEC_RE, body, "the origin project-execution")
     if wrapper is None:
-        raise AgentResultError("huayan-execution carrier missing")
-    execution = wrapper.get("huayan_execution")
+        raise AgentResultError("the origin project-execution carrier missing")
+    execution = wrapper.get("the origin project_execution")
     if not isinstance(execution, dict):
-        raise AgentResultError("huayan_execution object missing")
+        raise AgentResultError("the origin project_execution object missing")
     work_goal_id = execution.get("work_goal_id")
     if not isinstance(work_goal_id, str) or not work_goal_id:
         raise AgentResultError("work_goal_id missing")

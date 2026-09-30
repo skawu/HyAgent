@@ -29,8 +29,8 @@ import subprocess
 from dataclasses import dataclass
 from typing import Mapping, Sequence
 
-SCHEMA = "huayan.local-workspace-authority/v2"
-RECEIPT_FILENAME = "huayan-local-workspace-authority.json"
+SCHEMA = "the origin project.local-workspace-authority/v2"
+RECEIPT_FILENAME = "the origin project-local-workspace-authority.json"
 
 CODE_OK = "LOCAL_WORKSPACE_AUTHORIZED"
 CODE_UNPROVISIONED = "LOCAL_WORKSPACE_UNPROVISIONED"

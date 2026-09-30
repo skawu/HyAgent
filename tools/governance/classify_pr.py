@@ -1,10 +1,12 @@
 """Classify PR risk and changed path type."""
 import argparse, json
+
+from agent_governance.repository_profile import default_repository_or_empty
 from datetime import datetime, timezone
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--repo", default="skawu/huayan")
+    parser.add_argument("--repo", default=default_repository_or_empty())
     parser.add_argument("--output", choices=["json", "text"], default="json")
     parser.add_argument("--dry-run", action="store_true", default=True)
     parser.add_argument("--pr", type=int, default=0)

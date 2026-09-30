@@ -158,7 +158,7 @@ def check(root: Path) -> Reporter:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Check tool-neutral Huayan Rules and Skills")
+    parser = argparse.ArgumentParser(description="Check tool-neutral the origin project Rules and Skills")
     parser.add_argument("--repo-root", type=Path, default=Path.cwd())
     args = parser.parse_args()
     reporter = check(args.repo_root.resolve())
