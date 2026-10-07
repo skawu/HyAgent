@@ -16,8 +16,8 @@ package goalguard
 
 import "time"
 
-// Fact type ("kind") namespace used by the first slice. These are data values on the existing
-// generic fact/current-projection surface, not schema changes.
+// Fact type ("kind") namespace. These are data values on the existing generic fact/current-projection
+// surface, not schema changes (SchemaVersion stays 11).
 const (
 	KindGoalRevision      = "goal.revision"
 	KindGuardState        = "goal.guard_state"
@@ -27,8 +27,13 @@ const (
 	KindDriftAssessment   = "goal.drift_assessment"
 	KindCurrentGoal       = "goal.current"
 	KindDeferredWork      = "goal.deferred_work"
-	DefaultGuardScope     = "goal-guard-v1"
-	ProvenanceContractID  = "goal-guard-contract-v1"
+	// Slice 2 (#121): revision-bound evidence and the durable non-authorizing replan proposal.
+	KindEvidence       = "goal.evidence"
+	KindReplanProposal = "goal.replan_proposal"
+	DefaultGuardScope  = "goal-guard-v1"
+	// Slice 1 provenance contract id. Slice 2 facts keep the same contract id: they are additions to
+	// the same accepted contract (p0a-goal-guard-contract-v1.md), not a new contract.
+	ProvenanceContractID = "goal-guard-contract-v1"
 )
 
 // GuardState is the current guard state of a Goal (contract §4.2).
@@ -72,12 +77,30 @@ const (
 	TransportRemoteRunner Transport = "REMOTE_RUNNER"
 )
 
-// Drift criterion codes implemented by this slice (contract §7).
+// Drift criterion codes implemented by this slice (contract §6).
 const (
 	DriftScopeDrift    = "DR1"
 	DriftBoundaryDrift = "DR2"
 	DriftOutcomeDrift  = "DR3"
 	DriftBlockerDrift  = "DR4"
+)
+
+// Deterministic evidence-drift criteria (#121 D, Detailed Design V2 §8 Evidence Delta: "当前证据是否仍
+// 足以支撑已采用的判断，是否出现反证/缺口/stale"). These are mechanical comparisons of durable facts —
+// never a model judgement.
+const (
+	EvidenceClaimUnsatisfied  = "ED1" // action claims required evidence is satisfied but no valid current evidence exists
+	EvidenceIdentityMismatch  = "ED2" // referenced evidence fact does not carry the claimed evidence identity
+	EvidenceProvenanceInvalid = "ED3" // evidence fact is not a guard evidence record with valid provenance
+	EvidenceStale             = "ED4" // referenced evidence fact is not the current evidence for its identity
+	EvidenceClaimUndeclared   = "ED5" // action claims/advances evidence the current Goal does not declare
+	EvidenceWrongGoalRevision = "ED6" // evidence is bound to a different Goal revision than the one relied upon
+)
+
+// Delta strings recorded in DriftAssessment (§8 four deltas).
+const (
+	DeltaDetected = "delta_detected"
+	DeltaNone     = "no_delta"
 )
 
 // GoalContract is the executable goal contract (TPR-GOAL-006; Product Design V5 §10, 11 fields).

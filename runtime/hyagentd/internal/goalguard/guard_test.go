@@ -187,8 +187,9 @@ func TestScenario05DriftFailsClosed(t *testing.T) {
 	if _, statErr := os.Stat(filepath.Join(dir, "rogue.txt")); !os.IsNotExist(statErr) {
 		t.Fatal("drift action wrote a file")
 	}
-	// reviewable evidence exists
-	if _, err := g.store.GetFact(context.Background(), "goal:goal-local-pipeline:drift:act-rogue"); err != nil {
+	// reviewable evidence exists (read through the current projection: the assessment fact identity is
+	// unique per write, so it must not be probed by a fixed id)
+	if _, err := g.store.CurrentFact(context.Background(), KindDriftAssessment, "goal-local-pipeline", g.scope); err != nil {
 		t.Fatalf("drift assessment evidence missing: %v", err)
 	}
 }
