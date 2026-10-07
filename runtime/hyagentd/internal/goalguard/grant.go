@@ -11,14 +11,23 @@ import (
 	"github.com/skawu/HyAgent/runtime/hyagentd/internal/factstore"
 )
 
-// Governed mutation classes (P1 rework). A bounded action that changes durable Goal Guard state must
-// declare which governed mutation it intends, obtain an ALLOW admission decision for exactly that
-// intent, and present the resulting Grant to the governed mutation API.
+// Governed mutation classes (P1 rework; Slice 2 adds replan, recovery and evidence). A bounded action
+// that changes durable Goal Guard state must declare which governed mutation it intends, obtain an ALLOW
+// admission decision for exactly that intent, and present the resulting Grant to the governed mutation
+// API.
 const (
 	MutationGoalRevision     = "goal.revision"
 	MutationBlockingBoundary = "blocking.boundary"
 	MutationAllowedWorkSet   = "allowed.work.set"
 	MutationGuardState       = "guard.state"
+
+	// Slice 2 (#121). Explicit replan is the deterministic escape from FROZEN_REPLAN_REQUIRED
+	// (Detailed Design V2 §9 steps 5–8); recovery is the blocked-work path of Detailed Design V2 §7.
+	MutationReplanPropose    = "replan.propose"
+	MutationReplanAccept     = "replan.accept"
+	MutationReplanReject     = "replan.reject"
+	MutationBlockingRecovery = "blocking.recovery"
+	MutationEvidence         = "evidence.record"
 )
 
 // Admission-authority errors. They are all fail-closed: the store is not touched when one is returned.
@@ -33,7 +42,27 @@ var (
 
 func knownMutationClass(class string) bool {
 	switch class {
-	case MutationGoalRevision, MutationBlockingBoundary, MutationAllowedWorkSet, MutationGuardState:
+	case MutationGoalRevision, MutationBlockingBoundary, MutationAllowedWorkSet, MutationGuardState,
+		MutationReplanPropose, MutationReplanAccept, MutationReplanReject, MutationBlockingRecovery,
+		MutationEvidence:
+		return true
+	default:
+		return false
+	}
+}
+
+// frozenEscapeClass reports whether a governed mutation class stays reachable while
+// FROZEN_REPLAN_REQUIRED. Ordinary mutating work is answered with REQUIRE_REPLAN; two things must remain
+// possible, otherwise the guard could only ever leave the frozen state through Human intervention, which
+// Detailed Design V2 §9 step 7 forbids for ordinary deterministic transitions:
+//
+//   - the replan transition itself (propose / accept / reject);
+//   - evidence acquisition (Detailed Design V2 §9 step 2, Product Design V5 §13: "证据获取等合法工作"
+//     stays legal). It cannot expand the goal: the identity must be declared by the *current* revision's
+//     required evidence and the record is bound to the current revision.
+func frozenEscapeClass(class string) bool {
+	switch class {
+	case MutationReplanPropose, MutationReplanAccept, MutationReplanReject, MutationEvidence:
 		return true
 	default:
 		return false

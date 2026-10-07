@@ -189,6 +189,20 @@ FROZEN_REPLAN_REQUIRED --显式 replan（切片外）--> ACTIVE
 `SetBlockingBoundary()` 同时派生并持久化 `AllowedWorkSet`（allowed / forbidden / blocked / derivation basis）。
 blocker 存在时**无关工作继续 ALLOW**（不全局冻结）；`forbidden_expansion` 命中属 drift（DR4）。
 
+### Recovery condition 实现投影（切片 2，#121 B）
+
+- `recovery_condition` 仍保留自由文本描述；可判定部分是结构化 `RecoveryCondition{Kind, RequiredEvidence[], Description}`，
+  Kind 只有 `REQUIRED_EVIDENCE` 与 `AUTHORITY_DECISION`（最小 typed union，无 policy DSL）。
+- 判定完全基于 durable facts：每个 required evidence 身份必须有 **current、provenance 合法、绑定当前 revision**
+  的 evidence 记录；否则 `UNSATISFIED`。缺结构化条件、空 evidence 列表、`AUTHORITY_DECISION`、
+  未知 Kind 一律 `UNKNOWN`，**绝不当作 satisfied**。
+- affected work 在 blocker 被 reconcile（清除/收缩）前**始终 fail closed**（决策给出 recovery status 作为理由）；
+  无关工作不受影响。释放 affected work 的唯一途径是受控 recovery mutation，因此 durable Allowed Work Set
+  与准入判定不会相互矛盾。
+- `ClearBlocker(grant, next)`（mutation class `blocking.recovery`）：恢复条件必须 `SATISFIED`，否则拒绝且**零副作用**；
+  `next == nil` 表示清除（同一 blocker 身份以 `Cleared=true` 追加写，历史不删除），`next != nil` 表示收缩；
+  boundary 与重新推导的 AllowedWorkSet 在**同一事务**提交。
+
 ## §6 Drift 实现投影（切片 1 确定性判据）
 
 ```text
@@ -201,9 +215,50 @@ DR4 blocker drift  mutating 且命中 blocker.forbidden_expansion
 命中任一 → 持久化 DriftAssessment → 冻结 → 回答 `REQUIRE_REPLAN`，**目标不被修改**。
 （四维 delta 仍按 Detailed Design V2 §8 / Architecture V3 §12 记录；单一进度百分比不参与判定。）
 
+### Evidence Delta 实现投影（切片 2，#121 D：ED1–ED6）
+
+Evidence 是 durable fact，不是声明：`EvidenceRecord{EvidenceID, GoalID, Revision, Source, Detail}`，
+kind `goal.evidence`，identity 为 (goal, evidenceID, revision)，写入需 admission authority（class `evidence.record`）
+且 evidence 身份必须由**当前 revision** 的 `required_evidence` 声明。
+
+```text
+ED1 声称 required evidence 已满足，但没有合法 current 记录（缺口）
+ED2 引用的 evidence fact 身份与声称的身份不一致
+ED3 evidence fact 不是 guard evidence 记录 / provenance 非法（缺 kind、goal_id、source，或与 body 不一致）
+ED4 引用的 fact 不是该身份的 current 记录（被更新记录取代）
+ED5 声称推进/满足 current Goal 未声明的 evidence
+ED6 evidence 绑定在其它 Goal revision 上
+```
+
+命中任一 → `EvidenceDelta = delta_detected` + criteria 记录 → 持久化 DriftAssessment → 冻结 →
+`REQUIRE_REPLAN`；**不执行 action，Goal 不被篡改**。read-only 诊断不携带 product evidence 声明；
+governed mutation intent 属 guard 机制，不作 product evidence 判定。无 LLM / 语义分类。
+
 ## §7 Freeze / Replan 实现投影
 
-冻结状态下：mutating 动作一律 `REQUIRE_REPLAN`；只允许 read-only diagnosis 且必须在 allowed work set 内；显式 replan 属切片外（§11）。禁止 Agent 自动扩大 Goal 或静默改写目标合同。
+冻结状态下：mutating 动作一律 `REQUIRE_REPLAN`；只允许 read-only diagnosis 且必须在 allowed work set 内；
+显式 replan 属切片外（§11）。禁止 Agent 自动扩大 Goal 或静默改写目标合同。
+
+### 显式 Replan / Resume 实现投影（切片 2，#121 A/C）
+
+权威：Detailed Design V2 §9 步骤 5–8（implementation-only → Owner replan/REWORK；contract change → candidate
+contract revision；只在 authority 需要时升级 Human；新计划通过 admission 后 resume）、Architecture V3 §13。
+
+- **proposal != authorization**：`ReplanProposal` 是 durable 的候选事实（kind `goal.replan_proposal`），
+  写入本身也需 admission authority（class `replan.propose`）；它不修改 current Goal revision、guard state、
+  blocker 或 allowed work set（事务内 re-read 校验并在被违反时回滚）。提案必须显式声明 `BaseRevision`，
+  且 `ScopeChange` 由 current/proposed contract 派生校验，**不得低报**。
+- **授权路径**：`AcceptReplan(grant, proposalID)`（class `replan.accept`）与 `RejectReplan(grant, proposalID, reason)`
+  （class `replan.reject`）。被拒 replan 只写决定，current Goal 完全不变；guard 保持 FROZEN 直到有提案被接受。
+- **frozen 逃逸面**：冻结期间只有 replan propose/accept/reject 与 evidence 获取（class `evidence.record`）仍可准入，
+  其余 mutating work 一律 `REQUIRE_REPLAN`。普通确定性转换**不需要 Human 点击 continue**（§9 步骤 7）。
+- **scope/boundary 变更**：不可由确定性 guard 路径自我授权——admission 对该声明回答 `HUMAN_AUTHORITY_REQUIRED`
+  （不发 authority），且即便用低报请求取得 authority，`AcceptReplan` 仍在事务内拒绝（`ErrScopeChangeNotAuthorized`），零副作用。
+- **Resume 原子性**：`AcceptReplan` 在**同一事务**内写：新 revision（含 supersedes relation）、提案 ACCEPTED、
+  blocker reconcile（`ClearBlocker` 需恢复条件 `SATISFIED`，否则整体拒绝）、重新推导的 AllowedWorkSet、
+  `GuardState = ACTIVE`。不出现半恢复状态，restart 后只能看到完整 committed state。
+- **stale authority**：revision/guard state 变更后，旧 revision/FROZEN 下签发的 Grant 一律 fail closed
+  （`ErrStaleAuthority`），已决定的提案不可重放（`ErrProposalNotOpen`）。
 
 ## §8 Persistence 实现投影（REUSE #87，零 schema 变更）
 
@@ -253,10 +308,42 @@ P7 provenance 缺失/畸形、kind/scope 不匹配、digest 不一致 ⇒ 拒绝
 +  DEFER 记录 deferred work candidate                TestDeferredWorkCandidateRecorded
 ```
 
+## §12 Slice 2 acceptance（#121：replan / recovery / resume / evidence drift）
+
+```text
+1  frozen Goal -> replan proposal，不修改 current Goal   TestReplan01ProposalLeavesCurrentGoalUntouched
+2  unauthorized replan -> 拒绝 + 零副作用                 TestReplan02UnauthorizedReplanRefused
+3  authorized replan -> revision+1 + history 保留         TestReplan03AuthorizedReplanAdvancesRevisionAndKeepsHistory
+4  replan + ACTIVE resume 原子提交                        TestReplan04ReplanAndResumeCommitAtomically
+5  replan 事务中途失败 -> 原 Goal/state/blocker 全保持     TestReplan05AcceptanceFailureInjection
+6  restart 后 accepted replan 完整恢复                    TestReplan06RestartRestoresAcceptedReplan
+7  restart 后 rejected/proposed replan 不篡改 current      TestReplan07RestartKeepsRejectedAndProposedFromTouchingCurrent
+8  recovery condition UNKNOWN -> affected work BLOCK      TestRecovery08UnknownConditionBlocksAffectedWorkOnly
+9  recovery evidence missing -> BLOCK                     TestRecovery09MissingEvidenceBlocks
+10 invalid provenance -> BLOCK                            TestRecovery10InvalidEvidenceProvenanceBlocks
+11 stale recovery evidence -> BLOCK                       TestRecovery11StaleEvidenceBlocks
+12 satisfied recovery -> blocker/allowed-set 原子更新      TestRecovery12SatisfiedRecoveryReleasesAffectedWork
+13 unrelated work 在 blocker 下仍 ALLOW                   TestRecovery08... / TestBlockingBoundaryShrinksWithoutGlobalFreeze
+14 required evidence missing + 声称满足 -> evidence drift  TestEvidenceDrift14MissingRequiredEvidenceClaim
+15 undeclared evidence claim -> evidence drift            TestEvidenceDrift15UndeclaredEvidenceClaim
+16 wrong Goal revision evidence -> evidence drift         TestEvidenceDrift16WrongGoalRevisionEvidence
+17 drift -> assessment + freeze + decision 同事务          TestEvidenceDrift14... / TestEvidenceDrift17(同 14)
+18 drift 事务失败 -> 三者全部 rollback                     TestEvidenceDrift18DriftTransactionRollsBackEntirely
+19 old pre-replan Grant 在新 revision 下无效               TestReplan19PreReplanGrantIsInvalidAfterResume
+20 普通确定性转换不要求 Human continue                      TestReplan20DeterministicTransitionsNeedNoHuman
++  scope/boundary-changing replan 需 Human authority        TestReplanScopeChangeRequiresHumanAuthority
++  低报 scope change 被拒                                  TestReplanProposalCannotUnderstateScopeChange
++  recovery 清除的部分原子性 / 拒绝零副作用                  TestRecoveryClearFailureInjection / TestRecoveryRefusalEdgeCases
++  recovery 状态 restart 后仍可判定                          TestRecoveryGateSurvivesRestart
++  evidence 记录本身需准入 + 仅限已声明要求                   TestEvidenceRecordingRequiresAdmissionAndDeclaration
++  合法 evidence 声明可准入（非一律拒绝）                     TestEvidenceValidClaimIsAdmitted
+```
+
 ## §11 Deferred capabilities（本切片不实现）
 
 ```text
-自动 replan engine（需显式 replan）· Planner · semantic review 自动化 · drift 的模型辅助语义判断
-#93 / #101 / #88–#91 / #102 运行面 · generalized policy DSL · workflow engine · multi-agent orchestration
+自动 replan engine（切片 2 只实现显式 replan；自动 replan 仍属切片外）· Planner · semantic review 自动化 ·
+drift 的模型辅助语义判断 · generalized policy DSL
+#93 / #101 / #88–#91 / #102 运行面 · workflow engine · multi-agent orchestration
 model router · skill auto-selection · broad UI · Factstore 重构 · schema 无界扩张
 ```

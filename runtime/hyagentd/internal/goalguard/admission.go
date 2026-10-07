@@ -68,7 +68,10 @@ func (g *Guard) Admit(ctx context.Context, req AdmissionRequest) (AdmissionDecis
 	if criteria := g.illegalCriteria(current, req, bound); len(criteria) > 0 {
 		return g.driftFailClosed(ctx, current, req, criteria)
 	}
-	// Frozen boundary: no mutating action can be admitted before replan (§8).
+	// Frozen boundary: no mutating work can be admitted before replan (§8). The replan transition
+	// itself (propose / accept / reject) must stay reachable, otherwise the guard could only ever leave
+	// the frozen state through Human intervention, which Detailed Design V2 §9 step 7 forbids for
+	// ordinary deterministic transitions.
 	if current.GuardState == GuardFrozenReplanRequired {
 		if req.ReadOnly {
 			if setAllows(allowed, req.ActionClass) {
@@ -76,8 +79,10 @@ func (g *Guard) Admit(ctx context.Context, req AdmissionRequest) (AdmissionDecis
 			}
 			return g.recordDecision(ctx, current, req, Block, []string{"read-only action not in allowed work set"})
 		}
-		return g.recordDecision(ctx, current, req, RequireReplan,
-			[]string{"guard state is FROZEN_REPLAN_REQUIRED; replan is required before any mutating action"})
+		if !frozenEscapeClass(req.MutationClass) {
+			return g.recordDecision(ctx, current, req, RequireReplan,
+				[]string{"guard state is FROZEN_REPLAN_REQUIRED; replan is required before any mutating action"})
+		}
 	}
 	// Declared scope/boundary change or high-impact decision belongs to Human authority
 	// (Product Design V5 §11, TPR-GOAL-006/007).
@@ -93,6 +98,23 @@ func (g *Guard) Admit(ctx context.Context, req AdmissionRequest) (AdmissionDecis
 	// forbidden class is refused, it is not drift.
 	if allowed != nil && contains(allowed.ForbiddenWork, req.ActionClass) {
 		return g.recordDecision(ctx, current, req, Block, []string{"action class is forbidden by the current allowed work set"})
+	}
+	// Slice 2 (#121 B): affected work stays fail-closed until the blocker's recovery condition is
+	// satisfied. Unrelated work is not touched by this gate, which is the whole point of a blocking
+	// boundary (Detailed Design V2 §7).
+	if status, reasons, err := g.blockedWorkGate(ctx, g.store, current, req, bound); err != nil {
+		return AdmissionDecision{}, err
+	} else if status != "" {
+		return g.recordDecision(ctx, current, req, Block,
+			append([]string{"blocked work: recovery condition " + status}, reasons...))
+	}
+	// Slice 2 (#121 D): deterministic evidence drift. A mutating request that claims required evidence is
+	// satisfied, or names evidence it relies on, must be backed by current, provenance-valid records
+	// bound to this Goal revision; claiming undeclared evidence is drift as well.
+	if criteria, err := g.evidenceCriteria(ctx, g.store, current, req); err != nil {
+		return AdmissionDecision{}, err
+	} else if len(criteria) > 0 {
+		return g.driftFailClosed(ctx, current, req, criteria)
 	}
 	// A declared governed mutation intent is declared work: it requests a change to Goal Guard state
 	// itself rather than claiming to serve a product outcome, so the scope/outcome drift checks below
@@ -168,7 +190,7 @@ func (g *Guard) driftFailClosed(ctx context.Context, current CurrentGoal, req Ad
 	assessment := DriftAssessment{
 		GoalID: current.GoalID, ActionID: req.ActionID,
 		ScopeDelta:    deltaText(contains(criteria, DriftScopeDrift)),
-		EvidenceDelta: deltaText(false),
+		EvidenceDelta: deltaText(hasEvidenceCriterion(criteria)),
 		OutcomeDelta:  deltaText(contains(criteria, DriftOutcomeDrift)),
 		BlockerDelta:  deltaText(contains(criteria, DriftBlockerDrift)),
 		Criteria:      criteria, Drift: true, AssessedAt: time.Now().UTC(),
@@ -188,7 +210,10 @@ func (g *Guard) driftFailClosed(ctx context.Context, current CurrentGoal, req Ad
 	reason := "drift detected: " + req.ActionID + ", criteria=" + fmt.Sprint(criteria)
 	extra := func(w factWriter) error {
 		if err := w.ResolveCurrentFact(ctx, KindDriftAssessment, current.GoalID, g.scope, factstore.Fact{
-			ID: fmt.Sprintf("goal:%s:drift:%s", current.GoalID, req.ActionID), Type: KindDriftAssessment,
+			// Slice 2: unique per write. The same action id legitimately drifts more than once (e.g.
+			// after a replan), and facts are append-only, so the identity may not be reused.
+			ID:      fmt.Sprintf("goal:%s:drift:%s:%d", current.GoalID, req.ActionID, time.Now().UnixNano()),
+			Type:    KindDriftAssessment,
 			Subject: current.GoalID, Scope: g.scope, Provenance: prov, Payload: payload,
 			RecordedAt: time.Now().UTC(),
 		}, nil); err != nil {
@@ -210,9 +235,22 @@ func (g *Guard) driftFailClosed(ctx context.Context, current CurrentGoal, req Ad
 
 func deltaText(hit bool) string {
 	if hit {
-		return "delta_detected"
+		return DeltaDetected
 	}
-	return "no_delta"
+	return DeltaNone
+}
+
+// hasEvidenceCriterion reports whether the deterministic Evidence Delta of the assessment is
+// "delta_detected" (#121 D). It is a pure membership test over the criterion codes: no model judgement.
+func hasEvidenceCriterion(criteria []string) bool {
+	for _, c := range criteria {
+		switch c {
+		case EvidenceClaimUnsatisfied, EvidenceIdentityMismatch, EvidenceProvenanceInvalid,
+			EvidenceStale, EvidenceClaimUndeclared, EvidenceWrongGoalRevision:
+			return true
+		}
+	}
+	return false
 }
 
 // recordDecision persists every decision as an append-only fact with provenance.
@@ -250,7 +288,9 @@ func (g *Guard) recordDecisionExtra(ctx context.Context, current CurrentGoal, re
 		if err != nil {
 			return err
 		}
-		factID := fmt.Sprintf("goal:%s:admission:%s:%s", current.GoalID, req.ActionID, state)
+		// append-only: the same action id may be decided repeatedly (e.g. once per guard state), so the
+		// fact identity is unique per write and the current projection points at the latest decision.
+		factID := fmt.Sprintf("goal:%s:admission:%s:%s:%d", current.GoalID, req.ActionID, state, time.Now().UnixNano())
 		if err := g.failAt("decision.write"); err != nil {
 			return err
 		}

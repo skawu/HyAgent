@@ -200,6 +200,7 @@ func TestAtomicBlockingBoundaryFailureInjection(t *testing.T) {
 				t.Fatalf("first blocker: %v", err)
 			}
 			before := snap(t, g)
+			boundaryFactIDBefore := currentBoundaryFactID(t, g)
 
 			second := BlockingBoundary{BlockerID: "blk-2", StillAllowedWork: []string{"b"},
 				ForbiddenExpansion: []string{"y"}}
@@ -218,7 +219,11 @@ func TestAtomicBlockingBoundaryFailureInjection(t *testing.T) {
 				!equalStrings(allowed.ForbiddenWork, []string{"x"}) {
 				t.Fatalf("allowed work set changed by a rolled-back mutation: %+v (%v)", allowed, err)
 			}
-			assertFactAbsent(t, g, "goal:goal-local-pipeline:blocker:blk-2")
+			// the current boundary projection must still be the first committed fact
+			if after := currentBoundaryFactID(t, g); after != boundaryFactIDBefore {
+				t.Fatalf("a rolled-back boundary mutation moved the current projection: %q -> %q",
+					boundaryFactIDBefore, after)
+			}
 			if grant.Consumed() {
 				t.Fatal("a rolled-back mutation consumed its admission authority")
 			}

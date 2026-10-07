@@ -209,8 +209,11 @@ func (g *Guard) setBlockingBoundaryInternal(ctx context.Context, w factWriter, c
 		return AllowedWorkSet{}, err
 	}
 	if err := w.ResolveCurrentFact(ctx, KindBlockingBoundary, current.GoalID, g.scope, factstore.Fact{
-		ID: fmt.Sprintf("goal:%s:blocker:%s", current.GoalID, bound.BlockerID), Type: KindBlockingBoundary,
-		Subject: current.GoalID, Scope: g.scope, Provenance: prov, Payload: payload,
+		// Slice 2 (#121 B): the identity is unique per write, because the same blocker is legitimately
+		// re-written when the allowed work set changes (shrink) or when a satisfied recovery clears it.
+		// Facts stay append-only; the current projection is what moves.
+		ID:   fmt.Sprintf("goal:%s:blocker:%s:%d", current.GoalID, bound.BlockerID, time.Now().UnixNano()),
+		Type: KindBlockingBoundary, Subject: current.GoalID, Scope: g.scope, Provenance: prov, Payload: payload,
 		RecordedAt: time.Now().UTC(),
 	}, nil); err != nil {
 		return AllowedWorkSet{}, err
@@ -218,13 +221,7 @@ func (g *Guard) setBlockingBoundaryInternal(ctx context.Context, w factWriter, c
 	if err := g.failAt("boundary.blocking"); err != nil {
 		return AllowedWorkSet{}, err
 	}
-	allowed := AllowedWorkSet{
-		AllowedWork:     bound.StillAllowedWork,
-		ForbiddenWork:   bound.ForbiddenExpansion,
-		BlockedWork:     bound.AffectedWork,
-		DerivationBasis: []string{"goal_contract", "blocking_boundary", "dependencies", "authority"},
-		RecordedAt:      time.Now().UTC(),
-	}
+	allowed := allowedWorkSetFor(bound)
 	if err := g.failAt("boundary.allowed_work_set"); err != nil {
 		return AllowedWorkSet{}, err
 	}
@@ -271,15 +268,7 @@ func (g *Guard) CurrentBlockingBoundary(ctx context.Context) (*BlockingBoundary,
 	if err != nil {
 		return nil, err
 	}
-	fact, err := g.store.CurrentFact(ctx, KindBlockingBoundary, current.GoalID, g.scope)
-	if err != nil {
-		return nil, nil
-	}
-	var bound BlockingBoundary
-	if err := json.Unmarshal(fact.Payload, &bound); err != nil {
-		return nil, err
-	}
-	return &bound, nil
+	return g.currentBlockingBoundary(ctx, g.store, current)
 }
 
 // CurrentAllowedWorkSet returns the derived allowed work set, if any.
