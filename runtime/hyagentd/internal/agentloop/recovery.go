@@ -33,6 +33,16 @@ type RecoveryEntry struct {
 	LegacyCondition bool `json:"legacy_condition,omitempty"`
 }
 
+// LegacyCondition is one historical invariant violation that recovery refuses to rewrite: a terminal
+// execution that still carries an in-flight invocation. It is reported, never repaired in place (#88 R3-P1-3).
+type LegacyCondition struct {
+	ExecutionID string         `json:"execution_id"`
+	State       ExecutionState `json:"state"`
+	// InvocationIDs lists the still-in-flight invocations found under the terminal execution.
+	InvocationIDs []string `json:"invocation_ids"`
+	Reason        string   `json:"reason"`
+}
+
 // RecoveryReport is the durable, explainable outcome of one recovery pass.
 type RecoveryReport struct {
 	WorkID             string               `json:"work_id"`
@@ -41,9 +51,9 @@ type RecoveryReport struct {
 	RequiresNewAttempt bool                 `json:"requires_new_attempt"`
 	UncertainMutations []string             `json:"uncertain_mutations,omitempty"`
 	// LegacyConditions lists historical states recovery refuses to rewrite; the caller must not treat the
-	// report as a clean recovery when one is present (R2-P1-4).
-	LegacyConditions []string `json:"legacy_conditions,omitempty"`
-	Notes            []string `json:"notes,omitempty"`
+	// report as a clean recovery when one is present, and recovery performed no write at all (#88 R3-P1-3).
+	LegacyConditions []LegacyCondition `json:"legacy_conditions,omitempty"`
+	Notes            []string          `json:"notes,omitempty"`
 }
 
 // RecoverWork reconciles the durable state of one Work after a crash or a restart. It performs no external
@@ -63,6 +73,21 @@ func (l *Loop) RecoverWork(ctx context.Context, workID string) (RecoveryReport, 
 	if err != nil {
 		return RecoveryReport{}, err
 	}
+	// Whole-history, read-only preflight: a fatal legacy condition anywhere in the history means recovery
+	// writes nothing at all — not even for an earlier interrupted attempt it could otherwise repair
+	// (#88 R3-P1-3).
+	legacy, err := l.legacyPreflight(ctx, history)
+	if err != nil {
+		return RecoveryReport{}, err
+	}
+	if len(legacy) > 0 {
+		report.LegacyConditions = legacy
+		report.RequiresNewAttempt = true
+		report.Notes = append(report.Notes,
+			"recovery aborted before any write: a terminal execution in this history still carries an "+
+				"in-flight invocation, which needs an accepted reconciliation (or a bounded migration decision)")
+		return report, fmt.Errorf("%w: %v", ErrLegacyCancelledInFlight, legacyExecutionIDs(legacy))
+	}
 	for _, execution := range history {
 		entry, err := l.recoverExecution(ctx, execution, guardState)
 		if err != nil {
@@ -74,9 +99,6 @@ func (l *Loop) RecoverWork(ctx context.Context, workID string) (RecoveryReport, 
 		report.Entries = append(report.Entries, *entry)
 		report.RequiresNewAttempt = true
 		report.UncertainMutations = append(report.UncertainMutations, entry.UncertainInvocationIDs...)
-		if entry.LegacyCondition {
-			report.LegacyConditions = append(report.LegacyConditions, entry.ExecutionID)
-		}
 	}
 	if guardState == goalguard.GuardFrozenReplanRequired {
 		report.Notes = append(report.Notes,
@@ -89,12 +111,69 @@ func (l *Loop) RecoverWork(ctx context.Context, workID string) (RecoveryReport, 
 	if len(report.Entries) == 0 {
 		report.Notes = append(report.Notes, "no interrupted execution required recovery")
 	}
-	if len(report.LegacyConditions) > 0 {
-		// deliberately fail closed before any write: a terminal state is never rewritten and the caller must
-		// not mistake this for a clean recovery (R2-P1-4)
-		return report, fmt.Errorf("%w: %v", ErrLegacyCancelledInFlight, report.LegacyConditions)
-	}
 	return report, nil
+}
+
+// legacyPreflight scans the whole execution history read-only and returns every fatal legacy condition. It
+// performs no write, so a fatal condition found in a later attempt cannot leave an earlier attempt partially
+// repaired (#88 R3-P1-3).
+func (l *Loop) legacyPreflight(ctx context.Context, history []Execution) ([]LegacyCondition, error) {
+	var out []LegacyCondition
+	for _, execution := range history {
+		condition, err := l.fatalLegacyCondition(ctx, execution)
+		if err != nil {
+			return nil, err
+		}
+		if condition != nil {
+			out = append(out, *condition)
+		}
+	}
+	return out, nil
+}
+
+// fatalLegacyCondition reports whether one execution violates a durable invariant: a terminal execution that
+// still carries an in-flight invocation. The scan is read-only.
+func (l *Loop) fatalLegacyCondition(ctx context.Context, execution Execution) (*LegacyCondition, error) {
+	if !isTerminalExecutionState(execution.State) {
+		return nil, nil
+	}
+	var started []string
+	for _, invocationID := range execution.InvocationIDs {
+		invocation, err := l.CurrentInvocation(ctx, invocationID)
+		if err != nil {
+			return nil, err
+		}
+		if invocation.State == InvocationStarted {
+			started = append(started, invocation.InvocationID)
+		}
+	}
+	if len(started) == 0 {
+		return nil, nil
+	}
+	return &LegacyCondition{ExecutionID: execution.ExecutionID, State: execution.State,
+		InvocationIDs: started,
+		Reason: fmt.Sprintf(
+			"execution %s is %s but still carries in-flight invocation(s) %v; a terminal execution has no "+
+				"legal transition, so recovery refuses to rewrite it. The invocation fence stays closed and the "+
+				"condition needs an accepted reconciliation (or a bounded migration decision) outside this loop",
+			execution.ExecutionID, execution.State, started)}, nil
+}
+
+func isTerminalExecutionState(state ExecutionState) bool {
+	for _, terminal := range terminalExecutionStates() {
+		if state == terminal {
+			return true
+		}
+	}
+	return false
+}
+
+func legacyExecutionIDs(conditions []LegacyCondition) []string {
+	out := make([]string, 0, len(conditions))
+	for _, condition := range conditions {
+		out = append(out, condition.ExecutionID)
+	}
+	return out
 }
 
 // recoverExecution classifies one execution and, when it was interrupted, moves it to RECOVERY_REQUIRED.
@@ -105,25 +184,16 @@ func (l *Loop) recoverExecution(ctx context.Context, execution Execution, guardS
 		// never turned back into ACTIVE (packet §23 D).
 		return nil, nil
 	case ExecCancelled:
-		// Historical corruption: a CANCELLED execution that still carries a STARTED mutation. There is no
-		// legal transition out of a terminal state, so recovery must not write anything at all (R2-P1-4).
-		// It reports the condition instead, and the non-repeat fence stays closed because a STARTED
-		// invocation already blocks the same logical action.
-		uncertain, err := l.inFlightUncertain(ctx, execution)
+		// Unreachable after the whole-history preflight; kept as a fail-closed guard so a terminal state can
+		// never be rewritten even if this ever runs (R2-P1-4, R3-P1-3).
+		condition, err := l.fatalLegacyCondition(ctx, execution)
 		if err != nil {
 			return nil, err
 		}
-		if len(uncertain) == 0 {
-			return nil, nil
+		if condition != nil {
+			return nil, fmt.Errorf("%w: %s", ErrLegacyCancelledInFlight, condition.Reason)
 		}
-		reason := fmt.Sprintf(
-			"execution %s is CANCELLED but still carries in-flight mutation(s) %v; recovery refuses to rewrite a "+
-				"terminal state. The invocation fence stays closed and the condition needs an accepted "+
-				"reconciliation (or a bounded migration decision) outside this loop",
-			execution.ExecutionID, uncertain)
-		return &RecoveryEntry{ExecutionID: execution.ExecutionID, PreviousState: execution.State,
-			CurrentState: execution.State, UncertainInvocationIDs: uncertain, LegacyCondition: true,
-			Reason: reason}, nil
+		return nil, nil
 	}
 	entry := &RecoveryEntry{ExecutionID: execution.ExecutionID, PreviousState: execution.State}
 	for _, invocationID := range execution.InvocationIDs {
@@ -350,11 +420,14 @@ func (l *Loop) ReconcileUncertainInvocation(ctx context.Context, invocationID st
 	}
 	if !recognised {
 		return ToolInvocation{}, fmt.Errorf(
-			"%w: gate %q is not an accepted authority for uncertain-effect reconciliation (recognised gates: %v). "+
-				"The loop cannot establish DecisionAuthorized, so invocation %s stays UNCERTAIN and the non-repeat "+
-				"fence stays closed; a retry would need an accepted decision scoped to this action identity that "+
-				"states the effect state and explicitly permits re-execution",
-			ErrNoRetryAuthority, decision.Gate, gates, invocationID)
+			"%w: gate %q is not an accepted authority for uncertain-effect reconciliation "+
+				"(recognised gates: %v). %s: the loop cannot establish DecisionAuthorized, so invocation %s stays "+
+				"UNCERTAIN and the non-repeat fence stays closed. %s: a retry would need an accepted decision "+
+				"scoped to this action identity that states the effect state and explicitly permits "+
+				"re-execution, and the current observation predicate cannot independently attest a semantically "+
+				"matched outcome",
+			ErrNoRetryAuthority, decision.Gate, gates, UnsupportedReconciliationAuthority, invocationID,
+			PositiveRecoveryAvailability)
 	}
 
 	// Unreachable while no gate exists. It is implemented so that adding a gate changes nothing else.

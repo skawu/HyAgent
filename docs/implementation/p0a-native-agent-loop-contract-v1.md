@@ -164,7 +164,7 @@ Allowed Work Set（allowed/forbidden/blocked + derivation basis）、blocker、W
 | **A provider session lost** | session 标记 `LOST`；Goal / Work / Execution history / Allowed Work Set 全部保留；`ResumeProviderSession` 建立新 session |
 | **B AUTHORIZED 但 tool 未开始** | 重启后 execution 仍为 `AUTHORIZED`，无 invocation/Result；`RecoverWork` → `RECOVERY_REQUIRED`；**绝不假装已执行** |
 | **C tool 已执行、下一 provider turn 前崩溃** | Result/Evidence 已存在 → 不重复执行；execution → `RECOVERY_REQUIRED`，新 attempt 继续 |
-| **C' mutation 在执行中崩溃** | invocation → `UNCERTAIN`、execution → `RECOVERY_REQUIRED`，**不盲目重试**；只有在**可审计、有授权、可归属且经过验证**的恢复决策后才可再次执行（见 §24 B2） |
+| **C' mutation 在执行中崩溃** | invocation → `UNCERTAIN`、execution → `RECOVERY_REQUIRED`，**不盲目重试**。**正面解除路径未实现**：见 §22 R3 的 `POSITIVE_RECOVERY_NOT_AVAILABLE` / `UNSUPPORTED_AUTHORITY_PATH`；当前证据只证明"fail-closed 不重复"，**不构成**已授权的恢复/重试证明 |
 | **D frozen 状态重启** | 仍为 `FROZEN_REPLAN_REQUIRED`，不会恢复 `ACTIVE` |
 | **E 历史 CANCELLED 携带在途 mutation** | recovery **在任何写入之前拒绝**（`ErrLegacyCancelledInFlight`），不重写终态、不做非法转移；围栏因 `STARTED` 仍关闭（R2-P1-4）|
 
@@ -189,7 +189,7 @@ Allowed Work Set（allowed/forbidden/blocked + derivation basis）、blocker、W
   |---|---|
   | `EVIDENCE_BACKED` | Work 声明的每条必需证据都是 Goal Guard 的 current evidence |
   | `ACTION_BACKED` | Work 未声明必需证据，但本次 execution 有至少一个已提交的 `PASS` Result |
-  | `AUTHORIZED_NO_OP` | Work 未声明必需证据，声明 `NoOpCompletion` + `RequirementID`，且该 requirement 已通过 **已接受的 Requirement Realization 授权路径** 被 ACCEPTED（verified authority reference）|
+  | `AUTHORIZED_NO_OP` | **未实现（R3 修正）**：需要一条"本 Work 声明的义务已满足"的**已接受 Work-satisfaction authority**；本仓库不存在，因此声明 `NoOpCompletion` 的 Work 一律 fail closed（`ErrNoCompletionBasis` + `UNSUPPORTED_AUTHORITY_PATH`）。Requirement Realization 的 ACCEPTED 是 requirement truth，**不是** Work 完成授权 |
 
   三者之外一律 `FAILED`（`ErrNoCompletionBasis`），原因必须点名缺什么；basis / authority / facts 随 Work 一起
   durable 记录。
@@ -269,7 +269,7 @@ TP-11 E restart                  运行时重启：Goal/Work/Execution/Result/�
 TP-12 A session loss             会话丢失不丢 Goal/Work/Execution/Allowed Work Set；可重建 session
 TP-12 B AUTHORIZED→crash         重启后不得假装已执行；→ RECOVERY_REQUIRED
 TP-12 C Result→crash             已提交 Result 保留、不重复执行；可新 attempt 继续
-TP-12 C' in-flight mutation       → UNCERTAIN；不盲目重试；显式解除后才允许再次执行
+TP-12 C' in-flight mutation       → UNCERTAIN；不盲目重试；**fail-closed 非重放证明**（正向解除当前不可用）
 TP-12 D frozen restart            FROZEN_REPLAN_REQUIRED 保持，不恢复 ACTIVE
 ```
 
@@ -290,7 +290,7 @@ TP-12 D frozen restart            FROZEN_REPLAN_REQUIRED 保持，不恢复 ACTI
   `RecognisedReconciliationGates()` —— **该列表当前为空**：本仓库不存在"授权重试某一不确定副作用"的已接受
   authority，伪造（IAM/RBAC、token 文件、自造 Human evidence、宽容 fallback）均被禁止。因此解除一律 fail closed：
   不写任何事实、invocation 保持 `UNCERTAIN`、围栏保持关闭，并明确报告缺失的授权路径（残余依赖）。
-  `AUTHORIZED_NO_OP` 同理只认"本 Work 声明的 requirement 已被 Requirement Realization 授权路径 ACCEPTED"。
+  `AUTHORIZED_NO_OP` 在 R3 被修正为**未实现路径**（见下）。
 - **R2-P0-2**：`APPLIED_RECONCILED` 记录为 `RECONCILED_APPLIED`，**绝不**转成 `NOT_EXECUTED`；同一 ActionIdentity
   永久禁止再次执行（需要新动作则必须是新 admission 的可区分动作）。`NOT_APPLIED` 只有在存在 durable 决定记录时
   才可重试；裸 `NOT_APPLIED`（历史/手写状态）按围栏关闭处理。
@@ -314,7 +314,34 @@ TP-12 D frozen restart            FROZEN_REPLAN_REQUIRED 保持，不恢复 ACTI
   恢复共用，因此不存在"某条路径把未完成副作用当作已完成或已安全取消"的可能。
 - **B4 完成依据**：见 §14；`RequiredEvidence=[]` 且 provider 仅返回 `Final=true`/零提案，**不构成**成功依据。
 
-## 23. Explicit non-goals
+## 23. R3 语义补充（#88 R3 Owner 源码复审）
+
+- **R3-P0-1 Work 完成真值**。Provider 的 `Final`、调用方声明的 `NoOpCompletion`、一个*相关* requirement 的
+  ACCEPTED，都不是本 Work 的完成授权。完成依据只有两种可机械核验的形式：
+  | basis | 条件 |
+  |---|---|
+  | `EVIDENCE_BACKED` | 本 Work 声明的每条必需证据都是 Goal Guard 的 current evidence |
+  | `ACTION_BACKED` | 结果**映射到本 Work 声明的义务**：该 Result 为 PASS；其 invocation 为 COMPLETED 且被 Goal Guard 以 ALLOW 准入（记录 decision fact id）；`MutatesWorkspace=true` 的 Work 只接受 mutation capability，且要求 `SideEffect=APPLIED`（read-only 结果永不关闭声明了工作区变更的 Work）；本 Work 声明 `AdvancesEvidence` 时该结果必须产出其中至少一条 |
+  `AUTHORIZED_NO_OP` 需要"本 Work 义务已满足"的已接受 authority，本仓库不存在 → 一律 `ErrNoCompletionBasis` +
+  `UNSUPPORTED_AUTHORITY_PATH`，Work 记 FAILED，不写任何 completion basis。零证据 Work 既不获授权、也没有
+  obligation-mapped 结果时不得因 provider 自述成功。
+- **R3-P0-2 副作用证明的信任边界**。命令 Result 与副作用确定性分离；副作用状态区分为
+  **trusted**（`Result.SideEffect` + `Result.SideEffectBasis`）与 **declared**（`Result.DeclaredSideEffect`，仅审计）。
+  只有两种 trusted 依据：`LOOP_DERIVED_NOT_STARTED`（loop 自己证明从未启动：未解析/未启动/无执行通道）与
+  `TRANSPORT_OBSERVED_APPLIED`（已启动 + 解析成功 + 无传输错误 + exit 接受 + 断言成立）。其余一律
+  `SELF_REPORTED_UNVERIFIED` → `SideEffect=UNKNOWN`：**已启动但非 PASS 的 mutation 永远是 UNCERTAIN 并关闭围栏**，
+  工具自述 `NOT_STARTED` 不能解围栏（`COMMAND_FAILED` 结果如实保留）。反向亦然：工具不能谎称"已应用"来规避未启动事实。
+- **R3-P1-3 全历史只读预检**。`RecoverWork` 在任何写入之前对整个 Work 历史做只读预检，检出"终态 execution
+  仍带 `STARTED` invocation"这一不变量违例（`SUCCEEDED`/`FAILED`/`CANCELLED` × STARTED）。存在时：
+  `report.LegacyConditions` 记录该 execution 的状态与在途 invocation，返回 `ErrLegacyCancelledInFlight`，
+  **任何 attempt 都不写入**（早先可修复的 attempt 也不被部分修复）；重启后同样稳定拒绝。不放松任何终态转移规则。
+- **恢复/解除的授权可得性（明确标注）**：`RecognisedReconciliationGates() == nil` 表示"不确定副作用的正向解除/
+  重试路径**未实现**"（`POSITIVE_RECOVERY_NOT_AVAILABLE` + `UNSUPPORTED_AUTHORITY_PATH`）。这是安全默认，不是
+  恢复可用的证明；也**不得**通过往 gate 列表加字符串来"打开"它——`verifyObservation` 只校验"该观测确实执行过且
+  只读"，无法独立证明观测语义结论与副作用状态匹配，简单 allowlist 不安全。TP-12 C' 因此只算 fail-closed 非重放证明。
+  若某条已接受 authority 真的足以承担该语义，需先提交精确的 source binding / permission / evidence 再实现。
+
+## 24. Explicit non-goals
 
 不做：#89 Provider Router / provider selection / fallback / API key manager · #90 MCP · #91 Desktop · #102 ·
 generalized workflow engine · multi-agent scheduler · distributed orchestration · cloud queue · generic BPM ·

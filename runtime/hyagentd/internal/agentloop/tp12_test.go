@@ -317,6 +317,13 @@ func TestTP12ProofC2_UncertainMutationIsNotRetried(t *testing.T) {
 	if _, err := f.loop.ReconcileUncertainInvocation(ctx(), uncertain.InvocationID, request); err == nil {
 		t.Fatal("an arbitrary or self-authored authority must not release the fence")
 	}
+	// #88 R3 scope: this is a fail-closed non-repeat proof, NOT positive authorized recovery. The positive
+	// release path is labelled UNSUPPORTED_AUTHORITY_PATH / POSITIVE_RECOVERY_NOT_AVAILABLE: no accepted
+	// authority is scoped to "this uncertain side effect may be retried", so the fence is permanent until one
+	// exists, and allowlisting a gate string would be unsafe.
+	if gates := RecognisedReconciliationGates(); len(gates) != 0 {
+		t.Fatalf("the positive recovery path must stay unsupported: %v", gates)
+	}
 	stillFenced, err := f.loop.CurrentInvocation(ctx(), uncertain.InvocationID)
 	if err != nil {
 		t.Fatalf("invocation: %v", err)

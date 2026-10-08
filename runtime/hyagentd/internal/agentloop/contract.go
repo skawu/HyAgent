@@ -273,9 +273,11 @@ type Work struct {
 	// RequirementID links the Work to the Requirement Realization requirement it serves, so the loop can
 	// report requirement status without ever claiming acceptance itself.
 	RequirementID string `json:"requirement_id,omitempty"`
-	// NoOpCompletion declares that this Work legitimately produces no evidence, and names the authority that
-	// permits it. Without such an authorization a Work with no required evidence cannot succeed on a
-	// provider's word alone (#88 B4).
+	// NoOpCompletion declares that this Work legitimately needs no new action. The declaration alone never
+	// closes the Work: it requires an accepted Work-satisfaction authority scoped to this Work's declared
+	// outcome, action class and goal revision. No such authority exists in this repository today, so the
+	// positive no-op path fails closed with ErrNoCompletionBasis and UnsupportedNoOpAuthorityPath
+	// (#88 R3-P0-1). Requirement Realization acceptance is requirement truth, not a Work completion grant.
 	NoOpCompletion bool `json:"no_op_completion,omitempty"`
 	// CompletionBasis / CompletionAuthority / CompletionFacts are written durably when a Work is closed, so
 	// the reason a Work is considered complete is auditable rather than inferred from a provider message.
@@ -381,6 +383,7 @@ type ToolInvocation struct {
 	ProcessStarted      bool            `json:"process_started"`
 	AssertionSatisfied  bool            `json:"assertion_satisfied"`
 	SideEffect          SideEffectState `json:"side_effect,omitempty"`
+	SideEffectBasis     SideEffectBasis `json:"side_effect_basis,omitempty"`
 	ExitStatus          int             `json:"exit_status"`
 	RecoveryDecisionID  string          `json:"recovery_decision_id,omitempty"`
 	ResponsibilityGate  string          `json:"responsibility_gate,omitempty"`
@@ -392,6 +395,20 @@ type ToolInvocation struct {
 	FactID              string          `json:"-"`
 }
 
+// UnsupportedNoOpAuthorityPath labels the missing authority source for a positive no-op Work completion:
+// there is no accepted authority scoped to "this Work's declared obligation is already satisfied"
+// (#88 R3-P0-1). The loop reports that gap instead of authorising completion from a caller bool.
+const UnsupportedNoOpAuthorityPath = "UNSUPPORTED_AUTHORITY_PATH"
+
+// PositiveRecoveryAvailability states that releasing an uncertainty fence through an accepted authority is NOT
+// implemented, and UnsupportedReconciliationAuthority labels that missing authority source. The refusal is a
+// safety default, not proof that recovery-resume works: verifyObservation validates execution provenance, not
+// a semantically matched observation outcome, so allowlisting a gate string would be unsafe (#88 R3).
+const (
+	PositiveRecoveryAvailability       = "POSITIVE_RECOVERY_NOT_AVAILABLE"
+	UnsupportedReconciliationAuthority = "UNSUPPORTED_AUTHORITY_PATH"
+)
+
 // CompletionBasis is the durable reason why a Work may be closed successfully. A provider turn that simply
 // claims completion is never one of them (#88 B4).
 type CompletionBasis string
@@ -402,8 +419,9 @@ const (
 	// CompletionActionBacked: the Work declared no required evidence, and it has at least one committed
 	// result from a real executed action.
 	CompletionActionBacked CompletionBasis = "ACTION_BACKED"
-	// CompletionAuthorizedNoOp: the Work declared no required evidence and its declared requirement is
-	// accepted through the existing Requirement Realization authority path (a trusted decision, not a file).
+	// CompletionAuthorizedNoOp: would require an accepted Work-satisfaction authority. None exists, so this
+	// basis is never written today: a Work declaring NoOpCompletion fails closed with
+	// UnsupportedNoOpAuthorityPath (#88 R3-P0-1). It is kept as a named basis so the seam is explicit.
 	CompletionAuthorizedNoOp CompletionBasis = "AUTHORIZED_NO_OP"
 )
 
@@ -426,10 +444,12 @@ type Result struct {
 	Resolution         ResolutionState `json:"resolution"`
 	ProcessStarted     bool            `json:"process_started"`
 	AssertionSatisfied bool            `json:"assertion_satisfied"`
-	// SideEffect is the tool's attestation about external state, kept separate from the command
-	// result state: a command may truthfully be COMMAND_FAILED while its side effect is unknown
-	// or partial (#88 R2-P0-3).
+	// SideEffect is the side-effect state the loop is willing to act on, and SideEffectBasis records why it is
+	// trusted. DeclaredSideEffect keeps what the tool claimed, for audit only: a self-declared "no effect" for
+	// a started action never changes the fence (#88 R3-P0-2).
 	SideEffect          SideEffectState `json:"side_effect"`
+	SideEffectBasis     SideEffectBasis `json:"side_effect_basis,omitempty"`
+	DeclaredSideEffect  SideEffectState `json:"declared_side_effect,omitempty"`
 	ExitStatus          int             `json:"exit_status"`
 	StdoutDigest        string          `json:"stdout_digest,omitempty"`
 	StderrDigest        string          `json:"stderr_digest,omitempty"`

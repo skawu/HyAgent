@@ -149,8 +149,11 @@ func TestLifecycleBlockedRunExplainsBarrier(t *testing.T) {
 // The read-only path is admitted and executed without a mutation authority, and it is recorded as read-only.
 func TestLifecycleReadOnlyPath(t *testing.T) {
 	f := newFixture(t)
+	// the action must produce the evidence the Work declared it advances, otherwise the result is not mapped
+	// to the Work's obligation and cannot close it (#88 R3-P0-1)
 	f.diagnostics.Push(attested(ToolOutcome{ExitStatus: 0, Assertion: "inspected", AssertionSatisfied: true,
-		Transport: "local", ResolvedExecutable: "/usr/bin/ls", Stdout: "file1\nfile2\n"}))
+		Transport: "local", ResolvedExecutable: "/usr/bin/ls", Stdout: "file1\nfile2\n",
+		ProducedEvidence: []string{testEvidence}}))
 	work := f.registerWork(t, Work{
 		WorkID: "work.diagnostics", Title: "inspect the pipeline layout", WorkClass: "work.pipeline",
 		ActionClass: "work.pipeline", ServesOutcome: "pipeline setup time reduced by 50%",

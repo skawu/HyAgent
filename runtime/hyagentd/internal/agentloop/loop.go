@@ -497,28 +497,30 @@ func (l *Loop) executeInvocation(ctx context.Context, work Work, execution Execu
 		Resolution:         outcome.Resolution,
 		ProcessStarted:     outcome.Started,
 		AssertionSatisfied: outcome.AssertionSatisfied,
-		SideEffect:         SideEffectForResult(outcome, SideEffectUnknown),
+		DeclaredSideEffect: outcome.SideEffect,
 		StartedAt:          started,
 		FinishedAt:         finished,
 	}
 	result.State = classifyResult(outcome)
+	// only the state the loop can justify is acted on: a started action's self-declared "no effect" is kept as
+	// provenance and never lets the invocation out of the fence (#88 R3-P0-2)
+	result.SideEffect, result.SideEffectBasis = TrustedSideEffect(outcome, result.State)
 
 	invocationState := InvocationCompleted
 	execState := ExecRunning
 	switch {
 	case result.State == ResultPass:
 		invocationState = InvocationCompleted
-	case spec.Capability == CapabilityMutation && outcome.Started &&
-		SideEffectForResult(outcome, SideEffectUnknown) != SideEffectNotStarted &&
-		result.State != ResultPass:
+	case spec.Capability == CapabilityMutation && outcome.Started:
 		// A started mutation that did not pass may have partially changed external state — including a command
 		// that exited non-zero. The Result stays truthful (COMMAND_FAILED / ASSERTION_FAILED) while the side
-		// effect is UNCERTAIN and the non-repeat fence is closed (#88 R2-P0-3).
+		// effect is UNCERTAIN and the non-repeat fence is closed (#88 R2-P0-3). A tool's self-declared
+		// "no effect" cannot change this: the loop has no independent accepted proof of a no-effect outcome
+		// (#88 R3-P0-2).
 		invocationState = InvocationUncertain
 		execState = ExecRecoveryRequired
 	default:
-		// nothing was started (unresolved command, refused start, unconfigured transport) or the tool
-		// attests that no state was touched: a plain failure, not an uncertainty
+		// nothing was started (unresolved command, refused start, unconfigured transport): a plain failure
 		invocationState = InvocationFailed
 	}
 
@@ -541,7 +543,8 @@ func (l *Loop) executeInvocation(ctx context.Context, work Work, execution Execu
 	startedInv.Resolution = outcome.Resolution
 	startedInv.ProcessStarted = outcome.Started
 	startedInv.AssertionSatisfied = outcome.AssertionSatisfied
-	startedInv.SideEffect = SideEffectForResult(outcome, SideEffectUnknown)
+	startedInv.SideEffect = result.SideEffect
+	startedInv.SideEffectBasis = result.SideEffectBasis
 	startedInv.ExitStatus = outcome.ExitStatus
 	reason := "invocation " + string(invocationState) + " (" + string(result.State) + ")"
 	execution, invocation, result, err = l.completeInvocation(ctx, startedExec, startedInv, result, links,
@@ -802,11 +805,13 @@ func (l *Loop) handleProviderFailure(ctx context.Context, work Work, execution E
 }
 
 // finalizeWork decides whether the Work may be closed successfully. A provider turn that says it is done is
-// not a completion basis: the Work needs a durable, auditable basis (#88 B4):
+// not a completion basis: the Work needs a durable, auditable basis (#88 B4, R3-P0-1):
 //
 //	EVIDENCE_BACKED    every required evidence identity is current in the Goal Guard
-//	ACTION_BACKED      no required evidence was declared, and a real action produced a committed result
-//	AUTHORIZED_NO_OP   no required evidence was declared, and an explicit verifiable no-op authorization exists
+//	ACTION_BACKED      results mapped to this Work's declared obligations: an admitted mutating action whose
+//	                   effect was applied and which produced the evidence the Work declared
+//	AUTHORIZED_NO_OP   requires an accepted Work-satisfaction authority; none exists, so it fails closed with
+//	                   UnsupportedNoOpAuthorityPath (#88 R3-P0-1)
 //
 // Anything else fails and the reason names what is missing.
 func (l *Loop) finalizeWork(ctx context.Context, work Work, execution Execution, summary string) (RunOutcome, error) {
@@ -846,48 +851,93 @@ func (l *Loop) completionBasis(ctx context.Context, work Work, execution Executi
 		}
 		return CompletionEvidenceBacked, "", facts, nil
 	}
-	// no required evidence: completion needs either an accepted decision or real action facts
+	// No-op completion: the caller's declaration and an accepted *requirement* are not Work completion
+	// authority. Closing a Work without new action needs an accepted authority scoped to this Work's declared
+	// outcome, action class and goal revision; the loop recognises none, so it fails closed and names the gap
+	// instead of authorizing completion from a bool plus a related requirement (#88 R3-P0-1).
 	if work.NoOpCompletion {
-		if work.RequirementID == "" {
-			return "", "", nil, fmt.Errorf(
-				"%w: a no-op completion must declare the requirement whose accepted realization it relies on",
-				ErrNoCompletionBasis)
-		}
-		acceptance, err := l.RequirementAcceptance(ctx, work.RequirementID)
-		if err != nil {
-			return "", "", nil, fmt.Errorf("%w: %v", ErrNoCompletionBasis, err)
-		}
-		if !acceptance.Accepted {
-			return "", "", nil, fmt.Errorf(
-				"%w: requirement %s is not accepted through the Requirement Realization authority path, so a "+
-					"provider turn cannot close this work", ErrNoCompletionBasis, work.RequirementID)
-		}
-		return CompletionAuthorizedNoOp, acceptance.AcceptanceID,
-			[]string{"requirement=" + acceptance.RequirementID,
-				"requirement_revision=" + fmt.Sprint(acceptance.Revision),
-				"acceptance=" + acceptance.AcceptanceID,
-				"authority=" + acceptance.Authority,
-				"authority_reference=" + acceptance.AuthorityReferenceID,
-				"freshness=" + acceptance.Freshness}, nil
+		return "", "", nil, fmt.Errorf(
+			"%w: %s: a no-op completion needs an accepted Work-satisfaction authority scoped to goal %s "+
+				"revision %d, work %s, action class %q and the declared outcome %q; Requirement Realization "+
+				"acceptance is requirement truth, not a Work completion grant, so this Work cannot be closed "+
+				"as satisfied by declaration",
+			ErrNoCompletionBasis, UnsupportedNoOpAuthorityPath, work.GoalID,
+			work.GoalRevisionAtRegistration, work.WorkID, work.ActionClass, work.ServesOutcome)
 	}
+	return l.actionBackedBasis(ctx, work, execution)
+}
+
+// actionBackedBasis closes a Work that declared no required evidence from results that are semantically mapped
+// to what the Work declared (#88 R3-P0-1). A result qualifies only when it is a PASS from an invocation that
+// Goal Guard admitted for this Work, whose capability satisfies the Work's declared mutation obligation, whose
+// effect was actually applied, and which produced the evidence the Work declared it would advance. A read-only
+// pass can therefore never close a Work that promised a workspace change, and an unrelated action cannot close
+// a Work whose declared evidence it did not produce.
+func (l *Loop) actionBackedBasis(ctx context.Context, work Work,
+	execution Execution) (CompletionBasis, string, []string, error) {
 	current, err := l.CurrentExecution(ctx, execution.ExecutionID)
 	if err != nil {
 		return "", "", nil, err
 	}
-	var facts []string
+	var facts, rejected []string
 	for _, resultID := range current.ResultIDs {
 		result, err := l.CurrentResult(ctx, resultID)
 		if err != nil {
 			continue
 		}
-		if result.State == ResultPass {
-			facts = append(facts, resultID+"@"+string(result.State))
+		if result.State != ResultPass {
+			continue
 		}
+		invocation, err := l.CurrentInvocation(ctx, result.InvocationID)
+		if err != nil {
+			continue
+		}
+		switch {
+		case invocation.State != InvocationCompleted:
+			rejected = append(rejected, resultID+" (invocation is "+string(invocation.State)+")")
+			continue
+		case invocation.AdmissionOutcome != string(goalguard.Allow) || invocation.AdmissionFactID == "":
+			rejected = append(rejected, resultID+" (the action was not admitted for this work)")
+			continue
+		case work.MutatesWorkspace && invocation.ReadOnly:
+			rejected = append(rejected, resultID+" (read-only: the work declared a workspace change)")
+			continue
+		case work.MutatesWorkspace && result.SideEffect != SideEffectApplied:
+			rejected = append(rejected, resultID+" (no trusted evidence that the change was applied)")
+			continue
+		}
+		if len(work.AdvancesEvidence) > 0 {
+			produced := map[string]bool{}
+			for _, evidenceID := range result.ProducedEvidenceIDs {
+				produced[evidenceID] = true
+			}
+			matched := ""
+			for _, evidenceID := range work.AdvancesEvidence {
+				if produced[evidenceID] {
+					matched = evidenceID
+					break
+				}
+			}
+			if matched == "" {
+				rejected = append(rejected, resultID+" (it did not produce the evidence this work declared: "+
+					fmt.Sprint(work.AdvancesEvidence)+")")
+				continue
+			}
+			facts = append(facts, resultID+"@"+string(result.State)+" evidence="+matched+
+				" invocation="+invocation.InvocationID+" decision="+invocation.AdmissionFactID)
+			continue
+		}
+		facts = append(facts, resultID+"@"+string(result.State)+" invocation="+invocation.InvocationID+
+			" decision="+invocation.AdmissionFactID)
 	}
 	if len(facts) == 0 {
+		detail := "no result was mapped to this work's declared obligations"
+		if len(rejected) > 0 {
+			detail = "no result was mapped to this work's declared obligations; rejected: " + fmt.Sprint(rejected)
+		}
 		return "", "", nil, fmt.Errorf(
-			"%w: the work declares no required evidence, has no no-op authorization and produced no successful "+
-				"action result, so a provider's completion claim cannot close it", ErrNoCompletionBasis)
+			"%w: %s (the work declares no required evidence, has no Work-satisfaction authority and produced "+
+				"no obligation-mapped successful action result)", ErrNoCompletionBasis, detail)
 	}
 	return CompletionActionBacked, "", facts, nil
 }

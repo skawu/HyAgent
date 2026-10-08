@@ -305,48 +305,10 @@ func TestR2P01NoOpRequiresAnAcceptedRequirement(t *testing.T) {
 	}
 }
 
-// TestR2P01NoOpWithAcceptedRequirementCompletes proves the one legitimate zero-evidence path: an accepted
-// Requirement Realization decision for the Work's requirement, recorded and auditable.
-func TestR2P01NoOpWithAcceptedRequirementCompletes(t *testing.T) {
-	f := newFixture(t)
-	const requirementID = "REQ-pipeline"
-	f.acceptRequirement(t, requirementID)
-	work := f.registerWork(t, Work{WorkID: "work.noop-accepted", Title: "authorized no-op",
-		WorkClass: "work.pipeline", ActionClass: "work.pipeline",
-		ServesOutcome: "pipeline setup time reduced by 50%", MutatesWorkspace: true, NoOpCompletion: true,
-		RequirementID: requirementID})
-	f.provider.Script(work.WorkID, finalTurn("nothing to do"))
-
-	outcome, err := f.loop.RunWork(ctx(), work.WorkID, Budget{})
-	if err != nil {
-		t.Fatalf("run: %v", err)
-	}
-	if outcome.WorkState != WorkSucceeded || outcome.CompletionBasis != CompletionAuthorizedNoOp {
-		t.Fatalf("an accepted requirement must permit the no-op with its own basis: %+v", outcome)
-	}
-	reloaded, err := f.loop.CurrentWork(ctx(), work.WorkID)
-	if err != nil {
-		t.Fatalf("work: %v", err)
-	}
-	if reloaded.CompletionBasis != CompletionAuthorizedNoOp {
-		t.Fatalf("the basis must be durable: %+v", reloaded)
-	}
-	joined := strings.Join(reloaded.CompletionFacts, " ")
-	for _, want := range []string{"requirement=" + requirementID, "acceptance=acc." + requirementID,
-		"authority_reference=ref." + requirementID} {
-		if !strings.Contains(joined, want) {
-			t.Fatalf("the completion facts must name %s: %s", want, joined)
-		}
-	}
-	// a completion is still not acceptance of anything new
-	accepted, err := f.loop.RequirementAccepted(ctx(), requirementID)
-	if err != nil {
-		t.Fatalf("requirement accepted: %v", err)
-	}
-	if !accepted {
-		t.Fatal("the requirement was accepted through the real path, so the query must say so")
-	}
-}
+// The former TestR2P01NoOpWithAcceptedRequirementCompletes asserted that an accepted *requirement* could
+// close a Work as a no-op. The R3 review showed that this authenticates a requirement, not that this Work's
+// declared obligation is satisfied, so the expectation is replaced by the R3 negative proofs in r3_test.go
+// (TestR3P01NoOpDeclarationIsNotWorkCompletionAuthority and the obligation-mapping proofs).
 
 // TestR2P01FenceCannotBeReleasedWithoutAnAcceptedGate proves the state cannot be rewritten by an
 // unauthenticated caller, before and after a restart.
@@ -640,7 +602,7 @@ func TestR2P14LegacyCancelledInFlightIsRejected(t *testing.T) {
 	if !errors.Is(err, ErrLegacyCancelledInFlight) {
 		t.Fatalf("expected ErrLegacyCancelledInFlight, got %v", err)
 	}
-	if len(report.LegacyConditions) != 1 || report.LegacyConditions[0] != execution.ExecutionID {
+	if len(report.LegacyConditions) != 1 || report.LegacyConditions[0].ExecutionID != execution.ExecutionID {
 		t.Fatalf("the report must name the legacy condition: %+v", report)
 	}
 	// nothing was written: no forbidden terminal transition, no partial fact change

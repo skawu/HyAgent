@@ -309,30 +309,59 @@ func (c CommandTool) Invoke(ctx context.Context, req ToolRequest) ToolOutcome {
 	}
 	if c.Assert == nil {
 		outcome.Summary = "no assertion could be evaluated for " + result.Executable
-		outcome.SideEffect = SideEffectForResult(outcome, SideEffectUnknown)
+		outcome.SideEffect = declaredSideEffect(outcome)
 		return outcome
 	}
 	outcome.AssertionSatisfied = c.Assert(result)
-	outcome.SideEffect = SideEffectForResult(outcome, SideEffectUnknown)
+	outcome.SideEffect = declaredSideEffect(outcome)
 	return outcome
 }
 
-// SideEffectForResult derives the side-effect attestation of a started process when the tool does not state
-// one explicitly. A successful, fully attested command applied its effect; anything else stays unknown, which
-// keeps a partially applied mutation inside the uncertainty fence (#88 R2-P0-3).
-func SideEffectForResult(outcome ToolOutcome, fallback SideEffectState) SideEffectState {
-	if outcome.SideEffect != "" {
-		return outcome.SideEffect
-	}
+// SideEffectBasis records why the loop is willing to act on a side-effect attestation. Only a state the loop
+// derived itself, or a state the transport observed for a fully successful action, is trusted. A tool's own
+// claim about a started, unsuccessful action is recorded for audit but cannot open the retry fence
+// (#88 R3-P0-2).
+type SideEffectBasis string
+
+const (
+	// SideEffectBasisNotStarted: the loop observed that nothing was started, so no external state can have
+	// changed. This is derived from the invocation attestation, never from a tool's claim.
+	SideEffectBasisNotStarted SideEffectBasis = "LOOP_DERIVED_NOT_STARTED"
+	// SideEffectBasisTransportApplied: a started, fully attested successful action applied its effect.
+	SideEffectBasisTransportApplied SideEffectBasis = "TRANSPORT_OBSERVED_APPLIED"
+	// SideEffectBasisUnverified: the tool claims a side-effect state the loop cannot independently verify.
+	// A started action with this basis is treated as UNKNOWN for fencing purposes, whatever it declares.
+	SideEffectBasisUnverified SideEffectBasis = "SELF_REPORTED_UNVERIFIED"
+)
+
+// declaredSideEffect is the tool's own attestation, derived only from the transport facts this tool observed.
+// It never claims "nothing happened" for a process that was started: such an over-claim would be a bypass.
+func declaredSideEffect(outcome ToolOutcome) SideEffectState {
 	if !outcome.Started {
-		// nothing was started, so nothing can have changed: this does not depend on a tool's claim
 		return SideEffectNotStarted
 	}
-	if outcome.Resolution == ResolutionResolved && outcome.Err == nil &&
-		outcome.ExitStatus == 0 && outcome.AssertionSatisfied {
+	if outcome.Resolution == ResolutionResolved && outcome.Err == nil && outcome.ExitStatus == 0 &&
+		outcome.AssertionSatisfied {
 		return SideEffectApplied
 	}
-	return fallback
+	return SideEffectUnknown
+}
+
+// TrustedSideEffect derives the side-effect state the loop is willing to act on, together with the basis that
+// justifies trusting it. A started action without an independent, accepted proof of "no effect" stays UNKNOWN:
+// self-reported NOT_STARTED is insufficient, because a partially applied mutation is indistinguishable from it
+// (#88 R3-P0-2). The loop owns no such independent proof today, so a started non-PASS mutation is always
+// fenced.
+func TrustedSideEffect(outcome ToolOutcome, resultState ResultState) (SideEffectState, SideEffectBasis) {
+	if !outcome.Started {
+		// the loop itself attests that nothing was started (unresolved executable, refused start, no route)
+		return SideEffectNotStarted, SideEffectBasisNotStarted
+	}
+	if resultState == ResultPass && outcome.Resolution == ResolutionResolved && outcome.Err == nil &&
+		outcome.ExitStatus == 0 && outcome.AssertionSatisfied {
+		return SideEffectApplied, SideEffectBasisTransportApplied
+	}
+	return SideEffectUnknown, SideEffectBasisUnverified
 }
 
 // HTTPProbeTool is a read-only tool that only establishes a connection to an endpoint. Calling a service is
