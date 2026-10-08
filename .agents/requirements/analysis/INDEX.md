@@ -12,6 +12,7 @@
 | `hyagent-p0-2-goal-progress-acceptance-v1.md` | P0-2 Goal / Progress / Acceptance | READY FOR DERIVATION |
 | `hyagent-p0-3-team-shared-truth-authority-v1.md` | P0-3 团队共享事实与 Authority | READY FOR DERIVATION |
 | `hyagent-p1-capability-growth-governance-v1.md` | P1 能力增长与治理 | READY FOR DERIVATION |
+| `ads-ai-development-scratch-ownership-v1.md` | ADS 对 AI 开发临时资产的归属、保留与复用边界；关联 #126 / HRE-20261008-001~003 | OWNER ANALYSIS CANDIDATE |
 
 ## 当前分析主线
 
