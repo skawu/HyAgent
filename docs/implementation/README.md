@@ -1,6 +1,6 @@
 # HyAgent Implementation
 
-> 当前阶段：**Human Stage Gate A 已授权 Product Runtime implementation；#88 Owner R2 REWORK REQUIRED**（历史阶段见下文）
+> 当前阶段：**Human Stage Gate A 已授权 Product Runtime implementation；#88 安全切片已集成 / 全量仍 AUTHORITY HOLD**（历史阶段见下文）
 
 ## 当前基线
 
@@ -26,8 +26,9 @@ Human Stage Gate A 已由 #86 明确授权 **HyAgent Product Runtime implementat
 | P0A-02 | #100 Goal Guard | ENGINEERING ACCEPTED / INTEGRATED — PR #120/#122 |
 | P0A-03 | #101 Requirement Realization | ENGINEERING ACCEPTED / INTEGRATED — PR #123 |
 | P0A-04 | #93 Responsibility / Resource Attribution | ENGINEERING ACCEPTED / INTEGRATED — PR #124 |
-| P0A-05 | #88 Native Agent Loop | **ACTIVE / R2 OWNER REWORK REQUIRED** — PR #125 remains OPEN, head `4fb7edbf6fbccf53183db5052271933186105be0` |
-| P0A-06..08 | #89 / #90 / #91 | BLOCKED until #88 Owner Engineering Acceptance + dependency admission |
+| P0A-05 | #88 Native Agent Loop | **BOUNDED SAFETY SLICE ENGINEERING ACCEPTED / INTEGRATED** — PR #125 merged `6e09f9c3`; full #88 **OPEN / AUTHORITY HOLD** (#130 positive Work No-op / UNCERTAIN reconciliation authority missing) |
+| P0A-05 authority gap | #130 Work No-op / UNCERTAIN reconciliation | **AUTHORITY ANALYSIS REQUIRED / IMPLEMENTATION HOLD**; fail-closed until actually accepted and verified |
+| P0A-06..08 | #89 / #90 / #91 | BLOCKED until full #88 Owner Acceptance or independently accepted scope replan |
 | P0C-06 | #102 | BLOCKED |
 | P0A-09 | #92 Qt Commercial readiness | Nonblocking Evidence collection |
 
@@ -35,7 +36,7 @@ Human Stage Gate A 已由 #86 明确授权 **HyAgent Product Runtime implementat
 
 - #126：AI 开发过程的 ADS-owned 临时资产目录、保留、清理与复用评价。HRE-20261008-001/002/003 已随 PR #127 合并；分析/设计 D0 已随 PR #128 合并。**D1 机制未实现/未本地验证，D2 旧文件安全清理未执行**，不得据此宣称整洁。
 - Git 管项目正式代码与资产；ADS 管 Agent 生成的开发临时资产。Owner（包括远程）和 Executor（包括本地）均受 ADS 约束。Git worktree clean 不等于 ADS scratch clean。
-- 当前 #88 的已准入返工与 #126 的治理工作相互独立。不得并发修改相同本地活动工作区，也不得使用 Issue 中的待执行 packet 冒充实际跨 Agent dispatch。
+- #88 安全切片已合并，但正向恢复与 No-op 授权未实现；#130 承接 authority analysis，未经准入不得开启权限。#126 治理独立，必须先完成实际 dispatch；不得用 Issue packet 冒充本地 Agent 已执行，也不得并发修改仍在使用的工作区。
 
 ## 当前验证与权威边界
 
@@ -43,7 +44,7 @@ Human Stage Gate A 已由 #86 明确授权 **HyAgent Product Runtime implementat
 - 按根 `AGENTS.md` 的 `resolved → started → accepted exit → semantic assertion` 记录机器命令结果，保持 `TOOL_NOT_FOUND`、`COMMAND_FAILED`、`ASSERTION_FAILED`、`PASS` 独立；`empty output != PASS`。
 - `technical blocker cleared != work admitted != execution authorized`；已通过的依赖不自动构成下一 Issue 的执行许可。
 - 机器 `PASS` / PR mergeable 不构成 `Engineering Acceptance`。Reviewer 需复核 authority、scope、负向反例、Evidence 与风险。
-- #88 R2 未关闭前不得合并 PR #125 或放行 #89..#91。当前文件陈述为截至本次核验的投影；执行前必须 fresh-read #86/#88、对应 PR 和 root AGENTS.md。
+- PR #125 已合并的是 #88 安全切片，**不构成 #88 全量 Engineering Acceptance**；#130 正向 authority 未确立之前不得自动放行 #89..#91。当前文件是时点投影，执行前必须 fresh-read #86/#88/#130、对应 PR 和 root AGENTS.md。
 
 ## 历史投影（截至 2026-09-28 / 阶段授权前，仅作审计）
 
