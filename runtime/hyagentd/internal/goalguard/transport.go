@@ -43,6 +43,38 @@ func transportDecision(req AdmissionRequest) (AdmissionOutcome, string, bool) {
 	return "", "", false
 }
 
+// TransportBindingInput describes a validation-transport binding to be evaluated by the accepted rule.
+// It exists so other semantic layers (for example Requirement Realization) can reuse the single
+// implementation of the Validation Transport Rule instead of carrying a second copy of the policy.
+type TransportBindingInput struct {
+	ValidationRequirement string
+	Transport             Transport
+	RequiredPath          bool
+	TransportAuthorized   bool
+	TransportAvailable    bool
+	EquivalentAuthorized  bool
+	PipelineDesignPresent bool
+}
+
+// ValidateTransportBinding evaluates a binding with the accepted Validation Transport Rule. A required
+// path outside LOCAL needs explicit authority; a WORKFLOW binding also needs a Human-facing pipeline
+// design; an unavailable required transport is only refused when no authorized equivalent exists.
+// The returned outcome is the canonical admission vocabulary, and refused=false means the binding is
+// admissible.
+func ValidateTransportBinding(in TransportBindingInput) (AdmissionOutcome, string, bool) {
+	return transportDecision(AdmissionRequest{
+		RequiresEvidence:       true,
+		ValidationRequirement:  in.ValidationRequirement,
+		ExecutionTransport:     in.Transport,
+		TransportAuthorized:    in.TransportAuthorized,
+		TransportAvailable:     in.TransportAvailable,
+		EquivalentAuthorized:   in.EquivalentAuthorized,
+		WorkflowPipelineDesign: in.PipelineDesignPresent,
+		ActionID:               "transport-binding",
+		GoalID:                 "transport-binding",
+	})
+}
+
 // DeferredWorkCandidate is a valuable finding that is deliberately kept out of the current goal
 // (accepted contract Scope item 7; TPR-GOAL-007 future work pool).
 type DeferredWorkCandidate struct {

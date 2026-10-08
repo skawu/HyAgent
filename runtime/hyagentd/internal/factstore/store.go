@@ -234,6 +234,16 @@ func getFactRow(ctx context.Context, q rowQuerier, id string) (Fact, error) {
 }
 
 func (s *Store) AddFactRelation(ctx context.Context, r FactRelation) error {
+	return addFactRelationExec(ctx, s.db, r)
+}
+
+// execer is the write surface shared by *sql.DB and *sql.Tx.
+type execer interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}
+
+// addFactRelationExec inserts one relation through any execer (the store's pool or an open transaction).
+func addFactRelationExec(ctx context.Context, e execer, r FactRelation) error {
 	if r.ID == "" || r.FromFactID == "" || r.Type == "" || r.ToFactID == "" {
 		return errors.New("factstore: relation id/from/type/to are required")
 	}
@@ -244,7 +254,7 @@ func (s *Store) AddFactRelation(ctx context.Context, r FactRelation) error {
 	if r.RecordedAt.IsZero() {
 		r.RecordedAt = time.Now().UTC()
 	}
-	_, err = s.db.ExecContext(ctx, `INSERT INTO fact_relations(id,from_fact_id,relation_type,to_fact_id,provenance_json,recorded_at)
+	_, err = e.ExecContext(ctx, `INSERT INTO fact_relations(id,from_fact_id,relation_type,to_fact_id,provenance_json,recorded_at)
 		VALUES(?,?,?,?,?,?)`, r.ID, r.FromFactID, r.Type, r.ToFactID, prov, timeText(r.RecordedAt))
 	return err
 }
