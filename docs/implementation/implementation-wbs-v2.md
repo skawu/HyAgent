@@ -317,8 +317,6 @@ technical blocker cleared  !=  work admitted  !=  execution authorized
 
 不得因为 workflow 不可用而停止，也不得用静态 Review 替代缺失的本地执行 Evidence。
 
-
-
 ### Historical WBS V2 §10 — pre-authorization state
 
 **Former heading: Current Entry**
@@ -337,4 +335,3 @@ technical blocker cleared  !=  work admitted  !=  execution authorized
 历史记录（保留 provenance）：#87 的本地验证入口为 `go mod download`、gofmt check、`go test ./... -count=1 -v`，逐条按 `AGENTS.md` § Validation execution policy / Validation command result truthfulness 判定（resolved / started / exit accepted / assertion satisfied）；该入口已真实执行并完成 Engineering Acceptance。
 
 除非 Human 之后明确提出使用 workflow 流水线，否则本 WBS 不把 workflow/runner 作为验证或验收依赖。
-
