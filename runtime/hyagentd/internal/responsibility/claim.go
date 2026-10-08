@@ -253,8 +253,11 @@ func (r *Registry) writeClaimAndProjections(ctx context.Context, tx *factstore.T
 			return err
 		}
 		conflictFactID := uniqueFactID("resp:conflict:" + conflict.ConflictID)
-		if err := tx.ResolveCurrentFact(ctx, KindConflict, resource.ResourceID, r.scope, factstore.Fact{
-			ID: conflictFactID, Type: KindConflict, Subject: resource.ResourceID, Scope: r.scope,
+		// one current conflict per (resource, dimension): the subject key carries the dimension, so a
+		// conflict in one dimension can never displace the current conflict of another
+		subject := conflictSubject(resource.ResourceID, claim.Dimension)
+		if err := tx.ResolveCurrentFact(ctx, KindConflict, subject, r.scope, factstore.Fact{
+			ID: conflictFactID, Type: KindConflict, Subject: subject, Scope: r.scope,
 			Provenance: conflictProv, Payload: mustJSON(conflict), RecordedAt: time.Now().UTC()}, nil); err != nil {
 			return err
 		}
@@ -417,7 +420,8 @@ func (r *Registry) reconcileConflict(ctx context.Context, tx *factstore.Tx, reso
 	for _, claim := range claims {
 		parties[string(claim.Party)] = true
 	}
-	conflictFact, conflictErr := tx.CurrentFact(ctx, KindConflict, resource.ResourceID, r.scope)
+	// only this dimension's conflict is read and written; the subject key encodes the dimension
+	conflictFact, conflictErr := tx.CurrentFact(ctx, KindConflict, conflictSubject(resource.ResourceID, dimension), r.scope)
 	if conflictErr == nil {
 		var conflict Conflict
 		if err := json.Unmarshal(conflictFact.Payload, &conflict); err != nil {
@@ -434,10 +438,12 @@ func (r *Registry) reconcileConflict(ctx context.Context, tx *factstore.Tx, reso
 				if err != nil {
 					return err
 				}
-				if err := tx.ResolveCurrentFact(ctx, KindConflict, resource.ResourceID, r.scope, factstore.Fact{
-					ID: uniqueFactID("resp:conflict:" + conflict.ConflictID + ":resolved"), Type: KindConflict,
-					Subject: resource.ResourceID, Scope: r.scope, Provenance: prov, Payload: mustJSON(conflict),
-					RecordedAt: time.Now().UTC()}, nil); err != nil {
+				if err := tx.ResolveCurrentFact(ctx, KindConflict, conflictSubject(resource.ResourceID, dimension),
+					r.scope, factstore.Fact{
+						ID: uniqueFactID("resp:conflict:" + conflict.ConflictID + ":resolved"), Type: KindConflict,
+						Subject: conflictSubject(resource.ResourceID, dimension), Scope: r.scope,
+						Provenance: prov, Payload: mustJSON(conflict),
+						RecordedAt: time.Now().UTC()}, nil); err != nil {
 					return err
 				}
 				// the surviving claims are no longer disputed: the conflict marker is cleared as part of
@@ -469,8 +475,17 @@ func (r *Registry) reconcileConflict(ctx context.Context, tx *factstore.Tx, reso
 	return r.projectAttribution(ctx, tx, resource)
 }
 
+// conflictSubject is the current-projection subject key of one (resource, dimension) conflict. It is
+// deterministic, collision-free (the resource id may not contain "::", see RegisterResource) and carries
+// no display text, so restart resolves the same subject.
+func conflictSubject(resourceID string, dimension Dimension) string {
+	return resourceID + "::" + string(dimension)
+}
+
+// conflictID is the stable identity of one (resource, dimension) conflict; it matches the current
+// projection subject, so ids and projections cannot drift apart.
 func conflictID(resourceID string, dimension Dimension) string {
-	return fmt.Sprintf("%s/%s", resourceID, dimension)
+	return conflictSubject(resourceID, dimension)
 }
 
 func claimIDsOf(claims []ResponsibilityClaim) []string {

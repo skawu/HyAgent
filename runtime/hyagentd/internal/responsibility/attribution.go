@@ -23,11 +23,13 @@ func (r *Registry) deriveAttribution(ctx context.Context, rd factReader, resourc
 		return Attribution{}, err
 	}
 	attribution.Relations = relations
-	conflict, err := r.currentUnresolvedConflict(ctx, rd, resource.ResourceID)
-	if err != nil {
-		return Attribution{}, err
-	}
 	for _, dimension := range AllDimensions() {
+		// each dimension is derived independently: its own claims, its own conflict projection, its own
+		// basis validity. A conflict in one dimension never collides with, or masks, another.
+		conflict, err := r.unresolvedConflict(ctx, rd, resource.ResourceID, dimension)
+		if err != nil {
+			return Attribution{}, err
+		}
 		claims, err := r.currentClaimsFor(ctx, rd, resource, dimension)
 		if err != nil {
 			return Attribution{}, err
@@ -49,7 +51,7 @@ func (r *Registry) deriveAttribution(ctx context.Context, rd factReader, resourc
 			}
 		}
 		switch {
-		case conflict != nil && conflict.Dimension == dimension:
+		case conflict != nil:
 			entry.State = StateConflict
 			entry.ConflictIDs = []string{conflict.ConflictID}
 			entry.Reasons = append(entry.Reasons, conflict.Reason)
@@ -227,11 +229,13 @@ func (r *Registry) ExplainResponsibility(ctx context.Context, resourceID string,
 			fmt.Sprintf("accepted authority constraint %s forbids %s for this dimension (%s)",
 				c.ConstraintID, c.ForbiddenParty, c.Basis))
 	}
-	conflict, err := r.currentUnresolvedConflict(ctx, r.store, resourceID)
+	// only this dimension's conflict is relevant to this explanation; a conflict in another dimension
+	// neither appears here nor turns this dimension into CONFLICT
+	conflict, err := r.unresolvedConflict(ctx, r.store, resourceID, dimension)
 	if err != nil {
 		return Explanation{}, err
 	}
-	if conflict != nil && conflict.Dimension == dimension {
+	if conflict != nil {
 		explanation.Conflicts = []Conflict{*conflict}
 	}
 	switch entry.State {
@@ -323,9 +327,12 @@ func projectionRequirement(projection ProjectionName) (ResponsibleParty, Dimensi
 	}
 }
 
-// currentUnresolvedConflict returns the current unresolved conflict of one resource, if any.
-func (r *Registry) currentUnresolvedConflict(ctx context.Context, rd factReader, resourceID string) (*Conflict, error) {
-	fact, err := rd.CurrentFact(ctx, KindConflict, resourceID, r.scope)
+// unresolvedConflict returns the current unresolved conflict of one (resource, dimension), if any. The
+// projection subject carries the dimension, so this reads exactly one dimension and cannot observe another
+// dimension's conflict.
+func (r *Registry) unresolvedConflict(ctx context.Context, rd factReader, resourceID string,
+	dimension Dimension) (*Conflict, error) {
+	fact, err := rd.CurrentFact(ctx, KindConflict, conflictSubject(resourceID, dimension), r.scope)
 	if err != nil {
 		return nil, nil
 	}
@@ -333,15 +340,39 @@ func (r *Registry) currentUnresolvedConflict(ctx context.Context, rd factReader,
 	if err := json.Unmarshal(fact.Payload, &conflict); err != nil {
 		return nil, err
 	}
-	if conflict.Resolved {
+	if conflict.Resolved || conflict.Dimension != dimension {
 		return nil, nil
 	}
 	return &conflict, nil
 }
 
-// CurrentConflict exposes the conflict projection of one resource (restart-safe).
-func (r *Registry) CurrentConflict(ctx context.Context, resourceID string) (*Conflict, error) {
-	return r.currentUnresolvedConflict(ctx, r.store, resourceID)
+// CurrentConflict exposes the conflict projection of exactly one (resource, dimension). There is
+// deliberately no resource-level accessor: "the conflict of a resource" does not exist, because the
+// dimensions are orthogonal and may be conflicted independently (packet #124 §3/§13).
+func (r *Registry) CurrentConflict(ctx context.Context, resourceID string, dimension Dimension) (*Conflict, error) {
+	if !knownDimension(dimension) {
+		return nil, fmt.Errorf("%w: %s", ErrUnknownDimension, dimension)
+	}
+	return r.unresolvedConflict(ctx, r.store, resourceID, dimension)
+}
+
+// CurrentConflicts returns the conflict projection of every dimension that currently has one, keyed by
+// dimension. Unresolved conflicts are reported as they are; resolved or absent ones are omitted.
+func (r *Registry) CurrentConflicts(ctx context.Context, resourceID string) (map[Dimension]Conflict, error) {
+	if _, err := r.CurrentResource(ctx, resourceID); err != nil {
+		return nil, err
+	}
+	out := map[Dimension]Conflict{}
+	for _, dimension := range AllDimensions() {
+		conflict, err := r.unresolvedConflict(ctx, r.store, resourceID, dimension)
+		if err != nil {
+			return nil, err
+		}
+		if conflict != nil {
+			out[dimension] = *conflict
+		}
+	}
+	return out, nil
 }
 
 func attributionOfRelations(ctx context.Context, r *Registry, resource Resource) []Relation {

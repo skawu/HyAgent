@@ -164,12 +164,26 @@ func TestTP24ProofC_ConflictAndAcceptedResolution(t *testing.T) {
 	if entry.State != StateConflict || entry.Party != "" {
 		t.Fatalf("the guard must report CONFLICT and no party: %+v", entry)
 	}
-	conflict, err := reg.CurrentConflict(ctx(), res.ResourceID)
+	conflict, err := reg.CurrentConflict(ctx(), res.ResourceID, DimensionLifecycle)
 	if err != nil || conflict == nil {
 		t.Fatalf("the conflict must be durable and queryable: %+v (%v)", conflict, err)
 	}
 	if len(conflict.ClaimIDs) != 2 || conflict.Resolved {
 		t.Fatalf("unexpected conflict projection: %+v", conflict)
+	}
+	if conflict.ConflictID != conflictID(res.ResourceID, DimensionLifecycle) {
+		t.Fatalf("the conflict identity must be (resource, dimension): %+v", conflict)
+	}
+	// the conflict is scoped to its own dimension: no other dimension reports one
+	conflicts, err := reg.CurrentConflicts(ctx(), res.ResourceID)
+	if err != nil {
+		t.Fatalf("current conflicts: %v", err)
+	}
+	if len(conflicts) != 1 {
+		t.Fatalf("only the conflicted dimension may report a conflict: %+v", conflicts)
+	}
+	if _, ok := conflicts[DimensionLifecycle]; !ok {
+		t.Fatalf("the lifecycle conflict is missing: %+v", conflicts)
 	}
 	decision, err := reg.GuardProjection(ctx(), ProjectionProcessTree, res.ResourceID)
 	if !errIs(err, ErrProjectionRefused) || decision.State != StateConflict {
@@ -201,7 +215,7 @@ func TestTP24ProofC_ConflictAndAcceptedResolution(t *testing.T) {
 	if entry.State != StateKnown || entry.Party != PartyProvider {
 		t.Fatalf("after accepted supersession the surviving claim must be KNOWN: %+v", entry)
 	}
-	conflict, err = reopened.CurrentConflict(ctx(), res.ResourceID)
+	conflict, err = reopened.CurrentConflict(ctx(), res.ResourceID, DimensionLifecycle)
 	if err != nil || conflict != nil {
 		t.Fatalf("the conflict projection must be resolved: %+v (%v)", conflict, err)
 	}

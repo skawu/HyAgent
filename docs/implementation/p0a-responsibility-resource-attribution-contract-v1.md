@@ -80,6 +80,12 @@ start-stop/reconfigure/accept/approve/revoke）。
 - **CONFLICT**：同一 `resource + dimension` 上存在两份不可兼容的 current 声明（不同 party），或某声明的 party 与
   已接受 authority 相矛盾。CONFLICT 必须 durable、queryable、fail closed，不允许 last-write-wins /
   first-write-wins / 模型任选一方 / 静默覆盖；解除必须依靠新的 accepted authority 或显式 supersession。
+- **CONFLICT 身份是 `(resource, dimension)`**：current conflict projection 的 subject key 为
+  `conflictSubject(resourceID, dimension)`（`resourceID + "::" + dimension`），`ConflictID` 使用同一编码，因此
+  一个维度不可能覆盖另一个维度的 current conflict。同一资源可以**同时**存在多个维度的 conflict（例如
+  `LIFECYCLE = CONFLICT` 与 `PACKAGING = CONFLICT`），互不影响；读路径为
+  `CurrentConflict(resourceID, dimension)` 与 `CurrentConflicts(resourceID)`（按维度返回）。刻意**不提供**
+  "某资源的唯一 conflict"这一权威 API：它不存在，且会误导调用者（#124 P1 rework）。
 
 ## 7. Write validation
 
@@ -160,7 +166,8 @@ Agent/LLM 认为                -/->  KNOWN（proposal != responsibility fact）
 ## 12. Query / Explain
 
 - `QueryResource(resourceID)`：identity + relations + 每个维度的 KNOWN/UNKNOWN/CONFLICT + party + evidence +
-  basis + derived classification。
+  basis + derived classification；六个维度真实并存（可同时出现多个 CONFLICT、多个 KNOWN 与 UNKNOWN），
+  conflict 不作为全资源单字段强行映射。
 - `WhoIsResponsible(resourceID, dimension)`：state、party、claim、evidence、currentness。
 - `ExplainResponsibility(resourceID, dimension)`：`Resource → Responsibility Fact → Evidence/Authority →
   provenance`，含 relation 说明（"a relationship never implies responsibility"）、active constraints、
@@ -176,12 +183,17 @@ Agent/LLM 认为                -/->  KNOWN（proposal != responsibility fact）
 - authority constraint 与 claim 矛盾 → CONFLICT，直到有新的 accepted authority / 显式 supersession。
 - conflict 的解除：`SupersedeResponsibilityClaim` 后用同一事务重新推导，冲突投影标记 `Resolved`，存活 claim 的
   争议标记被清除，投影才能离开 CONFLICT。
+- **解除是按维度的**：只解决 `LIFECYCLE` 时 `PACKAGING` 仍为 CONFLICT，其它维度（KNOWN / UNKNOWN）也不改变；
+  反之亦然。每个维度的 conflict history（含 `Resolved` 与 resolution basis）独立保留，两个维度不共用任何
+  current conflict slot。
 
 ## 14. Atomicity
 
 一个逻辑 responsibility mutation = 一个 Factstore 事务（复用 #87 `Store.WithTx`）：
 
 - claim + conflict projection + attribution projection 一起提交或全部回滚；
+- 每个 `(resource, dimension)` 的 conflict mutation 是一个事务；某维度事务失败不改变其它维度的 current state，
+  也不留下半投影的 attribution（#124 P1 rework）；
 - evidence 注册、constraint 注册、resource 注册、relation 记录各自单事务；
 - 返回给调用者的值在事务内读回；
 - 测试用确定性 stage 故障注入（`responsibility.claim` / `conflict.project` / `attribution.project` /

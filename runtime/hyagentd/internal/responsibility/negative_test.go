@@ -227,8 +227,8 @@ func TestNegative12CompatibleClaimsAreDeterministic(t *testing.T) {
 	if entry.State != StateKnown || entry.Party != PartyHyAgent || entry.ClaimID != "claim.compat.2" {
 		t.Fatalf("unexpected attribution: %+v", entry)
 	}
-	if conflict, err := reg.CurrentConflict(ctx(), res.ResourceID); err != nil || conflict != nil {
-		t.Fatalf("compatible claims must not create a conflict: %+v (%v)", conflict, err)
+	if conflicts, err := reg.CurrentConflicts(ctx(), res.ResourceID); err != nil || len(conflicts) != 0 {
+		t.Fatalf("compatible claims must not create a conflict: %+v (%v)", conflicts, err)
 	}
 }
 

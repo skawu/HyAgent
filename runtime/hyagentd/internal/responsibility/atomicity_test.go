@@ -72,7 +72,7 @@ func TestAtomicityConflictProjectionRollsBack(t *testing.T) {
 	}
 	reg.fault = nil
 	assertClaimAbsent(t, reg, "claim.atomic.b")
-	if conflict, err := reg.CurrentConflict(ctx(), res.ResourceID); err != nil || conflict != nil {
+	if conflict, err := reg.CurrentConflict(ctx(), res.ResourceID, DimensionLifecycle); err != nil || conflict != nil {
 		t.Fatalf("half state: a conflict projection exists without its claim: %+v (%v)", conflict, err)
 	}
 	// the first claim is untouched and still KNOWN
@@ -197,8 +197,12 @@ func TestAtomicityCommitSuccessAndRestart(t *testing.T) {
 	if len(attrs.Dimensions) != len(AllDimensions()) {
 		t.Fatalf("attribution projection is incomplete after restart: %+v", attrs.Dimensions)
 	}
-	if _, err := reopened.CurrentConflict(ctx(), res.ResourceID); err != nil {
+	conflicts, err := reopened.CurrentConflicts(ctx(), res.ResourceID)
+	if err != nil {
 		t.Fatalf("conflict query after reopen: %v", err)
+	}
+	if len(conflicts) != 0 {
+		t.Fatalf("no conflict was written, but reopen reports %+v", conflicts)
 	}
 	if err := errors.Join(); err != nil {
 		t.Fatal(err)
