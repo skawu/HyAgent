@@ -3,6 +3,7 @@ package realization
 import (
 	"encoding/json"
 	"errors"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -182,7 +183,7 @@ func TestNegative05WrongRevisionEvidenceDoesNotPass(t *testing.T) {
 	assertNotAccepted(t, reg, testRequirementID)
 }
 
-// 6 + 7. Validation PASS without acceptance stays NOT_ACCEPTED, and a machine actor cannot create one.
+// 6 + 7. Validation PASS without acceptance stays NOT_ACCEPTED, and no caller name can create one.
 func TestNegative06And07PassAloneIsNotAcceptance(t *testing.T) {
 	reg, _ := newRegistry(t)
 	f := newFixture(t, reg, testRequirementID, "stmt", MechanismDeterministicEnforcement, "ref", testEvidenceReqID)
@@ -196,19 +197,33 @@ func TestNegative06And07PassAloneIsNotAcceptance(t *testing.T) {
 	}
 	assertNotAccepted(t, reg, testRequirementID)
 
-	ref := registerMergeAuthority(t, reg, "ref.n06", "https://github.com/skawu/HyAgent/pull/120", "dc21ac0")
-	for _, actor := range []string{"machine", "agent", "LLM"} {
+	// no authority reference at all: refused regardless of the actor name
+	for _, actor := range []string{"machine", "agent", "LLM", "owner", "human", "admin", "cto"} {
 		if _, err := reg.RecordAcceptance(ctx(), AcceptanceInput{
 			AcceptanceID: "acc.n06." + actor, Authority: AuthorityOwnerEngineering,
-			AuthorityReferenceID: ref.AuthorityReferenceID, RequirementID: testRequirementID,
-			ValidationRefs: []string{v.ValidationID}, Result: AcceptanceAccepted, Actor: actor}); !errors.Is(err, ErrAuthorityRequired) {
-			t.Fatalf("a %s actor created an acceptance: %v", actor, err)
+			AuthorityReferenceID: "does-not-exist", RequirementID: testRequirementID,
+			ValidationRefs: []string{v.ValidationID}, Result: AcceptanceAccepted, Actor: actor}); err == nil {
+			t.Fatalf("actor %q created an acceptance without authority", actor)
 		}
 	}
 	assertNotAccepted(t, reg, testRequirementID)
+
+	// with a verified artifact the decision is recorded, and the actor string is audit metadata only:
+	// it neither grants nor withholds authority
+	ref := registerMergeAuthority(t, reg, "ref.n06", "https://github.com/skawu/HyAgent/pull/120", "dc21ac0")
+	acc, err := reg.RecordAcceptance(ctx(), AcceptanceInput{
+		AcceptanceID: "acc.n06.verified", Authority: AuthorityOwnerEngineering,
+		AuthorityReferenceID: ref.AuthorityReferenceID, RequirementID: testRequirementID,
+		ValidationRefs: []string{v.ValidationID}, Result: AcceptanceAccepted, Actor: "machine"})
+	if err != nil {
+		t.Fatalf("a verified artifact should authorize the decision regardless of the actor name: %v", err)
+	}
+	if acc.AuthorityReferenceID != ref.AuthorityReferenceID || acc.Result != AcceptanceAccepted {
+		t.Fatalf("unexpected acceptance: %+v", acc)
+	}
 }
 
-// 8. An Agent cannot create Human acceptance: it must rest on a registered Human decision artifact.
+// 8. An Agent cannot create Human acceptance: the decision must rest on a verified Human artifact.
 func TestNegative08AgentCannotCreateHumanAcceptance(t *testing.T) {
 	reg, _ := newRegistry(t)
 	f := newFixture(t, reg, testRequirementID, "stmt", MechanismDeterministicEnforcement, "ref", testEvidenceReqID)
@@ -220,27 +235,28 @@ func TestNegative08AgentCannotCreateHumanAcceptance(t *testing.T) {
 	if err != nil {
 		t.Fatalf("validation: %v", err)
 	}
-	// an Owner-review reference is not a Human decision
-	ref := registerMergeAuthority(t, reg, "ref.n08", "https://github.com/skawu/HyAgent/pull/120", "dc21ac0")
+	hrePath := filepath.Join(repoRoot(t), ".agents", "requirements", "evidence",
+		"HRE-20260928-027-local-build-test-default-workflow-opt-in.md")
+
+	// an Owner-review artifact cannot authorize a Human acceptance
+	ownerRef := registerMergeAuthority(t, reg, "ref.n08", "https://github.com/skawu/HyAgent/pull/120", "dc21ac0")
 	if _, err := reg.RecordAcceptance(ctx(), AcceptanceInput{
-		AcceptanceID: "acc.n08", Authority: AuthorityHuman, AuthorityReferenceID: ref.AuthorityReferenceID,
+		AcceptanceID: "acc.n08", Authority: AuthorityHuman, AuthorityReferenceID: ownerRef.AuthorityReferenceID,
 		RequirementID: testRequirementID, ValidationRefs: []string{v.ValidationID},
 		Result: AcceptanceAccepted, Actor: "owner"}); !errors.Is(err, ErrAuthorityMismatch) {
 		t.Fatalf("expected ErrAuthorityMismatch, got %v", err)
 	}
-	// and an unregistered Human reference cannot be invented
-	hrePath := repoRoot(t) + "/.agents/requirements/evidence/HRE-20260928-027-local-build-test-default-workflow-opt-in.md"
-	if _, err := reg.RegisterAuthorityReference(ctx(), AuthorityReference{
-		AuthorityReferenceID: "ref.n08.bogus", Type: ReferenceHumanDecision, Locator: "invented",
-		IssuedBy: "agent", HumanEvidenceID: "HRE-DOES-NOT-EXIST"}); !errors.Is(err, ErrAuthorityRequired) {
-		t.Fatalf("expected ErrAuthorityRequired for an unregistered Human evidence, got %v", err)
+	// a Human decision cannot be verified against an unregistered Human artifact
+	if _, err := reg.VerifyAuthority(ctx(), ExternalObservation{Type: ReferenceHumanDecision, Locator: hrePath,
+		Subject: "policy", HumanEvidenceID: "HRE-DOES-NOT-EXIST"}); !errors.Is(err, ErrAuthorityRequired) {
+		t.Fatalf("expected ErrAuthorityRequired for an unregistered Human artifact, got %v", err)
 	}
+	// nor can a Human evidence artifact that does not exist be registered
 	if _, err := reg.RegisterHumanEvidence(ctx(), HumanEvidence{HumanEvidenceID: "HRE-DOES-NOT-EXIST",
-		SourcePath: repoRoot(t) + "/does-not-exist.md"}); err == nil {
+		SourcePath: filepath.Join(repoRoot(t), "does-not-exist.md")}); err == nil {
 		t.Fatal("a Human evidence artifact that does not exist was registered")
 	}
 	assertNotAccepted(t, reg, testRequirementID)
-	_ = hrePath
 }
 
 // 9. A new revision is not accepted until it is revalidated (no silent inheritance).

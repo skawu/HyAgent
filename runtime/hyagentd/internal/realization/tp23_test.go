@@ -119,8 +119,17 @@ func TestTP23ProofB_OwnerReview(t *testing.T) {
 		t.Fatalf("explain: %v", err)
 	}
 	assertProofComplete(t, explanation, "Owner review")
-	if !strings.Contains(strings.Join(explanation.Reasons, " "), ref.Locator) {
-		t.Fatalf("explanation does not name the authority artifact: %v", explanation.Reasons)
+	joined := strings.Join(explanation.Reasons, " ")
+	if !strings.Contains(joined, "authority_evidence=") || !strings.Contains(joined, "verifier=git-commit-verifier") {
+		t.Fatalf("explanation does not name the verified authority artifact: %v", explanation.Reasons)
+	}
+	evidence, err := reg.CurrentAuthorityEvidence(ctx(), ref.AuthorityEvidenceID)
+	if err != nil || evidence.State != VerificationVerified {
+		t.Fatalf("verified authority not durable: %+v (%v)", evidence, err)
+	}
+	if !strings.Contains(joined, evidence.CanonicalIdentity) {
+		t.Fatalf("explanation does not name the verified canonical identity %s: %v",
+			evidence.CanonicalIdentity, explanation.Reasons)
 	}
 
 	if err := reg.Close(); err != nil {
@@ -249,7 +258,7 @@ func TestTP23ProofC_RuntimeEvidenceValidation(t *testing.T) {
 	if len(he.ContentDigest) != 64 {
 		t.Fatalf("human evidence digest was not recorded: %+v", he)
 	}
-	// a Human acceptance cannot be recorded from an Owner-review reference
+	// a Human acceptance cannot consume an Owner-review artifact
 	ownerRef := registerMergeAuthority(t, reg, "tp23.c.owner-ref", "https://github.com/skawu/HyAgent/pull/122", "a549a29")
 	if _, err := reg.RecordAcceptance(ctx(), AcceptanceInput{
 		AcceptanceID: "tp23.c.wrong-authority", Authority: AuthorityHuman,
@@ -258,9 +267,19 @@ func TestTP23ProofC_RuntimeEvidenceValidation(t *testing.T) {
 		Actor: "owner"}); !errors.Is(err, ErrAuthorityMismatch) {
 		t.Fatalf("expected ErrAuthorityMismatch, got %v", err)
 	}
+	humanEvidence, err := reg.VerifyAuthority(ctx(), ExternalObservation{
+		AuthorityEvidenceID: "tp23.c.human-evidence", Type: ReferenceHumanDecision, Locator: hrePath,
+		Subject: "local validation policy", ObservedIdentity: "HRE-20260928-027",
+		Observation: "Human decision artifact observed", HumanEvidenceID: "HRE-20260928-027", Source: "file"})
+	if err != nil {
+		t.Fatalf("verify human authority: %v", err)
+	}
+	if humanEvidence.State != VerificationVerified {
+		t.Fatalf("Human authority was not verified: %+v", humanEvidence)
+	}
 	humanRef, err := reg.RegisterAuthorityReference(ctx(), AuthorityReference{
-		AuthorityReferenceID: "tp23.c.human-authority", Type: ReferenceHumanDecision, Locator: hrePath,
-		IssuedBy: "Human (HRE-20260928-027)", HumanEvidenceID: "HRE-20260928-027"})
+		AuthorityReferenceID: "tp23.c.human-authority",
+		AuthorityEvidenceID:  humanEvidence.AuthorityEvidenceID})
 	if err != nil {
 		t.Fatalf("register human authority: %v", err)
 	}

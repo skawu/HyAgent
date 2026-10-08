@@ -22,7 +22,10 @@
 // current projection and explicit relations.
 package realization
 
-import "time"
+import (
+	"context"
+	"time"
+)
 
 // Fact kind namespace. These are data values on the existing generic fact/relation/current-projection
 // surface, not schema changes (SchemaVersion stays 11).
@@ -33,6 +36,7 @@ const (
 	KindProducedEvidence    = "req.produced_evidence"
 	KindValidation          = "req.validation"
 	KindAcceptance          = "req.acceptance"
+	KindAuthorityEvidence   = "req.authority_evidence"
 	KindAuthorityReference  = "req.authority_reference"
 	KindHumanEvidence       = "req.human_evidence"
 
@@ -255,16 +259,88 @@ type Acceptance struct {
 	DecidedAt            time.Time           `json:"decided_at"`
 }
 
-// AuthorityReference is a separately registered authority artifact. An acceptance must name one, so an
-// acceptance can never manufacture the authority it rests on.
+// VerificationState is the authenticity state of an authority artifact. Only VERIFIED (and current)
+// authority may produce an ACCEPTED acceptance.
+type VerificationState string
+
+const (
+	VerificationUnverified VerificationState = "UNVERIFIED"
+	VerificationVerified   VerificationState = "VERIFIED"
+	VerificationStale      VerificationState = "STALE"
+	VerificationInvalid    VerificationState = "INVALID"
+)
+
+// ExternalObservation is a *candidate* claim about the outside world handed to a controlled verifier. It
+// carries no authority by itself: a caller may build one, but only the verifier boundary may turn it into
+// verified authority evidence. This is the structural difference between "the caller says this PR was
+// merged" and "a verifier observed this PR's merge".
+type ExternalObservation struct {
+	// AuthorityEvidenceID optionally names the durable record the boundary should write; when empty the
+	// boundary derives one from the type and locator.
+	AuthorityEvidenceID string        `json:"authority_evidence_id,omitempty"`
+	Type                ReferenceType `json:"type"`
+	Locator             string        `json:"locator"`
+	Subject             string        `json:"subject"`
+	ObservedIdentity    string        `json:"observed_identity"`
+	Observation         string        `json:"observation"`
+	ClaimedDigest       string        `json:"claimed_digest,omitempty"`
+	HumanEvidenceID     string        `json:"human_evidence_id,omitempty"`
+	Source              string        `json:"source"`
+}
+
+// VerificationResult is what a verifier actually observed. CanonicalIdentity and Digest are the
+// verifier's own values, not the caller's claim, which is what makes later re-verification meaningful.
+type VerificationResult struct {
+	Verified          bool
+	CanonicalIdentity string
+	Digest            string
+	Observation       string
+	Verifier          string
+	Reason            string
+}
+
+// AuthorityVerifier is the controlled boundary that turns an external observation into verified authority.
+// Implementations are supplied by the runtime composition (a local git observation, an import fixture, a
+// future provider) — never by an acceptance caller.
+type AuthorityVerifier interface {
+	// Supports reports whether this verifier can decide about the given reference type.
+	Supports(t ReferenceType) bool
+	// Verify observes the underlying artifact and reports what it really found. A verifier that cannot
+	// observe the artifact returns Verified=false with a reason; it never guesses.
+	Verify(ctx context.Context, obs ExternalObservation) (VerificationResult, error)
+}
+
+// AuthorityEvidence is the durable projection of one verified (or rejected) external observation. Only the
+// verifier boundary writes a VERIFIED record; the canonical identity and digest recorded here are the
+// verifier's own observation, so a later acceptance can be re-verified against them.
+type AuthorityEvidence struct {
+	AuthorityEvidenceID string            `json:"authority_evidence_id"`
+	Type                ReferenceType     `json:"type"`
+	Locator             string            `json:"locator"`
+	Subject             string            `json:"subject"`
+	Observation         string            `json:"observation"`
+	ObservedIdentity    string            `json:"observed_identity"`
+	CanonicalIdentity   string            `json:"canonical_identity,omitempty"`
+	Digest              string            `json:"digest,omitempty"`
+	HumanEvidenceID     string            `json:"human_evidence_id,omitempty"`
+	State               VerificationState `json:"state"`
+	Verifier            string            `json:"verifier,omitempty"`
+	VerifierType        string            `json:"verifier_type,omitempty"`
+	Reason              string            `json:"reason,omitempty"`
+	Superseded          bool              `json:"superseded,omitempty"`
+	SupersededReason    string            `json:"superseded_reason,omitempty"`
+	FactID              string            `json:"-"`
+	VerifiedAt          time.Time         `json:"verified_at"`
+}
+
+// AuthorityReference is the artifact an acceptance consumes. It no longer carries caller supplied
+// strings: it can only point at an existing verified authority evidence record.
 type AuthorityReference struct {
-	AuthorityReferenceID string        `json:"authority_reference_id"`
-	Type                 ReferenceType `json:"type"`
-	Locator              string        `json:"locator"`
-	IssuedBy             string        `json:"issued_by"`
-	HumanEvidenceID      string        `json:"human_evidence_id,omitempty"`
-	FactID               string        `json:"-"`
-	RecordedAt           time.Time     `json:"recorded_at"`
+	AuthorityReferenceID string            `json:"authority_reference_id"`
+	AuthorityEvidenceID  string            `json:"authority_evidence_id"`
+	State                VerificationState `json:"state"`
+	FactID               string            `json:"-"`
+	RecordedAt           time.Time         `json:"recorded_at"`
 }
 
 // HumanEvidence is the durable projection of a Human evidence artifact (AGENTS.md "Requirement capture

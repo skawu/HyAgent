@@ -318,9 +318,15 @@ func (r *Registry) Explain(ctx context.Context, requirementID string) (Explanati
 	for _, acc := range chain.Acceptances {
 		line := fmt.Sprintf("acceptance %s by %s via %s -> %s (stale=%v revalidation_required=%v)",
 			acc.AcceptanceID, acc.Authority, acc.AuthorityReferenceID, acc.Result, acc.Stale, acc.RevalidationRequired)
-		// name the actual authority artifact, so "why accepted" points at something real
+		// name the verified artifact behind the decision, so "why accepted" points at something real
+		// instead of at a caller supplied string
 		if ref, err := r.CurrentAuthorityReference(ctx, acc.AuthorityReferenceID); err == nil {
-			line += fmt.Sprintf(" authority_artifact=%s issued_by=%q", ref.Locator, ref.IssuedBy)
+			line += fmt.Sprintf(" authority_reference=%s state=%s", ref.AuthorityReferenceID, ref.State)
+			if evidence, err := r.CurrentAuthorityEvidence(ctx, ref.AuthorityEvidenceID); err == nil {
+				line += fmt.Sprintf(" authority_evidence=%s type=%s locator=%s canonical=%s verifier=%s verified_at=%s",
+					evidence.AuthorityEvidenceID, evidence.Type, evidence.Locator,
+					evidence.CanonicalIdentity, evidence.Verifier, evidence.VerifiedAt.Format(time.RFC3339))
+			}
 		}
 		if len(acc.Reasons) > 0 {
 			line += fmt.Sprintf(" reasons=%v", acc.Reasons)

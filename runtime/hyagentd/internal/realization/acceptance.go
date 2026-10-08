@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"strings"
 	"time"
 
 	"github.com/skawu/HyAgent/runtime/hyagentd/internal/factstore"
@@ -59,12 +58,53 @@ func (r *Registry) RegisterHumanEvidence(ctx context.Context, he HumanEvidence) 
 	if err != nil {
 		return HumanEvidence{}, err
 	}
-	if err := r.store.ResolveCurrentFact(ctx, KindHumanEvidence, he.HumanEvidenceID, r.scope, factstore.Fact{
-		ID: uniqueFactID("req:human_evidence:" + he.HumanEvidenceID), Type: KindHumanEvidence,
-		Subject: he.HumanEvidenceID, Scope: r.scope, Provenance: prov, Payload: payload,
-		RecordedAt: time.Now().UTC()}, nil); err != nil {
+	err = r.store.WithTx(ctx, func(tx *factstore.Tx) error {
+		previous, prevErr := transactionHumanEvidence(ctx, tx, r.scope, he.HumanEvidenceID)
+		factID := uniqueFactID("req:human_evidence:" + he.HumanEvidenceID)
+		var relations []factstore.FactRelation
+		if prevErr == nil && previous.FactID != "" {
+			// append-only supersession: the earlier artifact stays readable, and authority that rested on it
+			// remains reachable so it can be invalidated
+			relations = append(relations, factstore.FactRelation{
+				ID: uniqueFactID("req:rel:human-evidence-supersedes:" + he.HumanEvidenceID), FromFactID: factID,
+				Type: RelationSupersedes, ToFactID: previous.FactID, Provenance: prov,
+				RecordedAt: time.Now().UTC(),
+			})
+		}
+		if err := tx.ResolveCurrentFact(ctx, KindHumanEvidence, he.HumanEvidenceID, r.scope, factstore.Fact{
+			ID: factID, Type: KindHumanEvidence,
+			Subject: he.HumanEvidenceID, Scope: r.scope, Provenance: prov, Payload: payload,
+			RecordedAt: time.Now().UTC()}, relations); err != nil {
+			return err
+		}
+		if err := r.failAt("human_evidence.register"); err != nil {
+			return err
+		}
+		// A Human artifact whose content changed is no longer the artifact the authority was verified
+		// against: the previously verified authority must not stay usable.
+		if prevErr == nil && previous.ContentDigest != "" && previous.ContentDigest != he.ContentDigest {
+			return r.invalidateAuthorityForHumanEvidence(ctx, tx, he.HumanEvidenceID,
+				"Human evidence content changed after authority verification")
+		}
+		return nil
+	})
+	if err != nil {
 		return HumanEvidence{}, err
 	}
+	return he, nil
+}
+
+// transactionHumanEvidence reads one Human evidence record through the caller's reader.
+func transactionHumanEvidence(ctx context.Context, rd factReader, scope, humanEvidenceID string) (HumanEvidence, error) {
+	fact, err := rd.CurrentFact(ctx, KindHumanEvidence, humanEvidenceID, scope)
+	if err != nil {
+		return HumanEvidence{}, err
+	}
+	var he HumanEvidence
+	if err := json.Unmarshal(fact.Payload, &he); err != nil {
+		return HumanEvidence{}, err
+	}
+	he.FactID = fact.ID
 	return he, nil
 }
 
@@ -78,54 +118,69 @@ func (r *Registry) CurrentHumanEvidence(ctx context.Context, id string) (HumanEv
 	if err := json.Unmarshal(fact.Payload, &he); err != nil {
 		return HumanEvidence{}, err
 	}
+	he.FactID = fact.ID
 	return he, nil
 }
 
-// RegisterAuthorityReference records the authority artifact an acceptance may rest on. An acceptance can
-// never manufacture its own authority, so this registration is a separate, explicit act.
+// RegisterAuthorityReference registers the artifact an acceptance may consume. It no longer accepts caller
+// supplied authority strings: it can only point at an existing VERIFIED authority evidence record, which is
+// what makes "the caller says this PR was merged" insufficient on its own.
 func (r *Registry) RegisterAuthorityReference(ctx context.Context, ref AuthorityReference) (AuthorityReference, error) {
-	if ref.AuthorityReferenceID == "" || ref.Locator == "" || ref.IssuedBy == "" {
-		return AuthorityReference{}, fmt.Errorf("%w: authority reference id, locator and issued-by are required",
+	if ref.AuthorityReferenceID == "" || ref.AuthorityEvidenceID == "" {
+		return AuthorityReference{}, fmt.Errorf("%w: authority reference id and authority evidence id are required",
 			ErrInvalidRequest)
 	}
-	switch ref.Type {
-	case ReferenceOwnerReviewRecord, ReferenceMergedPullRequest, ReferenceHumanDecision:
-	default:
-		return AuthorityReference{}, fmt.Errorf("%w: unknown authority reference type %q", ErrInvalidRequest, ref.Type)
-	}
-	if ref.Type == ReferenceHumanDecision {
-		if ref.HumanEvidenceID == "" {
-			return AuthorityReference{}, fmt.Errorf("%w: a Human decision must name its Human evidence artifact",
-				ErrAuthorityRequired)
-		}
-		he, err := r.CurrentHumanEvidence(ctx, ref.HumanEvidenceID)
+	var result AuthorityReference
+	err := r.store.WithTx(ctx, func(tx *factstore.Tx) error {
+		evidence, err := r.currentAuthorityEvidence(ctx, tx, ref.AuthorityEvidenceID)
 		if err != nil {
-			return AuthorityReference{}, fmt.Errorf("%w: human evidence %s is not registered",
-				ErrAuthorityRequired, ref.HumanEvidenceID)
+			return err
 		}
-		if _, err := os.Stat(he.SourcePath); err != nil {
-			return AuthorityReference{}, fmt.Errorf("%w: human evidence source %s no longer exists",
-				ErrAuthorityRequired, he.SourcePath)
+		if !evidence.Verified() {
+			return fmt.Errorf("%w: %s is %s", ErrAuthorityUnverified, ref.AuthorityEvidenceID, evidence.State)
 		}
-	}
-	ref.RecordedAt = time.Now().UTC()
-	payload, err := json.Marshal(ref)
+		// the artifact is re-observed at registration too, so a stale source never enters as authority
+		if err := r.reverifyAuthority(ctx, tx, evidence); err != nil {
+			return err
+		}
+		registered := AuthorityReference{
+			AuthorityReferenceID: ref.AuthorityReferenceID,
+			AuthorityEvidenceID:  evidence.AuthorityEvidenceID,
+			State:                evidence.State,
+			RecordedAt:           time.Now().UTC(),
+		}
+		prov, err := provenance(KindAuthorityReference, map[string]any{
+			"authority_reference_id": registered.AuthorityReferenceID,
+			"authority_evidence_id":  registered.AuthorityEvidenceID,
+			"authority_type":         string(evidence.Type),
+			"locator":                evidence.Locator,
+			"state":                  string(evidence.State),
+			"verified_by":            evidence.Verifier})
+		if err != nil {
+			return err
+		}
+		factID := uniqueFactID("req:authority_reference:" + registered.AuthorityReferenceID)
+		relations := []factstore.FactRelation{{
+			ID:         uniqueFactID("req:rel:authority_reference:" + registered.AuthorityReferenceID),
+			FromFactID: factID, Type: RelationAccepts, ToFactID: evidence.FactID,
+			Provenance: prov, RecordedAt: time.Now().UTC(),
+		}}
+		if err := tx.ResolveCurrentFact(ctx, KindAuthorityReference, registered.AuthorityReferenceID, r.scope,
+			factstore.Fact{ID: factID, Type: KindAuthorityReference, Subject: registered.AuthorityReferenceID,
+				Scope: r.scope, Provenance: prov, Payload: mustJSON(registered),
+				RecordedAt: time.Now().UTC()}, relations); err != nil {
+			return err
+		}
+		if err := r.failAt("authority_reference.register"); err != nil {
+			return err
+		}
+		result = registered
+		return nil
+	})
 	if err != nil {
 		return AuthorityReference{}, err
 	}
-	prov, err := provenance(KindAuthorityReference, map[string]any{
-		"authority_reference_id": ref.AuthorityReferenceID, "reference_type": string(ref.Type),
-		"locator": ref.Locator, "issued_by": ref.IssuedBy, "human_evidence_id": ref.HumanEvidenceID})
-	if err != nil {
-		return AuthorityReference{}, err
-	}
-	if err := r.store.ResolveCurrentFact(ctx, KindAuthorityReference, ref.AuthorityReferenceID, r.scope, factstore.Fact{
-		ID: uniqueFactID("req:authority_reference:" + ref.AuthorityReferenceID), Type: KindAuthorityReference,
-		Subject: ref.AuthorityReferenceID, Scope: r.scope, Provenance: prov, Payload: payload,
-		RecordedAt: time.Now().UTC()}, nil); err != nil {
-		return AuthorityReference{}, err
-	}
-	return ref, nil
+	return result, nil
 }
 
 // CurrentAuthorityReference resolves one registered authority reference.
@@ -146,10 +201,6 @@ func (r *Registry) currentAuthorityReference(ctx context.Context, rd factReader,
 	return ref, nil
 }
 
-// machineActors may never record an acceptance: an acceptance is the projection of an authority decision
-// that happened outside the machine.
-var machineActors = map[string]bool{"machine": true, "agent": true, "llm": true, "model": true, "automation": true}
-
 // RecordAcceptance records one explicit authority decision over a validation basis.
 //
 // It refuses: a machine actor; an acceptance whose authority reference is not registered; a Human
@@ -161,9 +212,6 @@ func (r *Registry) RecordAcceptance(ctx context.Context, in AcceptanceInput) (Ac
 	if in.AcceptanceID == "" || in.RequirementID == "" || in.AuthorityReferenceID == "" {
 		return Acceptance{}, fmt.Errorf("%w: acceptance id, requirement id and authority reference id are required",
 			ErrInvalidRequest)
-	}
-	if machineActors[strings.ToLower(strings.TrimSpace(in.Actor))] {
-		return Acceptance{}, fmt.Errorf("%w: a %q actor cannot record an acceptance", ErrAuthorityRequired, in.Actor)
 	}
 	if in.Result != AcceptanceAccepted && in.Result != AcceptanceRejected {
 		return Acceptance{}, fmt.Errorf("%w: unknown acceptance result %q", ErrInvalidRequest, in.Result)
@@ -178,20 +226,28 @@ func (r *Registry) RecordAcceptance(ctx context.Context, in AcceptanceInput) (Ac
 		if err != nil {
 			return err
 		}
+		evidence, err := r.currentAuthorityEvidence(ctx, tx, ref.AuthorityEvidenceID)
+		if err != nil {
+			return err
+		}
+		// Authenticity: only a verified artifact can be consumed, and it must still verify right now.
+		// The caller's Actor string is audit metadata and is never consulted here.
 		switch in.Authority {
 		case AuthorityOwnerEngineering:
-			if ref.Type == ReferenceHumanDecision {
-				// an Owner engineering acceptance does not need a Human decision, but it must still be a
-				// real recorded authority artifact rather than a bare string
-				break
+			if evidence.Type == ReferenceHumanDecision {
+				return fmt.Errorf("%w: an Owner engineering acceptance cannot consume a Human decision artifact",
+					ErrAuthorityMismatch)
 			}
 		case AuthorityHuman:
-			if ref.Type != ReferenceHumanDecision || ref.HumanEvidenceID == "" {
-				return fmt.Errorf("%w: Human acceptance requires a registered Human decision reference",
+			if evidence.Type != ReferenceHumanDecision || evidence.HumanEvidenceID == "" {
+				return fmt.Errorf("%w: Human acceptance requires a verified Human decision artifact",
 					ErrAuthorityMismatch)
 			}
 		default:
 			return fmt.Errorf("%w: unknown acceptance authority %q", ErrInvalidRequest, in.Authority)
+		}
+		if err := r.reverifyAuthority(ctx, tx, evidence); err != nil {
+			return err
 		}
 
 		acceptance := Acceptance{
@@ -252,8 +308,11 @@ func (r *Registry) RecordAcceptance(ctx context.Context, in AcceptanceInput) (Ac
 		}
 		prov, err := provenance(KindAcceptance, map[string]any{"acceptance_id": acceptance.AcceptanceID,
 			"authority": string(acceptance.Authority), "authority_reference_id": acceptance.AuthorityReferenceID,
+			"authority_evidence_id": evidence.AuthorityEvidenceID, "authority_type": string(evidence.Type),
+			"authority_state": string(evidence.State), "verified_by": evidence.Verifier,
+			"locator": evidence.Locator, "canonical_identity": evidence.CanonicalIdentity,
 			"requirement_id": acceptance.RequirementID, "revision": acceptance.RequirementRevision,
-			"result": string(acceptance.Result), "locator": ref.Locator, "issued_by": ref.IssuedBy})
+			"result": string(acceptance.Result), "actor_metadata": in.Actor})
 		if err != nil {
 			return err
 		}
@@ -286,6 +345,13 @@ func (r *Registry) RecordAcceptance(ctx context.Context, in AcceptanceInput) (Ac
 			}); err != nil {
 				return err
 			}
+		}
+		if err := tx.AddFactRelation(ctx, factstore.FactRelation{
+			ID:         uniqueFactID("req:rel:authority-accepted_by:" + acceptance.AcceptanceID),
+			FromFactID: evidence.FactID, Type: RelationAccepts, ToFactID: acceptanceFactID,
+			Provenance: prov, RecordedAt: time.Now().UTC(),
+		}); err != nil {
+			return err
 		}
 		if err := r.failAt("acceptance.record"); err != nil {
 			return err

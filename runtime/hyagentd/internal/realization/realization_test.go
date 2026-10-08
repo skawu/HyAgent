@@ -20,7 +20,9 @@ import (
 func newRegistry(t *testing.T) (*Registry, string) {
 	t.Helper()
 	dir := t.TempDir()
-	r, err := Open(context.Background(), dir)
+	// the authority boundary observes this repository for real; a claim it cannot observe is rejected
+	r, err := OpenWithOptions(context.Background(), dir, Options{
+		Verifiers: []AuthorityVerifier{GitCommitVerifier{Root: repoRoot(t)}}})
 	if err != nil {
 		t.Fatalf("open registry: %v", err)
 	}
@@ -476,11 +478,23 @@ func TestSupersededRevisionHistoryRemainsQueryable(t *testing.T) {
 	}
 }
 
+// registerMergeAuthority verifies a real merged change through the configured boundary and registers the
+// resulting verified artifact. Callers cannot express authority directly any more: this path runs the
+// verifier, and a claim the repository cannot observe fails.
 func registerMergeAuthority(t *testing.T, reg *Registry, id, locator, commit string) AuthorityReference {
 	t.Helper()
+	evidence, err := reg.VerifyAuthority(ctx(), ExternalObservation{
+		AuthorityEvidenceID: "ae." + id, Type: ReferenceMergedPullRequest, Locator: locator,
+		Subject: "HyAgent integration of " + commit, ObservedIdentity: commit,
+		Observation: "merged change observed in the local repository", Source: "git"})
+	if err != nil {
+		t.Fatalf("verify authority: %v", err)
+	}
+	if evidence.State != VerificationVerified || evidence.CanonicalIdentity == "" {
+		t.Fatalf("authority was not verified: %+v", evidence)
+	}
 	ref, err := reg.RegisterAuthorityReference(ctx(), AuthorityReference{
-		AuthorityReferenceID: id, Type: ReferenceMergedPullRequest, Locator: locator,
-		IssuedBy: "maoxudong1991 (Owner); merge commit " + commit})
+		AuthorityReferenceID: id, AuthorityEvidenceID: evidence.AuthorityEvidenceID})
 	if err != nil {
 		t.Fatalf("register authority reference: %v", err)
 	}

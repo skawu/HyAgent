@@ -102,8 +102,35 @@ relation 遍历 + current projection 复核，**不依赖进程内状态**。
   真实执行且规则成立；缺失/未运行 → `INCOMPLETE`，stale → `STALE`，provenance/revision/机制不符 → `INVALID`，
   规则不成立 → `FAIL`。PASS 绝不会由 evidence 自动产生。
 - **Result ≠ Acceptance**：acceptance 必须显式记录，且必须引用单独注册的 authority reference；
-  machine/agent actor 不得记录 acceptance；`HUMAN_ACCEPTANCE` 必须引用以已注册 Human evidence（源文件存在）
-  为据的 Human decision reference。
+  `HUMAN_ACCEPTANCE` 必须引用以已注册 Human evidence（源文件存在）为据的 Human decision reference。
+
+### Acceptance authority authenticity（P1 rework，Issue #123）
+
+`Validation PASS → Verified Authority Artifact → RecordAcceptance(...)`。authority 不再来自调用方字符串，
+也不来自调用方自称的身份。
+
+- **AuthorityEvidence**（kind `req.authority_evidence`）：一条外部观察的 durable 投影，记录 authority type、
+  immutable locator、subject、observation、verifier 的 canonical identity 与 digest、Human evidence 关联、
+  `verified_at`、verifier identity/type，以及状态 `UNVERIFIED | VERIFIED | STALE | INVALID`。
+- **verifier boundary**：只有受控 verifier 才能产生 `VERIFIED`。默认边界为 `GitCommitVerifier`，它**观测本地
+  git 仓库**中该 claim 指向的 commit（不做任何 GitHub API / 网络集成）；无法观测的 claim 被记录为
+  `UNVERIFIED` 并返回错误，绝不假设。runtime 可通过 `OpenWithOptions{Verifiers: ...}` 组合自己的边界
+  （例如受控 import fixture）；未配置任何 verifier 时 **fail closed**（`ErrNoVerifier`）。Human decision 由
+  内建 `human-artifact-verifier` 判定：必须存在已注册 HumanEvidence、源文件存在、内容 digest 与注册值一致、
+  locator 与注册源一致。
+- **AuthorityReference**：不再携带 locator/issued_by 等调用方字符串，只能指向一个已存在的 `VERIFIED`
+  evidence（注册时即重新观测一次），因此 `RegisterAuthorityReference(caller strings...)` 无法制造 authority。
+- **Actor 语义**：`Actor` 仅作为审计元数据保留在 acceptance 记录与 provenance 中；它**不再是** authority 判断依据，
+  也不存在名称白名单/黑名单。任何名字（包括 `owner`/`human`/`admin`）都不会获得 authority，也不会被要求。
+- **Owner authority currentness**：acceptance 事务内重新观测 —— evidence 必须 `VERIFIED` 且未 superseded，
+  且 verifier 现在给出的 canonical identity/digest 必须与验证时一致（可发现 locator/对象被改写）；
+  `SupersedeAuthorityEvidence` 后新 acceptance 一律拒绝，已存在 acceptance 被标记 stale/revalidation-required。
+- **Human authority currentness**：Human Acceptance 写入前在事务内重校验 HumanEvidence 存在、源文件存在、
+  digest 与注册值一致、HumanEvidenceID 与 reference 一致、authority reference 仍 current；任一不满足即
+  fail closed（`ErrHumanEvidenceChanged`）。以变更后的内容重新注册 Human evidence 会使此前据其验证的
+  authority 变 `STALE` 并使其 acceptance 需要 revalidation —— 不存在"验证过一次即永久有效"。
+- **Explain 的 authority 链**：`Acceptance → AuthorityReference → Verified AuthorityEvidence →
+  locator / canonical identity / verifier / verified_at`，不再输出 `issued_by="owner"` 之类的自述字符串。
 - **Transport 语义复用**：transport binding 由 `goalguard.ValidateTransportBinding`（既有 accepted rule，
   HRE-20260928-027）判定，本层不复制第二套策略；LOCAL 默认无需授权，WORKFLOW 作为 required path 需要显式
   Human authority + pipeline 设计；required transport 不可用但有 authorized local equivalent → 不构成 blocker；
@@ -150,4 +177,11 @@ TestNegative01..15 / TestNegativeAcceptanceWithoutBasis（含 §17 全部负向�
 TestAtomicityRequirementRevision / TestAtomicityRealizationStages / TestAtomicitySupersessionInvalidation
 TestAtomicityRestartAndInvalidationDurability
 factstore: TestRelationsFromReadsOutgoingEdges / TestTxAddsRelationToExistingFact / TestTxRelationRejectsMalformedInput
+authority authenticity（Issue #123）:
+  TestAuthority01CallerBuiltLocatorIsNotAuthority / TestAuthority02ActorNamesCarryNoAuthority
+  TestAuthority05VerifiedArtifactWrongBasis / TestAuthority06And07StaleAuthorityIsRefused
+  TestAuthorityHumanSourceCurrentness（删除源 / 内容修改 / wrong id / forged locator / 重新注册变更内容）
+  TestAuthority12And13FakeAuthorityLeavesNoAcceptance / TestAuthorityRestartRecovery
+  TestAuthorityPositiveOwnerEngineering / TestAuthorityPositiveHumanAcceptance
+  TestAuthorityVerifierBoundary / TestAuthorityWithoutVerifierFailsClosed
 ```

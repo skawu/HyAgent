@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sync/atomic"
 	"time"
 
 	"github.com/skawu/HyAgent/runtime/hyagentd/internal/factstore"
@@ -33,6 +34,14 @@ var (
 	// ErrProvenanceInvalid is the provenance failure of produced evidence (distinct from the other
 	// evidence failures so a caller can tell "no evidence" from "untrustworthy evidence").
 	ErrProvenanceInvalid = errors.New("realization: " + EvidenceProvenance)
+
+	// Acceptance authority authenticity (P1 rework). An acceptance may only consume authority that a
+	// controlled verifier produced and that is still current.
+	ErrNoVerifier           = errors.New("realization: no configured verifier can decide this authority type")
+	ErrAuthorityUnverified  = errors.New("realization: authority evidence is not verified")
+	ErrAuthorityStale       = errors.New("realization: authority evidence is stale or superseded")
+	ErrAuthorityChanged     = errors.New("realization: the authority artifact no longer matches what was verified")
+	ErrHumanEvidenceChanged = errors.New("realization: the Human evidence source changed since it was verified")
 )
 
 // factReader is the read surface (satisfied by the store and by an open transaction). Relations are part
@@ -57,22 +66,65 @@ type factWriter interface {
 type Registry struct {
 	store *factstore.Store
 	scope string
+	// verifiers is the controlled authority-verification boundary. Authority evidence can only be created
+	// through these; nothing else in the package can produce a VERIFIED record.
+	verifiers []AuthorityVerifier
 	// fault is a deterministic fault-injection point used by the atomicity tests. Production code never
 	// sets it (nil means "no failure").
 	fault func(stage string) error
 }
 
+// Options configures a registry. Verifiers are supplied by the runtime composition; when none are given
+// only the built-in local verifiers are used (a local git observation boundary), and anything they cannot
+// decide fails closed.
+type Options struct {
+	Scope     string
+	Verifiers []AuthorityVerifier
+}
+
 // Open attaches the registry to an existing workspace using the accepted #87 factstore.
 func Open(ctx context.Context, workspaceRoot string) (*Registry, error) {
-	return OpenWithScope(ctx, workspaceRoot, DefaultRealizationScope)
+	return OpenWithOptions(ctx, workspaceRoot, Options{})
 }
 
 func OpenWithScope(ctx context.Context, workspaceRoot, scope string) (*Registry, error) {
+	return OpenWithOptions(ctx, workspaceRoot, Options{Scope: scope})
+}
+
+func OpenWithOptions(ctx context.Context, workspaceRoot string, opts Options) (*Registry, error) {
 	store, err := factstore.Open(ctx, workspaceRoot)
 	if err != nil {
 		return nil, err
 	}
-	return &Registry{store: store, scope: scope}, nil
+	scope := opts.Scope
+	if scope == "" {
+		scope = DefaultRealizationScope
+	}
+	r := &Registry{store: store, scope: scope}
+	if len(opts.Verifiers) > 0 {
+		// the caller composes the verification boundary; a claim no verifier supports fails closed
+		r.verifiers = append([]AuthorityVerifier{}, opts.Verifiers...)
+		return r, nil
+	}
+	// Default boundary: observe the local git repository. It verifies merged-PR / Owner-review claims by
+	// reading the commit the claim names; a claim it cannot observe is rejected, never assumed.
+	r.verifiers = []AuthorityVerifier{GitCommitVerifier{Root: workspaceRoot}}
+	return r, nil
+}
+
+// SetVerifiers replaces the verifier boundary (used by tests and by a runtime that composes its own
+// boundary). The built-in local observation remains available through NewGitCommitVerifier.
+func (r *Registry) SetVerifiers(verifiers ...AuthorityVerifier) {
+	r.verifiers = append([]AuthorityVerifier{}, verifiers...)
+}
+
+func (r *Registry) verifierFor(t ReferenceType) (AuthorityVerifier, bool) {
+	for _, v := range r.verifiers {
+		if v != nil && v.Supports(t) {
+			return v, true
+		}
+	}
+	return nil, false
 }
 
 func (r *Registry) Close() error   { return r.store.Close() }
@@ -111,11 +163,15 @@ func revisionFactID(requirementID string, revision int64) string {
 	return fmt.Sprintf("req:%s:rev:%d", requirementID, revision)
 }
 
-// writeFactIDs are unique per write: the same logical object is legitimately re-written (a validation is
-// re-run, an acceptance is re-evaluated after an invalidation), and facts stay append-only, so identity
-// must not be reused.
+// uniqueFactID produces an identity that is unique per write. Facts are append-only, and the same
+// logical object is legitimately re-written (a validation re-runs, an acceptance is re-evaluated after an
+// invalidation), so identity must never be reused. A clock value alone is not enough: two writes inside
+// one clock tick would collide and the second would fail on the primary key, so a process-local counter
+// is part of the identity.
+var factIDCounter atomic.Uint64
+
 func uniqueFactID(prefix string) string {
-	return fmt.Sprintf("%s:%d", prefix, time.Now().UnixNano())
+	return fmt.Sprintf("%s:%d:%d", prefix, time.Now().UTC().UnixNano(), factIDCounter.Add(1))
 }
 
 func contains(list []string, want string) bool {
