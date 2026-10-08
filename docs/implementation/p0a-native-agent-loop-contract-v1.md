@@ -188,7 +188,7 @@ Allowed Work Set（allowed/forbidden/blocked + derivation basis）、blocker、W
   | basis | 条件 |
   |---|---|
   | `EVIDENCE_BACKED` | Work 声明的每条必需证据都是 Goal Guard 的 current evidence |
-  | `ACTION_BACKED` | Work 未声明必需证据，但本次 execution 有至少一个已提交的 `PASS` Result |
+  | `ACTION_BACKED` | Work 未声明必需证据，但本次 execution 存在与 Work 义务对应的 `PASS` Result：invocation 已完成、有真实 `ALLOW` admission fact；修改类 Work 必须由 mutation 并有可信 `APPLIED` 证明，声明 `AdvancesEvidence` 时还须实际产出其中一条。 |
   | `AUTHORIZED_NO_OP` | **未实现（R3 修正）**：需要一条"本 Work 声明的义务已满足"的**已接受 Work-satisfaction authority**；本仓库不存在，因此声明 `NoOpCompletion` 的 Work 一律 fail closed（`ErrNoCompletionBasis` + `UNSUPPORTED_AUTHORITY_PATH`）。Requirement Realization 的 ACCEPTED 是 requirement truth，**不是** Work 完成授权 |
 
   三者之外一律 `FAILED`（`ErrNoCompletionBasis`），原因必须点名缺什么；basis / authority / facts 随 Work 一起
@@ -303,13 +303,7 @@ TP-12 D frozen restart            FROZEN_REPLAN_REQUIRED 保持，不恢复 ACTI
 
 ### B1–B4（上一轮）语义补充
 
-- **B2 不确定性解除必须可验证**：`ReconcileUncertainInvocation` 取代了仅凭字符串解围栏的旧路径。解除要求
-  全部成立：`decision id` / 可归属 `resolved_by` / `reason`；`outcome` 明确区分 `NOT_APPLIED`（确认未发生）与
-  `APPLIED_RECONCILED`（已发生并已对账，且必须写明 `applied_effect`）；`AuthorizationRef` 必须在 workspace 内
-  **可解析**（仓库工件或 `.agents/requirements/evidence/` 下的 Human evidence）；至少一条 evidence，且每条都要
-  经 loop 校验（Human/authority 引用可解析并记录 digest；`TOOL_OBSERVATION` 必须指向本 loop 已声明的 tool；
-  `INVOCATION_NOT_STARTED` 必须由 durable Result 的 `ProcessStarted=false` 证明）。任何一条不满足 → 围栏保持
-  关闭、invocation 仍为 `UNCERTAIN`、不记录任何决策。决策与状态变更在同一事务提交，重启后同样生效且不可重放。
+- **B2 历史要求的当前投影（R2/R3 已纠正）**：`ReconcileUncertainInvocation` 不接受任意字符串、`AuthorizationRef` 文件存在或摘要匹配作为解除依据。必须有绑定该 Goal/Work/Execution/Invocation/ActionIdentity 的、被已接受 gate 验证的决定，以及能独立证明实际副作用的观测和明确的 retry 许可。**当前 `RecognisedReconciliationGates()` 为空，正向解围栏尚不可用**；任何未能验证的请求都拒绝写入、保持原 `UNCERTAIN` 状态和非重放围栏。原 B2 仅校验可解析文件的策略已撤销，不得作为执行权限依据。
 - **B3 取消与在途 mutation**：见 §10；分类规则由 `classifyInFlightInvocations` 统一实现，finalize / 取消 /
   恢复共用，因此不存在"某条路径把未完成副作用当作已完成或已安全取消"的可能。
 - **B4 完成依据**：见 §14；`RequiredEvidence=[]` 且 provider 仅返回 `Final=true`/零提案，**不构成**成功依据。
@@ -348,7 +342,7 @@ generalized workflow engine · multi-agent scheduler · distributed orchestratio
 model routing · generalized IAM/RBAC · new Factstore · automatic Planner · LLM semantic drift classifier ·
 policy DSL · broad UI。
 
-## 23. Deferred capabilities
+## 25. Deferred capabilities
 
 - `#89–#91/#102` 继续 BLOCKED。
 - Multi-agent 并发（同一 Work/Execution 的单写者假设之外）不在本轮；concurrency/resource governor 属 P0A-08/#91。
