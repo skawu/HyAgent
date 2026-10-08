@@ -251,7 +251,53 @@ P0A-09 #92 的许可路线已决策，可继续并行准备 release-readiness Ev
 
 P0A-00 是"执行就绪前置 + ADS 拥有的执行/Evidence 契约"，**不是** HyAgent 拥有的 toolchain 子系统（Issue #108）：宿主工具链缺失是环境前置条件，不自动转化为 ADS/HyAgent 产品能力。
 
-## 8. Current Blocker / Allowed Work Set
+## 8. Current Blocker / Allowed Work Set (as-of 2026-10-08)
+
+**Current accepted Stage Authority**: #86 Human Stage Gate A explicitly authorized HyAgent Product Runtime implementation. Prior `ADS-only / Product Implementation HOLD` state was a pre-authorization snapshot, retained at the end of this file only for audit; it cannot supersede the Human decision.
+
+- P0A-01 #87 Factstore V11: ENGINEERING ACCEPTED / INTEGRATED, PR #118.
+- P0A-02 #100 Goal Guard: ENGINEERING ACCEPTED / INTEGRATED, PR #120 / #122.
+- P0A-03 #101 Requirement Realization: ENGINEERING ACCEPTED / INTEGRATED, PR #123.
+- P0A-04 #93 Responsibility / Resource Attribution: ENGINEERING ACCEPTED / INTEGRATED, PR #124.
+- P0A-05 #88 Native Agent Loop: **WBS V2 TP-11 / TP-12 planned minimum ENGINEERING ACCEPTED / INTEGRATED**, PR #125 merge `6e09f9c3775fd8b679560709199ab2f314e82db7`. Confirmed: proposal != authorization, Goal Guard admission/allowed-work/drift/replan, durable Result/Evidence, crash/restart and fail-closed non-repeat. **Not claimed**: positive Work no-op or action-specific UNCERTAIN recovery/retry authorization. These are unsupported and remain safely fenced.
+- **DEFERRED, not hard blocker**: #130 positive Work No-op and uncertain effect reconciliation is a distinct authority-analysis candidate. No accepted P0A-05 / TP-11 / TP-12 scope or dependency graph makes it a prerequisite for #89. Reassess only when a real admitted scenario proves a need and authority exists.
+- **NEXT PRODUCT WORK, READY FOR ADMISSION**: P0A-06 #89 Provider Capability Router + Runtime Binding (TP-04 / TP-25). Actual dependencies #88 and #93 are now satisfied; a new Work packet / branch preflight / local Executor dispatch is still required. `technical blocker cleared != work admitted != execution authorized`.
+- **BLOCKED BY ACTUAL DEPENDENCIES**: #90 waits on #89; #91 waits on #89/#90 and its integration proofs; #102 is Phase 0C rather than current P0A front. #92 Commercial Qt evidence remains independently allowed.
+- **PARALLEL ADS SELF-HOSTING GOVERNANCE**: #126 (Human HRE-20261008-001/002/003) owns AI-development scratch directory / lifecycle / safe cleanup. D0 design accepted as design-only; D1 enforcement and D2 physical cleanup are NOT implemented or locally proven. ADS scratch currently NOT CLEAN. It must not mutate WBS product dependency arrows, introduce a generic file manager/toolchain subsystem, or race with an active local execution.
+- Local build/test remains the default; CI/workflow require Human opt-in. Machine PASS != Owner Acceptance. No artificial static-review work may replace runnable TP-04/25 evidence.
+
+**Plan-conformance correction**: #86 Owner audit https://github.com/skawu/HyAgent/issues/86#issuecomment-6057360101. No change to WBS technical sequence, current Product / Architecture authority, Human Stage Gate A, or acceptance semantics; only outdated current-state projection and erroneously added cross-item blocker were corrected.
+
+## 9. Stop Conditions
+
+每个 Implementation Item 必须同时具备：
+
+- bounded scope；
+- upstream mapping；
+- reproducible Evidence；
+- explicit PASS/FAIL；
+- blocker boundary；
+- stop condition。
+
+当 Evidence 缺失且没有新的 allowed action 时停止；当真实 Evidence 暴露缺陷时才扩大修复范围。
+
+## 10. Current Entry (as-of 2026-10-08)
+
+**Primary Product Runtime entry**: P0A-06 **#89 Provider Capability Router + Runtime Binding**. Owner shall first perform accepted-authority + existing-code inventory and issue a bounded Work/Execution admission packet; until actually dispatched, status is `READY FOR ADMISSION / NOT DISPATCHED`. Local Executor implements/proves TP-04/25; Owner reviews reproducible evidence before integration. The required cloud / enterprise gateway / localhost-private binding must preserve responsibility, lifecycle, credential/data and Goal identity boundaries.
+
+**Governance entry, separately bounded**: #126 ADS-owned scratch discipline may be implemented in a non-conflicting local execution window under its Human requirement; do not conflate source-control Git state with AI temporary asset hygiene. Keep scope minimal and deterministic; no second schema if existing execution contract can be safely extended.
+
+**Deferred discovery**: #130 positive Work-specific No-op and uncertain-effect reconciliation remains a `DEFERRED_WORK_CANDIDATE`, **NOT** a #89 blocker. Neither feature is supported today. On a specific failing, admitted use case, link Evidence, evaluate missing accepted authority, and create a new bounded replan/decision; no invented gate/string or automatic retry.
+
+**Stop conditions**: no Owner scope changes without accepted authority; no fake machine PASS; no unapproved local dispatch, concurrent workspace mutation or CI dependency. If all admitted allowed work is exhausted, report exact blocker rather than manufacturing Review/doc tasks.
+
+## 11. Historical Execution-State Snapshots (audit only, superseded by Human Stage Gate A)
+
+The texts below were previously headed “Current Blocker” and “Current Entry” **before** Human Stage Gate A. They are not current execution authorization and are preserved verbatim for traceability.
+
+### Historical WBS V2 §8 — pre-authorization state
+
+**Former heading: Current Blocker / Allowed Work Set**
 
 #95 已 RETIRED（historical workflow runner blocker）。#87 已完成 Engineering Acceptance，当前状态为 `ENGINEERING ACCEPTED / INTEGRATED`：**factstore 技术阻塞已清除**。
 
@@ -271,20 +317,9 @@ technical blocker cleared  !=  work admitted  !=  execution authorized
 
 不得因为 workflow 不可用而停止，也不得用静态 Review 替代缺失的本地执行 Evidence。
 
-## 9. Stop Conditions
+### Historical WBS V2 §10 — pre-authorization state
 
-每个 Implementation Item 必须同时具备：
-
-- bounded scope；
-- upstream mapping；
-- reproducible Evidence；
-- explicit PASS/FAIL；
-- blocker boundary；
-- stop condition。
-
-当 Evidence 缺失且没有新的 allowed action 时停止；当真实 Evidence 暴露缺陷时才扩大修复范围。
-
-## 10. Current Entry
+**Former heading: Current Entry**
 
 当前阶段仍为 **ADS 自校验 / 确定性治理硬化 / 迁移与 Conformance 收口**。
 
