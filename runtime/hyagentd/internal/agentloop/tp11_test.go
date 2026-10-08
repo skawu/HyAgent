@@ -36,9 +36,9 @@ func firstInvocation(t *testing.T, f *fixture, workID string) (Execution, ToolIn
 // sees the evidence, and the Work succeeds.
 func TestTP11ProofA_AuthorizedToolLoop(t *testing.T) {
 	f := newFixture(t)
-	f.edit.Push(ToolOutcome{ExitStatus: 0, Assertion: "pipeline automation applied", AssertionSatisfied: true,
+	f.edit.Push(attested(ToolOutcome{ExitStatus: 0, Assertion: "pipeline automation applied", AssertionSatisfied: true,
 		ResolvedExecutable: "/usr/bin/make", Transport: "local", Stdout: "ok",
-		ProducedEvidence: []string{testEvidence}, Summary: "applied pipeline automation"})
+		ProducedEvidence: []string{testEvidence}, Summary: "applied pipeline automation"}))
 	work := f.scriptRun(t, testWorkID,
 		mutation("act-edit", "repo.edit"),
 		finalTurn("pipeline automation applied"))
@@ -217,8 +217,8 @@ func TestTP11ProofC_DriftThenReplanAndResume(t *testing.T) {
 	}
 
 	// a later authorized execution succeeds
-	f.edit.Push(ToolOutcome{ExitStatus: 0, Assertion: "applied", AssertionSatisfied: true,
-		Transport: "local", ProducedEvidence: []string{testEvidence}})
+	f.edit.Push(attested(ToolOutcome{ExitStatus: 0, Assertion: "applied", AssertionSatisfied: true,
+		Transport: "local", ProducedEvidence: []string{testEvidence}}))
 	resumed := f.registerWork(t, f.standardWork("work.pipeline.after-replan"))
 	f.provider.Script(resumed.WorkID, mutation("act-edit-2", "repo.edit"), finalTurn("applied"))
 	outcome, err = f.loop.RunWork(ctx(), resumed.WorkID, Budget{})
@@ -251,8 +251,8 @@ func TestTP11ProofD_ExternalRuntimeResponsibility(t *testing.T) {
 		ActionClass: "work.pipeline", ServesOutcome: "pipeline setup time reduced by 50%",
 		AdvancesEvidence: []string{testEvidence},
 	})
-	f.probe.Push(ToolOutcome{ExitStatus: 0, Assertion: "endpoint answers", AssertionSatisfied: true,
-		Transport: "local-http", ResolvedExecutable: "http-probe", Stdout: "reachable"})
+	f.probe.Push(attested(ToolOutcome{ExitStatus: 0, Assertion: "endpoint answers", AssertionSatisfied: true,
+		Transport: "local-http", ResolvedExecutable: "http-probe", Stdout: "reachable"}))
 	f.provider.Script(probeWork.WorkID,
 		ProviderResponse{Proposals: []ToolProposal{{ActionID: "act-probe", ToolID: "runtime.probe",
 			TargetResourceID: resource.ResourceID, Args: map[string]string{"endpoint": "http://127.0.0.1:11434"}}}},
@@ -386,8 +386,8 @@ func TestTP11ProofD2_ManagedChildResourceScope(t *testing.T) {
 		ActionClass: "work.pipeline", ServesOutcome: "pipeline setup time reduced by 50%",
 		AdvancesEvidence: []string{testEvidence}, MutatesWorkspace: true,
 	})
-	f.lifecycleTool.Push(ToolOutcome{ExitStatus: 0, Assertion: "helper restarted", AssertionSatisfied: true,
-		Transport: "local", ProducedEvidence: []string{testEvidence}})
+	f.lifecycleTool.Push(attested(ToolOutcome{ExitStatus: 0, Assertion: "helper restarted", AssertionSatisfied: true,
+		Transport: "local", ProducedEvidence: []string{testEvidence}}))
 	f.provider.Script(lifecycleWork.WorkID,
 		ProviderResponse{Proposals: []ToolProposal{{ActionID: "act-restart-helper", ToolID: "runtime.lifecycle",
 			TargetResourceID: child.ResourceID}}},
@@ -429,8 +429,8 @@ func TestTP11ProofD2_ManagedChildResourceScope(t *testing.T) {
 // Proof E — restart during and after the loop: nothing is lost and no committed tool mutation is repeated.
 func TestTP11ProofE_RestartKeepsDurableState(t *testing.T) {
 	f := newFixture(t)
-	f.edit.Push(ToolOutcome{ExitStatus: 0, Assertion: "applied", AssertionSatisfied: true,
-		Transport: "local", ProducedEvidence: []string{testEvidence}})
+	f.edit.Push(attested(ToolOutcome{ExitStatus: 0, Assertion: "applied", AssertionSatisfied: true,
+		Transport: "local", ProducedEvidence: []string{testEvidence}}))
 	work := f.scriptRun(t, testWorkID, mutation("act-edit", "repo.edit"), finalTurn("applied"))
 	if _, err := f.loop.RunWork(ctx(), work.WorkID, Budget{}); err != nil {
 		t.Fatalf("run: %v", err)

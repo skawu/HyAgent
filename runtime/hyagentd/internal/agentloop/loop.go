@@ -320,6 +320,12 @@ func (l *Loop) handleProposal(ctx context.Context, work Work, execution Executio
 
 	outcome, err := l.executeInvocation(ctx, work, latest, proposal, toolSpec, identity, decision, raw)
 	if err != nil {
+		if errors.Is(err, ErrRecoveryRequired) {
+			// an unfinished mutation may already have taken effect: stop the run and require recovery instead
+			// of continuing on an unproven side effect
+			return proposalOutcome{work, latest}, &proposalStop{stopReason: StopRecovery, workState: WorkFailed,
+				execState: ExecRecoveryRequired, retryClass: NonRetryable, reason: err.Error()}
+		}
 		return proposalOutcome{work, latest}, &proposalStop{stopReason: StopFailed, workState: WorkFailed,
 			execState: ExecFailed, retryClass: NonRetryable, reason: err.Error()}
 	}
@@ -488,6 +494,9 @@ func (l *Loop) executeInvocation(ctx context.Context, work Work, execution Execu
 		StderrExcerpt:      excerpt(outcome.Stderr, 256),
 		Assertion:          outcome.Assertion,
 		Summary:            outcome.Summary,
+		Resolution:         outcome.Resolution,
+		ProcessStarted:     outcome.Started,
+		AssertionSatisfied: outcome.AssertionSatisfied,
 		StartedAt:          started,
 		FinishedAt:         finished,
 	}
@@ -498,13 +507,15 @@ func (l *Loop) executeInvocation(ctx context.Context, work Work, execution Execu
 	switch {
 	case result.State == ResultPass:
 		invocationState = InvocationCompleted
-	case outcome.Err != nil && spec.Capability == CapabilityMutation:
-		// the external side effect may already have happened: never blindly retry a mutation (packet §24)
+	case outcome.Started && outcome.Err != nil && spec.Capability == CapabilityMutation:
+		// the process started and did NOT complete: the external side effect may already have happened, so it
+		// is uncertain and is never blindly retried (packet §24). A completed process with a rejected exit
+		// status is a plain failure: the effect is known and the Result records it.
 		invocationState = InvocationUncertain
 		execState = ExecRecoveryRequired
-	case outcome.Err != nil:
-		invocationState = InvocationFailed
 	default:
+		// a tool that never started (unresolved command, refused start, unconfigured transport) provably had
+		// no side effect: it is a plain failure, not an uncertainty
 		invocationState = InvocationFailed
 	}
 
@@ -524,6 +535,10 @@ func (l *Loop) executeInvocation(ctx context.Context, work Work, execution Execu
 		})
 	}
 
+	startedInv.Resolution = outcome.Resolution
+	startedInv.ProcessStarted = outcome.Started
+	startedInv.AssertionSatisfied = outcome.AssertionSatisfied
+	startedInv.ExitStatus = outcome.ExitStatus
 	reason := "invocation " + string(invocationState) + " (" + string(result.State) + ")"
 	execution, invocation, result, err = l.completeInvocation(ctx, startedExec, startedInv, result, links,
 		invocationState, execState, reason)
@@ -549,7 +564,9 @@ func (l *Loop) executeInvocation(ctx context.Context, work Work, execution Execu
 		return proposalOutcome{work, execution}, err
 	}
 	if invocationState == InvocationUncertain {
-		return proposalOutcome{work, execution}, nil
+		return proposalOutcome{work, execution}, fmt.Errorf(
+			"%w: invocation %s started and did not complete; it may already have taken effect",
+			ErrRecoveryRequired, invocation.InvocationID)
 	}
 	if result.State != ResultPass {
 		// a failed action does not fail the Goal: the Work records the failure and the loop decides next
@@ -561,6 +578,77 @@ func (l *Loop) executeInvocation(ctx context.Context, work Work, execution Execu
 	return proposalOutcome{work, execution}, nil
 }
 
+// classifyInFlightInvocations classifies every invocation of an execution that is still STARTED. A
+// mutating invocation becomes UNCERTAIN and is reported, because the loop never observed its completion; a
+// read-only invocation is safe to repeat and is recorded as not executed. It is used by run finalization,
+// by cancellation and by recovery, so all three agree on the same rule.
+func (l *Loop) classifyInFlightInvocations(ctx context.Context, tx *factstore.Tx, execution Execution) ([]string, error) {
+	var uncertain []string
+	for _, invocationID := range execution.InvocationIDs {
+		invocation, err := l.currentInvocationTx(ctx, tx, invocationID)
+		if err != nil || invocation.State != InvocationStarted {
+			continue
+		}
+		next := InvocationNotRun
+		note := "read-only invocation did not report completion; it may safely run again"
+		if invocation.Capability == CapabilityMutation {
+			next = InvocationUncertain
+			note = "mutating invocation did not report completion; it may already have taken effect"
+			uncertain = append(uncertain, invocation.InvocationID)
+		}
+		invocation.State = next
+		invocation.StateReason = note
+		invocation.CompletedAt = time.Now().UTC()
+		invocationProv, err := provenance(KindToolInvocation, map[string]any{
+			"invocation_id": invocation.InvocationID, "execution_id": invocation.ExecutionID,
+			"tool_id": invocation.ToolID, "state": string(next), "classified_at": "in-flight-classification"})
+		if err != nil {
+			return nil, err
+		}
+		if err := tx.ResolveCurrentFact(ctx, KindToolInvocation, invocation.InvocationID, l.scope,
+			factstore.Fact{ID: uniqueFactID("agent:invocation:" + invocation.InvocationID + ":classified"),
+				Type: KindToolInvocation, Subject: invocation.InvocationID, Scope: l.scope,
+				Provenance: invocationProv, Payload: mustJSON(invocation),
+				RecordedAt: time.Now().UTC()}, nil); err != nil {
+			return nil, err
+		}
+	}
+	return uncertain, nil
+}
+
+// classifyInFlight persists the classification of the still-STARTED invocations of one execution in its own
+// transaction. Recovery uses it for state written before the cancellation rule existed.
+func (l *Loop) classifyInFlight(ctx context.Context, execution Execution, _ string) ([]string, error) {
+	var uncertain []string
+	err := l.store.WithTx(ctx, func(tx *factstore.Tx) error {
+		current, err := l.currentExecution(ctx, tx, execution.ExecutionID)
+		if err != nil {
+			return err
+		}
+		uncertain, err = l.classifyInFlightInvocations(ctx, tx, current)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return uncertain, nil
+}
+
+// inFlightUncertain reports the still-STARTED mutating invocations of one execution, without changing state.
+func (l *Loop) inFlightUncertain(ctx context.Context, execution Execution) ([]string, error) {
+	var uncertain []string
+	for _, invocationID := range execution.InvocationIDs {
+		invocation, err := l.CurrentInvocation(ctx, invocationID)
+		if err != nil {
+			return nil, err
+		}
+		if invocation.State == InvocationStarted && invocation.Capability == CapabilityMutation {
+			uncertain = append(uncertain, invocation.InvocationID)
+		}
+	}
+	return uncertain, nil
+}
+
 // currentInvocationTx reads one invocation through an open transaction.
 func (l *Loop) currentInvocationTx(ctx context.Context, tx *factstore.Tx, invocationID string) (ToolInvocation, error) {
 	var invocation ToolInvocation
@@ -570,24 +658,44 @@ func (l *Loop) currentInvocationTx(ctx context.Context, tx *factstore.Tx, invoca
 	return invocation, nil
 }
 
-// classifyResult applies the accepted validation-command truthfulness rule (#104, AGENTS.md).
+// classifyResult applies the accepted validation-command truthfulness rule (#104/#105, AGENTS.md):
+// command resolution → process invocation → exit-code validation → semantic assertion evaluation.
+//
+// The outcomes stay mutually distinguishable and never collapse into PASS:
+//
+//	TOOL_NOT_FOUND   the executable could not be resolved
+//	COMMAND_FAILED   nothing was started, or the exit status was rejected
+//	ASSERTION_FAILED the command ran and exited acceptably but the assertion did not hold
+//	PASS             resolved + started + exit accepted + assertion satisfied
+//
+// A tool that does not attest resolution or start cannot be PASS, and a satisfied assertion with empty
+// output is a legitimate PASS: empty output is not absence of execution.
 func classifyResult(outcome ToolOutcome) ResultState {
-	switch {
-	case outcome.ToolNotFound:
+	switch outcome.Resolution {
+	case ResolutionNotFound:
 		return ResultToolNotFound
-	case outcome.Err != nil:
-		return ResultCommandFailed
-	case outcome.Inconclusive:
-		return ResultInconclusive
-	case outcome.ExitStatus != 0:
-		return ResultCommandFailed
-	case !outcome.AssertionSatisfied:
-		// the process ran and exited acceptably but the semantic assertion did not hold: never a PASS, and
-		// empty output is explicitly not evidence of success
-		return ResultAssertionFailed
+	case ResolutionResolved:
+		// continue with the invocation and assertion gates
 	default:
-		return ResultPass
+		// no resolution attestation at all: nothing was proven to exist, so nothing can be PASS
+		return ResultCommandFailed
 	}
+	if !outcome.Started || outcome.ResolvedExecutable == "" {
+		return ResultCommandFailed
+	}
+	if outcome.Err != nil {
+		return ResultCommandFailed
+	}
+	if outcome.Inconclusive {
+		return ResultInconclusive
+	}
+	if outcome.ExitStatus != 0 {
+		return ResultCommandFailed
+	}
+	if !outcome.AssertionSatisfied {
+		return ResultAssertionFailed
+	}
+	return ResultPass
 }
 
 // recordGoalEvidence records required produced evidence into the Goal Guard through admission.
@@ -689,23 +797,85 @@ func (l *Loop) handleProviderFailure(ctx context.Context, work Work, execution E
 		"provider failure: "+turnErr.Error(), NonRetryable)
 }
 
-// finalizeWork decides whether the Work may succeed. A Work succeeds only when every declared required
-// evidence identity currently exists in the Goal Guard; otherwise it fails and the reason says what is
-// missing (packet §18/§19, negative proof 12).
+// finalizeWork decides whether the Work may be closed successfully. A provider turn that says it is done is
+// not a completion basis: the Work needs a durable, auditable basis (#88 B4):
+//
+//	EVIDENCE_BACKED    every required evidence identity is current in the Goal Guard
+//	ACTION_BACKED      no required evidence was declared, and a real action produced a committed result
+//	AUTHORIZED_NO_OP   no required evidence was declared, and an explicit verifiable no-op authorization exists
+//
+// Anything else fails and the reason names what is missing.
 func (l *Loop) finalizeWork(ctx context.Context, work Work, execution Execution, summary string) (RunOutcome, error) {
-	missing, err := l.missingRequiredEvidence(ctx, work)
+	basis, authority, facts, err := l.completionBasis(ctx, work, execution)
 	if err != nil {
-		return RunOutcome{}, err
-	}
-	if len(missing) > 0 {
-		return l.finalize(ctx, work, execution, StopFailed, WorkFailed, ExecFailed,
-			errReason(ErrMissingEvidence, "%v", missing), NonRetryable)
+		return l.finalize(ctx, work, execution, StopFailed, WorkFailed, ExecFailed, err.Error(), NonRetryable)
 	}
 	reason := "work completed"
 	if summary != "" {
 		reason = "work completed: " + summary
 	}
-	return l.finalize(ctx, work, execution, StopCompleted, WorkSucceeded, ExecSucceeded, reason, "")
+	reason += " [" + string(basis) + "]"
+	return l.finalize(ctx, work, execution, StopCompleted, WorkSucceeded, ExecSucceeded, reason, "",
+		func(w *Work) {
+			w.CompletionBasis = basis
+			w.CompletionAuthority = authority
+			w.CompletionFacts = facts
+		})
+}
+
+// completionBasis determines the durable, auditable basis for closing a Work, or explains why it cannot be
+// closed. It never consults the provider's self-report.
+func (l *Loop) completionBasis(ctx context.Context, work Work, execution Execution) (CompletionBasis, string, []string, error) {
+	if len(work.RequiredEvidence) > 0 {
+		missing, err := l.missingRequiredEvidence(ctx, work)
+		if err != nil {
+			return "", "", nil, err
+		}
+		if len(missing) > 0 {
+			return "", "", nil, fmt.Errorf("%w: %v", ErrMissingEvidence, missing)
+		}
+		facts := make([]string, 0, len(work.RequiredEvidence))
+		for _, evidenceID := range work.RequiredEvidence {
+			if record, err := l.guard.CurrentEvidence(ctx, evidenceID); err == nil && record != nil {
+				facts = append(facts, evidenceID+"@"+record.FactID)
+			}
+		}
+		return CompletionEvidenceBacked, "", facts, nil
+	}
+	// no required evidence: completion needs either an explicit authorization or real action facts
+	if work.NoOpCompletion != nil {
+		if work.NoOpCompletion.Reason == "" {
+			return "", "", nil, fmt.Errorf("%w: a no-op completion must state its reason", ErrNoCompletionBasis)
+		}
+		resolved, err := l.ResolveAuthority(ctx, work.NoOpCompletion.Authority)
+		if err != nil {
+			return "", "", nil, fmt.Errorf(
+				"%w: a no-op completion needs a resolvable authorization: %v", ErrNoCompletionBasis, err)
+		}
+		return CompletionAuthorizedNoOp, resolved.Ref,
+			[]string{"authority=" + resolved.Path, "kind=" + resolved.Kind,
+				"reason=" + work.NoOpCompletion.Reason}, nil
+	}
+	current, err := l.CurrentExecution(ctx, execution.ExecutionID)
+	if err != nil {
+		return "", "", nil, err
+	}
+	var facts []string
+	for _, resultID := range current.ResultIDs {
+		result, err := l.CurrentResult(ctx, resultID)
+		if err != nil {
+			continue
+		}
+		if result.State == ResultPass {
+			facts = append(facts, resultID+"@"+string(result.State))
+		}
+	}
+	if len(facts) == 0 {
+		return "", "", nil, fmt.Errorf(
+			"%w: the work declares no required evidence, has no no-op authorization and produced no successful "+
+				"action result, so a provider's completion claim cannot close it", ErrNoCompletionBasis)
+	}
+	return CompletionActionBacked, "", facts, nil
 }
 
 func (l *Loop) missingRequiredEvidence(ctx context.Context, work Work) ([]string, error) {
@@ -719,9 +889,11 @@ func (l *Loop) missingRequiredEvidence(ctx context.Context, work Work) ([]string
 	return missing, nil
 }
 
-// finalize writes the durable end state for one run in one transaction.
+// finalize writes the durable end state for one run in one transaction. Optional mutators adjust the Work
+// inside the same transaction, so a completion basis is committed together with the state it explains.
 func (l *Loop) finalize(ctx context.Context, work Work, execution Execution, stop StopReason,
-	workState WorkState, execState ExecutionState, reason string, retryClass RetryClass) (RunOutcome, error) {
+	workState WorkState, execState ExecutionState, reason string, retryClass RetryClass,
+	mutate ...func(*Work)) (RunOutcome, error) {
 	var (
 		updatedWork      Work
 		updatedExecution Execution
@@ -737,38 +909,12 @@ func (l *Loop) finalize(ctx context.Context, work Work, execution Execution, sto
 		}
 		currentExec.StopReason = stop
 		currentExec.RetryClass = retryClass
-		// A run that ends while a mutating invocation is still STARTED must not pretend the side effect did
-		// not happen: the invocation is classified UNCERTAIN and the execution requires recovery (packet
-		// §23 C / §24). Read-only invocations are safe to repeat and are recorded as not executed.
-		var uncertain []string
-		for _, invocationID := range currentExec.InvocationIDs {
-			invocation, err := l.currentInvocationTx(ctx, tx, invocationID)
-			if err != nil || invocation.State != InvocationStarted {
-				continue
-			}
-			next := InvocationNotRun
-			note := "read-only invocation did not report completion; it may safely run again"
-			if invocation.Capability == CapabilityMutation {
-				next = InvocationUncertain
-				note = "mutating invocation did not report completion; it may already have taken effect"
-				uncertain = append(uncertain, invocation.InvocationID)
-			}
-			invocation.State = next
-			invocation.StateReason = note
-			invocation.CompletedAt = time.Now().UTC()
-			invocationProv, err := provenance(KindToolInvocation, map[string]any{
-				"invocation_id": invocation.InvocationID, "execution_id": invocation.ExecutionID,
-				"tool_id": invocation.ToolID, "state": string(next), "classified_at": "run-finalize"})
-			if err != nil {
-				return err
-			}
-			if err := tx.ResolveCurrentFact(ctx, KindToolInvocation, invocation.InvocationID, l.scope,
-				factstore.Fact{ID: uniqueFactID("agent:invocation:" + invocation.InvocationID + ":finalized"),
-					Type: KindToolInvocation, Subject: invocation.InvocationID, Scope: l.scope,
-					Provenance: invocationProv, Payload: mustJSON(invocation),
-					RecordedAt: time.Now().UTC()}, nil); err != nil {
-				return err
-			}
+		// No path may present an unfinished external side effect as done or as safely cancelled: an
+		// invocation that is still STARTED is classified before the run state is written (packet §23 C/§24,
+		// #88 B3).
+		uncertain, err := l.classifyInFlightInvocations(ctx, tx, currentExec)
+		if err != nil {
+			return err
 		}
 		if len(uncertain) > 0 {
 			execState = ExecRecoveryRequired
@@ -782,6 +928,9 @@ func (l *Loop) finalize(ctx context.Context, work Work, execution Execution, sto
 		}
 		currentWork.State = workState
 		currentWork.StateReason = reason
+		for _, apply := range mutate {
+			apply(&currentWork)
+		}
 		nextWork, err := l.updateWork(ctx, tx, currentWork, "run-finalized")
 		if err != nil {
 			return err
@@ -799,6 +948,7 @@ func (l *Loop) finalize(ctx context.Context, work Work, execution Execution, sto
 	outcome := RunOutcome{WorkID: updatedWork.WorkID, ExecutionID: updatedExecution.ExecutionID,
 		Attempt: updatedExecution.Attempt, WorkState: updatedWork.State,
 		Execution: updatedExecution.State, StopReason: stop, RetryClass: retryClass,
+		CompletionBasis: updatedWork.CompletionBasis, CompletionFacts: updatedWork.CompletionFacts,
 		Reasons: []string{reason}}
 	if blocker, err := l.guard.CurrentBlockingBoundary(ctx); err == nil && blocker != nil {
 		outcome.BlockedWork = blocker.AffectedWork
@@ -806,7 +956,10 @@ func (l *Loop) finalize(ctx context.Context, work Work, execution Execution, sto
 	return outcome, nil
 }
 
-// finishCancelled records a durable cancel outcome. Cancelling never erases execution history (packet §14).
+// finishCancelled records a durable cancel outcome. Cancelling never erases execution history (packet §14),
+// and it never hides an unfinished mutation: the finalizer classifies in-flight invocations and turns the
+// execution into RECOVERY_REQUIRED instead of terminal CANCELLED when a mutation may already have taken
+// effect (#88 B3).
 func (l *Loop) finishCancelled(ctx context.Context, work Work, execution Execution, reason string) (RunOutcome, error) {
 	latest, err := l.CurrentExecution(ctx, execution.ExecutionID)
 	if err != nil {
@@ -817,6 +970,16 @@ func (l *Loop) finishCancelled(ctx context.Context, work Work, execution Executi
 		if err != nil {
 			return RunOutcome{}, err
 		}
+	}
+	uncertain, err := l.inFlightUncertain(ctx, latest)
+	if err != nil {
+		return RunOutcome{}, err
+	}
+	if len(uncertain) > 0 {
+		stopReason := errReason(ErrRecoveryRequired,
+			"cancel observed while %v may already have taken effect; the execution requires recovery", uncertain)
+		return l.finalize(ctx, work, latest, StopRecovery, WorkFailed, ExecRecoveryRequired, stopReason,
+			NonRetryable)
 	}
 	if latest.State != ExecCancelled {
 		latest, err = l.transition(ctx, latest, ExecCancelled, reason, "cancelled")
@@ -883,7 +1046,9 @@ func (l *Loop) RequestCancel(ctx context.Context, executionID, reason string) (E
 	return updated, nil
 }
 
-// CancelExecution records the final CANCELLED state for an execution whose cancel was requested.
+// CancelExecution finalizes a requested cancel. A cancel must not become a terminal CANCELLED while a
+// mutating invocation is still in flight: the side effect may already have happened, so the execution moves
+// to RECOVERY_REQUIRED and the uncertainty fence stays closed (#88 B3).
 func (l *Loop) CancelExecution(ctx context.Context, executionID, reason string) (Execution, error) {
 	execution, err := l.CurrentExecution(ctx, executionID)
 	if err != nil {
@@ -894,8 +1059,44 @@ func (l *Loop) CancelExecution(ctx context.Context, executionID, reason string) 
 			return Execution{}, err
 		}
 	}
-	if execution.State == ExecCancelled {
+	if execution.State == ExecCancelled || execution.State == ExecRecoveryRequired {
 		return execution, nil
 	}
-	return l.transition(ctx, execution, ExecCancelled, reason, "cancelled")
+	var (
+		updated   Execution
+		uncertain []string
+	)
+	err = l.store.WithTx(ctx, func(tx *factstore.Tx) error {
+		current, err := l.currentExecution(ctx, tx, executionID)
+		if err != nil {
+			return err
+		}
+		uncertain, err = l.classifyInFlightInvocations(ctx, tx, current)
+		if err != nil {
+			return err
+		}
+		target := ExecCancelled
+		reasonText := reason
+		if len(uncertain) > 0 {
+			target = ExecRecoveryRequired
+			reasonText = errReason(ErrRecoveryRequired,
+				"cancellation cannot complete: %v may already have taken effect", uncertain)
+		}
+		next, err := l.updateExecution(ctx, tx, current, target, reasonText, "cancelled")
+		if err != nil {
+			return err
+		}
+		if err := l.failAt("cancel.finalize"); err != nil {
+			return err
+		}
+		updated = next
+		return nil
+	})
+	if err != nil {
+		return Execution{}, err
+	}
+	if len(uncertain) > 0 {
+		return updated, fmt.Errorf("%w: %v may already have taken effect", ErrRecoveryRequired, uncertain)
+	}
+	return updated, nil
 }

@@ -98,8 +98,8 @@ func TestAtomicityInvocationStartRollsBack(t *testing.T) {
 func TestAtomicityDeferredEvidenceFactsRollBack(t *testing.T) {
 	f := newFixture(t)
 	work := f.scriptRun(t, testWorkID, mutation("act-edit", "repo.edit"), finalTurn("applied"))
-	f.edit.Push(ToolOutcome{ExitStatus: 0, Assertion: "applied", AssertionSatisfied: true,
-		Transport: "local", ProducedEvidence: []string{testEvidence}})
+	f.edit.Push(attested(ToolOutcome{ExitStatus: 0, Assertion: "applied", AssertionSatisfied: true,
+		Transport: "local", ProducedEvidence: []string{testEvidence}}))
 	injectFault(f, "invocation.complete")
 
 	outcome, err := f.loop.RunWork(ctx(), work.WorkID, Budget{})
@@ -140,8 +140,8 @@ func TestAtomicityDeferredEvidenceFactsRollBack(t *testing.T) {
 	}
 	// and a later attempt must not repeat it blindly
 	f.provider.Script(work.WorkID, mutation("act-edit", "repo.edit"), finalTurn("applied"))
-	f.edit.Push(ToolOutcome{ExitStatus: 0, Assertion: "applied", AssertionSatisfied: true,
-		Transport: "local", ProducedEvidence: []string{testEvidence}})
+	f.edit.Push(attested(ToolOutcome{ExitStatus: 0, Assertion: "applied", AssertionSatisfied: true,
+		Transport: "local", ProducedEvidence: []string{testEvidence}}))
 	outcome, err = f.loop.RetryWork(ctx(), work.WorkID, "try again", Budget{})
 	if err != nil {
 		t.Fatalf("retry: %v", err)
@@ -149,17 +149,19 @@ func TestAtomicityDeferredEvidenceFactsRollBack(t *testing.T) {
 	if outcome.StopReason != StopRecovery || f.edit.Calls() != 1 {
 		t.Fatalf("the fence must stop a blind repeat: %+v (calls=%d)", outcome, f.edit.Calls())
 	}
-	if _, err := f.loop.ResolveUncertainInvocation(ctx(), invocation.InvocationID,
-		"verified that the edit never reached the repository"); err != nil {
-		t.Fatalf("resolve: %v", err)
+	authority := f.writeAuthority(t, "docs/implementation/recovery-authority.md",
+		"the accepted decision that allows this action to be retried once the effect is reconciled")
+	decision := f.reconcileDecision(t, invocation.InvocationID, authority)
+	if _, _, err := f.loop.ReconcileUncertainInvocation(ctx(), invocation.InvocationID, decision); err != nil {
+		t.Fatalf("reconcile: %v", err)
 	}
 }
 
 func TestAtomicityRunFinalizeRollsBack(t *testing.T) {
 	f := newFixture(t)
 	work := f.scriptRun(t, testWorkID, mutation("act-edit", "repo.edit"), finalTurn("applied"))
-	f.edit.Push(ToolOutcome{ExitStatus: 0, Assertion: "applied", AssertionSatisfied: true,
-		Transport: "local", ProducedEvidence: []string{testEvidence}})
+	f.edit.Push(attested(ToolOutcome{ExitStatus: 0, Assertion: "applied", AssertionSatisfied: true,
+		Transport: "local", ProducedEvidence: []string{testEvidence}}))
 	injectFault(f, "run.finalize")
 
 	// a persistence failure while writing the end state is reported to the caller: the run is not finished,
@@ -187,8 +189,8 @@ func TestAtomicityRunFinalizeRollsBack(t *testing.T) {
 		t.Fatalf("the execution must not be terminal: %+v", history[0])
 	}
 	// and a retry can finish the work
-	f.edit.Push(ToolOutcome{ExitStatus: 0, Assertion: "applied", AssertionSatisfied: true,
-		Transport: "local", ProducedEvidence: []string{testEvidence}})
+	f.edit.Push(attested(ToolOutcome{ExitStatus: 0, Assertion: "applied", AssertionSatisfied: true,
+		Transport: "local", ProducedEvidence: []string{testEvidence}}))
 	f.provider.Script(work.WorkID, mutation("act-edit", "repo.edit"), finalTurn("applied"))
 	outcome, retryErr := f.loop.RetryWork(ctx(), work.WorkID, "finalize failed", Budget{})
 	if retryErr != nil {
@@ -242,8 +244,8 @@ func TestAtomicityDeniedInvocationRollsBack(t *testing.T) {
 func TestAtomicityEvidenceLinkFailureIsFailClosed(t *testing.T) {
 	f := newFixture(t)
 	work := f.scriptRun(t, testWorkID, mutation("act-edit", "repo.edit"), finalTurn("applied"))
-	f.edit.Push(ToolOutcome{ExitStatus: 0, Assertion: "applied", AssertionSatisfied: true,
-		Transport: "local", ProducedEvidence: []string{testEvidence}})
+	f.edit.Push(attested(ToolOutcome{ExitStatus: 0, Assertion: "applied", AssertionSatisfied: true,
+		Transport: "local", ProducedEvidence: []string{testEvidence}}))
 	injectFault(f, "evidence.link.update")
 
 	outcome, err := f.loop.RunWork(ctx(), work.WorkID, Budget{})

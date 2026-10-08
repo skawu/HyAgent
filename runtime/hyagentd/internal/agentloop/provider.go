@@ -49,17 +49,32 @@ var ErrProviderUnavailable = fmt.Errorf("agentloop: provider turn failed")
 // ScriptedProvider is a deterministic fixture provider. It never selects models or routes; it replays a
 // scripted plan so the loop's guarantees can be proven mechanically.
 type ScriptedProvider struct {
-	mu       sync.Mutex
-	scripts  map[string][]ProviderResponse
-	failures map[string][]error
-	lost     bool
-	turns    int
-	// OnTurn is an optional hook (used to observe cancellation behaviour inside a turn).
+	mu           sync.Mutex
+	scripts      map[string][]ProviderResponse
+	failures     map[string][]error
+	turnFailures map[string]map[int]error
+	lost         bool
+	turns        int
+	// OnTurn is an optional hook (used to observe cancellation behaviour inside a turn). It is invoked
+	// without holding the provider lock, so a hook may itself act on the provider or on the loop.
 	OnTurn func(ctx context.Context, req ProviderRequest) error
 }
 
 func NewScriptedProvider() *ScriptedProvider {
-	return &ScriptedProvider{scripts: map[string][]ProviderResponse{}, failures: map[string][]error{}}
+	return &ScriptedProvider{scripts: map[string][]ProviderResponse{}, failures: map[string][]error{},
+		turnFailures: map[string]map[int]error{}}
+}
+
+// FailTurn registers a failure for one specific turn number of one work identity, so a test can let earlier
+// turns succeed and make exactly one later turn fail.
+func (p *ScriptedProvider) FailTurn(workID string, turnNumber int, err error) *ScriptedProvider {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.turnFailures[workID] == nil {
+		p.turnFailures[workID] = map[int]error{}
+	}
+	p.turnFailures[workID][turnNumber] = err
+	return p
 }
 
 // Script registers the responses for one work identity, in turn order.
@@ -87,15 +102,26 @@ func (p *ScriptedProvider) LoseSession() {
 
 func (p *ScriptedProvider) Turn(ctx context.Context, req ProviderRequest) (ProviderResponse, error) {
 	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.turns++
-	if hook := p.OnTurn; hook != nil {
+	hook := p.OnTurn
+	p.mu.Unlock()
+	if hook != nil {
+		// the hook runs outside the provider lock: a hook that mutates the provider (for example to lose a
+		// session) must not deadlock against the turn that is already in progress
 		if err := hook(ctx, req); err != nil {
 			return ProviderResponse{}, err
 		}
 	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.turns++
 	if err := ctx.Err(); err != nil {
 		return ProviderResponse{}, err
+	}
+	if turnErr, ok := p.turnFailures[req.WorkID][req.TurnNumber]; ok {
+		if turnErr == nil {
+			turnErr = fmt.Errorf("%w: transient failure", ErrProviderUnavailable)
+		}
+		return ProviderResponse{}, turnErr
 	}
 	if p.lost {
 		p.lost = false

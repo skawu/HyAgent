@@ -50,6 +50,9 @@ const (
 	KindToolInvocation   = "agent.tool_invocation"
 	KindResult           = "agent.result"
 	KindProducedEvidence = "agent.produced_evidence"
+	// KindRecoveryDecision is the durable, attributable reconciliation decision that may release an
+	// uncertainty fence (#88 B2).
+	KindRecoveryDecision = "agent.recovery_decision"
 
 	DefaultAgentScope    = "agent-loop-v1"
 	ProvenanceContractID = "p0a-native-agent-loop-contract-v1"
@@ -62,19 +65,22 @@ const (
 // rework packet): an invocation that may have reached the outside world is recorded as UNCERTAIN and
 // requires recovery instead of being retried blindly.
 var (
-	ErrInvalidRequest      = errors.New("agentloop: invalid request")
-	ErrNotFound            = errors.New("agentloop: object not found")
-	ErrIllegalTransition   = errors.New("agentloop: illegal execution state transition")
-	ErrNotAuthorized       = errors.New("agentloop: action was not authorized by admission")
-	ErrProposalNotAllowed  = errors.New("agentloop: the model proposal is not authorized to execute")
-	ErrToolNotDeclared     = errors.New("agentloop: the tool is not declared in this registry")
-	ErrToolCapability      = errors.New("agentloop: the tool capability declaration is invalid")
-	ErrResponsibilityGate  = errors.New("agentloop: resource responsibility does not permit this mutation")
-	ErrCancelled           = errors.New("agentloop: execution was cancelled")
-	ErrRecoveryRequired    = errors.New("agentloop: execution requires recovery before it may continue")
-	ErrBudgetExhausted     = errors.New("agentloop: bounded turn or invocation budget exhausted")
-	ErrStopCondition       = errors.New("agentloop: goal stop condition reached")
-	ErrMissingEvidence     = errors.New("agentloop: required evidence is missing")
+	ErrInvalidRequest     = errors.New("agentloop: invalid request")
+	ErrNotFound           = errors.New("agentloop: object not found")
+	ErrIllegalTransition  = errors.New("agentloop: illegal execution state transition")
+	ErrNotAuthorized      = errors.New("agentloop: action was not authorized by admission")
+	ErrProposalNotAllowed = errors.New("agentloop: the model proposal is not authorized to execute")
+	ErrToolNotDeclared    = errors.New("agentloop: the tool is not declared in this registry")
+	ErrToolCapability     = errors.New("agentloop: the tool capability declaration is invalid")
+	ErrResponsibilityGate = errors.New("agentloop: resource responsibility does not permit this mutation")
+	ErrCancelled          = errors.New("agentloop: execution was cancelled")
+	ErrRecoveryRequired   = errors.New("agentloop: execution requires recovery before it may continue")
+	ErrBudgetExhausted    = errors.New("agentloop: bounded turn or invocation budget exhausted")
+	ErrStopCondition      = errors.New("agentloop: goal stop condition reached")
+	ErrMissingEvidence    = errors.New("agentloop: required evidence is missing")
+	// ErrNoCompletionBasis reports that a Work cannot be closed successfully: closing it would rest on a
+	// provider's claim rather than on evidence, action facts or an explicit authorization (#88 B4).
+	ErrNoCompletionBasis   = errors.New("agentloop: no auditable completion basis for this work")
 	ErrAcceptanceForbidden = errors.New("agentloop: the loop may not produce acceptance")
 )
 
@@ -254,6 +260,15 @@ type Work struct {
 	// RequirementID links the Work to the Requirement Realization requirement it serves, so the loop can
 	// report requirement status without ever claiming acceptance itself.
 	RequirementID string `json:"requirement_id,omitempty"`
+	// NoOpCompletion declares that this Work legitimately produces no evidence, and names the authority that
+	// permits it. Without such an authorization a Work with no required evidence cannot succeed on a
+	// provider's word alone (#88 B4).
+	NoOpCompletion *NoOpAuthorization `json:"no_op_completion,omitempty"`
+	// CompletionBasis / CompletionAuthority / CompletionFacts are written durably when a Work is closed, so
+	// the reason a Work is considered complete is auditable rather than inferred from a provider message.
+	CompletionBasis     CompletionBasis `json:"completion_basis,omitempty"`
+	CompletionAuthority string          `json:"completion_authority,omitempty"`
+	CompletionFacts     []string        `json:"completion_facts,omitempty"`
 	// GoalRevisionAtRegistration records the Goal revision this Work was registered under. The loop always
 	// re-reads the current revision before an action; this field is provenance, never current truth.
 	GoalRevisionAtRegistration int64     `json:"goal_revision_at_registration"`
@@ -329,23 +344,31 @@ type ToolInvocation struct {
 	InvocationID string `json:"invocation_id"`
 	// Identity is unique inside one execution; ActionIdentity is the same action seen from the Work level, so
 	// an uncertain side effect from an earlier attempt can be recognised by a later attempt (packet §24).
-	Identity            string          `json:"identity"`
-	ActionIdentity      string          `json:"action_identity"`
-	ExecutionID         string          `json:"execution_id"`
-	WorkID              string          `json:"work_id"`
-	GoalID              string          `json:"goal_id"`
-	GoalRevision        int64           `json:"goal_revision"`
-	ActionID            string          `json:"action_id"`
-	ToolID              string          `json:"tool_id"`
-	Capability          Capability      `json:"capability"`
-	MutationKind        string          `json:"mutation_kind,omitempty"`
-	MutationClass       string          `json:"mutation_class,omitempty"`
-	TargetResource      string          `json:"target_resource_id,omitempty"`
-	ReadOnly            bool            `json:"read_only"`
-	State               InvocationState `json:"state"`
-	StateReason         string          `json:"state_reason,omitempty"`
-	AdmissionOutcome    string          `json:"admission_outcome,omitempty"`
-	AdmissionFactID     string          `json:"admission_decision_fact_id,omitempty"`
+	Identity         string          `json:"identity"`
+	ActionIdentity   string          `json:"action_identity"`
+	ExecutionID      string          `json:"execution_id"`
+	WorkID           string          `json:"work_id"`
+	GoalID           string          `json:"goal_id"`
+	GoalRevision     int64           `json:"goal_revision"`
+	ActionID         string          `json:"action_id"`
+	ToolID           string          `json:"tool_id"`
+	Capability       Capability      `json:"capability"`
+	MutationKind     string          `json:"mutation_kind,omitempty"`
+	MutationClass    string          `json:"mutation_class,omitempty"`
+	TargetResource   string          `json:"target_resource_id,omitempty"`
+	ReadOnly         bool            `json:"read_only"`
+	State            InvocationState `json:"state"`
+	StateReason      string          `json:"state_reason,omitempty"`
+	AdmissionOutcome string          `json:"admission_outcome,omitempty"`
+	AdmissionFactID  string          `json:"admission_decision_fact_id,omitempty"`
+	// Resolution / ProcessStarted / AssertionSatisfied / ExitStatus mirror the completion attestation of this
+	// invocation, and RecoveryDecisionID records the durable reconciliation decision that released an
+	// uncertainty fence (#88 B2). All of them are recorded facts, never caller assertions.
+	Resolution          ResolutionState `json:"resolution,omitempty"`
+	ProcessStarted      bool            `json:"process_started"`
+	AssertionSatisfied  bool            `json:"assertion_satisfied"`
+	ExitStatus          int             `json:"exit_status"`
+	RecoveryDecisionID  string          `json:"recovery_decision_id,omitempty"`
 	ResponsibilityGate  string          `json:"responsibility_gate,omitempty"`
 	ResultID            string          `json:"result_id,omitempty"`
 	ProducedEvidenceIDs []string        `json:"produced_evidence_ids,omitempty"`
@@ -355,30 +378,59 @@ type ToolInvocation struct {
 	FactID              string          `json:"-"`
 }
 
+// CompletionBasis is the durable reason why a Work may be closed successfully. A provider turn that simply
+// claims completion is never one of them (#88 B4).
+type CompletionBasis string
+
+const (
+	// CompletionEvidenceBacked: every required evidence identity of the Work is current in the Goal Guard.
+	CompletionEvidenceBacked CompletionBasis = "EVIDENCE_BACKED"
+	// CompletionActionBacked: the Work declared no required evidence, and it has at least one committed
+	// result from a real executed action.
+	CompletionActionBacked CompletionBasis = "ACTION_BACKED"
+	// CompletionAuthorizedNoOp: the Work declared no required evidence and carries an explicit, verifiable
+	// no-op authorization.
+	CompletionAuthorizedNoOp CompletionBasis = "AUTHORIZED_NO_OP"
+)
+
+// NoOpAuthorization is the explicit authorization for a Work that produces no evidence.
+type NoOpAuthorization struct {
+	// Authority references an accepted artifact the loop can resolve: a workspace path, or a Human evidence
+	// id under .agents/requirements/evidence/. An unresolvable reference authorizes nothing.
+	Authority string `json:"authority"`
+	Reason    string `json:"reason"`
+}
+
 // Result is the raw outcome of one invocation. It is not Evidence and it is not Acceptance.
 type Result struct {
-	ResultID            string      `json:"result_id"`
-	InvocationID        string      `json:"invocation_id"`
-	ExecutionID         string      `json:"execution_id"`
-	WorkID              string      `json:"work_id"`
-	GoalID              string      `json:"goal_id"`
-	GoalRevision        int64       `json:"goal_revision"`
-	State               ResultState `json:"result_state"`
-	Summary             string      `json:"summary,omitempty"`
-	ToolID              string      `json:"tool_id"`
-	ResolvedExecutable  string      `json:"resolved_executable,omitempty"`
-	Transport           string      `json:"transport,omitempty"`
-	ExitStatus          int         `json:"exit_status"`
-	StdoutDigest        string      `json:"stdout_digest,omitempty"`
-	StderrDigest        string      `json:"stderr_digest,omitempty"`
-	StdoutExcerpt       string      `json:"stdout_excerpt,omitempty"`
-	StderrExcerpt       string      `json:"stderr_excerpt,omitempty"`
-	Assertion           string      `json:"assertion,omitempty"`
-	StartedAt           time.Time   `json:"started_at"`
-	FinishedAt          time.Time   `json:"finished_at"`
-	ProducedEvidenceIDs []string    `json:"produced_evidence_ids,omitempty"`
-	RecordedAt          time.Time   `json:"recorded_at"`
-	FactID              string      `json:"-"`
+	ResultID           string      `json:"result_id"`
+	InvocationID       string      `json:"invocation_id"`
+	ExecutionID        string      `json:"execution_id"`
+	WorkID             string      `json:"work_id"`
+	GoalID             string      `json:"goal_id"`
+	GoalRevision       int64       `json:"goal_revision"`
+	State              ResultState `json:"result_state"`
+	Summary            string      `json:"summary,omitempty"`
+	ToolID             string      `json:"tool_id"`
+	ResolvedExecutable string      `json:"resolved_executable,omitempty"`
+	Transport          string      `json:"transport,omitempty"`
+	// Resolution / ProcessStarted / AssertionSatisfied are the durable attestations behind the result state:
+	// the accepted truthfulness rule requires binary resolved AND process started AND exit accepted AND
+	// assertion satisfied, and keeps a missing tool distinguishable from a failed command.
+	Resolution          ResolutionState `json:"resolution"`
+	ProcessStarted      bool            `json:"process_started"`
+	AssertionSatisfied  bool            `json:"assertion_satisfied"`
+	ExitStatus          int             `json:"exit_status"`
+	StdoutDigest        string          `json:"stdout_digest,omitempty"`
+	StderrDigest        string          `json:"stderr_digest,omitempty"`
+	StdoutExcerpt       string          `json:"stdout_excerpt,omitempty"`
+	StderrExcerpt       string          `json:"stderr_excerpt,omitempty"`
+	Assertion           string          `json:"assertion,omitempty"`
+	StartedAt           time.Time       `json:"started_at"`
+	FinishedAt          time.Time       `json:"finished_at"`
+	ProducedEvidenceIDs []string        `json:"produced_evidence_ids,omitempty"`
+	RecordedAt          time.Time       `json:"recorded_at"`
+	FactID              string          `json:"-"`
 }
 
 // ProducedEvidence links a Result to an evidence identity that a requirement or Goal Contract can consume.
@@ -491,4 +543,7 @@ type RunOutcome struct {
 	Reasons     []string       `json:"reasons,omitempty"`
 	BlockedWork []string       `json:"blocked_work,omitempty"`
 	ReplanHint  string         `json:"replan_hint,omitempty"`
+	// CompletionBasis / CompletionFacts report the auditable basis of a successful Work (#88 B4).
+	CompletionBasis CompletionBasis `json:"completion_basis,omitempty"`
+	CompletionFacts []string        `json:"completion_facts,omitempty"`
 }

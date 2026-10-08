@@ -2,6 +2,8 @@ package agentloop
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"sync"
 	"testing"
 
@@ -36,7 +38,18 @@ type fixture struct {
 	probe         *scriptedTool
 	lifecycleTool *scriptedTool
 	dataTool      *scriptedTool
-	loop          *Loop
+	// overrides replaces a declared tool with another implementation of the same tool id before the loop
+	// opens, so a test can exercise different execution semantics under an existing declaration.
+	overrides map[string]Tool
+	loop      *Loop
+}
+
+// override replaces one declared tool for this fixture.
+func (f *fixture) override(toolID string, tool Tool) {
+	if f.overrides == nil {
+		f.overrides = map[string]Tool{}
+	}
+	f.overrides[toolID] = tool
 }
 
 func testContract() goalguard.GoalContract {
@@ -71,8 +84,8 @@ func (s *scriptedTool) Invoke(_ context.Context, _ ToolRequest) ToolOutcome {
 	defer s.mu.Unlock()
 	s.calls++
 	if len(s.outcomes) == 0 {
-		return ToolOutcome{ExitStatus: 0, Assertion: "default", AssertionSatisfied: true,
-			ResolvedExecutable: s.spec.ToolID, Transport: "local"}
+		return attested(ToolOutcome{ExitStatus: 0, Assertion: "default", AssertionSatisfied: true,
+			ResolvedExecutable: s.spec.ToolID, Transport: "local"})
 	}
 	outcome := s.outcomes[0]
 	s.outcomes = s.outcomes[1:]
@@ -91,7 +104,67 @@ func (s *scriptedTool) Push(outcomes ...ToolOutcome) {
 	s.outcomes = append(s.outcomes, outcomes...)
 }
 
+// attested marks a fixture outcome as produced by an in-process fixture tool: the resolution and the process
+// invocation are real events of this test process, and they are attested explicitly so that classifyResult
+// can never be satisfied by an unverified self-report. It never repairs a negative outcome: an unresolved,
+// unstarted, failed or assertion-failing outcome keeps its own attestation.
+func attested(outcome ToolOutcome) ToolOutcome {
+	if outcome.Resolution == "" {
+		outcome.Resolution = ResolutionResolved
+	}
+	if outcome.Resolution == ResolutionResolved {
+		outcome.Started = true
+		if outcome.ResolvedExecutable == "" {
+			outcome.ResolvedExecutable = "in-process fixture tool"
+		}
+	}
+	if outcome.Transport == "" {
+		outcome.Transport = "in-process"
+	}
+	return outcome
+}
+
+// writeAuthority writes an authority artifact into the loop workspace and returns its workspace-relative
+// reference, so tests exercise the real resolution path (a reference that does not resolve authorizes
+// nothing).
+func (f *fixture) writeAuthority(t *testing.T, rel, content string) string {
+	t.Helper()
+	path := filepath.Join(f.dir, filepath.FromSlash(rel))
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatalf("create authority dir: %v", err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatalf("write authority: %v", err)
+	}
+	return rel
+}
+
+// reconcileDecision builds a well-formed reconciliation decision for one uncertain invocation. Tests that
+// want to prove a refusal deliberately damage one field.
+func (f *fixture) reconcileDecision(t *testing.T, invocationID, authorityRef string) RecoveryDecision {
+	t.Helper()
+	return RecoveryDecision{
+		DecisionID:       "decision-" + invocationID,
+		InvocationID:     invocationID,
+		Outcome:          RecoveryNotApplied,
+		ResolvedBy:       "operator:local-executor",
+		AuthorizationRef: authorityRef,
+		Reason:           "verified out of band that the effect did not happen",
+		Evidence: []RecoveryEvidence{{
+			EvidenceID: "evidence-1", Kind: RecoveryEvidenceAcceptedAuthority, Locator: authorityRef,
+			Detail: "the accepted authority that permits retrying this action",
+		}},
+	}
+}
+
 func newFixture(t *testing.T) *fixture {
+	t.Helper()
+	return newFixtureWithTools(t, nil)
+}
+
+// newFixtureWithTools builds a fixture and lets the caller replace the declared tools before the loop opens,
+// so a test can exercise a tool with different execution semantics under the same tool id.
+func newFixtureWithTools(t *testing.T, customize func(f *fixture)) *fixture {
 	t.Helper()
 	dir := t.TempDir()
 	f := &fixture{t: t, dir: dir}
@@ -132,7 +205,16 @@ func newFixture(t *testing.T) *fixture {
 		ResponsibilityChecks: []ResponsibilityCheck{
 			{Dimension: responsibility.DimensionData, RequiredParty: responsibility.PartyHyAgent},
 		}}}
-	tools, err := NewToolRegistry(f.diagnostics, f.edit, f.shell, f.probe, f.lifecycleTool, f.dataTool)
+	if customize != nil {
+		customize(f)
+	}
+	declared := []Tool{f.diagnostics, f.edit, f.shell, f.probe, f.lifecycleTool, f.dataTool}
+	for i, tool := range declared {
+		if replacement, ok := f.overrides[tool.Spec().ToolID]; ok {
+			declared[i] = replacement
+		}
+	}
+	tools, err := NewToolRegistry(declared...)
 	if err != nil {
 		t.Fatalf("tool registry: %v", err)
 	}
@@ -255,3 +337,5 @@ func requireState(t *testing.T, f *fixture, workID string, want WorkState) {
 		t.Fatalf("work %s state = %s, want %s (reason: %s)", workID, work.State, want, work.StateReason)
 	}
 }
+
+// Tools are overridden by id through fixture.override, so no wrapper type is needed.

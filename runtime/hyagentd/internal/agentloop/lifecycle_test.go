@@ -25,8 +25,8 @@ func TestLifecycleDurablePhases(t *testing.T) {
 		t.Run(tc.stage, func(t *testing.T) {
 			f := newFixture(t)
 			work := f.scriptRun(t, testWorkID, mutation("act-edit", "repo.edit"), finalTurn("applied"))
-			f.edit.Push(ToolOutcome{ExitStatus: 0, Assertion: "applied", AssertionSatisfied: true,
-				Transport: "local", ProducedEvidence: []string{testEvidence}})
+			f.edit.Push(attested(ToolOutcome{ExitStatus: 0, Assertion: "applied", AssertionSatisfied: true,
+				Transport: "local", ProducedEvidence: []string{testEvidence}}))
 			f.crashAt(tc.stage)
 			if !simulateCrash(t, func() { _, _ = f.loop.RunWork(ctx(), work.WorkID, Budget{}) }) {
 				t.Fatal("the simulated crash did not happen")
@@ -63,8 +63,8 @@ func TestLifecycleHappyPathPhasesAndQuery(t *testing.T) {
 		}
 		return nil
 	}
-	f.edit.Push(ToolOutcome{ExitStatus: 0, Assertion: "applied", AssertionSatisfied: true,
-		Transport: "local", Stdout: "applied\n", ProducedEvidence: []string{testEvidence}})
+	f.edit.Push(attested(ToolOutcome{ExitStatus: 0, Assertion: "applied", AssertionSatisfied: true,
+		Transport: "local", Stdout: "applied\n", ProducedEvidence: []string{testEvidence}}))
 	work := f.scriptRun(t, testWorkID, mutation("act-edit", "repo.edit"), finalTurn("applied"))
 	outcome, err := f.loop.RunWork(ctx(), work.WorkID, Budget{})
 	if err != nil {
@@ -149,8 +149,8 @@ func TestLifecycleBlockedRunExplainsBarrier(t *testing.T) {
 // The read-only path is admitted and executed without a mutation authority, and it is recorded as read-only.
 func TestLifecycleReadOnlyPath(t *testing.T) {
 	f := newFixture(t)
-	f.diagnostics.Push(ToolOutcome{ExitStatus: 0, Assertion: "inspected", AssertionSatisfied: true,
-		Transport: "local", ResolvedExecutable: "/usr/bin/ls", Stdout: "file1\nfile2\n"})
+	f.diagnostics.Push(attested(ToolOutcome{ExitStatus: 0, Assertion: "inspected", AssertionSatisfied: true,
+		Transport: "local", ResolvedExecutable: "/usr/bin/ls", Stdout: "file1\nfile2\n"}))
 	work := f.registerWork(t, Work{
 		WorkID: "work.diagnostics", Title: "inspect the pipeline layout", WorkClass: "work.pipeline",
 		ActionClass: "work.pipeline", ServesOutcome: "pipeline setup time reduced by 50%",
@@ -183,8 +183,8 @@ func TestLifecycleReadOnlyPath(t *testing.T) {
 // An empty output is never a PASS (AGENTS.md validation-command truthfulness rule).
 func TestLifecycleEmptyOutputIsNotPass(t *testing.T) {
 	f := newFixture(t)
-	f.diagnostics.Push(ToolOutcome{ExitStatus: 0, Assertion: "the expected file is listed",
-		AssertionSatisfied: false, Transport: "local", ResolvedExecutable: "/usr/bin/ls", Stdout: ""})
+	f.diagnostics.Push(attested(ToolOutcome{ExitStatus: 0, Assertion: "the expected file is listed",
+		AssertionSatisfied: false, Transport: "local", ResolvedExecutable: "/usr/bin/ls", Stdout: ""}))
 	work := f.registerWork(t, Work{
 		WorkID: "work.diagnostics", Title: "inspect the pipeline layout", WorkClass: "work.pipeline",
 		ActionClass: "work.pipeline", ServesOutcome: "pipeline setup time reduced by 50%",
@@ -212,8 +212,9 @@ func TestLifecycleEmptyOutputIsNotPass(t *testing.T) {
 // An unresolvable tool is TOOL_NOT_FOUND, not a failed command and never a PASS.
 func TestLifecycleToolNotFoundIsDistinct(t *testing.T) {
 	f := newFixture(t)
-	f.diagnostics.Push(ToolOutcome{ExitStatus: 127, ToolNotFound: true, Stderr: "no such tool",
-		ResolvedExecutable: "(unresolved)"})
+	// the executable could not be resolved: NOT_FOUND, with no process started
+	f.diagnostics.Push(ToolOutcome{Resolution: ResolutionNotFound, Started: false, ExitStatus: -1,
+		Stderr: "no such tool", ResolvedExecutable: "definitely-not-a-real-binary"})
 	work := f.registerWork(t, Work{
 		WorkID: "work.diagnostics", Title: "inspect the pipeline layout", WorkClass: "work.pipeline",
 		ActionClass: "work.pipeline", ServesOutcome: "pipeline setup time reduced by 50%",

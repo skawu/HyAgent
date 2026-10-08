@@ -2,12 +2,24 @@ package agentloop
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"os/exec"
 	"sort"
+	"strings"
 )
 
 // The tool boundary (packet §6/§7). A tool declares its capability explicitly; the loop never guesses
 // read-only behaviour from a tool name, and a tool that is not declared cannot be invoked at all.
+//
+// Command result truthfulness (AGENTS.md "Validation command result truthfulness", #104/#105): a tool
+// outcome must attest the resolution and the process invocation it actually performed. A tool cannot reach
+// PASS by asserting a zero exit status and a satisfied assertion: the loop requires
+//
+//	executable resolved → process started → exit status accepted → semantic assertion satisfied
+//
+// and keeps TOOL_NOT_FOUND / COMMAND_FAILED / ASSERTION_FAILED / PASS distinguishable. A tool that cannot
+// attest resolution or start fails closed instead of fabricating success.
 
 // ToolRequest is what a tool may know about the authorized action.
 type ToolRequest struct {
@@ -21,23 +33,38 @@ type ToolRequest struct {
 	Args             map[string]string
 }
 
+// ResolutionState is the command-resolution attestation: was a real executable/tool resolved?
+type ResolutionState string
+
+const (
+	ResolutionResolved     ResolutionState = "RESOLVED"
+	ResolutionNotFound     ResolutionState = "NOT_FOUND"
+	ResolutionNotAttempted ResolutionState = "NOT_ATTEMPTED"
+)
+
 // ToolOutcome is the raw outcome of one invocation. The loop turns it into a durable Result; the tool
 // itself never decides authorization, evidence validity or acceptance.
 type ToolOutcome struct {
-	// ExitStatus is the resolved process/tool exit status. A non-zero status is COMMAND_FAILED.
-	ExitStatus int
-	// Stdout / Stderr are raw streams; the loop stores digests plus a bounded excerpt.
-	Stdout string
-	Stderr string
+	// Resolution and Started are the attestations the accepted rule requires. ResolutionNotAttempted (or an
+	// empty value) means the tool did not prove it resolved anything; Started=false means no process or
+	// exchange was actually started. Neither can be PASS, and TOOL_NOT_FOUND is reserved for
+	// ResolutionNotFound.
+	Resolution ResolutionState
+	Started    bool
 	// ResolvedExecutable / Transport record what was actually run and how (packet §19).
 	ResolvedExecutable string
 	Transport          string
+	// ExitStatus is the resolved process/tool exit status. A non-zero status is COMMAND_FAILED.
+	ExitStatus int
+	// Stdout / Stderr are raw streams; the loop stores digests plus a bounded excerpt. Empty output is never
+	// a PASS by itself, and a satisfied assertion with empty output is a legitimate PASS: absence of output
+	// is not absence of execution.
+	Stdout string
+	Stderr string
 	// Assertion names the semantic assertion that was evaluated, and AssertionSatisfied reports its
-	// outcome. PASS requires an accepted exit status AND a satisfied assertion: empty output is never PASS.
+	// outcome. PASS requires resolution + start + an accepted exit status AND a satisfied assertion.
 	Assertion          string
 	AssertionSatisfied bool
-	// ToolNotFound distinguishes an unresolvable tool from a failed command (AGENTS.md #104 rule).
-	ToolNotFound bool
 	// Inconclusive marks a run whose result cannot be classified either way.
 	Inconclusive bool
 	// ProducedEvidence names evidence identities this invocation produced. Producing evidence is not
@@ -45,8 +72,9 @@ type ToolOutcome struct {
 	ProducedEvidence []string
 	Summary          string
 	// Err reports that the invocation did not complete (transport failure, timeout, unavailable provider).
-	// The loop decides retryability from the invocation's capability: an incomplete MUTATION is uncertain,
-	// never blindly retried.
+	// The loop decides retryability from the invocation's capability and from whether the process was
+	// actually started: an incomplete MUTATION that did start is uncertain and is never blindly retried,
+	// while a mutation whose process never started provably had no effect.
 	Err error
 }
 
@@ -114,6 +142,13 @@ func (r *ToolRegistry) Get(toolID string) (Tool, bool) {
 	return tool, ok
 }
 
+// Declares reports whether a tool id is declared by this loop. The uncertain-recovery path uses it to check
+// that a claimed tool observation really refers to a declared inspection capability.
+func (r *ToolRegistry) Declares(toolID string) bool {
+	_, ok := r.tools[toolID]
+	return ok
+}
+
 // Specs returns every declared spec in stable order, for context refresh and diagnostics.
 func (r *ToolRegistry) Specs() []ToolSpec {
 	out := make([]ToolSpec, 0, len(r.order))
@@ -131,29 +166,139 @@ func (r *ToolRegistry) IDs() []string {
 	return out
 }
 
-// --- built-in tools used by the proofs and by local execution -------------------------------------------------
+// --- process execution -----------------------------------------------------------------------------------
 
-// CommandTool is a declared command tool. It runs a resolved executable through a caller-supplied runner,
-// which keeps the proof deterministic while still recording the executable, transport and exit status.
+// ProcessResult is the outcome of one real process invocation. Resolution and Started are produced by the
+// runner from actual operating-system operations, not asserted by a caller.
+type ProcessResult struct {
+	Resolution ResolutionState
+	Started    bool
+	Executable string
+	ExitStatus int
+	Stdout     string
+	Stderr     string
+	Err        error
+}
+
+// ProcessRunner resolves and runs one command. It exists so that resolution and process start are real,
+// attributable operations; a deterministic runner may be injected, but a runner that cannot attest what it
+// did must fail closed rather than report success.
+type ProcessRunner interface {
+	Run(ctx context.Context, executable string, args []string, dir string) ProcessResult
+}
+
+// OSProcessRunner is the production runner: it resolves through exec.LookPath and starts the process
+// through os/exec, capturing exit status and output.
+type OSProcessRunner struct{}
+
+func (OSProcessRunner) Run(ctx context.Context, executable string, args []string, dir string) ProcessResult {
+	resolved, err := exec.LookPath(executable)
+	if err != nil {
+		// the binary could not be resolved: TOOL_NOT_FOUND, never COMMAND_FAILED and never PASS
+		return ProcessResult{Resolution: ResolutionNotFound, Executable: executable,
+			ExitStatus: -1, Err: err}
+	}
+	command := exec.CommandContext(ctx, resolved, args...)
+	if dir != "" {
+		command.Dir = dir
+	}
+	var stdout, stderr strings.Builder
+	command.Stdout = &stdout
+	command.Stderr = &stderr
+	if err := command.Start(); err != nil {
+		// resolved but never started: COMMAND_FAILED
+		return ProcessResult{Resolution: ResolutionResolved, Started: false, Executable: resolved,
+			ExitStatus: -1, Stdout: stdout.String(), Stderr: stderr.String(), Err: err}
+	}
+	waitErr := command.Wait()
+	exitStatus := 0
+	if command.ProcessState != nil {
+		exitStatus = command.ProcessState.ExitCode()
+	}
+	if waitErr != nil {
+		// A process that ran to completion with a rejected exit status is a *completed* command: the exit
+		// status carries the failure and Err stays empty. Any other wait error means the process did not
+		// complete (killed, cancelled, transport failure), which is what makes a mutation uncertain.
+		if _, isExit := waitErr.(*exec.ExitError); !isExit {
+			return ProcessResult{Resolution: ResolutionResolved, Started: true, Executable: resolved,
+				ExitStatus: -1, Stdout: stdout.String(), Stderr: stderr.String(), Err: waitErr}
+		}
+	}
+	return ProcessResult{Resolution: ResolutionResolved, Started: true, Executable: resolved,
+		ExitStatus: exitStatus, Stdout: stdout.String(), Stderr: stderr.String()}
+}
+
+// CommandTool is a declared command tool. It runs a resolved executable either through an injected runner
+// (for deterministic proofs) or through the real OSProcessRunner, and it evaluates a required semantic
+// assertion. It can never reach PASS without resolution, process start and a satisfied assertion.
 type CommandTool struct {
 	ToolSpec
-	// Run executes the command. It is injected so tests can be deterministic without weakening the
-	// recorded evidence semantics.
+	// Command is the executable to resolve. Required when Run is not set.
+	Command string
+	Args    []string
+	Dir     string
+	// Runner performs resolution and invocation. When nil, OSProcessRunner is used.
+	Runner ProcessRunner
+	// Run may replace the command execution entirely (deterministic fixtures). A replaced execution must
+	// still attest resolution and start, otherwise the outcome cannot be PASS.
 	Run func(ctx context.Context, req ToolRequest) ToolOutcome
+	// AssertionName names the semantic assertion and Assert evaluates it against the real process result.
+	// Missing assertion evaluation means the assertion cannot be satisfied, so the outcome is
+	// ASSERTION_FAILED — never PASS.
+	AssertionName string
+	Assert        func(result ProcessResult) bool
 }
 
 func (c CommandTool) Spec() ToolSpec { return c.ToolSpec }
 
 func (c CommandTool) Invoke(ctx context.Context, req ToolRequest) ToolOutcome {
-	if c.Run == nil {
-		return ToolOutcome{ExitStatus: 127, ToolNotFound: true, Stderr: "no runner configured",
-			ResolvedExecutable: "(unresolved)", Transport: "local"}
+	if c.Run != nil {
+		return c.Run(ctx, req)
 	}
-	return c.Run(ctx, req)
+	if c.Command == "" {
+		// no execution route configured: fail closed, and never claim the tool was missing
+		return ToolOutcome{Resolution: ResolutionNotAttempted, Started: false, ExitStatus: -1,
+			Transport: "local", Assertion: c.AssertionName,
+			Err: errors.New("tool has no command and no runner: it cannot be executed")}
+	}
+	runner := c.Runner
+	if runner == nil {
+		runner = OSProcessRunner{}
+	}
+	result := runner.Run(ctx, c.Command, c.Args, c.Dir)
+	outcome := ToolOutcome{
+		Resolution:         result.Resolution,
+		Started:            result.Started,
+		ResolvedExecutable: result.Executable,
+		Transport:          "local",
+		ExitStatus:         result.ExitStatus,
+		Stdout:             result.Stdout,
+		Stderr:             result.Stderr,
+		Assertion:          c.AssertionName,
+		Err:                result.Err,
+		Summary:            "ran " + result.Executable,
+	}
+	if result.Resolution == ResolutionNotFound {
+		outcome.Summary = "could not resolve " + c.Command
+		return outcome
+	}
+	if !result.Started {
+		outcome.Summary = "failed to start " + result.Executable
+		return outcome
+	}
+	if c.Assert == nil {
+		outcome.Summary = "no assertion could be evaluated for " + result.Executable
+		return outcome
+	}
+	outcome.AssertionSatisfied = c.Assert(result)
+	return outcome
 }
 
 // HTTPProbeTool is a read-only tool that only establishes a connection to an endpoint. Calling a service is
 // a relation: it can never create ownership or responsibility (packet §21, TPR-MODEL-005).
+//
+// A probe must perform a real exchange. A missing probe transport fails closed: it never fabricates
+// reachability.
 type HTTPProbeTool struct {
 	ToolSpec
 	Probe func(ctx context.Context, endpoint string) (bool, error)
@@ -164,15 +309,19 @@ func (t HTTPProbeTool) Spec() ToolSpec { return t.ToolSpec }
 func (t HTTPProbeTool) Invoke(ctx context.Context, req ToolRequest) ToolOutcome {
 	endpoint := req.Args["endpoint"]
 	if t.Probe == nil {
-		return ToolOutcome{ExitStatus: 0, Assertion: "endpoint answers", AssertionSatisfied: true,
-			Transport: "local-http", ResolvedExecutable: "http-probe", Stdout: "reachable " + endpoint,
-			Summary: "connected to " + endpoint + " (relation only)"}
+		return ToolOutcome{Resolution: ResolutionNotAttempted, Started: false, ExitStatus: -1,
+			Transport: "local-http", Assertion: "endpoint answers",
+			Err: errors.New("probe transport is not configured: no exchange was performed")}
 	}
 	ok, err := t.Probe(ctx, endpoint)
 	if err != nil {
-		return ToolOutcome{Err: err, Transport: "local-http", ResolvedExecutable: "http-probe"}
+		// the exchange was started but did not complete: COMMAND_FAILED, not a fabricated PASS
+		return ToolOutcome{Resolution: ResolutionResolved, Started: true,
+			ResolvedExecutable: "http-probe:" + endpoint, Transport: "local-http", ExitStatus: -1,
+			Assertion: "endpoint answers", Err: err}
 	}
-	return ToolOutcome{ExitStatus: 0, Assertion: "endpoint answers", AssertionSatisfied: ok,
-		Transport: "local-http", ResolvedExecutable: "http-probe",
+	return ToolOutcome{Resolution: ResolutionResolved, Started: true,
+		ResolvedExecutable: "http-probe:" + endpoint, Transport: "local-http", ExitStatus: 0,
+		Assertion: "endpoint answers", AssertionSatisfied: ok,
 		Stdout: "reachable=" + fmt.Sprint(ok), Summary: "probed " + endpoint + " (relation only)"}
 }

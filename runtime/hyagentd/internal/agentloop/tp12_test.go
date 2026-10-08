@@ -101,8 +101,8 @@ func TestTP12ProofA_ProviderSessionLoss(t *testing.T) {
 		t.Fatalf("a fresh session must be established: %+v", resumed)
 	}
 	// a new attempt after the transient failure completes normally
-	f.edit.Push(ToolOutcome{ExitStatus: 0, Assertion: "applied", AssertionSatisfied: true,
-		Transport: "local", ProducedEvidence: []string{testEvidence}})
+	f.edit.Push(attested(ToolOutcome{ExitStatus: 0, Assertion: "applied", AssertionSatisfied: true,
+		Transport: "local", ProducedEvidence: []string{testEvidence}}))
 	f.provider.Script(work.WorkID, mutation("act-edit", "repo.edit"), finalTurn("applied"))
 	outcome, err = f.loop.RetryWork(ctx(), work.WorkID, "provider session was re-established", Budget{})
 	if err != nil {
@@ -178,8 +178,8 @@ func TestTP12ProofB_CrashAfterAuthorizedBeforeTool(t *testing.T) {
 // the Result survives and the committed invocation is not executed again.
 func TestTP12ProofC1_CrashAfterToolResult(t *testing.T) {
 	f := newFixture(t)
-	f.edit.Push(ToolOutcome{ExitStatus: 0, Assertion: "applied", AssertionSatisfied: true,
-		Transport: "local", ProducedEvidence: []string{testEvidence}})
+	f.edit.Push(attested(ToolOutcome{ExitStatus: 0, Assertion: "applied", AssertionSatisfied: true,
+		Transport: "local", ProducedEvidence: []string{testEvidence}}))
 	work := f.scriptRun(t, testWorkID, mutation("act-edit", "repo.edit"), finalTurn("applied"))
 	f.crashAt("run.finalize")
 
@@ -222,8 +222,8 @@ func TestTP12ProofC1_CrashAfterToolResult(t *testing.T) {
 		t.Fatalf("produced evidence must survive: %+v (%v)", evidence, err)
 	}
 	// and a fresh attempt can finish the work
-	f.edit.Push(ToolOutcome{ExitStatus: 0, Assertion: "applied", AssertionSatisfied: true,
-		Transport: "local", ProducedEvidence: []string{testEvidence}})
+	f.edit.Push(attested(ToolOutcome{ExitStatus: 0, Assertion: "applied", AssertionSatisfied: true,
+		Transport: "local", ProducedEvidence: []string{testEvidence}}))
 	f.provider.Script(work.WorkID, mutation("act-edit", "repo.edit"), finalTurn("applied"))
 	outcome, err := f.loop.RetryWork(ctx(), work.WorkID, "resume after crash", Budget{})
 	if err != nil {
@@ -241,8 +241,8 @@ func TestTP12ProofC1_CrashAfterToolResult(t *testing.T) {
 // execution requires recovery, and nothing retries the mutation blindly.
 func TestTP12ProofC2_UncertainMutationIsNotRetried(t *testing.T) {
 	f := newFixture(t)
-	f.edit.Push(ToolOutcome{ExitStatus: 0, Assertion: "applied", AssertionSatisfied: true,
-		Transport: "local", ProducedEvidence: []string{testEvidence}})
+	f.edit.Push(attested(ToolOutcome{ExitStatus: 0, Assertion: "applied", AssertionSatisfied: true,
+		Transport: "local", ProducedEvidence: []string{testEvidence}}))
 	work := f.scriptRun(t, testWorkID, mutation("act-edit", "repo.edit"), finalTurn("applied"))
 	f.crashAt("invocation.complete")
 
@@ -284,8 +284,8 @@ func TestTP12ProofC2_UncertainMutationIsNotRetried(t *testing.T) {
 	}
 	// a new attempt must not repeat the same logical action while its side effect is still uncertain
 	f.provider.Script(work.WorkID, mutation("act-edit", "repo.edit"), finalTurn("applied"))
-	f.edit.Push(ToolOutcome{ExitStatus: 0, Assertion: "applied", AssertionSatisfied: true,
-		Transport: "local", ProducedEvidence: []string{testEvidence}})
+	f.edit.Push(attested(ToolOutcome{ExitStatus: 0, Assertion: "applied", AssertionSatisfied: true,
+		Transport: "local", ProducedEvidence: []string{testEvidence}}))
 	outcome, err := f.loop.RetryWork(ctx(), work.WorkID, "operator decided to continue", Budget{})
 	if err != nil {
 		t.Fatalf("retry: %v", err)
@@ -309,9 +309,18 @@ func TestTP12ProofC2_UncertainMutationIsNotRetried(t *testing.T) {
 	if err != nil {
 		t.Fatalf("invocation: %v", err)
 	}
-	if _, err := f.loop.ResolveUncertainInvocation(ctx(), uncertain.InvocationID,
-		"verified out of band that the edit did not reach the repository"); err != nil {
-		t.Fatalf("resolve uncertain invocation: %v", err)
+	authority := f.writeAuthority(t, "docs/implementation/recovery-authority.md",
+		"the accepted decision that allows this action to be retried once the effect is reconciled")
+	decision := f.reconcileDecision(t, uncertain.InvocationID, authority)
+	reconciled, stored, err := f.loop.ReconcileUncertainInvocation(ctx(), uncertain.InvocationID, decision)
+	if err != nil {
+		t.Fatalf("reconcile uncertain invocation: %v", err)
+	}
+	if reconciled.State != InvocationNotRun || reconciled.RecoveryDecisionID != decision.DecisionID {
+		t.Fatalf("the reconciled invocation must record its decision: %+v", reconciled)
+	}
+	if stored.AuthorizationPath == "" || stored.Outcome != RecoveryNotApplied {
+		t.Fatalf("the decision must record the resolved authority and the outcome: %+v", stored)
 	}
 	f.provider.Script(work.WorkID, mutation("act-edit", "repo.edit"), finalTurn("applied"))
 	outcome, err = f.loop.RetryWork(ctx(), work.WorkID, "after explicit resolution", Budget{})
@@ -364,7 +373,7 @@ func TestTP12ProofD_FrozenStateSurvivesRestart(t *testing.T) {
 		t.Fatalf("recovery must state that it does not unfreeze: %v", report.Notes)
 	}
 	// and a mutating action is still refused after the restart
-	f.shell.Push(ToolOutcome{ExitStatus: 0, Assertion: "done", AssertionSatisfied: true})
+	f.shell.Push(attested(ToolOutcome{ExitStatus: 0, Assertion: "done", AssertionSatisfied: true}))
 	outcome, err = f.loop.RunWork(ctx(), drifting.WorkID, Budget{})
 	if err != nil {
 		t.Fatalf("run after restart: %v", err)

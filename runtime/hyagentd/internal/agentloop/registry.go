@@ -31,6 +31,10 @@ type Options struct {
 	Validation ValidationRunner
 	// Scope isolates this loop's facts; defaults to DefaultAgentScope.
 	Scope string
+	// WorkspaceRoot is the root used to resolve relative authority references (a Human evidence id under
+	// .agents/requirements/evidence/, or a repository artifact). It defaults to the workspace the factstore
+	// was opened on.
+	WorkspaceRoot string
 }
 
 // Loop is the Native Agent Loop. It consumes Goal Guard, Requirement Realization and Responsibility; it
@@ -43,6 +47,7 @@ type Loop struct {
 	provider       Provider
 	tools          *ToolRegistry
 	scope          string
+	workspaceRoot  string
 	fault          func(stage string) error
 }
 
@@ -68,8 +73,13 @@ func Open(ctx context.Context, workspaceRoot string, opts Options) (*Loop, error
 	if scope == "" {
 		scope = DefaultAgentScope
 	}
+	root := opts.WorkspaceRoot
+	if root == "" {
+		root = workspaceRoot
+	}
 	return &Loop{store: store, guard: guard, responsibility: opts.Responsibility,
-		validation: opts.Validation, provider: opts.Provider, tools: opts.Tools, scope: scope}, nil
+		validation: opts.Validation, provider: opts.Provider, tools: opts.Tools, scope: scope,
+		workspaceRoot: root}, nil
 }
 
 func (l *Loop) Close() error {

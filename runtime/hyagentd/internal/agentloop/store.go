@@ -446,7 +446,15 @@ func (l *Loop) completeInvocation(ctx context.Context, execution Execution, invo
 			RecordedAt: time.Now().UTC()}, nil); err != nil {
 			return err
 		}
-		next, err := l.updateExecution(ctx, tx, current, execState, reason, "invocation-completed")
+		// A cancel, freeze or recovery that arrived while the tool was running must not reject the real
+		// result: the execution keeps that phase, the Result and Evidence are committed, and the finalizer
+		// decides what the phase means (#88 B3).
+		target := execState
+		switch current.State {
+		case ExecCancelRequested, ExecFrozenReplanRequired, ExecRecoveryRequired:
+			target = current.State
+		}
+		next, err := l.updateExecution(ctx, tx, current, target, reason, "invocation-completed")
 		if err != nil {
 			return err
 		}

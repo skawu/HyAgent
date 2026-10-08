@@ -79,8 +79,8 @@ func TestNegative02_StaleGoalRevisionAuthority(t *testing.T) {
 		t.Fatalf("a stale revision must be refused: %+v", staleRequest)
 	}
 	// and the loop's own execution is admitted against current facts only
-	f.edit.Push(ToolOutcome{ExitStatus: 0, Assertion: "applied", AssertionSatisfied: true,
-		Transport: "local", ProducedEvidence: []string{testEvidence}})
+	f.edit.Push(attested(ToolOutcome{ExitStatus: 0, Assertion: "applied", AssertionSatisfied: true,
+		Transport: "local", ProducedEvidence: []string{testEvidence}}))
 	outcome, err := f.loop.RunWork(ctx(), work.WorkID, Budget{})
 	if err != nil {
 		t.Fatalf("run: %v", err)
@@ -109,8 +109,8 @@ func TestNegative02_StaleGoalRevisionAuthority(t *testing.T) {
 func TestNegative03_RetryDoesNotReuseAuthority(t *testing.T) {
 	f := newFixture(t)
 	// the first attempt fails, so a retry is legitimate
-	f.edit.Push(ToolOutcome{ExitStatus: 1, Stderr: "transient tool failure", Transport: "local",
-		ResolvedExecutable: "/usr/bin/make"})
+	f.edit.Push(attested(ToolOutcome{ExitStatus: 1, Stderr: "transient tool failure", Transport: "local",
+		ResolvedExecutable: "/usr/bin/make"}))
 	work := f.scriptRun(t, testWorkID, mutation("act-edit", "repo.edit"), finalTurn("applied"))
 	if _, err := f.loop.RunWork(ctx(), work.WorkID, Budget{}); err != nil {
 		t.Fatalf("run: %v", err)
@@ -126,8 +126,8 @@ func TestNegative03_RetryDoesNotReuseAuthority(t *testing.T) {
 	_, firstInvocation := firstInvocation(t, f, work.WorkID)
 
 	f.provider.Script(work.WorkID, mutation("act-edit", "repo.edit"), finalTurn("applied"))
-	f.edit.Push(ToolOutcome{ExitStatus: 0, Assertion: "applied", AssertionSatisfied: true,
-		Transport: "local", ProducedEvidence: []string{testEvidence}})
+	f.edit.Push(attested(ToolOutcome{ExitStatus: 0, Assertion: "applied", AssertionSatisfied: true,
+		Transport: "local", ProducedEvidence: []string{testEvidence}}))
 	outcome, err := f.loop.RetryWork(ctx(), work.WorkID, "second attempt", Budget{})
 	if err != nil {
 		t.Fatalf("retry: %v", err)
@@ -273,8 +273,8 @@ func TestNegative09To10And24_SuccessIsNotAcceptance(t *testing.T) {
 			Section: "TPR-GOAL-006"}}); err != nil {
 		t.Fatalf("register requirement: %v", err)
 	}
-	f.edit.Push(ToolOutcome{ExitStatus: 0, Assertion: "pipeline automation applied", AssertionSatisfied: true,
-		Transport: "local", ProducedEvidence: []string{testEvidence}})
+	f.edit.Push(attested(ToolOutcome{ExitStatus: 0, Assertion: "pipeline automation applied", AssertionSatisfied: true,
+		Transport: "local", ProducedEvidence: []string{testEvidence}}))
 	work := f.scriptRun(t, testWorkID, mutation("act-edit", "repo.edit"), finalTurn("applied"))
 	outcome, err := f.loop.RunWork(ctx(), work.WorkID, Budget{})
 	if err != nil {
@@ -333,7 +333,7 @@ func TestNegative12_MissingEvidenceIsNotSuccess(t *testing.T) {
 	f := newFixture(t)
 	work := f.scriptRun(t, testWorkID, mutation("act-edit", "repo.edit"), finalTurn("applied"))
 	// the tool succeeds but produces no evidence at all
-	f.edit.Push(ToolOutcome{ExitStatus: 0, Assertion: "applied", AssertionSatisfied: true, Transport: "local"})
+	f.edit.Push(attested(ToolOutcome{ExitStatus: 0, Assertion: "applied", AssertionSatisfied: true, Transport: "local"}))
 	outcome, err := f.loop.RunWork(ctx(), work.WorkID, Budget{})
 	if err != nil {
 		t.Fatalf("run: %v", err)
@@ -505,10 +505,10 @@ func TestNegative17To18_RestartNeverFakesExecution(t *testing.T) {
 func TestNegative19_DuplicateProposalIsDeduped(t *testing.T) {
 	f := newFixture(t)
 	f.edit.Push(
-		ToolOutcome{ExitStatus: 0, Assertion: "applied", AssertionSatisfied: true, Transport: "local",
-			ProducedEvidence: []string{testEvidence}},
-		ToolOutcome{ExitStatus: 0, Assertion: "applied again", AssertionSatisfied: true, Transport: "local",
-			ProducedEvidence: []string{testEvidence}})
+		attested(ToolOutcome{ExitStatus: 0, Assertion: "applied", AssertionSatisfied: true, Transport: "local",
+			ProducedEvidence: []string{testEvidence}}),
+		attested(ToolOutcome{ExitStatus: 0, Assertion: "applied again", AssertionSatisfied: true, Transport: "local",
+			ProducedEvidence: []string{testEvidence}}))
 	work := f.scriptRun(t, testWorkID,
 		mutation("act-edit", "repo.edit"),
 		mutation("act-edit", "repo.edit"),
@@ -535,8 +535,8 @@ func TestNegative19_DuplicateProposalIsDeduped(t *testing.T) {
 // 20. An illegal execution state transition fails closed.
 func TestNegative20_IllegalTransitionFailsClosed(t *testing.T) {
 	f := newFixture(t)
-	f.edit.Push(ToolOutcome{ExitStatus: 0, Assertion: "applied", AssertionSatisfied: true,
-		Transport: "local", ProducedEvidence: []string{testEvidence}})
+	f.edit.Push(attested(ToolOutcome{ExitStatus: 0, Assertion: "applied", AssertionSatisfied: true,
+		Transport: "local", ProducedEvidence: []string{testEvidence}}))
 	work := f.scriptRun(t, testWorkID, mutation("act-edit", "repo.edit"), finalTurn("applied"))
 	if _, err := f.loop.RunWork(ctx(), work.WorkID, Budget{}); err != nil {
 		t.Fatalf("run: %v", err)
@@ -572,7 +572,7 @@ func TestNegative20_IllegalTransitionFailsClosed(t *testing.T) {
 // 21. Bounded turn and invocation budgets prevent an infinite loop.
 func TestNegative21_BudgetStopsInfiniteLoops(t *testing.T) {
 	f := newFixture(t)
-	f.edit.Push(ToolOutcome{ExitStatus: 0, Assertion: "applied", AssertionSatisfied: true, Transport: "local"})
+	f.edit.Push(attested(ToolOutcome{ExitStatus: 0, Assertion: "applied", AssertionSatisfied: true, Transport: "local"}))
 	// an endless plan: every turn proposes another action
 	responses := make([]ProviderResponse, 0, 12)
 	for i := 0; i < 12; i++ {
@@ -618,8 +618,8 @@ func TestNegative22_SessionLossDoesNotLoseWork(t *testing.T) {
 // 23. An execution failure does not automatically fail the Goal.
 func TestNegative23_ExecutionFailureDoesNotFailGoal(t *testing.T) {
 	f := newFixture(t)
-	f.shell.Push(ToolOutcome{ExitStatus: 1, Stderr: "boom", Transport: "local",
-		ResolvedExecutable: "/bin/sh"})
+	f.shell.Push(attested(ToolOutcome{ExitStatus: 1, Stderr: "boom", Transport: "local",
+		ResolvedExecutable: "/bin/sh"}))
 	work := f.scriptRun(t, testWorkID, mutation("act-shell", "shell.run"), finalTurn("done"))
 	outcome, err := f.loop.RunWork(ctx(), work.WorkID, Budget{})
 	if err != nil {

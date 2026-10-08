@@ -140,6 +140,10 @@ same Work identity, new Execution identity, new Admission
 
 - durable 状态：`CANCEL_REQUESTED` → `CANCELLED`。
 - cancel 后 **不再启动新的 mutating tool**（provider turn 中与 side effect 前各有一次检查）。
+- **cancel 不得把正在执行的外部副作用伪装成"安全取消"**（#88 B3）：若 execution 仍有 `STARTED` 的 mutation，
+  直接 `CancelExecution` 不会写入终态 `CANCELLED`，而是把该 invocation 归为 `UNCERTAIN` 并将 execution 置为
+  `RECOVERY_REQUIRED`（返回错误说明无法完成取消）；只有没有任何在途 mutation 时取消才到达 `CANCELLED`。
+  取消期间工具返回的真实 Result/Evidence 仍必须提交（执行保留其取消相位，由 finalizer 决定含义）。
 - provider turn 通过 `context` 取消；tool 取消能力由 tool 自身决定。
 - 已提交 side effect **不能伪装成未发生**：已完成 invocation/Result 保留；仍在 `STARTED` 的 mutation 归为
   `UNCERTAIN` + `RECOVERY_REQUIRED`。
@@ -159,7 +163,7 @@ Allowed Work Set（allowed/forbidden/blocked + derivation basis）、blocker、W
 | **A provider session lost** | session 标记 `LOST`；Goal / Work / Execution history / Allowed Work Set 全部保留；`ResumeProviderSession` 建立新 session |
 | **B AUTHORIZED 但 tool 未开始** | 重启后 execution 仍为 `AUTHORIZED`，无 invocation/Result；`RecoverWork` → `RECOVERY_REQUIRED`；**绝不假装已执行** |
 | **C tool 已执行、下一 provider turn 前崩溃** | Result/Evidence 已存在 → 不重复执行；execution → `RECOVERY_REQUIRED`，新 attempt 继续 |
-| **C' mutation 在执行中崩溃** | invocation → `UNCERTAIN`、execution → `RECOVERY_REQUIRED`，**不盲目重试**；显式解除后才可再次执行 |
+| **C' mutation 在执行中崩溃** | invocation → `UNCERTAIN`、execution → `RECOVERY_REQUIRED`，**不盲目重试**；只有在**可审计、有授权、可归属且经过验证**的恢复决策后才可再次执行（见 §24 B2） |
 | **D frozen 状态重启** | 仍为 `FROZEN_REPLAN_REQUIRED`，不会恢复 `ACTIVE` |
 
 ## 13. Exactly-once / at-least-once 边界
@@ -177,13 +181,28 @@ Allowed Work Set（allowed/forbidden/blocked + derivation basis）、blocker、W
   `AcceptanceClaimed = false`，requirement 状态由 #101 查询（负向 9/10/24）。
 - 必需证据缺失时 Work 不得 SUCCEEDED（负向 11/12）：成功判定读取 Goal Guard 的 current evidence 事实，
   不读取模型自述。
+- **Work 完成依据是 durable、可审计的**（#88 B4），provider 自述永远不是依据：
+
+  | basis | 条件 |
+  |---|---|
+  | `EVIDENCE_BACKED` | Work 声明的每条必需证据都是 Goal Guard 的 current evidence |
+  | `ACTION_BACKED` | Work 未声明必需证据，但本次 execution 有至少一个已提交的 `PASS` Result |
+  | `AUTHORIZED_NO_OP` | Work 未声明必需证据，且带有可解析授权的显式 no-op 声明（`NoOpCompletion`） |
+
+  三者之外一律 `FAILED`（`ErrNoCompletionBasis`），原因必须点名缺什么；basis / authority / facts 随 Work 一起
+  durable 记录。
 
 ## 15. Evidence persistence
 
 每次实际命令/tool 调用记录：Execution ID、Tool Invocation ID、action、resolved executable、transport、
 exit status、stdout/stderr digest 与有界摘录、start/end、result state、provenance、Goal revision、Work ID、
-Transport。result state 复用已接受的判定规则：`PASS` 需要 tool 解析成功 + 进程启动 + exit 被接受 +
-语义断言成立；空输出**绝不**是 PASS（`ASSERTION_FAILED`），tool 无法解析是 `TOOL_NOT_FOUND`。
+Transport。result state 复用已接受的判定规则（#104/#105）：`PASS` 需要 tool **解析成功 + 进程已启动 + exit 被接受 +
+语义断言成立**。判定只使用 tool 明确声明的证明事实（`Resolution` / `Started`），不接受"exit=0 且断言为真"的
+无证明自述：缺少 resolution 或 start 证明一律 `COMMAND_FAILED`。空输出**不等于**未执行——真实执行且断言成立时
+空输出可以是 PASS，而断言不成立是 `ASSERTION_FAILED`，二进制无法解析是 `TOOL_NOT_FOUND`。
+`Result` 持久记录 `Resolution` / `ProcessStarted` / `AssertionSatisfied` / `ExitStatus` / resolved executable /
+transport，因此判定链本身可审计。`CommandTool` 通过 `ProcessRunner`（默认 `OSProcessRunner`，真实
+`exec.LookPath` + `os/exec`）执行；缺少执行通道或缺少探针 transport 时 **fail closed**，绝不虚构成功。
 
 ## 16. Responsibility / resource boundary
 
@@ -252,7 +271,20 @@ TP-12 C' in-flight mutation       → UNCERTAIN；不盲目重试；显式解除
 TP-12 D frozen restart            FROZEN_REPLAN_REQUIRED 保持，不恢复 ACTIVE
 ```
 
-## 22. Explicit non-goals
+## 22. Rework #88（B1–B4）语义补充
+
+- **B2 不确定性解除必须可验证**：`ReconcileUncertainInvocation` 取代了仅凭字符串解围栏的旧路径。解除要求
+  全部成立：`decision id` / 可归属 `resolved_by` / `reason`；`outcome` 明确区分 `NOT_APPLIED`（确认未发生）与
+  `APPLIED_RECONCILED`（已发生并已对账，且必须写明 `applied_effect`）；`AuthorizationRef` 必须在 workspace 内
+  **可解析**（仓库工件或 `.agents/requirements/evidence/` 下的 Human evidence）；至少一条 evidence，且每条都要
+  经 loop 校验（Human/authority 引用可解析并记录 digest；`TOOL_OBSERVATION` 必须指向本 loop 已声明的 tool；
+  `INVOCATION_NOT_STARTED` 必须由 durable Result 的 `ProcessStarted=false` 证明）。任何一条不满足 → 围栏保持
+  关闭、invocation 仍为 `UNCERTAIN`、不记录任何决策。决策与状态变更在同一事务提交，重启后同样生效且不可重放。
+- **B3 取消与在途 mutation**：见 §10；分类规则由 `classifyInFlightInvocations` 统一实现，finalize / 取消 /
+  恢复共用，因此不存在"某条路径把未完成副作用当作已完成或已安全取消"的可能。
+- **B4 完成依据**：见 §14；`RequiredEvidence=[]` 且 provider 仅返回 `Final=true`/零提案，**不构成**成功依据。
+
+## 23. Explicit non-goals
 
 不做：#89 Provider Router / provider selection / fallback / API key manager · #90 MCP · #91 Desktop · #102 ·
 generalized workflow engine · multi-agent scheduler · distributed orchestration · cloud queue · generic BPM ·
