@@ -76,7 +76,28 @@ Human Evidence：`requirements/evidence/HRE-20260928-027-local-build-test-defaul
 
 命令结果的判定规则（command resolution → process invocation → exit-code validation → stdout/stderr capture → semantic assertion；`TOOL_NOT_FOUND` / `COMMAND_FAILED` / `ASSERTION_FAILED` / `PASS`）**不在本文件重复定义**；canonical 定义见 `AGENTS.md` § Validation execution policy / Validation command result truthfulness（Issue #105）。
 
-## 当前实施主线
+## 当前实施主线（as-of 2026-10-08）
+
+**当前权威链**：root `AGENTS.md` → `.agents/` Accepted Human/Product/Architecture/Design/Technology facts → `docs/implementation/implementation-wbs-v2.md` → GitHub #86（总主线）及当前 Issue/PR。旧的 HOLD/Runner 快照不是当前授权。
+
+- **Human Stage Gate A：PRODUCT RUNTIME IMPLEMENTATION AUTHORIZED**。Human 在 #86 明确选择进入产品实现阶段（comment #5906841894），不得用过期的治理阶段 HOLD 覆盖该决策。
+- #87 Factstore V11：**ENGINEERING ACCEPTED / INTEGRATED**（PR #118）。
+- #100 Goal Guard：**ENGINEERING ACCEPTED / INTEGRATED**（PR #120 + #122，最终 Owner #6049178502）。
+- #101 Requirement Realization：**ENGINEERING ACCEPTED / INTEGRATED**（PR #123，最终 Owner #6050379786）。
+- #93 Responsibility / Resource Attribution：**ENGINEERING ACCEPTED / INTEGRATED**（PR #124，最终 Owner #6051409657）。
+- **#88 Native Agent Loop：ACTIVE / OWNER R2 REWORK REQUIRED**。PR #125 HEAD `4fb7edbf6fbccf53183db5052271933186105be0`，尚未合并、不可声称 Engineering Acceptance；参见 #88/#125 的 R2 Review。
+- **#89/#90/#91/#102：BLOCKED**，不因 #88 存在机器 PASS 自动解锁。
+- **#126 ADS-owned AI scratch governance**：HRE-20261008-001/002/003 随 PR #127 正式归档，D0 设计随 PR #128 归档；**D1 实施与确定性验证未执行，D2 历史资产安全清理未执行**。其本地执行必须避免与 #88 同一活动 workspace 并发修改。
+- **角色和执行真实性**：远程 Owner 与本地 Executor 都遵循 ADS；发布 Issue Packet != 实际 dispatch；`git status clean` != ADS 临时资产清理完成；机器 PASS != Owner Review / Acceptance。
+- **验证政策**：local build/test 为默认；workflow 仅在 Human 明确授权时介入。环境 toolchain 为宿主前置条件，不被自动变成 HyAgent Product subsystem（#108）。
+
+下列内容为截至 2026-09-28 的 **Historical Snapshot**，只保留原始事实来源与旧决策演进；不得由其重新推导当前 HOLD 状态。
+
+---
+
+### Historical snapshot（2026-09-28，已被 #86 Human Stage Gate A 及后续合并取代）
+
+#### 旧“当前实施主线”
 
 Implementation WBS V2 已生效；当前阶段为 **ADS 自校验 / 确定性治理硬化 / 迁移与 Conformance 收口**：
 
@@ -102,3 +123,4 @@ Implementation WBS V2 已生效；当前阶段为 **ADS 自校验 / 确定性治
 #87 除事实持久化外，必须支持 Responsibility Boundary Fact，并验证 `localhost != ownership`、`relation != responsibility` 等系统不变量。
 
 Human-facing 文档与界面优先使用中文主称；机器枚举、Schema、代码标识和第三方正式技术名称保持英文稳定。
+
