@@ -178,8 +178,10 @@ func (r *Registry) relationsForResource(ctx context.Context, rd factReader, res 
 			continue
 		}
 		rel.FactID = fact.ID
-		// only the current projection of a relation counts
-		if current, err := r.CurrentRelation(ctx, rel.RelationID); err == nil {
+		// only the current projection of a relation counts. The read must go through the caller's reader: a
+		// read through the store pool while a write transaction is open would use a second connection and
+		// deadlock against the transaction that is asking for this projection.
+		if current, err := r.currentRelation(ctx, rd, rel.RelationID); err == nil {
 			rel = current
 		}
 		if rel.Superseded {
