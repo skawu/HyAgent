@@ -1,6 +1,6 @@
 # HyAgent Implementation
 
-> 当前阶段：**ADS 自校验 / 确定性治理硬化 / 迁移与 Conformance 收口；HyAgent 产品实现 HOLD**
+> 当前阶段：**Human Stage Gate A 已授权 Product Runtime implementation；#88 Owner R2 REWORK REQUIRED**（历史阶段见下文）
 
 ## 当前基线
 
@@ -16,7 +16,40 @@
 
 `implementation-wbs-v1.md` 保留 historical provenance，不再作为 current execution plan。
 
-## Current Mainline
+## 当前执行主线（2026-10-08）
+
+Human Stage Gate A 已由 #86 明确授权 **HyAgent Product Runtime implementation**；旧 ADS 自校验阶段及 HOLD 说明不再是当前执行 Authority。已接受 Product V4/V5、Architecture V3、Detailed Design V2、Technology V3 与 WBS V2 不变。
+
+| WBS | Issue / 组件 | 当前事实 |
+|---|---|---|
+| P0A-01 | #87 Semantic Fact Repository V11 | ENGINEERING ACCEPTED / INTEGRATED — PR #118 |
+| P0A-02 | #100 Goal Guard | ENGINEERING ACCEPTED / INTEGRATED — PR #120/#122 |
+| P0A-03 | #101 Requirement Realization | ENGINEERING ACCEPTED / INTEGRATED — PR #123 |
+| P0A-04 | #93 Responsibility / Resource Attribution | ENGINEERING ACCEPTED / INTEGRATED — PR #124 |
+| P0A-05 | #88 Native Agent Loop | **ACTIVE / R2 OWNER REWORK REQUIRED** — PR #125 remains OPEN, head `4fb7edbf6fbccf53183db5052271933186105be0` |
+| P0A-06..08 | #89 / #90 / #91 | BLOCKED until #88 Owner Engineering Acceptance + dependency admission |
+| P0C-06 | #102 | BLOCKED |
+| P0A-09 | #92 Qt Commercial readiness | Nonblocking Evidence collection |
+
+## 并行 ADS 自治理改进
+
+- #126：AI 开发过程的 ADS-owned 临时资产目录、保留、清理与复用评价。HRE-20261008-001/002/003 已随 PR #127 合并；分析/设计 D0 已随 PR #128 合并。**D1 机制未实现/未本地验证，D2 旧文件安全清理未执行**，不得据此宣称整洁。
+- Git 管项目正式代码与资产；ADS 管 Agent 生成的开发临时资产。Owner（包括远程）和 Executor（包括本地）均受 ADS 约束。Git worktree clean 不等于 ADS scratch clean。
+- 当前 #88 的已准入返工与 #126 的治理工作相互独立。不得并发修改相同本地活动工作区，也不得使用 Issue 中的待执行 packet 冒充实际跨 Agent dispatch。
+
+## 当前验证与权威边界
+
+- **Local build/test DEFAULT; CI/workflow OPT-IN by Human only**（HRE-20260928-027）。宿主 Go/Qt 等 toolchain 前置条件不自动升级为 HyAgent-owned 产品子系统（#108）。
+- 按根 `AGENTS.md` 的 `resolved → started → accepted exit → semantic assertion` 记录机器命令结果，保持 `TOOL_NOT_FOUND`、`COMMAND_FAILED`、`ASSERTION_FAILED`、`PASS` 独立；`empty output != PASS`。
+- `technical blocker cleared != work admitted != execution authorized`；已通过的依赖不自动构成下一 Issue 的执行许可。
+- 机器 `PASS` / PR mergeable 不构成 `Engineering Acceptance`。Reviewer 需复核 authority、scope、负向反例、Evidence 与风险。
+- #88 R2 未关闭前不得合并 PR #125 或放行 #89..#91。当前文件陈述为截至本次核验的投影；执行前必须 fresh-read #86/#88、对应 PR 和 root AGENTS.md。
+
+## 历史投影（截至 2026-09-28 / 阶段授权前，仅作审计）
+
+下列旧 `Current Mainline`/`Current Validation Boundary` 文本保留其历史演进，不可覆盖前述当前状态：
+
+### Historical Current Mainline
 
 - #86 — WBS V2 总治理：ACTIVE
 - #95 — historical Actions Runner blocker：**RETIRED / CLOSED / NOT PLANNED**
@@ -31,7 +64,7 @@
 - #92 — Qt Commercial / LTS / Supply Chain：Human 已选 Commercial Qt；release-readiness Evidence 可并行
 - #96 — Continuous Execution Dogfood：ACTIVE，产品化到 Goal Guard / Allowed Work Set / validation transport boundary
 
-## Current Validation Boundary
+### Historical Validation Boundary
 
 默认 Machine Validation 必须以**本地构建 + 本地测试**完成。GitHub Actions / GitLab CI / runner / workflow 不是默认依赖，也不得因其不可用冻结主线。
 
