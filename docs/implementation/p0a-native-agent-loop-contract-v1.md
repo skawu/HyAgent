@@ -144,6 +144,7 @@ same Work identity, new Execution identity, new Admission
   直接 `CancelExecution` 不会写入终态 `CANCELLED`，而是把该 invocation 归为 `UNCERTAIN` 并将 execution 置为
   `RECOVERY_REQUIRED`（返回错误说明无法完成取消）；只有没有任何在途 mutation 时取消才到达 `CANCELLED`。
   取消期间工具返回的真实 Result/Evidence 仍必须提交（执行保留其取消相位，由 finalizer 决定含义）。
+  历史遗留的"终态 CANCELLED + 在途 mutation"不会被恢复流程改写：恢复只报告该条件并保持围栏关闭。
 - provider turn 通过 `context` 取消；tool 取消能力由 tool 自身决定。
 - 已提交 side effect **不能伪装成未发生**：已完成 invocation/Result 保留；仍在 `STARTED` 的 mutation 归为
   `UNCERTAIN` + `RECOVERY_REQUIRED`。
@@ -165,6 +166,7 @@ Allowed Work Set（allowed/forbidden/blocked + derivation basis）、blocker、W
 | **C tool 已执行、下一 provider turn 前崩溃** | Result/Evidence 已存在 → 不重复执行；execution → `RECOVERY_REQUIRED`，新 attempt 继续 |
 | **C' mutation 在执行中崩溃** | invocation → `UNCERTAIN`、execution → `RECOVERY_REQUIRED`，**不盲目重试**；只有在**可审计、有授权、可归属且经过验证**的恢复决策后才可再次执行（见 §24 B2） |
 | **D frozen 状态重启** | 仍为 `FROZEN_REPLAN_REQUIRED`，不会恢复 `ACTIVE` |
+| **E 历史 CANCELLED 携带在途 mutation** | recovery **在任何写入之前拒绝**（`ErrLegacyCancelledInFlight`），不重写终态、不做非法转移；围栏因 `STARTED` 仍关闭（R2-P1-4）|
 
 ## 13. Exactly-once / at-least-once 边界
 
@@ -187,7 +189,7 @@ Allowed Work Set（allowed/forbidden/blocked + derivation basis）、blocker、W
   |---|---|
   | `EVIDENCE_BACKED` | Work 声明的每条必需证据都是 Goal Guard 的 current evidence |
   | `ACTION_BACKED` | Work 未声明必需证据，但本次 execution 有至少一个已提交的 `PASS` Result |
-  | `AUTHORIZED_NO_OP` | Work 未声明必需证据，且带有可解析授权的显式 no-op 声明（`NoOpCompletion`） |
+  | `AUTHORIZED_NO_OP` | Work 未声明必需证据，声明 `NoOpCompletion` + `RequirementID`，且该 requirement 已通过 **已接受的 Requirement Realization 授权路径** 被 ACCEPTED（verified authority reference）|
 
   三者之外一律 `FAILED`（`ErrNoCompletionBasis`），原因必须点名缺什么；basis / authority / facts 随 Work 一起
   durable 记录。
@@ -271,7 +273,35 @@ TP-12 C' in-flight mutation       → UNCERTAIN；不盲目重试；显式解除
 TP-12 D frozen restart            FROZEN_REPLAN_REQUIRED 保持，不恢复 ACTIVE
 ```
 
-## 22. Rework #88（B1–B4）语义补充
+## 22. R2 语义补充（#88 R2 Owner 裁定）
+
+**四类事实必须分开**（任一"文件存在"都不构成授权）：
+
+| 事实 | 含义 |
+|---|---|
+| `ArtifactExists` | 文件存在 / 摘要匹配 → **仅 provenance**，不是授权 |
+| `DecisionAuthorized` | 由**已识别 authority gate** 作出、并绑定到本 Goal/revision/Work/Execution/Invocation/ActionIdentity 与决定结果 |
+| `EffectObserved` | 一个**实际执行**过的观测结果，能区分副作用状态（NOT_APPLIED / APPLIED） |
+| `RetryPermitted` | 独立决定；**绝不**从 exit code、取消状态或 `APPLIED_RECONCILED` 推断 |
+
+- **R2-P0-1**：`ReconcileUncertainInvocation` 逐项校验上述事实。观测必须是 loop 内**真实执行**的只读观测
+  Result（`Resolution=RESOLVED` + `ProcessStarted=true`，且 tool 已声明）；决定必须可归属、带 reason、与本动作
+  完全绑定；`APPLIED_RECONCILED` 必须写明已对账影响；决定结论必须与观测一致。最后要求 gate 属于
+  `RecognisedReconciliationGates()` —— **该列表当前为空**：本仓库不存在"授权重试某一不确定副作用"的已接受
+  authority，伪造（IAM/RBAC、token 文件、自造 Human evidence、宽容 fallback）均被禁止。因此解除一律 fail closed：
+  不写任何事实、invocation 保持 `UNCERTAIN`、围栏保持关闭，并明确报告缺失的授权路径（残余依赖）。
+  `AUTHORIZED_NO_OP` 同理只认"本 Work 声明的 requirement 已被 Requirement Realization 授权路径 ACCEPTED"。
+- **R2-P0-2**：`APPLIED_RECONCILED` 记录为 `RECONCILED_APPLIED`，**绝不**转成 `NOT_EXECUTED`；同一 ActionIdentity
+  永久禁止再次执行（需要新动作则必须是新 admission 的可区分动作）。`NOT_APPLIED` 只有在存在 durable 决定记录时
+  才可重试；裸 `NOT_APPLIED`（历史/手写状态）按围栏关闭处理。
+- **R2-P0-3**：命令 Result 与副作用确定性分离。`Result` 与 invocation 都记录 `SideEffect`
+  （`NOT_STARTED` / `UNKNOWN` / `APPLIED`）：未启动 → 无副作用（普通失败，不进围栏）；**已启动的 mutation 即使
+  exit≠0**、只要未成功且未证明未触碰状态 → Result 如实为 `COMMAND_FAILED`，副作用为 `UNCERTAIN`，围栏关闭，
+  禁止盲目重试（第二轮写入被阻止，重启后同样）。
+- **R2-P1-4**：历史"CANCELLED + 在途 mutation"由 recovery **在写入前拒绝**并报告
+  （`ErrLegacyCancelledInFlight` + `LegacyConditions`），不改写终态、不弱化终态不变量；围栏因 `STARTED` 已关闭。
+
+### B1–B4（上一轮）语义补充
 
 - **B2 不确定性解除必须可验证**：`ReconcileUncertainInvocation` 取代了仅凭字符串解围栏的旧路径。解除要求
   全部成立：`decision id` / 可归属 `resolved_by` / `reason`；`outcome` 明确区分 `NOT_APPLIED`（确认未发生）与

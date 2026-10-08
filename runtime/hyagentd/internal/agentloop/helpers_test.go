@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/skawu/HyAgent/runtime/hyagentd/internal/goalguard"
 	"github.com/skawu/HyAgent/runtime/hyagentd/internal/realization"
@@ -124,46 +125,150 @@ func attested(outcome ToolOutcome) ToolOutcome {
 	return outcome
 }
 
-// writeAuthority writes an authority artifact into the loop workspace and returns its workspace-relative
-// reference, so tests exercise the real resolution path (a reference that does not resolve authorizes
-// nothing).
-func (f *fixture) writeAuthority(t *testing.T, rel, content string) string {
+// observeEffect runs a real read-only observation through the loop and returns the durable Result of that
+// executed observation. EffectObserved must be the outcome of an observation that actually ran (#88 R2-P0-1),
+// so tests obtain it the same way production code would.
+func (f *fixture) observeEffect(t *testing.T, workID, actionID string) Result {
 	t.Helper()
-	path := filepath.Join(f.dir, filepath.FromSlash(rel))
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		t.Fatalf("create authority dir: %v", err)
+	observationWork := f.registerWork(t, Work{
+		WorkID: workID, Title: "observe the effect state", WorkClass: "work.pipeline",
+		ActionClass: "work.pipeline", ServesOutcome: "pipeline setup time reduced by 50%",
+		AdvancesEvidence: []string{testEvidence}})
+	f.diagnostics.Push(attested(ToolOutcome{ExitStatus: 0, Assertion: "the effect state was inspected",
+		AssertionSatisfied: true}))
+	f.provider.Script(observationWork.WorkID, mutation(actionID, "diag.read"), finalTurn("observed"))
+	if _, err := f.loop.RunWork(ctx(), observationWork.WorkID, Budget{}); err != nil {
+		t.Fatalf("run observation: %v", err)
 	}
-	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
-		t.Fatalf("write authority: %v", err)
+	_, invocation := firstInvocation(t, f, observationWork.WorkID)
+	result, err := f.loop.CurrentResult(ctx(), invocation.ResultID)
+	if err != nil {
+		t.Fatalf("observation result: %v", err)
 	}
-	return rel
+	return result
 }
 
-// reconcileDecision builds a well-formed reconciliation decision for one uncertain invocation. Tests that
-// want to prove a refusal deliberately damage one field.
-func (f *fixture) reconcileDecision(t *testing.T, invocationID, authorityRef string) RecoveryDecision {
+// strongestReconciliation builds the best-formed reconciliation the loop can be given today: a real executed
+// observation, an action-scoped attributable decision, and a named gate. It is expected to be *refused*,
+// because no accepted authority for uncertain-effect reconciliation exists (#88 R2-P0-1).
+func (f *fixture) strongestReconciliation(t *testing.T, invocation ToolInvocation, observation Result,
+	outcome ReconciliationEffect, gateName string) ReconciliationRequest {
 	t.Helper()
-	return RecoveryDecision{
-		DecisionID:       "decision-" + invocationID,
-		InvocationID:     invocationID,
-		Outcome:          RecoveryNotApplied,
-		ResolvedBy:       "operator:local-executor",
-		AuthorizationRef: authorityRef,
-		Reason:           "verified out of band that the effect did not happen",
-		Evidence: []RecoveryEvidence{{
-			EvidenceID: "evidence-1", Kind: RecoveryEvidenceAcceptedAuthority, Locator: authorityRef,
-			Detail: "the accepted authority that permits retrying this action",
-		}},
+	current, err := f.guard.CurrentGoal(ctx())
+	if err != nil {
+		t.Fatalf("current goal: %v", err)
 	}
+	request := ReconciliationRequest{
+		Decision: ReconciliationDecision{
+			DecisionID:     "decision-" + invocation.InvocationID,
+			Gate:           gateName,
+			Outcome:        outcome,
+			GoalID:         current.GoalID,
+			GoalRevision:   current.Revision,
+			WorkID:         invocation.WorkID,
+			ExecutionID:    invocation.ExecutionID,
+			InvocationID:   invocation.InvocationID,
+			ActionIdentity: invocation.ActionIdentity,
+			DecidedBy:      "operator:local-executor",
+			Reason:         "verified out of band and recorded for audit",
+		},
+		Observation: ReconciliationObservation{
+			ObservationID: "observation-" + invocation.InvocationID,
+			ResultID:      observation.ResultID,
+			Observed:      outcome,
+		},
+	}
+	if outcome == ReconciliationObservedApplied {
+		request.Decision.AppliedEffect = "the action's effect was applied and has been reconciled"
+	}
+	return request
 }
 
+// acceptRequirement records an acceptance for one requirement through the *accepted* Requirement Realization
+// authority path: requirement -> mechanism -> evidence requirement -> produced evidence -> validation
+// (run through the loop's own narrow interface) -> verified authority reference -> authoritative acceptance.
+// It is the only trusted decision path the loop consults for an authorized no-op completion (#88 R2-P0-1).
+func (f *fixture) acceptRequirement(t *testing.T, requirementID string) ValidationOutcome {
+	t.Helper()
+	if _, err := f.real.ReviseRequirement(ctx(), realization.RequirementRevision{
+		RequirementID: requirementID, Title: "pipeline automation",
+		Statement: "pipeline setup is automated",
+		Source: realization.RequirementSource{Document: "docs/product/hyagent-product-requirements-v4.md",
+			Section: "TPR-GOAL-006"}}); err != nil {
+		t.Fatalf("revise requirement: %v", err)
+	}
+	mechanism, err := f.real.AttachMechanism(ctx(), realization.Mechanism{
+		MechanismID: "mech." + requirementID, Type: realization.MechanismDeterministicEnforcement,
+		ImplementationRef: "runtime/hyagentd/internal/agentloop", RequirementID: requirementID})
+	if err != nil {
+		t.Fatalf("attach mechanism: %v", err)
+	}
+	evidenceRequirement, err := f.real.DefineEvidenceRequirement(ctx(), realization.EvidenceRequirement{
+		EvidenceRequirementID: "er." + requirementID, RequirementID: requirementID,
+		MechanismID: mechanism.MechanismID, ProvesWhat: "the requirement is already realized",
+		Target:             "runtime/hyagentd module",
+		SemanticAcceptance: "the accepted realization artifact is observable",
+		FreshnessSeconds:   365 * 24 * 3600,
+		RequiredProvenance: []string{"contract", "kind", "source", "requirement_id", "revision",
+			"mechanism_id", "evidence_requirement_id"},
+		Binding: realization.TransportBinding{Transport: realization.TransportLocal}})
+	if err != nil {
+		t.Fatalf("define evidence requirement: %v", err)
+	}
+	produced, err := f.real.RecordProducedEvidence(ctx(), realization.ProducedEvidence{
+		ProducedEvidenceID:    "ev." + requirementID,
+		EvidenceRequirementID: evidenceRequirement.EvidenceRequirementID, RequirementID: requirementID,
+		MechanismID: mechanism.MechanismID, Source: "the loop's local validation of the accepted artifact",
+		ExitStatus: 0, ObservedResult: string(realization.ValidationPass), Transport: realization.TransportLocal,
+		ExecutedAt: time.Now().UTC()})
+	if err != nil {
+		t.Fatalf("record produced evidence: %v", err)
+	}
+	// the validation runs through the loop's own narrow interface, not through a private back door
+	validation, err := f.loop.RequestValidation(ctx(), ValidationRequest{
+		ValidationID: "val." + requirementID, RequirementID: requirementID,
+		MechanismID: mechanism.MechanismID, EvidenceRequirementID: evidenceRequirement.EvidenceRequirementID,
+		Rule: realization.RuleAllEvidenceObservedPass, EvidenceRefs: []string{produced.ProducedEvidenceID}})
+	if err != nil {
+		t.Fatalf("run validation: %v", err)
+	}
+	if !validation.Passed {
+		t.Fatalf("the local validation must pass: %+v", validation)
+	}
+	// the authority reference must be verified by the accepted git-commit verifier
+	evidence, err := f.real.VerifyAuthority(ctx(), realization.ExternalObservation{
+		AuthorityEvidenceID: "ae." + requirementID, Type: realization.ReferenceMergedPullRequest,
+		Locator: "https://github.com/skawu/HyAgent/pull/124", Subject: "HyAgent integration of the requirement",
+		ObservedIdentity: "cdce77b84515e12f6c2ed1282d68dded99c127ff",
+		Observation:      "merged change observed in the local repository", Source: "git"})
+	if err != nil {
+		t.Fatalf("verify authority: %v", err)
+	}
+	if evidence.State != realization.VerificationVerified {
+		t.Fatalf("authority was not verified: %+v", evidence)
+	}
+	reference, err := f.real.RegisterAuthorityReference(ctx(), realization.AuthorityReference{
+		AuthorityReferenceID: "ref." + requirementID, AuthorityEvidenceID: evidence.AuthorityEvidenceID})
+	if err != nil {
+		t.Fatalf("register authority reference: %v", err)
+	}
+	if _, err := f.real.RecordAcceptance(ctx(), realization.AcceptanceInput{
+		AcceptanceID: "acc." + requirementID, Authority: realization.AuthorityOwnerEngineering,
+		AuthorityReferenceID: reference.AuthorityReferenceID, RequirementID: requirementID,
+		ValidationRefs: []string{validation.ValidationID}, Result: realization.AcceptanceAccepted,
+		Actor: "owner"}); err != nil {
+		t.Fatalf("record acceptance: %v", err)
+	}
+	return validation
+}
+
+// newFixture builds a fixture and lets the caller replace the declared tools before the loop opens, so a
+// test can exercise a tool with different execution semantics under the same tool id.
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	return newFixtureWithTools(t, nil)
 }
 
-// newFixtureWithTools builds a fixture and lets the caller replace the declared tools before the loop opens,
-// so a test can exercise a tool with different execution semantics under the same tool id.
 func newFixtureWithTools(t *testing.T, customize func(f *fixture)) *fixture {
 	t.Helper()
 	dir := t.TempDir()
@@ -181,7 +286,12 @@ func newFixtureWithTools(t *testing.T, customize func(f *fixture)) *fixture {
 		t.Fatalf("open responsibility: %v", err)
 	}
 	f.resp = resp
-	real, err := realization.Open(ctx(), dir)
+	// The realization registry uses the accepted git-commit authority verifier, whose root must be a real
+	// checkout: the factstore still lives in the temporary workspace, only the *verification* root points at
+	// the repository, so a test exercises the accepted authority path without writing to the real workspace.
+	real, err := realization.OpenWithOptions(ctx(), dir, realization.Options{
+		Verifiers: []realization.AuthorityVerifier{
+			realization.GitCommitVerifier{Root: repositoryRoot(t)}}})
 	if err != nil {
 		t.Fatalf("open realization: %v", err)
 	}
@@ -254,7 +364,7 @@ func (f *fixture) restart() {
 	f.openLoop()
 }
 
-// registerWork registers the standard work under the current goal.
+// registerWork registers one work under the current goal.
 func (f *fixture) registerWork(t *testing.T, work Work) Work {
 	t.Helper()
 	if work.WorkID == "" {
@@ -335,6 +445,26 @@ func requireState(t *testing.T, f *fixture, workID string, want WorkState) {
 	}
 	if work.State != want {
 		t.Fatalf("work %s state = %s, want %s (reason: %s)", workID, work.State, want, work.StateReason)
+	}
+}
+
+// repositoryRoot locates the checkout the tests run in (the accepted git-commit verifier needs a real
+// repository to observe commits in). It never writes anything.
+func repositoryRoot(t *testing.T) string {
+	t.Helper()
+	dir, err := os.Getwd()
+	if err != nil {
+		t.Fatalf("getwd: %v", err)
+	}
+	for {
+		if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
+			return dir
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			t.Fatalf("no git checkout found above %s", dir)
+		}
+		dir = parent
 	}
 }
 

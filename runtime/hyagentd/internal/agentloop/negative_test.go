@@ -108,9 +108,12 @@ func TestNegative02_StaleGoalRevisionAuthority(t *testing.T) {
 // decision recorded for another execution cannot authorize this one.
 func TestNegative03_RetryDoesNotReuseAuthority(t *testing.T) {
 	f := newFixture(t)
-	// the first attempt fails, so a retry is legitimate
-	f.edit.Push(attested(ToolOutcome{ExitStatus: 1, Stderr: "transient tool failure", Transport: "local",
-		ResolvedExecutable: "/usr/bin/make"}))
+	// the first attempt fails *without touching state* (the tool refused before its side effect), so the
+	// failure is a plain failure and a retry is legitimate. A started mutation whose side effect is unknown
+	// would be fenced instead (#88 R2-P0-3).
+	f.edit.Push(ToolOutcome{Resolution: ResolutionResolved, Started: false, SideEffect: SideEffectNotStarted,
+		ExitStatus: 1, Stderr: "the tool refused before touching state", Transport: "local",
+		ResolvedExecutable: "/usr/bin/make", Assertion: "the action completed"})
 	work := f.scriptRun(t, testWorkID, mutation("act-edit", "repo.edit"), finalTurn("applied"))
 	if _, err := f.loop.RunWork(ctx(), work.WorkID, Budget{}); err != nil {
 		t.Fatalf("run: %v", err)

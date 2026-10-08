@@ -497,6 +497,7 @@ func (l *Loop) executeInvocation(ctx context.Context, work Work, execution Execu
 		Resolution:         outcome.Resolution,
 		ProcessStarted:     outcome.Started,
 		AssertionSatisfied: outcome.AssertionSatisfied,
+		SideEffect:         SideEffectForResult(outcome, SideEffectUnknown),
 		StartedAt:          started,
 		FinishedAt:         finished,
 	}
@@ -507,15 +508,17 @@ func (l *Loop) executeInvocation(ctx context.Context, work Work, execution Execu
 	switch {
 	case result.State == ResultPass:
 		invocationState = InvocationCompleted
-	case outcome.Started && outcome.Err != nil && spec.Capability == CapabilityMutation:
-		// the process started and did NOT complete: the external side effect may already have happened, so it
-		// is uncertain and is never blindly retried (packet §24). A completed process with a rejected exit
-		// status is a plain failure: the effect is known and the Result records it.
+	case spec.Capability == CapabilityMutation && outcome.Started &&
+		SideEffectForResult(outcome, SideEffectUnknown) != SideEffectNotStarted &&
+		result.State != ResultPass:
+		// A started mutation that did not pass may have partially changed external state — including a command
+		// that exited non-zero. The Result stays truthful (COMMAND_FAILED / ASSERTION_FAILED) while the side
+		// effect is UNCERTAIN and the non-repeat fence is closed (#88 R2-P0-3).
 		invocationState = InvocationUncertain
 		execState = ExecRecoveryRequired
 	default:
-		// a tool that never started (unresolved command, refused start, unconfigured transport) provably had
-		// no side effect: it is a plain failure, not an uncertainty
+		// nothing was started (unresolved command, refused start, unconfigured transport) or the tool
+		// attests that no state was touched: a plain failure, not an uncertainty
 		invocationState = InvocationFailed
 	}
 
@@ -538,6 +541,7 @@ func (l *Loop) executeInvocation(ctx context.Context, work Work, execution Execu
 	startedInv.Resolution = outcome.Resolution
 	startedInv.ProcessStarted = outcome.Started
 	startedInv.AssertionSatisfied = outcome.AssertionSatisfied
+	startedInv.SideEffect = SideEffectForResult(outcome, SideEffectUnknown)
 	startedInv.ExitStatus = outcome.ExitStatus
 	reason := "invocation " + string(invocationState) + " (" + string(result.State) + ")"
 	execution, invocation, result, err = l.completeInvocation(ctx, startedExec, startedInv, result, links,
@@ -842,19 +846,29 @@ func (l *Loop) completionBasis(ctx context.Context, work Work, execution Executi
 		}
 		return CompletionEvidenceBacked, "", facts, nil
 	}
-	// no required evidence: completion needs either an explicit authorization or real action facts
-	if work.NoOpCompletion != nil {
-		if work.NoOpCompletion.Reason == "" {
-			return "", "", nil, fmt.Errorf("%w: a no-op completion must state its reason", ErrNoCompletionBasis)
-		}
-		resolved, err := l.ResolveAuthority(ctx, work.NoOpCompletion.Authority)
-		if err != nil {
+	// no required evidence: completion needs either an accepted decision or real action facts
+	if work.NoOpCompletion {
+		if work.RequirementID == "" {
 			return "", "", nil, fmt.Errorf(
-				"%w: a no-op completion needs a resolvable authorization: %v", ErrNoCompletionBasis, err)
+				"%w: a no-op completion must declare the requirement whose accepted realization it relies on",
+				ErrNoCompletionBasis)
 		}
-		return CompletionAuthorizedNoOp, resolved.Ref,
-			[]string{"authority=" + resolved.Path, "kind=" + resolved.Kind,
-				"reason=" + work.NoOpCompletion.Reason}, nil
+		acceptance, err := l.RequirementAcceptance(ctx, work.RequirementID)
+		if err != nil {
+			return "", "", nil, fmt.Errorf("%w: %v", ErrNoCompletionBasis, err)
+		}
+		if !acceptance.Accepted {
+			return "", "", nil, fmt.Errorf(
+				"%w: requirement %s is not accepted through the Requirement Realization authority path, so a "+
+					"provider turn cannot close this work", ErrNoCompletionBasis, work.RequirementID)
+		}
+		return CompletionAuthorizedNoOp, acceptance.AcceptanceID,
+			[]string{"requirement=" + acceptance.RequirementID,
+				"requirement_revision=" + fmt.Sprint(acceptance.Revision),
+				"acceptance=" + acceptance.AcceptanceID,
+				"authority=" + acceptance.Authority,
+				"authority_reference=" + acceptance.AuthorityReferenceID,
+				"freshness=" + acceptance.Freshness}, nil
 	}
 	current, err := l.CurrentExecution(ctx, execution.ExecutionID)
 	if err != nil {

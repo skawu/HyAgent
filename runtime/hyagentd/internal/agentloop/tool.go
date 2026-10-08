@@ -42,6 +42,22 @@ const (
 	ResolutionNotAttempted ResolutionState = "NOT_ATTEMPTED"
 )
 
+// SideEffectState is the tool's attestation about what happened to external state. It is deliberately
+// independent of the command result state: a command that exits non-zero may still have changed state
+// partially, and only the tool that performed the work can attest otherwise (#88 R2-P0-3).
+type SideEffectState string
+
+const (
+	// SideEffectNotStarted: provably nothing was touched (unresolved command, refused start, no side effect
+	// was attempted). Only this state keeps a mutation out of the uncertainty fence.
+	SideEffectNotStarted SideEffectState = "NOT_STARTED"
+	// SideEffectUnknown: the side effect may have partially happened. This is the fail-closed reading of a
+	// started mutation that did not succeed.
+	SideEffectUnknown SideEffectState = "UNKNOWN"
+	// SideEffectApplied: the effect was applied.
+	SideEffectApplied SideEffectState = "APPLIED"
+)
+
 // ToolOutcome is the raw outcome of one invocation. The loop turns it into a durable Result; the tool
 // itself never decides authorization, evidence validity or acceptance.
 type ToolOutcome struct {
@@ -67,6 +83,9 @@ type ToolOutcome struct {
 	AssertionSatisfied bool
 	// Inconclusive marks a run whose result cannot be classified either way.
 	Inconclusive bool
+	// SideEffect states what the tool believes happened to external state. An empty value is
+	// treated as UNKNOWN for a started mutation, which is the fail-closed reading.
+	SideEffect SideEffectState
 	// ProducedEvidence names evidence identities this invocation produced. Producing evidence is not
 	// acceptance.
 	ProducedEvidence []string
@@ -258,7 +277,7 @@ func (c CommandTool) Invoke(ctx context.Context, req ToolRequest) ToolOutcome {
 	if c.Command == "" {
 		// no execution route configured: fail closed, and never claim the tool was missing
 		return ToolOutcome{Resolution: ResolutionNotAttempted, Started: false, ExitStatus: -1,
-			Transport: "local", Assertion: c.AssertionName,
+			Transport: "local", Assertion: c.AssertionName, SideEffect: SideEffectNotStarted,
 			Err: errors.New("tool has no command and no runner: it cannot be executed")}
 	}
 	runner := c.Runner
@@ -280,18 +299,40 @@ func (c CommandTool) Invoke(ctx context.Context, req ToolRequest) ToolOutcome {
 	}
 	if result.Resolution == ResolutionNotFound {
 		outcome.Summary = "could not resolve " + c.Command
+		outcome.SideEffect = SideEffectNotStarted
 		return outcome
 	}
 	if !result.Started {
 		outcome.Summary = "failed to start " + result.Executable
+		outcome.SideEffect = SideEffectNotStarted
 		return outcome
 	}
 	if c.Assert == nil {
 		outcome.Summary = "no assertion could be evaluated for " + result.Executable
+		outcome.SideEffect = SideEffectForResult(outcome, SideEffectUnknown)
 		return outcome
 	}
 	outcome.AssertionSatisfied = c.Assert(result)
+	outcome.SideEffect = SideEffectForResult(outcome, SideEffectUnknown)
 	return outcome
+}
+
+// SideEffectForResult derives the side-effect attestation of a started process when the tool does not state
+// one explicitly. A successful, fully attested command applied its effect; anything else stays unknown, which
+// keeps a partially applied mutation inside the uncertainty fence (#88 R2-P0-3).
+func SideEffectForResult(outcome ToolOutcome, fallback SideEffectState) SideEffectState {
+	if outcome.SideEffect != "" {
+		return outcome.SideEffect
+	}
+	if !outcome.Started {
+		// nothing was started, so nothing can have changed: this does not depend on a tool's claim
+		return SideEffectNotStarted
+	}
+	if outcome.Resolution == ResolutionResolved && outcome.Err == nil &&
+		outcome.ExitStatus == 0 && outcome.AssertionSatisfied {
+		return SideEffectApplied
+	}
+	return fallback
 }
 
 // HTTPProbeTool is a read-only tool that only establishes a connection to an endpoint. Calling a service is
@@ -318,7 +359,7 @@ func (t HTTPProbeTool) Invoke(ctx context.Context, req ToolRequest) ToolOutcome 
 		// the exchange was started but did not complete: COMMAND_FAILED, not a fabricated PASS
 		return ToolOutcome{Resolution: ResolutionResolved, Started: true,
 			ResolvedExecutable: "http-probe:" + endpoint, Transport: "local-http", ExitStatus: -1,
-			Assertion: "endpoint answers", Err: err}
+			Assertion: "endpoint answers", SideEffect: SideEffectNotStarted, Err: err}
 	}
 	return ToolOutcome{Resolution: ResolutionResolved, Started: true,
 		ResolvedExecutable: "http-probe:" + endpoint, Transport: "local-http", ExitStatus: 0,

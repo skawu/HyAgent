@@ -29,6 +29,8 @@ type RecoveryEntry struct {
 	UncertainInvocationIDs []string       `json:"uncertain_invocation_ids,omitempty"`
 	NotExecutedIDs         []string       `json:"not_executed_invocation_ids,omitempty"`
 	Reason                 string         `json:"reason"`
+	// LegacyCondition marks a historical durable state that recovery refuses to rewrite (R2-P1-4).
+	LegacyCondition bool `json:"legacy_condition,omitempty"`
 }
 
 // RecoveryReport is the durable, explainable outcome of one recovery pass.
@@ -38,7 +40,10 @@ type RecoveryReport struct {
 	Entries            []RecoveryEntry      `json:"entries,omitempty"`
 	RequiresNewAttempt bool                 `json:"requires_new_attempt"`
 	UncertainMutations []string             `json:"uncertain_mutations,omitempty"`
-	Notes              []string             `json:"notes,omitempty"`
+	// LegacyConditions lists historical states recovery refuses to rewrite; the caller must not treat the
+	// report as a clean recovery when one is present (R2-P1-4).
+	LegacyConditions []string `json:"legacy_conditions,omitempty"`
+	Notes            []string `json:"notes,omitempty"`
 }
 
 // RecoverWork reconciles the durable state of one Work after a crash or a restart. It performs no external
@@ -69,6 +74,9 @@ func (l *Loop) RecoverWork(ctx context.Context, workID string) (RecoveryReport, 
 		report.Entries = append(report.Entries, *entry)
 		report.RequiresNewAttempt = true
 		report.UncertainMutations = append(report.UncertainMutations, entry.UncertainInvocationIDs...)
+		if entry.LegacyCondition {
+			report.LegacyConditions = append(report.LegacyConditions, entry.ExecutionID)
+		}
 	}
 	if guardState == goalguard.GuardFrozenReplanRequired {
 		report.Notes = append(report.Notes,
@@ -81,6 +89,11 @@ func (l *Loop) RecoverWork(ctx context.Context, workID string) (RecoveryReport, 
 	if len(report.Entries) == 0 {
 		report.Notes = append(report.Notes, "no interrupted execution required recovery")
 	}
+	if len(report.LegacyConditions) > 0 {
+		// deliberately fail closed before any write: a terminal state is never rewritten and the caller must
+		// not mistake this for a clean recovery (R2-P1-4)
+		return report, fmt.Errorf("%w: %v", ErrLegacyCancelledInFlight, report.LegacyConditions)
+	}
 	return report, nil
 }
 
@@ -92,12 +105,10 @@ func (l *Loop) recoverExecution(ctx context.Context, execution Execution, guardS
 		// never turned back into ACTIVE (packet §23 D).
 		return nil, nil
 	case ExecCancelled:
-		// Defensive: a cancelled execution must not hide an in-flight mutation. Cancellation itself never
-		// writes CANCELLED while a mutation is in flight (#88 B3), so this only has to classify state that
-		// was written before that rule existed.
-		if len(execution.InvocationIDs) == 0 {
-			return nil, nil
-		}
+		// Historical corruption: a CANCELLED execution that still carries a STARTED mutation. There is no
+		// legal transition out of a terminal state, so recovery must not write anything at all (R2-P1-4).
+		// It reports the condition instead, and the non-repeat fence stays closed because a STARTED
+		// invocation already blocks the same logical action.
 		uncertain, err := l.inFlightUncertain(ctx, execution)
 		if err != nil {
 			return nil, err
@@ -105,21 +116,14 @@ func (l *Loop) recoverExecution(ctx context.Context, execution Execution, guardS
 		if len(uncertain) == 0 {
 			return nil, nil
 		}
-		reason := errReason(ErrRecoveryRequired,
-			"cancelled execution still carries in-flight mutation(s) %v; they may already have taken effect",
-			uncertain)
-		if _, err := l.classifyInFlight(ctx, execution, reason); err != nil {
-			return nil, err
-		}
-		updated, err := l.transition(ctx, execution, ExecRecoveryRequired, reason, "recovery")
-		if err != nil {
-			return nil, err
-		}
-		if _, err := l.setWorkState(ctx, execution.WorkID, WorkFailed, reason); err != nil {
-			return nil, err
-		}
+		reason := fmt.Sprintf(
+			"execution %s is CANCELLED but still carries in-flight mutation(s) %v; recovery refuses to rewrite a "+
+				"terminal state. The invocation fence stays closed and the condition needs an accepted "+
+				"reconciliation (or a bounded migration decision) outside this loop",
+			execution.ExecutionID, uncertain)
 		return &RecoveryEntry{ExecutionID: execution.ExecutionID, PreviousState: execution.State,
-			CurrentState: updated.State, UncertainInvocationIDs: uncertain, Reason: reason}, nil
+			CurrentState: execution.State, UncertainInvocationIDs: uncertain, LegacyCondition: true,
+			Reason: reason}, nil
 	}
 	entry := &RecoveryEntry{ExecutionID: execution.ExecutionID, PreviousState: execution.State}
 	for _, invocationID := range execution.InvocationIDs {
@@ -186,9 +190,17 @@ func (l *Loop) uncertainAncestor(ctx context.Context, workID, currentExecutionID
 			if err != nil {
 				continue
 			}
-			// an invocation that is still STARTED is as unproven as one already classified UNCERTAIN:
-			// the loop never observed a completion, so it cannot claim the side effect did not happen
-			if invocation.State != InvocationUncertain && invocation.State != InvocationStarted {
+			// an invocation that is still STARTED is as unproven as one already classified UNCERTAIN, and
+			// RECONCILED_APPLIED means the effect happened: none of them may be repeated for this action.
+			// NOT_APPLIED is only retryable when a durable reconciliation decision recorded it: a bare
+			// NOT_APPLIED (historical or hand-written state) is treated as fenced (#88 R2-P0-2).
+			switch invocation.State {
+			case InvocationUncertain, InvocationStarted, InvocationReconciledApplied:
+			case InvocationNotApplied:
+				if invocation.RecoveryDecisionID != "" {
+					continue
+				}
+			default:
 				continue
 			}
 			identity := invocation.ActionIdentity
@@ -203,161 +215,196 @@ func (l *Loop) uncertainAncestor(ctx context.Context, workID, currentExecutionID
 	return "", nil
 }
 
-// RecoveryOutcome distinguishes the two and only two honest outcomes of reconciling an uncertain side
-// effect: it provably did not happen, or it happened and has been reconciled. There is no third "assume it
-// is fine" outcome.
-type RecoveryOutcome string
+// ------------------------------------------------------------------------------------------------
+// Uncertain-effect reconciliation (#88 R2-P0-1 / R2-P0-2).
+//
+// Four facts stay separate, and only all four together could release the non-repeat fence:
+//
+//   ArtifactExists     a file exists / a digest matches            -> provenance only, never authority
+//   DecisionAuthorized an accepted gate, scoped to this exact action -> required
+//   EffectObserved     a durable observation that discriminates the effect -> required
+//   RetryPermitted     a separate decision, never inferred from an exit code, a cancel or APPLIED_RECONCILED
+//
+// This loop recognises no gate for DecisionAuthorized: no accepted authority in this repository is scoped to
+// "this specific uncertain side effect may be retried", and inventing one (IAM/RBAC, a token file, a forged
+// Human evidence record, a permissive fallback) is forbidden. Reconciliation therefore fails closed, the
+// invocation keeps its fence, and the missing authority path is reported as a residual dependency instead of
+// being papered over with a passing test.
+
+// ReconciliationEffect is what an observation established about a fenced action's external effect.
+type ReconciliationEffect string
 
 const (
-	// RecoveryNotApplied: the effect provably did not happen (the process never started), so the action may
-	// be attempted again.
-	RecoveryNotApplied RecoveryOutcome = "NOT_APPLIED"
-	// RecoveryAppliedReconciled: the effect happened and has been reconciled outside the loop; the action is
-	// not re-attempted blindly.
-	RecoveryAppliedReconciled RecoveryOutcome = "APPLIED_RECONCILED"
+	// ReconciliationObservedNotApplied: the observation established that no side effect occurred.
+	ReconciliationObservedNotApplied ReconciliationEffect = "NOT_APPLIED"
+	// ReconciliationObservedApplied: the observation established that the side effect occurred.
+	ReconciliationObservedApplied ReconciliationEffect = "APPLIED"
+	// ReconciliationObservedInconclusive: the observation could not discriminate the effect.
+	ReconciliationObservedInconclusive ReconciliationEffect = "INCONCLUSIVE"
 )
 
-// RecoveryEvidenceKind is the kind of verifiable basis a reconciliation decision rests on.
-type RecoveryEvidenceKind string
-
-const (
-	// RecoveryEvidenceHumanDecision: a Human decision artifact (resolved under the canonical evidence dir).
-	RecoveryEvidenceHumanDecision RecoveryEvidenceKind = "HUMAN_DECISION"
-	// RecoveryEvidenceAcceptedAuthority: an accepted product/architecture/technology artifact in the repo.
-	RecoveryEvidenceAcceptedAuthority RecoveryEvidenceKind = "ACCEPTED_AUTHORITY"
-	// RecoveryEvidenceToolObservation: an observation made with a declared tool of this loop.
-	RecoveryEvidenceToolObservation RecoveryEvidenceKind = "TOOL_OBSERVATION"
-	// RecoveryEvidenceInvocationNotStarted: the durable invocation record itself proves the process never
-	// started (a committed result with ProcessStarted=false).
-	RecoveryEvidenceInvocationNotStarted RecoveryEvidenceKind = "INVOCATION_NOT_STARTED"
-)
-
-// RecoveryEvidence is one verifiable basis item. The loop checks it; a free-form string is not evidence.
-type RecoveryEvidence struct {
-	EvidenceID string               `json:"evidence_id"`
-	Kind       RecoveryEvidenceKind `json:"kind"`
-	// Locator names where the basis can be checked: an authority/Human-evidence reference, a declared tool id
-	// (for TOOL_OBSERVATION), or the invocation id (for INVOCATION_NOT_STARTED).
-	Locator string `json:"locator"`
-	Detail  string `json:"detail,omitempty"`
-	// ResolvedDigest / ResolvedPath are filled by the loop when it verifies the locator.
-	ResolvedDigest string `json:"resolved_digest,omitempty"`
-	ResolvedPath   string `json:"resolved_path,omitempty"`
+// ReconciliationObservation is EffectObserved: it must be the durable Result of an observation that was
+// actually executed through the loop, not a declaration or a registered-but-never-run tool.
+type ReconciliationObservation struct {
+	ObservationID string
+	// ResultID names the durable Result of the executed observation invocation.
+	ResultID string
+	// Observed is what that observation established.
+	Observed ReconciliationEffect
 }
 
-// RecoveryDecision is the durable, attributable reconciliation decision that may release an uncertainty
-// fence. It is written as an append-only fact together with the invocation state change.
-type RecoveryDecision struct {
-	DecisionID   string          `json:"decision_id"`
-	InvocationID string          `json:"invocation_id"`
-	WorkID       string          `json:"work_id"`
-	ExecutionID  string          `json:"execution_id"`
-	Outcome      RecoveryOutcome `json:"outcome"`
-	// ResolvedBy is the attributable principal that made the decision (audit metadata; it is not an identity
-	// or permission system).
-	ResolvedBy string `json:"resolved_by"`
-	// AuthorizationRef names the accepted authority that permits the reconciliation. It must resolve in this
-	// workspace; an unresolvable reference authorizes nothing.
-	AuthorizationRef  string `json:"authorization_ref"`
-	AuthorizationPath string `json:"authorization_path,omitempty"`
+// ReconciliationDecision is DecisionAuthorized: an accepted gate's decision, scoped to this exact action.
+type ReconciliationDecision struct {
+	DecisionID string
+	// Gate must name a gate the loop recognises for this purpose (see RecognisedReconciliationGates).
+	Gate string
+	// Outcome is what the decision establishes: the effect did not apply, or it applied and was reconciled.
+	Outcome ReconciliationEffect
+	// Action scoping: the decision must be bound to this goal/work/execution/invocation/action identity.
+	GoalID         string
+	GoalRevision   int64
+	WorkID         string
+	ExecutionID    string
+	InvocationID   string
+	ActionIdentity string
+	// DecidedBy is the attributable principal the gate attributes the decision to.
+	DecidedBy string
 	// AppliedEffect is required when the outcome is APPLIED_RECONCILED: what happened, and how it was handled.
-	AppliedEffect string `json:"applied_effect,omitempty"`
-	// Evidence is the verifiable basis. At least one item is required, and every item must verify.
-	Evidence   []RecoveryEvidence `json:"evidence"`
-	Reason     string             `json:"reason"`
-	RecordedAt time.Time          `json:"recorded_at"`
-	FactID     string             `json:"-"`
+	AppliedEffect string
+	Reason        string
 }
 
-// ReconcileUncertainInvocation releases an uncertainty fence, but only on a durable, attributable and
-// *verifiable* basis (#88 B2). An arbitrary string is not enough: the loop requires a resolvable
-// authorization, at least one verifiable evidence item, and an explicit distinction between "the effect did
-// not happen" and "the effect happened and was reconciled". If any requirement fails, the fence stays
-// closed and the invocation stays UNCERTAIN.
+// ReconciliationRequest is one reconciliation attempt.
+type ReconciliationRequest struct {
+	Decision    ReconciliationDecision
+	Observation ReconciliationObservation
+}
+
+// RecognisedReconciliationGates lists the authority gates this loop accepts for releasing an uncertainty
+// fence. It is empty on purpose: see the package comment above. When an accepted authority scoped to
+// uncertain-effect reconciliation exists, it is added here and nothing else in this file changes.
+func RecognisedReconciliationGates() []string { return nil }
+
+// ReconcileUncertainInvocation attempts to release the non-repeat fence of one uncertain invocation. Every
+// requirement is verified; when any of them cannot be established the loop writes nothing and the invocation
+// stays fenced. An APPLIED_RECONCILED result never becomes "not executed": the durable state records that
+// the effect happened, and the same logical action stays forbidden.
 func (l *Loop) ReconcileUncertainInvocation(ctx context.Context, invocationID string,
-	decision RecoveryDecision) (ToolInvocation, RecoveryDecision, error) {
-	if decision.DecisionID == "" || decision.ResolvedBy == "" || decision.Reason == "" {
-		return ToolInvocation{}, RecoveryDecision{}, fmt.Errorf(
-			"%w: a reconciliation needs a decision id, an attributable resolver and a reason", ErrInvalidRequest)
+	request ReconciliationRequest) (ToolInvocation, error) {
+	invocation, err := l.CurrentInvocation(ctx, invocationID)
+	if err != nil {
+		return ToolInvocation{}, err
+	}
+	switch invocation.State {
+	case InvocationUncertain, InvocationStarted:
+	case InvocationReconciledApplied:
+		return ToolInvocation{}, fmt.Errorf(
+			"%w: invocation %s is %s: the effect already happened and was reconciled, so the same logical "+
+				"action must never run again", ErrNoRetryAuthority, invocationID, invocation.State)
+	default:
+		return ToolInvocation{}, fmt.Errorf("%w: invocation %s is %s, which is not uncertain",
+			ErrInvalidRequest, invocationID, invocation.State)
+	}
+
+	// EffectObserved: the observation must be a durable Result of an observation that actually ran.
+	observation, err := l.verifyObservation(ctx, request.Observation)
+	if err != nil {
+		return ToolInvocation{}, err
+	}
+
+	// DecisionAuthorized: it must be attributable and bound to this exact action.
+	decision := request.Decision
+	if decision.DecisionID == "" || decision.DecidedBy == "" || decision.Reason == "" {
+		return ToolInvocation{}, fmt.Errorf(
+			"%w: a reconciliation decision needs a decision id, an attributable decider and a reason",
+			ErrNoRetryAuthority)
 	}
 	switch decision.Outcome {
-	case RecoveryNotApplied:
-	case RecoveryAppliedReconciled:
+	case ReconciliationObservedNotApplied:
+	case ReconciliationObservedApplied:
 		if decision.AppliedEffect == "" {
-			return ToolInvocation{}, RecoveryDecision{}, fmt.Errorf(
+			return ToolInvocation{}, fmt.Errorf(
 				"%w: an APPLIED_RECONCILED decision must state the effect that was applied and reconciled",
-				ErrInvalidRequest)
+				ErrNoRetryAuthority)
 		}
 	default:
-		return ToolInvocation{}, RecoveryDecision{}, fmt.Errorf(
-			"%w: unknown reconciliation outcome %q", ErrInvalidRequest, decision.Outcome)
+		return ToolInvocation{}, fmt.Errorf("%w: unknown reconciliation outcome %q", ErrNoRetryAuthority,
+			decision.Outcome)
 	}
-	if len(decision.Evidence) == 0 {
-		return ToolInvocation{}, RecoveryDecision{}, fmt.Errorf(
-			"%w: a reconciliation needs verifiable evidence, not a statement", ErrInvalidRequest)
+	if decision.Outcome != observation.Observed {
+		return ToolInvocation{}, fmt.Errorf(
+			"%w: the decision claims %s while the verified observation established %s",
+			ErrNoRetryAuthority, decision.Outcome, observation.Observed)
+	}
+	if err := l.verifyActionScope(ctx, invocation, decision); err != nil {
+		return ToolInvocation{}, err
 	}
 
-	var (
-		updated ToolInvocation
-		stored  RecoveryDecision
-	)
-	err := l.store.WithTx(ctx, func(tx *factstore.Tx) error {
+	// the gate: the loop recognises none, so this is where a genuine reconciliation stops today
+	gates := RecognisedReconciliationGates()
+	recognised := false
+	for _, gate := range gates {
+		if gate == decision.Gate {
+			recognised = true
+		}
+	}
+	if !recognised {
+		return ToolInvocation{}, fmt.Errorf(
+			"%w: gate %q is not an accepted authority for uncertain-effect reconciliation (recognised gates: %v). "+
+				"The loop cannot establish DecisionAuthorized, so invocation %s stays UNCERTAIN and the non-repeat "+
+				"fence stays closed; a retry would need an accepted decision scoped to this action identity that "+
+				"states the effect state and explicitly permits re-execution",
+			ErrNoRetryAuthority, decision.Gate, gates, invocationID)
+	}
+
+	// Unreachable while no gate exists. It is implemented so that adding a gate changes nothing else.
+	var updated ToolInvocation
+	err = l.store.WithTx(ctx, func(tx *factstore.Tx) error {
 		var current ToolInvocation
 		if _, err := readFact(ctx, tx, KindToolInvocation, invocationID, l.scope, &current); err != nil {
-			return fmt.Errorf("%w: invocation %s", ErrNotFound, invocationID)
+			return err
 		}
-		if current.State != InvocationUncertain {
-			return fmt.Errorf("%w: invocation %s is %s, not uncertain", ErrInvalidRequest, invocationID,
-				current.State)
+		if current.State != InvocationUncertain && current.State != InvocationStarted {
+			return fmt.Errorf("%w: invocation %s is %s", ErrInvalidRequest, invocationID, current.State)
 		}
-		// the authorization must resolve in this workspace
-		authority, err := l.ResolveAuthority(ctx, decision.AuthorizationRef)
-		if err != nil {
-			return fmt.Errorf("%w: reconciliation authorization does not resolve: %v", ErrInvalidRequest, err)
-		}
-		decision.AuthorizationPath = authority.Path
-		// every evidence item must verify, and the loop records what it verified
-		verified := make([]RecoveryEvidence, 0, len(decision.Evidence))
-		for _, item := range decision.Evidence {
-			checked, err := l.verifyRecoveryEvidence(ctx, tx, current, item)
-			if err != nil {
-				return err
-			}
-			verified = append(verified, checked)
-		}
-		decision.Evidence = verified
 		decision.InvocationID = current.InvocationID
 		decision.WorkID = current.WorkID
 		decision.ExecutionID = current.ExecutionID
-		decision.RecordedAt = time.Now().UTC()
-
+		decision.ActionIdentity = current.ActionIdentity
+		decision.GoalID = current.GoalID
+		record := RecoveryDecision{ReconciliationDecision: decision, Observation: observation,
+			RecordedAt: time.Now().UTC()}
 		prov, err := provenance(KindRecoveryDecision, map[string]any{
-			"decision_id": decision.DecisionID, "invocation_id": decision.InvocationID,
-			"execution_id": decision.ExecutionID, "outcome": string(decision.Outcome),
-			"resolved_by": decision.ResolvedBy, "authorization_ref": decision.AuthorizationRef,
-			"authorization_path": authority.Path, "authorization_digest": authority.Digest,
-			"applied_effect": decision.AppliedEffect, "reason": decision.Reason,
-			"evidence": decision.Evidence})
+			"decision_id": record.DecisionID, "gate": record.Gate,
+			"invocation_id": record.InvocationID, "execution_id": record.ExecutionID,
+			"work_id": record.WorkID, "goal_id": record.GoalID, "action_identity": record.ActionIdentity,
+			"outcome": string(record.Outcome), "decided_by": record.DecidedBy,
+			"applied_effect": record.AppliedEffect, "reason": record.Reason,
+			"observation_id": record.Observation.ObservationID, "observation_result": record.Observation.ResultID})
 		if err != nil {
 			return err
 		}
-		decisionFactID := uniqueFactID("agent:recovery:" + decision.DecisionID)
-		if err := tx.ResolveCurrentFact(ctx, KindRecoveryDecision, decision.DecisionID, l.scope, factstore.Fact{
-			ID: decisionFactID, Type: KindRecoveryDecision, Subject: decision.DecisionID, Scope: l.scope,
-			Provenance: prov, Payload: mustJSON(decision), RecordedAt: time.Now().UTC()}, nil); err != nil {
+		decisionFactID := uniqueFactID("agent:recovery:" + record.DecisionID)
+		if err := tx.ResolveCurrentFact(ctx, KindRecoveryDecision, record.DecisionID, l.scope, factstore.Fact{
+			ID: decisionFactID, Type: KindRecoveryDecision, Subject: record.DecisionID, Scope: l.scope,
+			Provenance: prov, Payload: mustJSON(record), RecordedAt: time.Now().UTC()}, nil); err != nil {
 			return err
 		}
-
-		current.State = InvocationNotRun
-		current.StateReason = fmt.Sprintf("reconciled as %s by %s under authority %s (decision %s): %s",
-			decision.Outcome, decision.ResolvedBy, decision.AuthorizationRef, decision.DecisionID,
-			decision.Reason)
-		current.RecoveryDecisionID = decision.DecisionID
+		// NOT_APPLIED may be repeated; APPLIED_RECONCILED must never be repeated. Both are recorded states,
+		// never "not executed" (#88 R2-P0-2).
+		if record.Outcome == ReconciliationObservedNotApplied {
+			current.State = InvocationNotApplied
+		} else {
+			current.State = InvocationReconciledApplied
+		}
+		current.StateReason = fmt.Sprintf("%s by %s under gate %s (decision %s): %s",
+			record.Outcome, record.DecidedBy, record.Gate, record.DecisionID, record.Reason)
+		current.RecoveryDecisionID = record.DecisionID
 		current.CompletedAt = time.Now().UTC()
 		invocationProv, err := provenance(KindToolInvocation, map[string]any{
 			"invocation_id": current.InvocationID, "execution_id": current.ExecutionID,
 			"tool_id": current.ToolID, "state": string(current.State),
-			"recovery_decision_id": decision.DecisionID, "outcome": string(decision.Outcome)})
+			"recovery_decision_id": record.DecisionID, "outcome": string(record.Outcome)})
 		if err != nil {
 			return err
 		}
@@ -367,76 +414,100 @@ func (l *Loop) ReconcileUncertainInvocation(ctx context.Context, invocationID st
 			RecordedAt: time.Now().UTC()}, nil); err != nil {
 			return err
 		}
-		if err := l.failAt("recovery.resolve"); err != nil {
-			return err
-		}
-		decision.FactID = decisionFactID
-		stored = decision
 		updated = current
 		return nil
 	})
 	if err != nil {
-		return ToolInvocation{}, RecoveryDecision{}, err
+		return ToolInvocation{}, err
 	}
-	return updated, stored, nil
+	return updated, nil
 }
 
-// verifyRecoveryEvidence checks one evidence item against durable facts and resolvable artifacts. It fails
-// closed: an item that cannot be verified refuses the whole reconciliation.
-func (l *Loop) verifyRecoveryEvidence(ctx context.Context, tx *factstore.Tx, invocation ToolInvocation,
-	item RecoveryEvidence) (RecoveryEvidence, error) {
-	if item.EvidenceID == "" || item.Locator == "" {
-		return RecoveryEvidence{}, fmt.Errorf("%w: every reconciliation evidence needs an id and a locator",
-			ErrInvalidRequest)
+// verifyObservation checks EffectObserved: the observation must be the durable Result of an observation
+// invocation that was actually executed through the loop, and it must discriminate the effect. A declared
+// but never executed observer, a plan or a textual claim is not an observation.
+func (l *Loop) verifyObservation(ctx context.Context, observation ReconciliationObservation) (ReconciliationObservation, error) {
+	if observation.ResultID == "" {
+		return observation, fmt.Errorf(
+			"%w: no executed observation is attached, so the effect state cannot be established",
+			ErrNoRetryAuthority)
 	}
-	switch item.Kind {
-	case RecoveryEvidenceHumanDecision, RecoveryEvidenceAcceptedAuthority:
-		resolved, err := l.ResolveAuthority(ctx, item.Locator)
-		if err != nil {
-			return RecoveryEvidence{}, fmt.Errorf("%w: evidence %s does not resolve: %v", ErrInvalidRequest,
-				item.EvidenceID, err)
-		}
-		if item.Kind == RecoveryEvidenceHumanDecision && resolved.Kind != "HUMAN_EVIDENCE" {
-			return RecoveryEvidence{}, fmt.Errorf(
-				"%w: evidence %s claims a Human decision but %s is not Human evidence", ErrInvalidRequest,
-				item.EvidenceID, resolved.Path)
-		}
-		item.ResolvedPath = resolved.Path
-		item.ResolvedDigest = resolved.Digest
-		return item, nil
-	case RecoveryEvidenceToolObservation:
-		// an observation is only verifiable when the tool that made it is declared by this loop
-		if !l.tools.Declares(item.Locator) {
-			return RecoveryEvidence{}, fmt.Errorf(
-				"%w: evidence %s claims an observation with %q, which is not a declared tool", ErrInvalidRequest,
-				item.EvidenceID, item.Locator)
-		}
-		return item, nil
-	case RecoveryEvidenceInvocationNotStarted:
-		// this is the one basis the loop can verify entirely by itself: a committed result that proves the
-		// process never started means the external side effect provably did not happen
-		if !invocationProvablyNotStarted(ctx, tx, l, invocation) {
-			return RecoveryEvidence{}, fmt.Errorf(
-				"%w: evidence %s claims the invocation never started, but the durable facts do not prove it",
-				ErrInvalidRequest, item.EvidenceID)
-		}
-		return item, nil
+	switch observation.Observed {
+	case ReconciliationObservedNotApplied, ReconciliationObservedApplied:
+	case ReconciliationObservedInconclusive:
+		return observation, fmt.Errorf("%w: the observation is inconclusive about the effect",
+			ErrNoRetryAuthority)
 	default:
-		return RecoveryEvidence{}, fmt.Errorf("%w: unknown reconciliation evidence kind %q", ErrInvalidRequest,
-			item.Kind)
+		return observation, fmt.Errorf("%w: unknown observed effect %q", ErrNoRetryAuthority, observation.Observed)
 	}
+	result, err := l.CurrentResult(ctx, observation.ResultID)
+	if err != nil {
+		return observation, fmt.Errorf("%w: observation result %s does not exist: %v",
+			ErrNoRetryAuthority, observation.ResultID, err)
+	}
+	if !result.ProcessStarted || result.Resolution != ResolutionResolved {
+		return observation, fmt.Errorf(
+			"%w: observation result %s is not the outcome of an executed observation", ErrNoRetryAuthority,
+			observation.ResultID)
+	}
+	invocation, err := l.CurrentInvocation(ctx, result.InvocationID)
+	if err != nil {
+		return observation, fmt.Errorf("%w: %v", ErrNoRetryAuthority, err)
+	}
+	if !invocation.ReadOnly {
+		return observation, fmt.Errorf(
+			"%w: result %s belongs to a mutating invocation, so it is not an independent observation",
+			ErrNoRetryAuthority, observation.ResultID)
+	}
+	if !l.tools.Declares(invocation.ToolID) {
+		return observation, fmt.Errorf("%w: the observing tool %s is not declared",
+			ErrNoRetryAuthority, invocation.ToolID)
+	}
+	return observation, nil
 }
 
-// invocationProvablyNotStarted reports whether durable facts prove that no process was started.
-func invocationProvablyNotStarted(ctx context.Context, tx *factstore.Tx, l *Loop, invocation ToolInvocation) bool {
-	if invocation.ResultID == "" {
-		return false
+// verifyActionScope checks that the decision is bound to this exact action rather than to a resource, a
+// document or a whole work (#88 R2-P0-1).
+func (l *Loop) verifyActionScope(ctx context.Context, invocation ToolInvocation,
+	decision ReconciliationDecision) error {
+	current, err := l.guard.CurrentGoal(ctx)
+	if err != nil {
+		return err
 	}
-	var result Result
-	if _, err := readFact(ctx, tx, KindResult, invocation.ResultID, l.scope, &result); err != nil {
-		return false
+	switch {
+	case decision.InvocationID != "" && decision.InvocationID != invocation.InvocationID:
+		return fmt.Errorf("%w: the decision is about invocation %s, not %s", ErrNoRetryAuthority,
+			decision.InvocationID, invocation.InvocationID)
+	case decision.WorkID != "" && decision.WorkID != invocation.WorkID:
+		return fmt.Errorf("%w: the decision is about work %s, not %s", ErrNoRetryAuthority,
+			decision.WorkID, invocation.WorkID)
+	case decision.ExecutionID != "" && decision.ExecutionID != invocation.ExecutionID:
+		return fmt.Errorf("%w: the decision is about execution %s, not %s", ErrNoRetryAuthority,
+			decision.ExecutionID, invocation.ExecutionID)
+	case decision.ActionIdentity != "" && decision.ActionIdentity != invocation.ActionIdentity:
+		return fmt.Errorf("%w: the decision is about a different action identity", ErrNoRetryAuthority)
+	case decision.GoalID != "" && decision.GoalID != current.GoalID:
+		return fmt.Errorf("%w: the decision is about goal %s, not %s", ErrNoRetryAuthority,
+			decision.GoalID, current.GoalID)
+	case decision.GoalRevision != 0 && decision.GoalRevision != current.Revision:
+		return fmt.Errorf("%w: the decision was taken at goal revision %d but the current revision is %d",
+			ErrNoRetryAuthority, decision.GoalRevision, current.Revision)
 	}
-	return !result.ProcessStarted
+	if decision.InvocationID == "" || decision.WorkID == "" || decision.ExecutionID == "" ||
+		decision.ActionIdentity == "" || decision.GoalID == "" || decision.GoalRevision == 0 {
+		return fmt.Errorf(
+			"%w: the decision must be scoped to this goal revision, work, execution, invocation and action identity",
+			ErrNoRetryAuthority)
+	}
+	return nil
+}
+
+// RecoveryDecision is the durable record of one verified reconciliation decision.
+type RecoveryDecision struct {
+	ReconciliationDecision
+	Observation ReconciliationObservation `json:"observation"`
+	RecordedAt  time.Time                 `json:"recorded_at"`
+	FactID      string                    `json:"-"`
 }
 
 // CurrentRecoveryDecision resolves one durable reconciliation decision (restart-safe audit surface).

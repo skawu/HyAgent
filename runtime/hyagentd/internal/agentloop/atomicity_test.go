@@ -149,11 +149,19 @@ func TestAtomicityDeferredEvidenceFactsRollBack(t *testing.T) {
 	if outcome.StopReason != StopRecovery || f.edit.Calls() != 1 {
 		t.Fatalf("the fence must stop a blind repeat: %+v (calls=%d)", outcome, f.edit.Calls())
 	}
-	authority := f.writeAuthority(t, "docs/implementation/recovery-authority.md",
-		"the accepted decision that allows this action to be retried once the effect is reconciled")
-	decision := f.reconcileDecision(t, invocation.InvocationID, authority)
-	if _, _, err := f.loop.ReconcileUncertainInvocation(ctx(), invocation.InvocationID, decision); err != nil {
-		t.Fatalf("reconcile: %v", err)
+	// #88 R2: the fence cannot be released by a file or by a caller-authored decision, so the uncertainty is
+	// terminal for this action and the invocation stays UNCERTAIN
+	observation := f.observeEffect(t, "work.observe-effect", "act-observe")
+	request := f.strongestReconciliation(t, invocation, observation, ReconciliationObservedNotApplied, "GATE")
+	if _, err := f.loop.ReconcileUncertainInvocation(ctx(), invocation.InvocationID, request); err == nil {
+		t.Fatal("no accepted authority exists, so the fence must stay closed")
+	}
+	stillFenced, err := f.loop.CurrentInvocation(ctx(), invocation.InvocationID)
+	if err != nil {
+		t.Fatalf("invocation: %v", err)
+	}
+	if stillFenced.State != InvocationUncertain || stillFenced.RecoveryDecisionID != "" {
+		t.Fatalf("the invocation must stay fenced: %+v", stillFenced)
 	}
 }
 

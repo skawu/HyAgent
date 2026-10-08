@@ -80,8 +80,14 @@ var (
 	ErrMissingEvidence    = errors.New("agentloop: required evidence is missing")
 	// ErrNoCompletionBasis reports that a Work cannot be closed successfully: closing it would rest on a
 	// provider's claim rather than on evidence, action facts or an explicit authorization (#88 B4).
-	ErrNoCompletionBasis   = errors.New("agentloop: no auditable completion basis for this work")
-	ErrAcceptanceForbidden = errors.New("agentloop: the loop may not produce acceptance")
+	ErrNoCompletionBasis = errors.New("agentloop: no auditable completion basis for this work")
+	// ErrNoRetryAuthority reports that the loop cannot establish an accepted authority scoped
+	// to authorising a retry of one uncertain side effect. The fence stays closed (#88 R2-P0-1).
+	ErrNoRetryAuthority = errors.New("agentloop: no accepted authority authorises a retry of this uncertain action")
+	// ErrLegacyCancelledInFlight reports a historical execution that is CANCELLED while a
+	// mutating invocation is still STARTED. Recovery refuses before writing anything (#88 R2-P1-4).
+	ErrLegacyCancelledInFlight = errors.New("agentloop: legacy cancelled execution still carries an in-flight mutation")
+	ErrAcceptanceForbidden     = errors.New("agentloop: the loop may not produce acceptance")
 )
 
 // WorkState is the durable state of one bounded unit of work under the current Goal.
@@ -180,6 +186,13 @@ const (
 	InvocationCompleted InvocationState = "COMPLETED"
 	InvocationFailed    InvocationState = "FAILED"
 	InvocationUncertain InvocationState = "UNCERTAIN"
+	// InvocationNotApplied is only written by an authorized reconciliation that observed no
+	// side effect. The action may be attempted again, but only under a decision that
+	// explicitly permits retry (#88 R2-P0-2).
+	InvocationNotApplied InvocationState = "NOT_APPLIED"
+	// InvocationReconciledApplied records that the side effect happened and was reconciled. It
+	// is NOT "not executed": the same logical action must never run again (#88 R2-P0-2).
+	InvocationReconciledApplied InvocationState = "RECONCILED_APPLIED"
 )
 
 // ResultState mirrors the accepted validation-command truthfulness rule (AGENTS.md, #104): a command's
@@ -263,7 +276,7 @@ type Work struct {
 	// NoOpCompletion declares that this Work legitimately produces no evidence, and names the authority that
 	// permits it. Without such an authorization a Work with no required evidence cannot succeed on a
 	// provider's word alone (#88 B4).
-	NoOpCompletion *NoOpAuthorization `json:"no_op_completion,omitempty"`
+	NoOpCompletion bool `json:"no_op_completion,omitempty"`
 	// CompletionBasis / CompletionAuthority / CompletionFacts are written durably when a Work is closed, so
 	// the reason a Work is considered complete is auditable rather than inferred from a provider message.
 	CompletionBasis     CompletionBasis `json:"completion_basis,omitempty"`
@@ -367,6 +380,7 @@ type ToolInvocation struct {
 	Resolution          ResolutionState `json:"resolution,omitempty"`
 	ProcessStarted      bool            `json:"process_started"`
 	AssertionSatisfied  bool            `json:"assertion_satisfied"`
+	SideEffect          SideEffectState `json:"side_effect,omitempty"`
 	ExitStatus          int             `json:"exit_status"`
 	RecoveryDecisionID  string          `json:"recovery_decision_id,omitempty"`
 	ResponsibilityGate  string          `json:"responsibility_gate,omitempty"`
@@ -388,18 +402,10 @@ const (
 	// CompletionActionBacked: the Work declared no required evidence, and it has at least one committed
 	// result from a real executed action.
 	CompletionActionBacked CompletionBasis = "ACTION_BACKED"
-	// CompletionAuthorizedNoOp: the Work declared no required evidence and carries an explicit, verifiable
-	// no-op authorization.
+	// CompletionAuthorizedNoOp: the Work declared no required evidence and its declared requirement is
+	// accepted through the existing Requirement Realization authority path (a trusted decision, not a file).
 	CompletionAuthorizedNoOp CompletionBasis = "AUTHORIZED_NO_OP"
 )
-
-// NoOpAuthorization is the explicit authorization for a Work that produces no evidence.
-type NoOpAuthorization struct {
-	// Authority references an accepted artifact the loop can resolve: a workspace path, or a Human evidence
-	// id under .agents/requirements/evidence/. An unresolvable reference authorizes nothing.
-	Authority string `json:"authority"`
-	Reason    string `json:"reason"`
-}
 
 // Result is the raw outcome of one invocation. It is not Evidence and it is not Acceptance.
 type Result struct {
@@ -417,9 +423,13 @@ type Result struct {
 	// Resolution / ProcessStarted / AssertionSatisfied are the durable attestations behind the result state:
 	// the accepted truthfulness rule requires binary resolved AND process started AND exit accepted AND
 	// assertion satisfied, and keeps a missing tool distinguishable from a failed command.
-	Resolution          ResolutionState `json:"resolution"`
-	ProcessStarted      bool            `json:"process_started"`
-	AssertionSatisfied  bool            `json:"assertion_satisfied"`
+	Resolution         ResolutionState `json:"resolution"`
+	ProcessStarted     bool            `json:"process_started"`
+	AssertionSatisfied bool            `json:"assertion_satisfied"`
+	// SideEffect is the tool's attestation about external state, kept separate from the command
+	// result state: a command may truthfully be COMMAND_FAILED while its side effect is unknown
+	// or partial (#88 R2-P0-3).
+	SideEffect          SideEffectState `json:"side_effect"`
 	ExitStatus          int             `json:"exit_status"`
 	StdoutDigest        string          `json:"stdout_digest,omitempty"`
 	StderrDigest        string          `json:"stderr_digest,omitempty"`

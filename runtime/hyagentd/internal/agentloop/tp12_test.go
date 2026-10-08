@@ -304,35 +304,32 @@ func TestTP12ProofC2_UncertainMutationIsNotRetried(t *testing.T) {
 		t.Fatalf("the refused attempt must end in RECOVERY_REQUIRED: %+v", second[1])
 	}
 
-	// only an explicit resolution releases the fence, and then the action may run again
+	// #88 R2: releasing the fence needs an accepted authority scoped to this action, and no such authority
+	// exists in this repository. The loop fails closed: the invocation stays UNCERTAIN, the fence stays
+	// closed and the tool is never invoked again.
 	uncertain, err := f.loop.CurrentInvocation(ctx(), history[0].InvocationIDs[0])
 	if err != nil {
 		t.Fatalf("invocation: %v", err)
 	}
-	authority := f.writeAuthority(t, "docs/implementation/recovery-authority.md",
-		"the accepted decision that allows this action to be retried once the effect is reconciled")
-	decision := f.reconcileDecision(t, uncertain.InvocationID, authority)
-	reconciled, stored, err := f.loop.ReconcileUncertainInvocation(ctx(), uncertain.InvocationID, decision)
+	observation := f.observeEffect(t, "work.observe-effect", "act-observe")
+	request := f.strongestReconciliation(t, uncertain, observation, ReconciliationObservedNotApplied,
+		"AGENTS.md")
+	if _, err := f.loop.ReconcileUncertainInvocation(ctx(), uncertain.InvocationID, request); err == nil {
+		t.Fatal("an arbitrary or self-authored authority must not release the fence")
+	}
+	stillFenced, err := f.loop.CurrentInvocation(ctx(), uncertain.InvocationID)
 	if err != nil {
-		t.Fatalf("reconcile uncertain invocation: %v", err)
+		t.Fatalf("invocation: %v", err)
 	}
-	if reconciled.State != InvocationNotRun || reconciled.RecoveryDecisionID != decision.DecisionID {
-		t.Fatalf("the reconciled invocation must record its decision: %+v", reconciled)
+	if stillFenced.State != InvocationUncertain || stillFenced.RecoveryDecisionID != "" {
+		t.Fatalf("the invocation must stay uncertain and undecided: %+v", stillFenced)
 	}
-	if stored.AuthorizationPath == "" || stored.Outcome != RecoveryNotApplied {
-		t.Fatalf("the decision must record the resolved authority and the outcome: %+v", stored)
+	assertSameActionRefused(t, f, work, "act-edit")
+	if f.edit.Calls() != 1 {
+		t.Fatalf("the fenced action must not run again: %d", f.edit.Calls())
 	}
-	f.provider.Script(work.WorkID, mutation("act-edit", "repo.edit"), finalTurn("applied"))
-	outcome, err = f.loop.RetryWork(ctx(), work.WorkID, "after explicit resolution", Budget{})
-	if err != nil {
-		t.Fatalf("retry after resolution: %v", err)
-	}
-	if outcome.WorkState != WorkSucceeded {
-		t.Fatalf("after an explicit resolution the action may run again: %+v", outcome)
-	}
-	if f.edit.Calls() != 2 {
-		t.Fatalf("expected exactly one further execution: %d", f.edit.Calls())
-	}
+	f.restart()
+	assertSameActionRefused(t, f, work, "act-edit")
 }
 
 // Proof D — a frozen guard stays frozen across a restart.
