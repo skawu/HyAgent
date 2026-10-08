@@ -85,9 +85,9 @@ Human Evidence：`requirements/evidence/HRE-20260928-027-local-build-test-defaul
 - #100 Goal Guard：**ENGINEERING ACCEPTED / INTEGRATED**（PR #120 + #122，最终 Owner #6049178502）。
 - #101 Requirement Realization：**ENGINEERING ACCEPTED / INTEGRATED**（PR #123，最终 Owner #6050379786）。
 - #93 Responsibility / Resource Attribution：**ENGINEERING ACCEPTED / INTEGRATED**（PR #124，最终 Owner #6051409657）。
-- **#88 Native Agent Loop：ACTIVE / OWNER R2 REWORK REQUIRED**。PR #125 HEAD `4fb7edbf6fbccf53183db5052271933186105be0`，尚未合并、不可声称 Engineering Acceptance；参见 #88/#125 的 R2 Review。
-- **#89/#90/#91/#102：BLOCKED**，不因 #88 存在机器 PASS 自动解锁。
-- **#126 ADS-owned AI scratch governance**：HRE-20261008-001/002/003 随 PR #127 正式归档，D0 设计随 PR #128 归档；**D1 实施与确定性验证未执行，D2 历史资产安全清理未执行**。其本地执行必须避免与 #88 同一活动 workspace 并发修改。
+- **#88 Native Agent Loop：受限安全切片 ENGINEERING ACCEPTED / INTEGRATED，完整能力仍 OPEN / AUTHORITY HOLD**。PR #125 已合并，merge `6e09f9c3775fd8b679560709199ab2f314e82db7`。已验收 TP-11 与 TP-12 fail-closed 非重放等安全主干；**正向 Work No-op 和不确定副作用授权解除尚不可用**，其 authority analysis 由 #130 负责；不能将安全切片视为 #88 全量验收。
+- **#130：AUTHORITY ANALYSIS REQUIRED / IMPLEMENTATION HOLD**（#88 正向 Work-satisfaction 与 UNCERTAIN recovery）。**#89/#90/#91/#102：BLOCKED**，不因 PR #125 合并或本地 PASS 自动解锁。
+- **#126 ADS-owned AI scratch governance**：HRE-20261008-001/002/003 随 PR #127 正式归档，D0 设计随 PR #128 归档；**D1 实施与确定性验证未执行，D2 历史资产安全清理未执行**。旧有 55 个 ADS-owned 临时脚本仍处工作区根目录；R3 在该根新增 0 个文件。其本地实施需经真实 dispatch，并避免同时修改活动 worktree。
 - **角色和执行真实性**：远程 Owner 与本地 Executor 都遵循 ADS；发布 Issue Packet != 实际 dispatch；`git status clean` != ADS 临时资产清理完成；机器 PASS != Owner Review / Acceptance。
 - **验证政策**：local build/test 为默认；workflow 仅在 Human 明确授权时介入。环境 toolchain 为宿主前置条件，不被自动变成 HyAgent Product subsystem（#108）。
 
