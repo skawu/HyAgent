@@ -84,8 +84,6 @@ Human Stage Gate A 已由 #86 明确授权 **HyAgent Product Runtime implementat
 
 #87 通过不自动准入或授权 #100 / #93 / #101；解除 HOLD 需要独立的阶段授权。
 
-
-
 ## 完成规则
 
 - 代码提交 != 完成；
