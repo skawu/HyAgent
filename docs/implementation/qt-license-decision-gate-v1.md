@@ -27,4 +27,4 @@ Human Evidence：`HRE-20261009-001` supersedes historical `HRE-20260928-026` (hi
 
 ## Remaining TP-20 Gate
 
-许可路线已由新 Human Evidence 重新确认为开源 LGPLv3-compatible。TP-20 最终 PASS 必须结合 #91 真实 Qt OSS 工具链与 Windows packaging/runtime manifest，完成 OSS provenance、模块/插件/传递依赖许可证清单、SBOM、notices/source/relink、用户更换 Qt 动态库的可执行验证与公司合规审核。QtGrpс/QtGrpc GPL-only 禁止；商业 Qt entitlement 不再是 #91 阻断条件。
+许可路线已由新 Human Evidence 重新确认为开源 LGPLv3-compatible。TP-20 最终 PASS 必须结合 #91 真实 Qt OSS 工具链与 Windows packaging/runtime manifest，完成 OSS provenance、模块/插件/传递依赖许可证清单、SBOM、notices/source/relink、用户更换 Qt 动态库的可执行验证与公司合规审核。QtGrpc GPL-only 禁止；商业 Qt entitlement 不再是 #91 阻断条件。
