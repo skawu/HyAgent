@@ -83,7 +83,8 @@ func TestTP0604CapabilityIsLocalAndContradictionIsRefused(t *testing.T) {
 	}
 	defer func() { _ = client.Close() }()
 
-	tool, err := NewTool(client, mustAdmission(t, client, "mcp.withdraw"), testAuthorization())
+	// this test only inspects the declared capability; the seam is the real one, opened over an empty workspace
+	tool, err := NewTool(client, mustAdmission(t, client, "mcp.withdraw"), openTestAuthorization(t, t.TempDir()))
 	if err != nil {
 		t.Fatalf("tool: %v", err)
 	}

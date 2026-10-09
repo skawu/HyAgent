@@ -2,6 +2,7 @@ package mcpinterop
 
 import (
 	"context"
+	"errors"
 	"os"
 	"strings"
 	"testing"
@@ -21,18 +22,20 @@ func TestTP0606FailureClassification(t *testing.T) {
 			t.Fatalf("connect: %v", err)
 		}
 		defer func() { _ = client.Close() }()
-		tool, err := NewTool(client, mustAdmission(t, client, "mcp.note"), testAuthorization())
-		if err != nil {
-			t.Fatalf("tool: %v", err)
-		}
 		cancelled, cancel := context.WithCancel(ctx())
 		cancel()
-		outcome := tool.Invoke(cancelled, agentloop.ToolRequest{ActionID: "act-cancel"})
-		if outcome.Started || outcome.Inconclusive {
+		// the internal dispatch with an already authorized loop path is exercised directly: this test proves the
+		// cancellation classification, and it uses no allow-all authorization double (R2: the action-scope proof
+		// uses the real factstore implementation)
+		outcome, err := client.dispatch(cancelled, "mcp.note", map[string]any{"text": "cancelled"}, true)
+		if err == nil || !errors.Is(err, ErrLifecycle) {
+			t.Fatalf("a cancelled dispatch must be refused with the lifecycle error: %v", err)
+		}
+		if outcome.Started || outcome.Ambiguous || outcome.Refusal != RefusalPolicy {
 			t.Fatalf("a call refused before dispatch must not be started or uncertain: %+v", outcome)
 		}
-		if outcome.SideEffect != agentloop.SideEffectNotStarted {
-			t.Fatalf("nothing was sent, so nothing may be claimed: %s", outcome.SideEffect)
+		if outcome.Sent {
+			t.Fatal("nothing was sent, so nothing may be claimed")
 		}
 		if countCalls(fixture.journal, "write_note") != 0 {
 			t.Fatal("no mutating request may reach the server")
@@ -51,21 +54,21 @@ func TestTP0606FailureClassification(t *testing.T) {
 			t.Fatalf("connect: %v", err)
 		}
 		defer func() { _ = client.Close() }()
-		tool, err := NewTool(client, mustAdmission(t, client, "mcp.slow_note"), testAuthorization())
-		if err != nil {
-			t.Fatalf("tool: %v", err)
-		}
 		slowCtx, cancel := context.WithTimeout(ctx(), 150*time.Millisecond)
 		defer cancel()
-		outcome := tool.Invoke(slowCtx, agentloop.ToolRequest{ActionID: "act-timeout"})
-		if !outcome.Started {
-			t.Fatalf("a timed-out call that was written must be reported as started: %+v", outcome)
+		outcome, err := client.dispatch(slowCtx, "mcp.slow_note", map[string]any{}, true)
+		if !outcome.Started || !outcome.Ambiguous || !outcome.Sent {
+			t.Fatalf("a timed-out call that was written must be reported as started and ambiguous: %+v (%v)",
+				outcome, err)
 		}
-		if !outcome.Inconclusive || outcome.SideEffect != agentloop.SideEffectUnknown {
-			t.Fatalf("a started mutating call without a classifiable response is uncertain: %+v", outcome)
+		if outcome.RemoteToolCalls != 1 {
+			t.Fatalf("exactly one remote call must have been written: %+v", outcome)
 		}
-		if outcome.AssertionSatisfied || outcome.ExitStatus == 0 {
-			t.Fatalf("a timeout must never be a PASS: %+v", outcome)
+		if outcome.Error == nil {
+			t.Fatal("a timeout is an error, never a success")
+		}
+		if countCalls(fixture.journal, "slow_read") != 1 {
+			t.Fatalf("the slow tool must really have been invoked once: %+v", readCalls(fixture.journal))
 		}
 	})
 
@@ -76,19 +79,18 @@ func TestTP0606FailureClassification(t *testing.T) {
 			t.Fatalf("connect: %v", err)
 		}
 		defer func() { _ = client.Close() }()
-		tool, err := NewTool(client, mustAdmission(t, client, "mcp.note"), testAuthorization())
-		if err != nil {
-			t.Fatalf("tool: %v", err)
-		}
-		outcome := tool.Invoke(ctx(), agentloop.ToolRequest{ActionID: "act-drop"})
+		outcome, err := client.dispatch(ctx(), "mcp.note", map[string]any{"text": "dropped"}, true)
 		if toolCalls() == 0 {
 			t.Fatal("the request must really have been written before the peer dropped it")
 		}
-		if !outcome.Started || !outcome.Inconclusive || outcome.SideEffect != agentloop.SideEffectUnknown {
-			t.Fatalf("a dropped mutating call must stay uncertain: %+v", outcome)
+		if !outcome.Started || !outcome.Ambiguous || !outcome.Sent || outcome.Error == nil {
+			t.Fatalf("a dropped mutating call must stay ambiguous: %+v (%v)", outcome, err)
 		}
-		if outcome.AssertionSatisfied {
-			t.Fatalf("a dropped call must never satisfy an assertion: %+v", outcome)
+		if outcome.RemoteToolCalls != 1 {
+			t.Fatalf("exactly one remote call must have been written: %+v", outcome)
+		}
+		if outcome.Content != "" {
+			t.Fatalf("a dropped call must never carry a result payload: %q", outcome.Content)
 		}
 	})
 

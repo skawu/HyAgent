@@ -29,15 +29,21 @@ type MutationAuthorization interface {
 
 // MutationRequest is the identity a mutating dispatch must prove. Every field comes from the accepted loop's
 // ToolRequest; none of them is authority on its own.
+//
+// It carries the **complete** action request, not just its identity fields (R2-P0-1): TargetResourceID and the
+// full argument set are part of what the loop admitted, so a legitimate invocation record must not be reusable
+// for a different payload or a different target.
 type MutationRequest struct {
-	InvocationID string
-	ExecutionID  string
-	WorkID       string
-	GoalID       string
-	GoalRevision int64
-	ActionID     string
-	ToolID       string
-	MutationKind string
+	InvocationID     string
+	ExecutionID      string
+	WorkID           string
+	GoalID           string
+	GoalRevision     int64
+	ActionID         string
+	ToolID           string
+	MutationKind     string
+	TargetResourceID string
+	Args             map[string]string
 }
 
 // ErrMutationNotAuthorized is the categorical refusal for a mutating dispatch that the accepted loop is not
@@ -125,6 +131,18 @@ func (a *FactstoreMutationAuthorization) AuthorizeMutation(ctx context.Context, 
 		return fmt.Errorf(
 			"%w: the recorded invocation %s does not match the requested execution/work/goal/action/tool "+
 				"identity", ErrMutationNotAuthorized, request.InvocationID)
+	case invocation.TargetResource != request.TargetResourceID:
+		return fmt.Errorf(
+			"%w: the recorded invocation %s was admitted for target %q but the dispatch targets %q",
+			ErrMutationNotAuthorized, request.InvocationID, invocation.TargetResource, request.TargetResourceID)
+	case invocation.ActionIdentity != agentloop.WorkActionIdentity(request.ActionID, request.ToolID,
+		request.TargetResourceID, request.Args):
+		// the exact action identity the accepted loop persisted: ActionID, ToolID, target and the complete
+		// canonicalised argument set. A changed argument or target is a different, unadmitted action.
+		return fmt.Errorf(
+			"%w: the recorded invocation %s was admitted for a different action payload (its action identity "+
+				"covers the action, tool, target and every argument)", ErrMutationNotAuthorized,
+			request.InvocationID)
 	}
 	return nil
 }

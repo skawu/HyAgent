@@ -91,7 +91,10 @@ func (t *Tool) Invoke(ctx context.Context, req agentloop.ToolRequest) agentloop.
 		if err := t.authorization.AuthorizeMutation(ctx, MutationRequest{
 			InvocationID: req.InvocationID, ExecutionID: req.ExecutionID, WorkID: req.WorkID,
 			GoalID: req.GoalID, GoalRevision: req.GoalRevision, ActionID: req.ActionID,
-			ToolID: t.admission.ToolID, MutationKind: t.admission.MutationKind}); err != nil {
+			ToolID: t.admission.ToolID, MutationKind: t.admission.MutationKind,
+			// the complete action request, so the proof covers the payload and the target, not just the
+			// invocation identity (R2-P0-1)
+			TargetResourceID: req.TargetResourceID, Args: req.Args}); err != nil {
 			return policyRefusal(base, t.admission.ToolID, err,
 				"no current admitted loop invocation authorizes this mutation")
 		}

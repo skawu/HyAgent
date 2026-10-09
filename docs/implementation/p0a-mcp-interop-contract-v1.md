@@ -74,12 +74,16 @@ credential boundary (`provider.CredentialRef`, `provider.Secret`, `provider.NewS
 - The request host and scheme are checked against the declaration before the credential is attached or a body
   is written; a redirect is refused rather than followed; the credential is attached only after the checks
   pass, by reference, and is never logged, stored or serialised (`provider.Secret` masking, `Redact`).
-- **Plain HTTP is loopback-only (R1-P0-3): PRIVATE != LOOPBACK.** A private-RFC1918/ULA address is inside the
-  local zone but is *not* loopback, so `AllowPlainHTTP` accepts only a genuine loopback literal
-  (`netip.Addr.IsLoopback`, IPv4 and IPv6) at registration, and a `localhost`/`*.localhost` endpoint must
-  resolve **exclusively** to loopback at the eager pre-flight and at every dial: a name that resolves to
-  `10.0.0.0/8`, `192.168.0.0/16`, a ULA or a public address is refused with zero credential, zero body and
-  zero dial. HTTPS keeps the accepted LOCAL_ONLY private-zone capability, with TLS identity verification on.
+- **Plain HTTP is loopback-only under every Egress class (R1-P0-3, extended by R2-P0-2): PRIVATE != LOOPBACK.**
+  A private-RFC1918/ULA address is inside the local zone but is *not* loopback, so `AllowPlainHTTP` accepts only
+  a genuine loopback literal (`netip.Addr.IsLoopback`, IPv4 and IPv6) at registration, and a
+  `localhost`/`*.localhost` endpoint must resolve **exclusively** to loopback at the eager pre-flight and at
+  every dial: a private, public or mixed resolution is refused with zero credential, zero body, zero dial and
+  zero request. This rule is keyed on the **scheme**, not on the declared egress: it holds for `LOCAL_ONLY`,
+  `ENTERPRISE_NETWORK` and `PUBLIC_INTERNET` alike, because the declared boundary does not make an unencrypted
+  credential safe. `LOCAL_ONLY` additionally keeps its accepted HTTPS private-zone requirement; the two checks
+  are independent and are never substitutes for each other. HTTPS to a private or public host keeps whichever
+  guarantee its declared egress provides, with TLS identity verification on.
 - `LOCAL_ONLY` decides the zone **before** any client is handed out (eager resolution pre-flight) and again at
   every dial: a name-shaped non-local host, a public resolution, or a rebinding is refused with
   `ErrEgressDenied`, and no connection, request or credential leaves. Domain-level boundary refusals are
@@ -120,16 +124,28 @@ has no mutating form:
   must exist for the exact invocation identity, be **currently `STARTED`** (a finished, denied or replayed
   identity is refused), declare `MUTATION`, and carry the Goal Guard's own `AdmissionOutcome == ALLOW` plus a
   non-empty `AdmissionFactID`. It consumes the accepted loop and Goal Guard records; it never re-admits, and it
-  changes no `#88` source;
+  changes no `#88` semantics;
+- **the whole admitted action is bound, not just its identity (R2-P0-1).** The proof additionally requires the
+  persisted `TargetResource` to equal the dispatched `TargetResourceID` **and** the persisted
+  `ActionIdentity` to equal `agentloop.WorkActionIdentity(ActionID, ToolID, TargetResourceID, args)` over the
+  **complete** argument set. That exported function is a read-only projection of the accepted #88 identity
+  function (`workActionIdentity`), not a re-implementation: a parity test pins the projection to the accepted
+  algorithm, so a legitimate record can never be reused for a different payload or a different target — an
+  admission-scope substitution is refused before any `CallTool`, with zero remote calls. Identity comparison is
+  all-or-nothing: a mismatch of any field refuses the dispatch;
 - `Tool.Invoke` re-verifies that seam for every mutating invocation before dispatching, so a forged
   `ToolRequest` (no durable invocation), a Work the Goal Guard does not admit, or an unregistered Work produces
   zero remote calls and no side-effect claim.
 
-**Trust boundary (honest):** `MutationAuthorization` is privileged in-process code. A process that can replace
-the implementation is already inside the runtime; the boundary this contract establishes is that the
-*unprivileged public surfaces* (no raw session, no public mutating call, no constructible mutating tool) cannot
-perform a remote mutation, and that the honest implementation is grounded in accepted durable state rather than
-a caller string.
+**Trust boundary (honest):** `MutationAuthorization` is an exported Go interface accepted by exported
+`NewTool`/`RegisterAdmitted`, and it is **privileged in-process composition, not a cryptographically enforced
+boundary against arbitrary same-process code**: a privileged caller could supply a permissive implementation.
+This is consistent only with the current premise that local in-process DI is trusted (not an untrusted Agent or
+plugin API); an untrusted in-process extension would require separate accepted architecture. What this contract
+establishes is that the *unprivileged public surfaces* (no raw session, no public mutating call, no constructible
+mutating tool) cannot perform a remote mutation, and that the production wiring and every action-scope proof use
+the real `FactstoreMutationAuthorization` over accepted durable state rather than a caller string, token or
+always-allow callback.
 
 ## 5b. Refusal classification (R1-P1-4)
 
@@ -173,6 +189,9 @@ meaning — the executable or remote tool identity could not be resolved.
 | R1-P0-2 | no raw-SDK escape and no public mutating call; forged invocation identity, no Work and a guard-refused Work all produce zero remote mutations, while the admitted loop performs exactly one | `TestR1P02DirectMutationBypassIsClosed` |
 | R1-P0-3 | plain HTTP is loopback-only: private/ULA literals refused at registration, a localhost name resolving into the private zone or to a public address refused at the dial, loopback and HTTPS-private positives preserved | `TestR1P03PlainHTTPIsLoopbackOnly` |
 | R1-P1-4 | refusal classification: genuine unresolved identity is `NOT_FOUND`, policy refusals stay `RESOLVED` with `NOT_STARTED` and no PASS, unresolvable stdio command starts no child | `TestR1P14RefusalIsNotMisclassifiedAsNotFound` |
+| R2-P0-1 | the admitted action is bound exactly: a real current STARTED/ALLOW invocation reused with altered args, an altered target, both, or an extra argument is refused with zero remote calls and no remote effect, while the identical action executes exactly once; a completed invocation authorizes nothing afterwards and a restart does not repeat it | `TestR2P01ActionPayloadAndTargetAreBoundToTheAdmission` |
+| R2-P0-1 helper | the exported read-only identity projection equals the accepted internal identity for every pinned case, and any target/argument/action change changes it | `agentloop.TestWorkActionIdentityParity` |
+| R2-P0-2 | plain HTTP is loopback-only under `LOCAL_ONLY`, `ENTERPRISE_NETWORK` and `PUBLIC_INTERNET`: literals refused at registration, private/public/mixed resolutions refused before any socket, body or token, loopback positives serve with the credential, and HTTPS is not loopback-restricted | `TestR2P02PlainHTTPIsLoopbackOnlyForEveryEgressClass` |
 
 ## 8. Residual limits (honest)
 
@@ -187,6 +206,10 @@ meaning — the executable or remote tool identity could not be resolved.
    proven safe against arbitrary in-process code that can replace them (see §4 and §5a). What is proven is that
    the unprivileged public surfaces cannot dispatch a mutation and that the reference implementation is grounded
    in the accepted loop's durable state.
+5b. R2-P0-1 added exactly one cross-package read-only helper to accepted #88 (`agentloop.WorkActionIdentity`, a
+   pure projection of the private `workActionIdentity`) plus a focused parity test in `agentloop/identity_test.go`.
+   No #88 algorithm, admission, recovery or persistence behaviour changed, no other #88 file was edited, and the
+   Factstore schema stays 11.
 5a. The Goal Guard freeze path is internal to the accepted runtimes and is not reachable from this package's
    public API, so the "no recognized ALLOW" negatives are proven with an unregistered Work and with a Work whose
    action class the guard does not admit (both produce zero remote calls); a frozen-goal scenario would be an

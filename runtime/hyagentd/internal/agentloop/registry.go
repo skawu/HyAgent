@@ -129,6 +129,16 @@ func workActionIdentity(actionID, toolID, target string, args map[string]string)
 	return invocationIdentity("", actionID, toolID, target, args)
 }
 
+// WorkActionIdentity is a read-only projection of the accepted action identity, for consumers that must prove a
+// dispatch matches the exact action the loop admitted before they touch an external system. It computes exactly
+// the value the loop persists in ToolInvocation.ActionIdentity (ActionID, ToolID, TargetResourceID and the full
+// canonicalised argument set) and changes no algorithm, admission or recovery behaviour; an external system
+// consumer must never re-implement this identity. The parity between this wrapper and the internal function is
+// asserted by identity_test.go.
+func WorkActionIdentity(actionID, toolID, target string, args map[string]string) string {
+	return workActionIdentity(actionID, toolID, target, args)
+}
+
 // invocationIdentity is the dedupe identity of one proposed action inside one execution (packet §17/§19).
 // It is a function of the execution, the action, the tool, the target and the arguments only, so an
 // identical repeated proposal maps to the same identity and cannot be executed twice.

@@ -100,10 +100,10 @@ func newGuardedHTTPClient(binding ServerBinding, credential provider.Secret,
 			"%w: MCP endpoint host %q is not in the declared host allowlist %v; the declaration and the "+
 				"endpoint disagree", ErrEgressDenied, endpointHost, allowed)
 	}
-	if binding.Egress == provider.EgressLocalOnly {
-		if err := requireLocalHost(endpointHost, plainHTTP); err != nil {
-			return nil, err
-		}
+	// a plain-HTTP endpoint is loopback-checked under EVERY Egress class (R2-P0-2): the declared boundary does
+	// not make an unencrypted credential safe to send to a private LAN or public address
+	if err := requireHostAllowedByScheme(binding, plainHTTP, endpointHost); err != nil {
+		return nil, err
 	}
 
 	transport := http.DefaultTransport.(*http.Transport).Clone()
@@ -138,9 +138,10 @@ func newGuardedHTTPClient(binding ServerBinding, credential provider.Secret,
 		}
 		return fmt.Errorf("%w: %s", ErrEgressDenied, detail)
 	}
-	if binding.Egress == provider.EgressLocalOnly {
+	if requiresDialResolutionCheck(binding, plainHTTP) {
 		// eager pre-flight: the zone is decided before any client is handed out, so a public resolution of a
-		// local-looking name is refused without a single HTTP request being built
+		// local-looking name is refused without a single HTTP request being built. Plain HTTP requires genuine
+		// loopback under every Egress class; LOCAL_ONLY additionally requires the local zone for HTTPS.
 		preflight, err := addressesForDial(context.Background(), endpointHost, resolver)
 		if err != nil {
 			return nil, deny(fmt.Sprintf("MCP server %s cannot resolve %q: %v", binding.ServerID, endpointHost,
@@ -173,7 +174,7 @@ func newGuardedHTTPClient(binding ServerBinding, credential provider.Secret,
 		if len(addrs) == 0 {
 			return nil, deny(fmt.Sprintf("MCP server %s resolved %q to no address", binding.ServerID, host))
 		}
-		if binding.Egress == provider.EgressLocalOnly {
+		if requiresDialResolutionCheck(binding, plainHTTP) {
 			for _, addr := range addrs {
 				if err := checkDialZone(binding, plainHTTP, host, addr); err != nil {
 					return nil, deny(err.Error())
@@ -227,10 +228,9 @@ func (g *requestGuard) RoundTrip(request *http.Request) (*http.Response, error) 
 		return nil, g.deny(fmt.Sprintf("MCP server %s must not change the scheme (%s -> %s)", g.binding.ServerID,
 			g.scheme, request.URL.Scheme))
 	}
-	if g.binding.Egress == provider.EgressLocalOnly {
-		if err := requireLocalHost(host, g.plainHTTP); err != nil {
-			return nil, g.deny(err.Error())
-		}
+	// plain HTTP is loopback-checked at request time as well, under every Egress class (R2-P0-2)
+	if err := requireHostAllowedByScheme(g.binding, g.plainHTTP, host); err != nil {
+		return nil, g.deny(err.Error())
 	}
 	if !g.credential.Empty() {
 		request.Header.Set("Authorization", "Bearer "+g.credential.Reveal())
@@ -266,6 +266,23 @@ func checkDialZone(binding ServerBinding, plainHTTP bool, host string, addr neti
 		return fmt.Errorf(
 			"%w: MCP server %s declares LOCAL_ONLY but %q resolves to %s (%s); nothing was sent",
 			ErrEgressDenied, binding.ServerID, host, addr, zone)
+	}
+	return nil
+}
+
+// requiresDialResolutionCheck reports whether the resolved addresses must be validated before connecting.
+// Plain HTTP always requires it (loopback-only, every Egress class, R2-P0-2); HTTPS requires it only for
+// LOCAL_ONLY, whose zone promise is the accepted private/loopback rule.
+func requiresDialResolutionCheck(binding ServerBinding, plainHTTP bool) bool {
+	return plainHTTP || binding.Egress == provider.EgressLocalOnly
+}
+
+// requireHostAllowedByScheme validates the endpoint host against the scheme's own rule: plain HTTP must be a
+// loopback literal or a localhost-style name under every Egress class, and HTTPS under LOCAL_ONLY must be a
+// local-zone literal or a localhost-style name, whose resolution is re-checked at dial time.
+func requireHostAllowedByScheme(binding ServerBinding, plainHTTP bool, host string) error {
+	if plainHTTP || binding.Egress == provider.EgressLocalOnly {
+		return requireLocalHost(host, plainHTTP)
 	}
 	return nil
 }

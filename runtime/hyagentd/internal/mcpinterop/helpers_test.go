@@ -552,18 +552,6 @@ func ctx() context.Context { return context.Background() }
 
 func ptr[T any](value T) *T { return &value }
 
-// allowAllAuthorization is a test double for the privileged MutationAuthorization seam. It is used only by
-// tests whose subject is failure classification (timeout, EOF, ambiguity), not authorization: the
-// authorization boundary itself is proven against the real durable loop admission in r1_test.go and
-// tp06int_test.go.
-type allowAllAuthorization struct{}
-
-// AuthorizeMutation always allows; it exists only for classification tests.
-func (allowAllAuthorization) AuthorizeMutation(context.Context, MutationRequest) error { return nil }
-
-// testAuthorization returns the seam a unit-level classification test needs.
-func testAuthorization() MutationAuthorization { return allowAllAuthorization{} }
-
 // openTestAuthorization opens the real authorization over the accepted factstore of a test workspace.
 func openTestAuthorization(t *testing.T, workspace string) *FactstoreMutationAuthorization {
 	t.Helper()
