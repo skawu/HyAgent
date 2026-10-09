@@ -117,6 +117,16 @@ Provenance（SourceDocument, Authority, RecordedBy, RecordedAt, ConfigDigest） 
   把请求带出本地）。字面量不做 DNS 解析，因此无法被重定向；
 - **无法建立的配置直接拒绝**：透过不透明的自定义 RoundTripper、或经由会自行决定目的地的代理，LOCAL_ONLY 的
   zone 无法被 enforce ⇒ 拒绝（`ErrEgressDenied`），而不是"看起来安全"；
+- **HTTP 与 HTTPS 必须走同一条受控 dial（R3-P0-1）**：Go 文档明确"When DialTLSContext is set, Dial and
+  DialContext are not used"，且已弃用的 `DialTLS` 亦可覆盖标准拨号路径。因此 LOCAL_ONLY **绝不克隆**调用方传入的
+  `*http.Transport` 拨号路径：运行时**全新构造** known-safe 的 `*http.Transport`（`Proxy`/`Dial`/`DialTLS`/
+  `DialTLSContext`/`TLSNextProto` 一律置 nil），只从调用方复制**与目的地无关**的配置（TLS 信任与握手参数、连接
+  限额），并且对携带任何"可自行派发连接"能力的配置**fail closed 拒绝**（非静默忽略）：`DialTLSContext`、`DialTLS`、
+  非空 `TLSNextProto`、`Proxy`，以及关闭服务器身份校验的 `TLSClientConfig.InsecureSkipVerify`。TLS 证书校验保持
+  开启（正向证明用显式受信根完成，不以关闭校验换取通过）；
+- **信任边界（不得过度声称）**：`DialPolicy.ResolveAddr`/`DialContext` 与 base transport 注入属于**特权本地配置 /
+  测试 DI seam**，不是不受信任的 provider 配置字段；同一进程内由任意 Go 回调实现的恶意代码无法被本 guard 证明安全，
+  本 manifest 不作此声明；
 - 失败分类如实：egress 拒绝**不可重试**、不是凭证错误、也不是传输重试；拒绝发生在发送请求体/凭证**之前**；
   被禁止的目的地 work turn 与 probe 计数恒为 0；
 - `ENTERPRISE_GATEWAY` 是 **provider class**（部署类别），与**物理网络 egress zone** 是两件事：同一 gateway class
@@ -269,6 +279,10 @@ supersession：`SupersedeBinding` 写入新的、标记 `SUPERSEDED` 的修订�
 | R2-P0-1 不透明 transport / 代理无法建立 zone ⇒ 拒绝 | `TestR2P02OpaqueTransportCannotClaimLocalOnly` |
 | R2-P0-1 gateway class 与 egress zone 分离（loopback + ENTERPRISE_NETWORK 合法；公网字面量不得声明 LOCAL_ONLY） | `TestR2P02EnterpriseGatewayClassIsNotEgressZone` |
 | R2-P0-1 egress 拒绝的分类如实（不可重试/非凭证），且拒绝发生在发送之前 | `TestR2P02TransportFactsStayHonest` |
+| R3-P0-1 LOCAL_ONLY HTTPS：`DialTLSContext` / 弃用 `DialTLS` / `TLSNextProto` / `Proxy` / `InsecureSkipVerify` 一律拒绝，hook 零调用、零拨号、端点零请求（含路由路径与 work turn） | `TestR3P01UnsafeHTTPSHooksAreRefused` |
+| R3-P0-1 HTTPS 下的公网/混合解析被拒（带凭证与请求体的 POST 亦不例外） | `TestR3P01HTTPSZoneCheckBlocksPublicResolution` |
+| R3-P0-1 真实本地 HTTPS 正向：显式受信根、受控 dial 为唯一路径、观测 1 models + 2 probe turn、1 次 work turn 且凭证经该路径送达 | `TestR3P01RealLocalHTTPSWorksThroughTheZonedDial` |
+| R3-P0-1 不过度拒绝：仅含目的地中立配置（信任根/限额）的 transport 被接受，且构造出的 zoned transport 无任何 dispatch hook | `TestR3P01SafeLocalTransportConfigurationIsStillAccepted` |
 
 ## 15. Query / Explain
 

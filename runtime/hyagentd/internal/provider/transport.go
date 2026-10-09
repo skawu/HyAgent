@@ -148,22 +148,79 @@ func NewBoundedClientWithTransport(binding ProviderBinding, timeout time.Duratio
 // zonedLocalTransport builds the transport used for a LOCAL_ONLY binding: a real HTTP transport whose dialer
 // resolves the destination and refuses any address that is not loopback/private *before* connecting, with
 // proxies disabled because a proxy would choose the destination itself.
+//
+// The transport is built **fresh and known-safe** rather than inherited. Cloning a caller-supplied
+// *http.Transport and replacing only DialContext is not sufficient: Go documents that when DialTLSContext is
+// set, Dial/DialContext are not used for HTTPS requests, and the deprecated DialTLS can override the standard
+// path as well (R3-P0-1). A custom TLSNextProto handler can likewise dispatch independently. Therefore:
+//
+//   - inherited dispatch hooks are never copied; a supplied transport that carries one is refused outright,
+//     because silently ignoring it would misrepresent what the caller configured;
+//   - the only inherited configuration that is copied is destination-neutral: TLS trust/handshake parameters
+//     and connection limits, and a TLS configuration that disables server identity verification is refused;
+//   - Proxy, DialTLSContext, DialTLS, TLSNextProto, Dial and the proxy callbacks are explicitly nil, so HTTP
+//     and HTTPS both go through the guarded DialContext and there is no second dispatch path (R3-P0-1).
 func zonedLocalTransport(binding ProviderBinding, base http.RoundTripper,
 	policy DialPolicy) (*http.Transport, error) {
-	transport, ok := base.(*http.Transport)
+	source, ok := base.(*http.Transport)
 	if base != nil && !ok {
 		return nil, fmt.Errorf(
 			"%w: provider %s declares LOCAL_ONLY, and the destination address zone cannot be established "+
 				"through an opaque transport; supply an *http.Transport whose dialer can be guarded, or use a "+
 				"weaker declared egress boundary", ErrEgressDenied, binding.ProviderID)
 	}
-	if transport == nil {
-		transport = http.DefaultTransport.(*http.Transport).Clone()
-	} else {
-		transport = transport.Clone()
+	if source != nil {
+		if err := refuseUnsafeLocalTransportHooks(binding, source); err != nil {
+			return nil, err
+		}
 	}
-	// a proxy takes the decision about the real destination: it is incompatible with an enforced local zone
+	// start from the standard transport's sane limits, then drop every dispatch hook it carries
+	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.Proxy = nil
+	transport.Dial = nil
+	transport.DialTLS = nil
+	transport.DialTLSContext = nil
+	transport.TLSNextProto = nil
+	transport.OnProxyConnectResponse = nil
+	transport.GetProxyConnectHeader = nil
+	transport.ProxyConnectHeader = nil
+
+	if source != nil {
+		// explicitly permitted, destination-neutral configuration only
+		if source.TLSClientConfig != nil {
+			transport.TLSClientConfig = source.TLSClientConfig.Clone()
+		}
+		if source.TLSHandshakeTimeout != 0 {
+			transport.TLSHandshakeTimeout = source.TLSHandshakeTimeout
+		}
+		if source.ExpectContinueTimeout != 0 {
+			transport.ExpectContinueTimeout = source.ExpectContinueTimeout
+		}
+		if source.ResponseHeaderTimeout != 0 {
+			transport.ResponseHeaderTimeout = source.ResponseHeaderTimeout
+		}
+		if source.IdleConnTimeout != 0 {
+			transport.IdleConnTimeout = source.IdleConnTimeout
+		}
+		if source.MaxIdleConns != 0 {
+			transport.MaxIdleConns = source.MaxIdleConns
+		}
+		if source.MaxIdleConnsPerHost != 0 {
+			transport.MaxIdleConnsPerHost = source.MaxIdleConnsPerHost
+		}
+		if source.MaxConnsPerHost != 0 {
+			transport.MaxConnsPerHost = source.MaxConnsPerHost
+		}
+		if source.WriteBufferSize != 0 {
+			transport.WriteBufferSize = source.WriteBufferSize
+		}
+		if source.ReadBufferSize != 0 {
+			transport.ReadBufferSize = source.ReadBufferSize
+		}
+		transport.ForceAttemptHTTP2 = source.ForceAttemptHTTP2
+		transport.DisableCompression = source.DisableCompression
+		transport.DisableKeepAlives = source.DisableKeepAlives
+	}
 	dialer := policy.DialContext
 	if dialer == nil {
 		dialer = (&net.Dialer{Timeout: 10 * time.Second}).DialContext
@@ -199,6 +256,40 @@ func zonedLocalTransport(binding ProviderBinding, base http.RoundTripper,
 		return dialer(ctx, network, net.JoinHostPort(addrs[0].String(), port))
 	}
 	return transport, nil
+}
+
+// refuseUnsafeLocalTransportHooks fails closed on any caller-supplied transport configuration that could
+// dispatch a connection without passing the zoned dialer, or that removes the identity verification of the
+// local endpoint. Refusing is deliberate: copying such a transport while ignoring the configuration would
+// silently misrepresent what the caller asked for (R3-P0-1).
+func refuseUnsafeLocalTransportHooks(binding ProviderBinding, source *http.Transport) error {
+	switch {
+	case source.DialTLSContext != nil:
+		return fmt.Errorf(
+			"%w: provider %s declares LOCAL_ONLY and the supplied transport sets DialTLSContext, which Go uses "+
+				"for HTTPS requests *instead of* DialContext; the destination address zone could not be "+
+				"established, so the configuration is refused", ErrEgressDenied, binding.ProviderID)
+	case source.DialTLS != nil:
+		return fmt.Errorf(
+			"%w: provider %s declares LOCAL_ONLY and the supplied transport sets the deprecated DialTLS, which "+
+				"can override the standard dialing path; the configuration is refused", ErrEgressDenied,
+			binding.ProviderID)
+	case len(source.TLSNextProto) > 0:
+		return fmt.Errorf(
+			"%w: provider %s declares LOCAL_ONLY and the supplied transport registers custom TLSNextProto "+
+				"protocol handlers, which can dispatch independently of the guarded dialer; the configuration is "+
+				"refused", ErrEgressDenied, binding.ProviderID)
+	case source.Proxy != nil:
+		return fmt.Errorf(
+			"%w: provider %s declares LOCAL_ONLY and the supplied transport configures a proxy, which decides "+
+				"the real destination itself; the configuration is refused", ErrEgressDenied, binding.ProviderID)
+	case source.TLSClientConfig != nil && source.TLSClientConfig.InsecureSkipVerify:
+		return fmt.Errorf(
+			"%w: provider %s declares LOCAL_ONLY and the supplied transport disables TLS server identity "+
+				"verification; a local boundary must not lose endpoint authentication, so the configuration is "+
+				"refused", ErrEgressDenied, binding.ProviderID)
+	}
+	return nil
 }
 
 // addressesForDial returns the addresses a host would be dialled as. A literal is never resolved, so a literal
