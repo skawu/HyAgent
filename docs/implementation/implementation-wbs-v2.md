@@ -251,7 +251,7 @@ P0A-09 #92 的许可路线已决策，可继续并行准备 release-readiness Ev
 
 P0A-00 是"执行就绪前置 + ADS 拥有的执行/Evidence 契约"，**不是** HyAgent 拥有的 toolchain 子系统（Issue #108）：宿主工具链缺失是环境前置条件，不自动转化为 ADS/HyAgent 产品能力。
 
-## 8. Current Blocker / Allowed Work Set (as-of 2026-10-08)
+## 8. Current Blocker / Allowed Work Set (as-of 2026-10-09)
 
 **Current accepted Stage Authority**: #86 Human Stage Gate A explicitly authorized HyAgent Product Runtime implementation. Prior `ADS-only / Product Implementation HOLD` state was a pre-authorization snapshot, retained at the end of this file only for audit; it cannot supersede the Human decision.
 
@@ -261,10 +261,10 @@ P0A-00 是"执行就绪前置 + ADS 拥有的执行/Evidence 契约"，**不是*
 - P0A-04 #93 Responsibility / Resource Attribution: ENGINEERING ACCEPTED / INTEGRATED, PR #124.
 - P0A-05 #88 Native Agent Loop: **WBS V2 TP-11 / TP-12 planned minimum ENGINEERING ACCEPTED / INTEGRATED**, PR #125 merge `6e09f9c3775fd8b679560709199ab2f314e82db7`. Confirmed: proposal != authorization, Goal Guard admission/allowed-work/drift/replan, durable Result/Evidence, crash/restart and fail-closed non-repeat. **Not claimed**: positive Work no-op or action-specific UNCERTAIN recovery/retry authorization. These are unsupported and remain safely fenced.
 - **DEFERRED, not hard blocker**: #130 positive Work No-op and uncertain effect reconciliation is a distinct authority-analysis candidate. No accepted P0A-05 / TP-11 / TP-12 scope or dependency graph makes it a prerequisite for #89. Reassess only when a real admitted scenario proves a need and authority exists.
-- **NEXT PRODUCT WORK, READY FOR ADMISSION**: P0A-06 #89 Provider Capability Router + Runtime Binding (TP-04 / TP-25). Actual dependencies #88 and #93 are now satisfied; a new Work packet / branch preflight / local Executor dispatch is still required. `technical blocker cleared != work admitted != execution authorized`.
-- **BLOCKED BY ACTUAL DEPENDENCIES**: #90 waits on #89; #91 waits on #89/#90 and its integration proofs; #102 is Phase 0C rather than current P0A front. #92 Commercial Qt evidence remains independently allowed.
+- **P0A-06 #89 Provider Capability Router + Runtime Binding — ENGINEERING ACCEPTED / INTEGRATED / CLOSED** (TP-04/25; PR #133 merged at `9eae4a21027305bc2643b5b6cc9ca9da4d98c31c`). Three provider classes with bounded verified capabilities, explicit ownership and LOCAL_ONLY HTTPS/egress proofs. Other SDK adapters and production secret store are NOT claimed.
+- **CURRENT PRODUCT WORK, OWNER ADMITTED / NOT LOCAL DISPATCHED**: P0A-07 #90 MCP Interop + 2026-07-28 Protocol Refresh (TP-06), official MCP Go SDK, stdio/Streamable HTTP, stateless and legacy negotiation, cancel/timeout/auth. Bounded packet on #90; `technical dependency cleared != actual local dispatch`. **#91 remains BLOCKED** until #90 real Engineering Acceptance; #102 is later Phase 0C; #92 Commercial Qt evidence nonblocking.
 - **PARALLEL ADS SELF-HOSTING GOVERNANCE**: #126 (Human HRE-20261008-001/002/003) owns AI-development scratch directory / lifecycle / safe cleanup. D0 design accepted as design-only; D1 enforcement and D2 physical cleanup are NOT implemented or locally proven. ADS scratch currently NOT CLEAN. It must not mutate WBS product dependency arrows, introduce a generic file manager/toolchain subsystem, or race with an active local execution.
-- Local build/test remains the default; CI/workflow require Human opt-in. Machine PASS != Owner Acceptance. No artificial static-review work may replace runnable TP-04/25 evidence.
+- Local build/test remains the default; CI/workflow require Human opt-in. Machine PASS != Owner Acceptance. No artificial static-review work may replace runnable TP-06 evidence.
 
 **Plan-conformance correction**: #86 Owner audit https://github.com/skawu/HyAgent/issues/86#issuecomment-6057360101. No change to WBS technical sequence, current Product / Architecture authority, Human Stage Gate A, or acceptance semantics; only outdated current-state projection and erroneously added cross-item blocker were corrected.
 
@@ -281,9 +281,9 @@ P0A-00 是"执行就绪前置 + ADS 拥有的执行/Evidence 契约"，**不是*
 
 当 Evidence 缺失且没有新的 allowed action 时停止；当真实 Evidence 暴露缺陷时才扩大修复范围。
 
-## 10. Current Entry (as-of 2026-10-08)
+## 10. Current Entry (as-of 2026-10-09)
 
-**Primary Product Runtime entry**: P0A-06 **#89 Provider Capability Router + Runtime Binding**. Owner shall first perform accepted-authority + existing-code inventory and issue a bounded Work/Execution admission packet; until actually dispatched, status is `READY FOR ADMISSION / NOT DISPATCHED`. Local Executor implements/proves TP-04/25; Owner reviews reproducible evidence before integration. The required cloud / enterprise gateway / localhost-private binding must preserve responsibility, lifecycle, credential/data and Goal identity boundaries.
+**Primary Product Runtime entry**: P0A-07 **#90 MCP Interop + Protocol Refresh**. #89 P0A-06 TP-04/25 is ENGINEERING ACCEPTED / INTEGRATED. #90 has an Owner-admitted bounded TP-06 execution packet on Issue #90 but the Windows local Executor is **NOT DISPATCHED** by a GitHub comment. Local Executor shall implement/prove actual official SDK stdio/Streamable HTTP, 2026-07-28 stateless negotiation and old protocol fallback, bounded auth/cancel/reconnect and Agent Loop authority integration. No advance to #91 or TP-07 governance wrapper without separate acceptance and admission.
 
 **Governance entry, separately bounded**: #126 ADS-owned scratch discipline may be implemented in a non-conflicting local execution window under its Human requirement; do not conflate source-control Git state with AI temporary asset hygiene. Keep scope minimal and deterministic; no second schema if existing execution contract can be safely extended.
 
