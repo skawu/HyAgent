@@ -32,7 +32,7 @@ Human Stage Gate A 已由 #86 明确授权 **HyAgent Product Runtime implementat
 | P0A-07 | #90 MCP Interop + Protocol Refresh | **ENGINEERING ACCEPTED / INTEGRATED / CLOSED** — PR #135 merge `ed8a9829`, official Go SDK v1.8.0 stdio/Streamable HTTP 2026-07-28 + legacy, scoped Guard/Args proof TP-06 |
 | P0A-08 | #91 Desktop ↔ Runtime + Resource Governor | **CURRENT / OWNER ADMITTED — LOCAL EXECUTOR NOT DISPATCHED**; TP-02/24, two-core-process Qt Desktop ↔ Go hyagentd typed gRPC, lifecycle/resource/packaging real PoC; #91 comment 6074989084 |
 | P0C-06 | #102 | BLOCKED |
-| P0A-09 | #92 Qt Commercial readiness | Nonblocking Evidence collection |
+| P0A-09 | #92 Qt OSS LGPLv3 commercial-use compliance | OPEN — source/module/installer/relink legal Evidence; Qt Commercial forbidden |
 
 ## 并行 ADS 自治理改进
 
@@ -64,7 +64,7 @@ Human Stage Gate A 已由 #86 明确授权 **HyAgent Product Runtime implementat
 - #89 — Provider Router + Runtime Binding：REUSE + EXTEND；BLOCKED
 - #90 — MCP 2026-07-28 interop：REUSE + EXTEND；BLOCKED
 - #91 — Desktop ↔ Runtime + Resource Governor：REUSE + EXTEND；BLOCKED
-- #92 — Qt Commercial / LTS / Supply Chain：Human 已选 Commercial Qt；release-readiness Evidence 可并行
+- #92 — Qt OSS LGPLv3 / Supply Chain：Human 2026-10-09 禁止 Qt Commercial；Qt GRPC GPL-only 禁用，OSS compliance/relink/source/packaging Evidence 与 #91 并行。
 - #96 — Continuous Execution Dogfood：ACTIVE，产品化到 Goal Guard / Allowed Work Set / validation transport boundary
 
 ### Historical Validation Boundary
