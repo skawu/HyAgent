@@ -129,6 +129,49 @@ func workActionIdentity(actionID, toolID, target string, args map[string]string)
 	return invocationIdentity("", actionID, toolID, target, args)
 }
 
+// WorkActionIdentity is a read-only projection of the accepted action identity, for consumers that must prove a
+// dispatch matches the exact action the loop admitted before they touch an external system. It computes exactly
+// the value the loop persists in ToolInvocation.ActionIdentity (ActionID, ToolID, TargetResourceID and the full
+// canonicalised argument set) and changes no algorithm, admission or recovery behaviour; an external system
+// consumer must never re-implement this identity. The parity between this wrapper and the internal function is
+// asserted by identity_test.go.
+//
+// The legacy identity byte layout is NOT injective over argument maps (#90 R3-P0-1): it concatenates unescaped
+// `key=value;` pairs, so `{"text":"authorized;u=1"}` and `{"text":"authorized","u":"1"}` produce the same bytes
+// and therefore the same identity. It is kept unchanged on purpose, because changing it would silently change
+// durable dedupe and the UNCERTAIN non-replay semantics of accepted #88. A consumer that must prove the exact
+// arguments uses CanonicalActionArgsDigest instead, which is persisted alongside the invocation.
+func WorkActionIdentity(actionID, toolID, target string, args map[string]string) string {
+	return workActionIdentity(actionID, toolID, target, args)
+}
+
+// actionArgsDigestDomain separates this fingerprint from any other digest of the same bytes.
+const actionArgsDigestDomain = "hyagent:action-args-digest:v1\x00"
+
+// CanonicalActionArgsDigest returns an unambiguous, deterministic fingerprint of one action's complete
+// argument set (#90 R3-P0-1).
+//
+// It is independent of the legacy ActionIdentity encoding: the argument map is serialised with
+// encoding/json.Marshal, which emits the keys in a deterministic sorted order and escapes every string
+// unambiguously, so two different maps cannot produce the same bytes (unlike the legacy `key=value;`
+// concatenation). A nil map is normalised to an empty map, so "no arguments" has exactly one representation.
+//
+// Only the digest is persisted; raw argument values (which may carry sensitive content) never are. An empty
+// return value means "no digest could be produced" and consumers must treat it as absent and fail closed.
+func CanonicalActionArgsDigest(args map[string]string) string {
+	normalized := args
+	if normalized == nil {
+		normalized = map[string]string{}
+	}
+	encoded, err := json.Marshal(normalized)
+	if err != nil {
+		// unreachable for map[string]string; an empty digest is treated as absent, never as a match
+		return ""
+	}
+	sum := sha256.Sum256(append([]byte(actionArgsDigestDomain), encoded...))
+	return hex.EncodeToString(sum[:])
+}
+
 // invocationIdentity is the dedupe identity of one proposed action inside one execution (packet §17/§19).
 // It is a function of the execution, the action, the tool, the target and the arguments only, so an
 // identical repeated proposal maps to the same identity and cannot be executed twice.
