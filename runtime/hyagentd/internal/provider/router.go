@@ -121,6 +121,7 @@ type Router struct {
 	credentials   CredentialBoundary
 	policy        Policy
 	baseTransport http.RoundTripper
+	dialPolicy    DialPolicy
 	readBinding   func(ctx context.Context, providerID string) (ProviderBinding, error)
 	beforeConfirm func(ctx context.Context) error
 	clock         func() time.Time
@@ -134,6 +135,9 @@ type RouterConfig struct {
 	Credentials   CredentialBoundary
 	Policy        Policy
 	BaseTransport http.RoundTripper
+	// DialPolicy supplies the resolver/dialer seams for outbound connections. It never relaxes a rule: a
+	// LOCAL_ONLY binding is always checked against the actual destination address (R2-P0-1).
+	DialPolicy DialPolicy
 	// ReadBinding is an optional read seam used by tests to interleave a concurrent binding replacement
 	// deterministically between admission and dispatch. Production leaves it nil.
 	ReadBinding func(ctx context.Context, providerID string) (ProviderBinding, error)
@@ -166,9 +170,9 @@ func NewRouter(config RouterConfig) (*Router, error) {
 		}
 	}
 	return &Router{registry: config.Registry, adapters: config.Adapters, credentials: config.Credentials,
-		policy: policy, baseTransport: config.BaseTransport, readBinding: config.ReadBinding,
-		beforeConfirm: config.BeforeConfirm,
-		clock:         func() time.Time { return time.Now().UTC() }}, nil
+		policy: policy, baseTransport: config.BaseTransport, dialPolicy: config.DialPolicy,
+		readBinding: config.ReadBinding, beforeConfirm: config.BeforeConfirm,
+		clock: func() time.Time { return time.Now().UTC() }}, nil
 }
 
 // Policy returns the effective policy (diagnostic).
@@ -413,7 +417,7 @@ func (r *Router) Prepare(ctx context.Context, request RouteRequest) (PreparedTur
 		return PreparedTurn{Decision: decision}, err
 	}
 	client, err := NewBoundedClientWithTransport(selected.binding, RequestTimeout(selected.binding),
-		r.baseTransport)
+		r.baseTransport, r.dialPolicy)
 	if err != nil {
 		return PreparedTurn{Decision: decision}, err
 	}
@@ -538,7 +542,8 @@ func (r *Router) ProbeProvider(ctx context.Context, providerID string) (ProbeRes
 	if err != nil {
 		return ProbeResult{}, err
 	}
-	client, err := NewBoundedClientWithTransport(binding, RequestTimeout(binding), r.baseTransport)
+	client, err := NewBoundedClientWithTransport(binding, RequestTimeout(binding), r.baseTransport,
+		r.dialPolicy)
 	if err != nil {
 		return ProbeResult{}, err
 	}

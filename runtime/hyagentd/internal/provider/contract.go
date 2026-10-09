@@ -15,6 +15,7 @@ package provider
 import (
 	"errors"
 	"fmt"
+	"net/netip"
 	"net/url"
 	"sort"
 	"strings"
@@ -633,9 +634,18 @@ func validateEndpoint(b ProviderBinding) error {
 		return fmt.Errorf("%w: endpoint host %q is not in the binding allowlist %v", ErrInvalidBinding,
 			parsed.Host, b.AllowedHosts)
 	}
-	if b.Egress == EgressLocalOnly && !isLocalHost(parsed.Hostname()) {
-		return fmt.Errorf("%w: LOCAL_ONLY egress requires a loopback/private host, got %q", ErrInvalidBinding,
-			parsed.Hostname())
+	if b.Egress == EgressLocalOnly {
+		switch zone := DestinationZone(parsed.Hostname()); zone {
+		case ZoneLoopbackLiteral, ZonePrivateLiteral, ZoneLocalhostName:
+			// a loopback/private *literal* is decided here; the exact localhost name is additionally verified at
+			// dial time, because only the actual destination address proves the network zone (R2-P0-1)
+		default:
+			return fmt.Errorf(
+				"%w: LOCAL_ONLY requires a loopback/private IP literal or the exact localhost name, got %q (%s). "+
+					"Private hostnames, .local names and DNS-resolved names are UNSUPPORTED for LOCAL_ONLY until "+
+					"an accepted safe zoned transport exists; a name that merely looks like a private address is "+
+					"never treated as one", ErrInvalidBinding, parsed.Hostname(), zone)
+		}
 	}
 	return nil
 }
@@ -659,27 +669,98 @@ func hostAllowed(allowed []string, host string) bool {
 	return false
 }
 
-// isLocalHost reports whether a hostname is loopback or a private-network name. It is used only to make a
-// declaration consistent; it never establishes ownership or capability.
-func isLocalHost(host string) bool {
-	host = strings.ToLower(strings.TrimSpace(host))
-	if host == "localhost" || host == "::1" || strings.HasSuffix(host, ".localhost") ||
-		strings.HasSuffix(host, ".local") {
-		return true
+// Zone identifies how (and whether) one destination host can be established as being inside the local
+// network zone. It is the single shared vocabulary of LOCAL_ONLY validation and of the transport's dial-time
+// check, so a declaration and an actual connection can never disagree (R2-P0-1).
+type Zone string
+
+const (
+	// ZoneLoopbackLiteral is a parsed loopback address literal (127.0.0.0/8, ::1).
+	ZoneLoopbackLiteral Zone = "LOOPBACK_LITERAL"
+	// ZonePrivateLiteral is a parsed private address literal (RFC1918, IPv6 ULA). A 4-in-6 form is unmapped
+	// before classification, so ::ffff:127.0.0.1 is loopback and ::ffff:8.8.8.8 is public.
+	ZonePrivateLiteral Zone = "PRIVATE_LITERAL"
+	// ZoneLocalhostName is the exact localhost name (or *.localhost). It is not proof by itself: only the
+	// resolved destination address decides the zone, so it is verified at dial time.
+	ZoneLocalhostName Zone = "LOCALHOST_NAME_REQUIRES_DIAL_VERIFICATION"
+	// ZonePublicLiteral is a parsed address literal that is neither loopback nor private.
+	ZonePublicLiteral Zone = "PUBLIC_LITERAL"
+	// ZoneUnsupported is a name or an address form whose locality cannot be established (any other hostname,
+	// .local names, unspecified, link-local, multicast, malformed or partial literals).
+	ZoneUnsupported Zone = "UNSUPPORTED"
+)
+
+// ParseAddressLiteral parses a *complete* IPv4/IPv6 address literal. It never accepts a prefix, a partial
+// address, an octal or a hexadecimal form: netip is strict, so "10.evil.example", "127.1", "127" and
+// "0177.0.0.1" are all rejected instead of being read as prefixes (R2-P0-1).
+func ParseAddressLiteral(host string) (netip.Addr, bool) {
+	candidate := strings.TrimSpace(host)
+	if candidate == "" {
+		return netip.Addr{}, false
 	}
-	if strings.HasPrefix(host, "127.") || strings.HasPrefix(host, "10.") || strings.HasPrefix(host, "192.168.") {
-		return true
-	}
-	if strings.HasPrefix(host, "172.") {
-		parts := strings.Split(host, ".")
-		if len(parts) > 1 {
-			var second int
-			if _, err := fmt.Sscanf(parts[1], "%d", &second); err == nil && second >= 16 && second <= 31 {
-				return true
-			}
+	// a bracketed IPv6 literal may carry a zone suffix; the zone is not part of the address class
+	if strings.HasPrefix(candidate, "[") {
+		if end := strings.Index(candidate, "]"); end > 0 {
+			candidate = candidate[1:end]
 		}
 	}
-	return false
+	if idx := strings.LastIndex(candidate, "%"); idx > 0 {
+		candidate = candidate[:idx]
+	}
+	addr, err := netip.ParseAddr(candidate)
+	if err != nil {
+		return netip.Addr{}, false
+	}
+	// 4-in-6 literals are classified by their IPv4 meaning
+	return addr.Unmap(), true
+}
+
+// AddressZone classifies one parsed address. Only loopback and private addresses are inside the local zone;
+// unspecified, link-local and multicast addresses are not treated as local because they cannot establish a
+// bounded local destination.
+func AddressZone(addr netip.Addr) Zone {
+	addr = addr.Unmap()
+	switch {
+	case !addr.IsValid():
+		return ZoneUnsupported
+	case addr.IsUnspecified(), addr.IsMulticast(), addr.IsLinkLocalUnicast():
+		return ZoneUnsupported
+	case addr.IsLoopback():
+		return ZoneLoopbackLiteral
+	case addr.IsPrivate():
+		return ZonePrivateLiteral
+	default:
+		return ZonePublicLiteral
+	}
+}
+
+// DestinationZone classifies a host string for LOCAL_ONLY purposes. A literal is parsed, never pattern
+// matched; the exact localhost name is accepted only because the dial-time check verifies the address it
+// resolves to. Everything else (including .local and any name that merely resembles a private address) is
+// UNSUPPORTED, which fails closed.
+func DestinationZone(host string) Zone {
+	candidate := strings.ToLower(strings.TrimSpace(host))
+	if candidate == "" {
+		return ZoneUnsupported
+	}
+	if addr, ok := ParseAddressLiteral(candidate); ok {
+		return AddressZone(addr)
+	}
+	name := strings.TrimSuffix(candidate, ".")
+	if name == "localhost" || strings.HasSuffix(name, ".localhost") {
+		return ZoneLocalhostName
+	}
+	return ZoneUnsupported
+}
+
+// LocalZoneAllowed reports whether a zone may be used for LOCAL_ONLY egress.
+func LocalZoneAllowed(zone Zone) bool {
+	switch zone {
+	case ZoneLoopbackLiteral, ZonePrivateLiteral, ZoneLocalhostName:
+		return true
+	default:
+		return false
+	}
 }
 
 // secretShapePrefixes are the well-known credential shapes the guard rejects.

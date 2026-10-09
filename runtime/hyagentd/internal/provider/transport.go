@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strings"
 	"time"
@@ -39,9 +40,22 @@ type TransportFacts struct {
 	Detail string `json:"detail,omitempty"`
 }
 
+// DialPolicy supplies the dependency-injection seams for outbound connections. It never relaxes a rule: the
+// destination-zone rule for LOCAL_ONLY is always applied, and these fields only let a deployment supply its own
+// resolver/dialer (and a test reproduce a public resolution or a rebinding deterministically).
+type DialPolicy struct {
+	// ResolveAddr resolves a hostname to the addresses that would be dialled. It defaults to the system
+	// resolver. Every returned address must satisfy the binding's zone rule.
+	ResolveAddr func(ctx context.Context, host string) ([]netip.Addr, error)
+	// DialContext performs the actual connection. It is only reached after the destination address passed the
+	// zone rule, so a forbidden destination is never dialled at all.
+	DialContext func(ctx context.Context, network, address string) (net.Conn, error)
+}
+
 // egressGuard is the single place where a provider request may leave the process. It enforces the binding's
-// closed host allowlist and scheme policy for every adapter, including the official SDK, and refuses
-// redirects so a response cannot move the request to a host the binding never authorised.
+// closed host allowlist, the scheme policy and — for LOCAL_ONLY — the destination address zone for every
+// adapter, including the official SDK, and refuses redirects so a response cannot move the request to a host
+// the binding never authorised.
 type egressGuard struct {
 	providerID    string
 	allowedHosts  []string
@@ -65,9 +79,13 @@ func (g *egressGuard) RoundTrip(req *http.Request) (*http.Response, error) {
 		return nil, fmt.Errorf("%w: host %q is outside the declared boundary of provider %s (%v)",
 			ErrEgressDenied, req.URL.Host, g.providerID, g.allowedHosts)
 	}
-	if g.egress == EgressLocalOnly && !isLocalHost(req.URL.Hostname()) {
-		return nil, fmt.Errorf("%w: provider %s declares LOCAL_ONLY but would call %q", ErrEgressDenied,
-			g.providerID, req.URL.Hostname())
+	if g.egress == EgressLocalOnly {
+		// the same shared zone rule the binding was validated with; the actual address is additionally checked
+		// at dial time, so a declaration and a connection can never disagree (R2-P0-1)
+		if zone := DestinationZone(req.URL.Hostname()); !LocalZoneAllowed(zone) {
+			return nil, fmt.Errorf("%w: provider %s declares LOCAL_ONLY but would call %q (%s)",
+				ErrEgressDenied, g.providerID, req.URL.Hostname(), zone)
+		}
 	}
 	// the request must not carry a credential in the URL, and must not be cached
 	req.Header.Del("Cookie")
@@ -84,14 +102,18 @@ func (g *egressGuard) RoundTrip(req *http.Request) (*http.Response, error) {
 
 // NewBoundedClient builds the only HTTP client a provider adapter may use.
 func NewBoundedClient(binding ProviderBinding, timeout time.Duration) (*http.Client, error) {
-	return NewBoundedClientWithTransport(binding, timeout, nil)
+	return NewBoundedClientWithTransport(binding, timeout, nil, DialPolicy{})
 }
 
 // NewBoundedClientWithTransport builds the bounded client on an explicit base transport. A deployment may need
 // to supply TLS trust, a proxy or a custom dialer; supplying a base transport never relaxes the host allowlist,
 // the scheme policy or the egress boundary, which are enforced before the base transport is reached.
+//
+// For LOCAL_ONLY the destination address zone cannot be enforced through an opaque transport or through a
+// proxy, because those decide the real destination themselves. Such a configuration is refused rather than
+// accepted as "probably local" (R2-P0-1).
 func NewBoundedClientWithTransport(binding ProviderBinding, timeout time.Duration,
-	base http.RoundTripper) (*http.Client, error) {
+	base http.RoundTripper, policy DialPolicy) (*http.Client, error) {
 	if err := binding.Validate(); err != nil {
 		return nil, err
 	}
@@ -102,7 +124,16 @@ func NewBoundedClientWithTransport(binding ProviderBinding, timeout time.Duratio
 		timeout = DefaultTurnTimeout
 	}
 	guard := &egressGuard{providerID: binding.ProviderID, allowedHosts: binding.AllowedHosts,
-		allowInsecure: binding.AllowInsecure, egress: binding.Egress, base: base}
+		allowInsecure: binding.AllowInsecure, egress: binding.Egress}
+	if binding.Egress == EgressLocalOnly {
+		zoned, err := zonedLocalTransport(binding, base, policy)
+		if err != nil {
+			return nil, err
+		}
+		guard.base = zoned
+	} else {
+		guard.base = base
+	}
 	return &http.Client{
 		Timeout:   timeout,
 		Transport: guard,
@@ -112,6 +143,84 @@ func NewBoundedClientWithTransport(binding ProviderBinding, timeout time.Duratio
 				ErrEgressDenied, binding.ProviderID)
 		},
 	}, nil
+}
+
+// zonedLocalTransport builds the transport used for a LOCAL_ONLY binding: a real HTTP transport whose dialer
+// resolves the destination and refuses any address that is not loopback/private *before* connecting, with
+// proxies disabled because a proxy would choose the destination itself.
+func zonedLocalTransport(binding ProviderBinding, base http.RoundTripper,
+	policy DialPolicy) (*http.Transport, error) {
+	transport, ok := base.(*http.Transport)
+	if base != nil && !ok {
+		return nil, fmt.Errorf(
+			"%w: provider %s declares LOCAL_ONLY, and the destination address zone cannot be established "+
+				"through an opaque transport; supply an *http.Transport whose dialer can be guarded, or use a "+
+				"weaker declared egress boundary", ErrEgressDenied, binding.ProviderID)
+	}
+	if transport == nil {
+		transport = http.DefaultTransport.(*http.Transport).Clone()
+	} else {
+		transport = transport.Clone()
+	}
+	// a proxy takes the decision about the real destination: it is incompatible with an enforced local zone
+	transport.Proxy = nil
+	dialer := policy.DialContext
+	if dialer == nil {
+		dialer = (&net.Dialer{Timeout: 10 * time.Second}).DialContext
+	}
+	resolver := policy.ResolveAddr
+	if resolver == nil {
+		resolver = resolveHostAddrs
+	}
+	transport.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
+		host, port, err := net.SplitHostPort(address)
+		if err != nil {
+			return nil, fmt.Errorf("%w: provider %s cannot parse the dial address %q: %v", ErrEgressDenied,
+				binding.ProviderID, address, err)
+		}
+		addrs, err := addressesForDial(ctx, host, resolver)
+		if err != nil {
+			return nil, fmt.Errorf("%w: provider %s cannot resolve the local destination %q: %v",
+				ErrEgressDenied, binding.ProviderID, host, err)
+		}
+		for _, addr := range addrs {
+			// a literal is already decided; a name must resolve inside the local zone on every address it
+			// returns, so a rebinding to a public address is refused instead of dialled
+			if zone := AddressZone(addr); !LocalZoneAllowed(zone) {
+				return nil, fmt.Errorf(
+					"%w: provider %s declares LOCAL_ONLY but the destination %q resolves to %s (%s); nothing was "+
+						"sent", ErrEgressDenied, binding.ProviderID, host, addr, zone)
+			}
+		}
+		if len(addrs) == 0 {
+			return nil, fmt.Errorf("%w: provider %s resolved %q to no address", ErrEgressDenied,
+				binding.ProviderID, host)
+		}
+		return dialer(ctx, network, net.JoinHostPort(addrs[0].String(), port))
+	}
+	return transport, nil
+}
+
+// addressesForDial returns the addresses a host would be dialled as. A literal is never resolved, so a literal
+// can never be redirected by DNS.
+func addressesForDial(ctx context.Context, host string, resolver func(context.Context, string) ([]netip.Addr, error)) ([]netip.Addr, error) {
+	if addr, ok := ParseAddressLiteral(host); ok {
+		return []netip.Addr{addr}, nil
+	}
+	return resolver(ctx, host)
+}
+
+// resolveHostAddrs is the default resolver: the system resolver, with no caching that could hide a rebinding.
+func resolveHostAddrs(ctx context.Context, host string) ([]netip.Addr, error) {
+	addrs, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]netip.Addr, 0, len(addrs))
+	for _, addr := range addrs {
+		out = append(out, addr.Unmap())
+	}
+	return out, nil
 }
 
 // MapHTTPStatus maps a provider HTTP status onto the runtime's failure taxonomy. Authorization and contract

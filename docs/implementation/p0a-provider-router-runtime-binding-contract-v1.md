@@ -100,6 +100,30 @@ Provenance（SourceDocument, Authority, RecordedBy, RecordedAt, ConfigDigest） 
 持久化前还有确定性检查：引用字段或 probe detail 命中 secret 形状（`sk-`、`authorization:`、`bearer`、
 `api_key=`、超长无分隔 token 等，任意位置）即拒绝写入。测试用 `ExportSnapshot` 对整个持久库断言不含字面 secret。
 
+### 6.1 LOCAL_ONLY 的网络 zone（R2-P0-1：声明与实际出口必须一致）
+
+`LOCAL_ONLY` 的可信性只能来自**实际目的地址**，不能来自主机字符串的形状：
+
+- 地址分类用 `net/netip` 对**完整字面量**解析（`ParseAddressLiteral`），再以
+  `IsLoopback`/`IsPrivate`（RFC1918 + IPv6 ULA）判定；4-in-6 先 `Unmap()`（`::ffff:127.0.0.1` 是 loopback，
+  `::ffff:8.8.8.8` 是公网）。unspecified / link-local / multicast / 畸形 / 部分 / 八进制 / 十六进制形式一律
+  **不属于本地 zone**。因此 `10.evil.example`、`127.fake.example`、`192.168.evil.example`、`172.16.evil.example`
+  这类"看起来像私网"的名字**绝不被当成私网**（旧的字符串前缀判断已删除）；
+- `LOCAL_ONLY` 只接受：loopback/private **字面量**，或**精确的 `localhost` / `*.localhost` 名字**。其它私网名字
+  （`.local`、任意 FQDN）在获得可校验的受控解析之前一律 **UNSUPPORTED → fail closed**（不引入通用 DNS/Proxy 产品）；
+- **同一条 zone 规则由两处共享执行**：binding 校验（持久化之前）与传输层请求路径；并且**在真实 dial 之前**再校验：
+  LOCAL_ONLY 的 transport 由运行时显式构造（`Proxy` 强制为 nil、安装受控 `DialContext`），对目标名做解析后要求
+  **每一个**解析结果都在本地 zone 内，否则 `ErrEgressDenied` 且**不发生任何连接**（DNS 重绑定/公网解析因此无法
+  把请求带出本地）。字面量不做 DNS 解析，因此无法被重定向；
+- **无法建立的配置直接拒绝**：透过不透明的自定义 RoundTripper、或经由会自行决定目的地的代理，LOCAL_ONLY 的
+  zone 无法被 enforce ⇒ 拒绝（`ErrEgressDenied`），而不是"看起来安全"；
+- 失败分类如实：egress 拒绝**不可重试**、不是凭证错误、也不是传输重试；拒绝发生在发送请求体/凭证**之前**；
+  被禁止的目的地 work turn 与 probe 计数恒为 0；
+- `ENTERPRISE_GATEWAY` 是 **provider class**（部署类别），与**物理网络 egress zone** 是两件事：同一 gateway class
+  可以是 loopback 端点 + `ENTERPRISE_NETWORK` 边界，也可以被要求 `LOCAL_ONLY`；决策同时、独立地报告两者。
+  `ENTERPRISE_NETWORK`/`PUBLIC_INTERNET` 的 zone 语义不在本切片内做地址级强制（仅白名单 + scheme），因此**不得**被
+  当作"私网保证"。
+
 ## 7. 传输与 egress
 
 只有一个出网口：`egressGuard`（`http.RoundTripper`）。它对**所有** adapter（含官方 SDK）执行：
@@ -237,6 +261,14 @@ supersession：`SupersedeBinding` 写入新的、标记 `SUPERSEDED` 的修订�
 | R1-P0-3 观测绑定精确修订；换 endpoint 后（含重启）不可路由且零 turn；重新观测后可用 | `TestR1P03ProbeIsBoundToTheExactBindingRevision` |
 | R1-P0-4 准入与派发之间的替换不被执行（egress 放宽 / credential 变更 / adapter 变更），正常路径不受影响 | `TestR1P04BindingChangeBetweenAdmissionAndDispatch` |
 | R1-P1-5 `/models` 不等于能力；断言成立的语义观测才验证；探测不执行动作 | `TestR1P05ModelListingIsNotCapability` |
+| R2-P0-1 zone 分类（含 `10.evil.example` 等前缀误导、相邻公网、畸形/八进制、公网 v4/v6、link-local/unspecified/multicast） | `TestR2P01ZoneClassification` |
+| R2-P0-1 LOCAL_ONLY 注册期拒绝非本地（零持久化、零观测） | `TestR2P01RegistrationRejectsNonLocalLocalOnly` |
+| R2-P0-1 诚实字面量（loopback/RFC1918/ULA）注册并通过真实 loopback 观测 + 真实 work turn | `TestR2P01HonestLocalLiteralsRegisterAndServe` |
+| R2-P0-1 IPv6 loopback 端到端（宿主支持时） | `TestR2P01IPv6LoopbackServesTurns` |
+| R2-P0-1 dial-time zone：公网解析 / 重绑定被拒且零连接；同一 seam 下 loopback 解析可通过；伪造 URL 被拒 | `TestR2P02DialTimeZoneCheckBlocksPublicResolution` |
+| R2-P0-1 不透明 transport / 代理无法建立 zone ⇒ 拒绝 | `TestR2P02OpaqueTransportCannotClaimLocalOnly` |
+| R2-P0-1 gateway class 与 egress zone 分离（loopback + ENTERPRISE_NETWORK 合法；公网字面量不得声明 LOCAL_ONLY） | `TestR2P02EnterpriseGatewayClassIsNotEgressZone` |
+| R2-P0-1 egress 拒绝的分类如实（不可重试/非凭证），且拒绝发生在发送之前 | `TestR2P02TransportFactsStayHonest` |
 
 ## 15. Query / Explain
 

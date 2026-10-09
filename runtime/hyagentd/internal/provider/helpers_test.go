@@ -387,6 +387,22 @@ func adapterIDFor(transport TransportKind) string {
 	return CompatAdapterID
 }
 
+// dials reports how many connection attempts were made through the env's dial recorder.
+func (e *env) dials() int {
+	if e.dialRecorder == nil {
+		return 0
+	}
+	return e.dialRecorder.count()
+}
+
+// dialAddresses lists the addresses the env actually dialled.
+func (e *env) dialAddresses() []string {
+	if e.dialRecorder == nil {
+		return nil
+	}
+	return e.dialRecorder.seen()
+}
+
 // env is a wired registry + router over a temporary workspace.
 type env struct {
 	t              *testing.T
@@ -400,6 +416,8 @@ type env struct {
 	adapters       *AdapterSet
 	credentials    CredentialBoundary
 	router         *Router
+	// dialRecorder records actual dial attempts when a test installs one.
+	dialRecorder *dialRecorder
 	// provider is the router provider last opened on this environment (set by the integration harness).
 	provider *RouterProvider
 }
@@ -411,6 +429,11 @@ type envOptions struct {
 	withRouter     bool
 	credentialErr  error
 	withoutKeyring bool
+	// dialPolicy supplies the resolver/dialer seams for outbound connections; it never relaxes the
+	// destination-zone rule (R2-P0-1).
+	dialPolicy DialPolicy
+	// dialRecorder, when set, records every actual dial attempt for the "nothing was sent" assertions.
+	dialRecorder *dialRecorder
 }
 
 func newEnvWith(t *testing.T, options envOptions) *env {
@@ -452,9 +475,11 @@ func newEnvOn(t *testing.T, root string, options envOptions) *env {
 	}
 	e := &env{t: t, root: root, token: token, policy: options.policy, base: options.base,
 		options: options, registry: registry, responsibility: resp, adapters: adapters,
-		credentials: CredentialBoundary{Resolver: resolver}}
+		dialRecorder: options.dialRecorder,
+		credentials:  CredentialBoundary{Resolver: resolver}}
 	router, err := NewRouter(RouterConfig{Registry: registry, Adapters: adapters,
-		Credentials: e.credentials, Policy: e.policy, BaseTransport: options.base})
+		Credentials: e.credentials, Policy: e.policy, BaseTransport: options.base,
+		DialPolicy: options.dialPolicy})
 	if err != nil {
 		t.Fatalf("router: %v", err)
 	}
