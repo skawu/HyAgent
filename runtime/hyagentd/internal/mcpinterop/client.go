@@ -12,6 +12,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/skawu/HyAgent/runtime/hyagentd/internal/agentloop"
 	"github.com/skawu/HyAgent/runtime/hyagentd/internal/provider"
 )
 
@@ -35,12 +36,12 @@ type Client struct {
 	resolver   provider.CredentialResolver
 	policy     DialPolicy
 
-	mu        sync.Mutex
-	session   *mcp.ClientSession
-	discovery Discovery
-	connected bool
-	closed    bool
-	child     *exec.Cmd
+	mu         sync.Mutex
+	sdkSession *mcp.ClientSession
+	discovery  Discovery
+	connected  bool
+	closed     bool
+	child      *exec.Cmd
 	// requests counts the HTTP requests actually written to the transport, which is how "nothing was sent"
 	// is observed rather than assumed. It stays 0 for stdio, where the child's own stream is the transport.
 	requests int
@@ -76,6 +77,12 @@ func Connect(ctx context.Context, binding ServerBinding, admissions []ToolAdmiss
 		return nil, err
 	}
 	if err := binding.ValidateAdmissions(admissions); err != nil {
+		return nil, err
+	}
+	// R1-P0-1: the ownership gate is enforced here, before any transport exists, so an ungrounded HyAgent
+	// ownership claim can never start a stdio child process or open a socket. ServerBinding.Validate already
+	// refuses the claim; this call keeps the boundary explicit at the connection entry point as well.
+	if err := (Discovery{ServerID: binding.ServerID, Ownership: binding.Owners}).OwnershipStaysExternal(); err != nil {
 		return nil, err
 	}
 	client := &Client{binding: binding, admissions: append([]ToolAdmission{}, admissions...), resolver: resolver,
@@ -144,7 +151,7 @@ func Connect(ctx context.Context, binding ServerBinding, admissions []ToolAdmiss
 			binding.Transport, classifyConnectError(err))
 	}
 	client.mu.Lock()
-	client.session = session
+	client.sdkSession = session
 	client.connected = true
 	client.mu.Unlock()
 
@@ -157,7 +164,7 @@ func Connect(ctx context.Context, binding ServerBinding, admissions []ToolAdmiss
 
 // discover records the negotiated version, the observed server identity, capabilities and the tool listing.
 func (c *Client) discover(ctx context.Context) error {
-	session, err := c.Session()
+	session, err := c.session()
 	if err != nil {
 		return err
 	}
@@ -255,23 +262,29 @@ func (c *Client) discover(ctx context.Context) error {
 	if c.child != nil && c.child.Process != nil {
 		discovery.ProcessID = c.child.Process.Pid
 	}
+	// R1-P0-1: an ownership claim that arrives over the wire is refused here as well, not merely recorded
+	if err := discovery.OwnershipStaysExternal(); err != nil {
+		return err
+	}
 	c.mu.Lock()
 	c.discovery = discovery
 	c.mu.Unlock()
 	return nil
 }
 
-// Session returns the live SDK session, or a lifecycle error.
-func (c *Client) Session() (*mcp.ClientSession, error) {
+// session returns the live SDK session, or a lifecycle error. It is deliberately unexported: handing out the
+// raw *mcp.ClientSession would expose a general CallTool capability for any listed remote tool, which is
+// broader than the locally admitted tool specifications (R1-P0-2).
+func (c *Client) session() (*mcp.ClientSession, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.closed {
 		return nil, fmt.Errorf("%w: MCP server %s session is closed", ErrLifecycle, c.binding.ServerID)
 	}
-	if !c.connected || c.session == nil {
+	if !c.connected || c.sdkSession == nil {
 		return nil, fmt.Errorf("%w: MCP server %s has no session", ErrLifecycle, c.binding.ServerID)
 	}
-	return c.session, nil
+	return c.sdkSession, nil
 }
 
 // Discovery returns the truthful record of the last successful discovery.
@@ -324,8 +337,8 @@ func (c *Client) Close() error {
 	}
 	c.closed = true
 	c.connected = false
-	session := c.session
-	c.session = nil
+	session := c.sdkSession
+	c.sdkSession = nil
 	c.mu.Unlock()
 
 	var sessionErr error
@@ -355,28 +368,62 @@ func (c *Client) stopChild() {
 	_ = c.child.Wait()
 }
 
-// CallAdmitted performs at most one real remote CallTool for an admitted tool.
+// CallReadOnly performs at most one real remote CallTool for an admitted READ-ONLY tool. It is the public
+// direct-call surface, and it deliberately has no mutating form: a mutating MCP tool is dispatched only by the
+// admitted agent loop path, which proves the current verified invocation through MutationAuthorization
+// (R1-P0-2). There is no caller-supplied authority string, token or IAM in this module.
 //
 // Order matters and is the security property: admission is checked locally first, so an unknown,
 // discovered-only or unadmitted tool produces ZERO remote calls. A cancelled context is refused before
 // dispatch, which is the only case that can prove nothing was sent.
-func (c *Client) CallAdmitted(ctx context.Context, toolID string, args map[string]any) (CallOutcome, error) {
-	outcome := CallOutcome{}
-	admission, ok := c.AdmissionFor(toolID)
-	if !ok || !admission.Admitted {
-		return outcome, fmt.Errorf("%w: MCP tool %s is not admitted for MCP server %s (no remote call was made)",
-			ErrNotAdmitted, toolID, c.binding.ServerID)
+func (c *Client) CallReadOnly(ctx context.Context, toolID string, args map[string]any) (CallOutcome, error) {
+	if admission, known := c.AdmissionFor(toolID); known && admission.Admitted &&
+		admission.Capability == agentloop.CapabilityMutation {
+		return CallOutcome{Refusal: RefusalPolicy}, fmt.Errorf(
+			"%w: MCP tool %s is admitted as %s; only the admitted agent loop path may dispatch it",
+			ErrMutationRequiresLoop, toolID, admission.Capability)
 	}
-	session, err := c.Session()
+	return c.dispatch(ctx, toolID, args, false)
+}
+
+// dispatch is the single internal call path. loopAuthorized is true only when the caller already proved this
+// exact invocation against the accepted loop's durable admission; every public surface passes false, so a
+// mutation cannot be dispatched through them.
+func (c *Client) dispatch(ctx context.Context, toolID string, args map[string]any,
+	loopAuthorized bool) (CallOutcome, error) {
+	outcome := CallOutcome{}
+	admission, known := c.AdmissionFor(toolID)
+	if !known {
+		// no local admission record exists: the tool identity itself is unresolved in this runtime
+		outcome.Refusal = RefusalToolIdentity
+		return outcome, fmt.Errorf("%w: MCP tool %s has no admission record on MCP server %s (no remote call "+
+			"was made)", ErrNotAdmitted, toolID, c.binding.ServerID)
+	}
+	if !admission.Admitted {
+		// discovered but not admitted: the identity is resolved, the dispatch was refused by policy
+		outcome.Refusal = RefusalPolicy
+		return outcome, fmt.Errorf("%w: MCP tool %s is discovered but not admitted for MCP server %s (no "+
+			"remote call was made)", ErrNotAdmitted, toolID, c.binding.ServerID)
+	}
+	if admission.Capability == agentloop.CapabilityMutation && !loopAuthorized {
+		outcome.Refusal = RefusalPolicy
+		return outcome, fmt.Errorf("%w: MCP tool %s is a mutating tool and this call path carries no verified "+
+			"loop admission for it (no remote call was made)", ErrMutationRequiresLoop, toolID)
+	}
+	session, err := c.session()
 	if err != nil {
+		outcome.Refusal = RefusalPolicy
 		return outcome, err
 	}
 	if _, ok := c.ObservedTool(admission.MCPToolName); !ok {
+		// the remote tool identity is genuinely unresolved: it is not in the server's listing
+		outcome.Refusal = RefusalToolIdentity
 		return outcome, fmt.Errorf("%w: admitted MCP tool %s (%s) is not present in the listing of %s (no "+
 			"remote call was made)", ErrToolNotFound, toolID, admission.MCPToolName, c.binding.ServerID)
 	}
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		// nothing was dispatched: this is provably no side effect
+		outcome.Refusal = RefusalPolicy
 		return outcome, fmt.Errorf("%w: MCP tool %s was refused before dispatch: %v", ErrLifecycle, toolID,
 			ctxErr)
 	}

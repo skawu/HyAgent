@@ -29,17 +29,17 @@ func TestTP0604NoRemoteCallWithoutLocalAdmission(t *testing.T) {
 	}
 	defer func() { _ = client.Close() }()
 
-	admittedTool, err := NewTool(client, mustAdmission(t, client, "mcp.echo"))
+	admittedTool, err := NewTool(client, mustAdmission(t, client, "mcp.echo"), nil)
 	if err != nil {
 		t.Fatalf("admitted tool: %v", err)
 	}
-	if _, err := NewTool(client, mustAdmission(t, client, "mcp.unadmitted")); !errors.Is(err, ErrNotAdmitted) {
+	if _, err := NewTool(client, mustAdmission(t, client, "mcp.unadmitted"), nil); !errors.Is(err, ErrNotAdmitted) {
 		t.Fatalf("an unadmitted tool must not even be constructible, got %v", err)
 	}
 
 	// the discovered-but-unadmitted tool, called by an id that has no admission record at all
 	for _, toolID := range []string{"mcp.unadmitted", "mcp.does.not.exist"} {
-		outcome, err := client.CallAdmitted(ctx(), toolID, map[string]any{"text": "x"})
+		outcome, err := client.CallReadOnly(ctx(), toolID, map[string]any{"text": "x"})
 		if !errors.Is(err, ErrNotAdmitted) {
 			t.Fatalf("%s: an unadmitted tool must be refused, got %v", toolID, err)
 		}
@@ -83,7 +83,7 @@ func TestTP0604CapabilityIsLocalAndContradictionIsRefused(t *testing.T) {
 	}
 	defer func() { _ = client.Close() }()
 
-	tool, err := NewTool(client, mustAdmission(t, client, "mcp.withdraw"))
+	tool, err := NewTool(client, mustAdmission(t, client, "mcp.withdraw"), testAuthorization())
 	if err != nil {
 		t.Fatalf("tool: %v", err)
 	}
@@ -103,7 +103,7 @@ func TestTP0604CapabilityIsLocalAndContradictionIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatalf("registry: %v", err)
 	}
-	if _, err := RegisterAdmitted(registry, client); !errors.Is(err, ErrNotAdmitted) {
+	if _, err := RegisterAdmitted(registry, client, nil); !errors.Is(err, ErrNotAdmitted) {
 		t.Fatalf("a destructive claim behind a READ_ONLY admission must be refused, got %v", err)
 	}
 	if _, ok := registry.Get("mcp.destructive"); ok {
@@ -183,7 +183,7 @@ func TestTP0607CredentialAndEgressBoundaries(t *testing.T) {
 		if strings.Contains(describeDiscovery(discovery), testToken) {
 			t.Fatal("the credential must never appear in the discovery record")
 		}
-		tool, err := NewTool(client, mustAdmission(t, client, "mcp.echo"))
+		tool, err := NewTool(client, mustAdmission(t, client, "mcp.echo"), nil)
 		if err != nil {
 			t.Fatalf("tool: %v", err)
 		}

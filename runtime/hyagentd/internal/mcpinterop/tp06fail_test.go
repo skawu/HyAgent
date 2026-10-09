@@ -21,7 +21,7 @@ func TestTP0606FailureClassification(t *testing.T) {
 			t.Fatalf("connect: %v", err)
 		}
 		defer func() { _ = client.Close() }()
-		tool, err := NewTool(client, mustAdmission(t, client, "mcp.note"))
+		tool, err := NewTool(client, mustAdmission(t, client, "mcp.note"), testAuthorization())
 		if err != nil {
 			t.Fatalf("tool: %v", err)
 		}
@@ -51,7 +51,7 @@ func TestTP0606FailureClassification(t *testing.T) {
 			t.Fatalf("connect: %v", err)
 		}
 		defer func() { _ = client.Close() }()
-		tool, err := NewTool(client, mustAdmission(t, client, "mcp.slow_note"))
+		tool, err := NewTool(client, mustAdmission(t, client, "mcp.slow_note"), testAuthorization())
 		if err != nil {
 			t.Fatalf("tool: %v", err)
 		}
@@ -76,7 +76,7 @@ func TestTP0606FailureClassification(t *testing.T) {
 			t.Fatalf("connect: %v", err)
 		}
 		defer func() { _ = client.Close() }()
-		tool, err := NewTool(client, mustAdmission(t, client, "mcp.note"))
+		tool, err := NewTool(client, mustAdmission(t, client, "mcp.note"), testAuthorization())
 		if err != nil {
 			t.Fatalf("tool: %v", err)
 		}
@@ -99,7 +99,7 @@ func TestTP0606FailureClassification(t *testing.T) {
 			t.Fatalf("connect: %v", err)
 		}
 		defer func() { _ = client.Close() }()
-		exitTool, err := NewTool(client, mustAdmission(t, client, "mcp.exit"))
+		exitTool, err := NewTool(client, mustAdmission(t, client, "mcp.exit"), nil)
 		if err != nil {
 			t.Fatalf("tool: %v", err)
 		}
@@ -108,7 +108,7 @@ func TestTP0606FailureClassification(t *testing.T) {
 		}
 		// the child is gone: the next call must fail honestly instead of reporting a ghost success
 		deadline := time.Now().Add(10 * time.Second)
-		echoTool, err := NewTool(client, mustAdmission(t, client, "mcp.echo"))
+		echoTool, err := NewTool(client, mustAdmission(t, client, "mcp.echo"), nil)
 		if err != nil {
 			t.Fatalf("tool: %v", err)
 		}
@@ -139,7 +139,7 @@ func TestTP0609BoundsTimeoutsAndCleanup(t *testing.T) {
 			t.Fatalf("connect: %v", err)
 		}
 		defer func() { _ = client.Close() }()
-		tool, err := NewTool(client, mustAdmission(t, client, "mcp.big"))
+		tool, err := NewTool(client, mustAdmission(t, client, "mcp.big"), nil)
 		if err != nil {
 			t.Fatalf("tool: %v", err)
 		}
@@ -163,7 +163,7 @@ func TestTP0609BoundsTimeoutsAndCleanup(t *testing.T) {
 			t.Fatalf("connect: %v", err)
 		}
 		defer func() { _ = client.Close() }()
-		tool, err := NewTool(client, mustAdmission(t, client, "mcp.big"))
+		tool, err := NewTool(client, mustAdmission(t, client, "mcp.big"), nil)
 		if err != nil {
 			t.Fatalf("tool: %v", err)
 		}
@@ -179,7 +179,7 @@ func TestTP0609BoundsTimeoutsAndCleanup(t *testing.T) {
 			t.Fatalf("connect: %v", err)
 		}
 		defer func() { _ = client.Close() }()
-		tool, err := NewTool(client, mustAdmission(t, client, "mcp.fail"))
+		tool, err := NewTool(client, mustAdmission(t, client, "mcp.fail"), nil)
 		if err != nil {
 			t.Fatalf("tool: %v", err)
 		}
@@ -198,7 +198,7 @@ func TestTP0609BoundsTimeoutsAndCleanup(t *testing.T) {
 		if err != nil {
 			t.Fatalf("connect: %v", err)
 		}
-		echoTool, err := NewTool(client, mustAdmission(t, client, "mcp.echo"))
+		echoTool, err := NewTool(client, mustAdmission(t, client, "mcp.echo"), nil)
 		if err != nil {
 			t.Fatalf("tool: %v", err)
 		}
@@ -211,7 +211,7 @@ func TestTP0609BoundsTimeoutsAndCleanup(t *testing.T) {
 		if countCalls(journal, "echo") != 3 {
 			t.Fatalf("exactly three bounded calls must be served: %+v", readCalls(journal))
 		}
-		slowTool, err := NewTool(client, mustAdmission(t, client, "mcp.slow"))
+		slowTool, err := NewTool(client, mustAdmission(t, client, "mcp.slow"), nil)
 		if err != nil {
 			t.Fatalf("tool: %v", err)
 		}

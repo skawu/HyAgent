@@ -69,7 +69,9 @@ func runWorkWithMCPTool(t *testing.T, workspace string, binding ServerBinding,
 	if err != nil {
 		return run, err
 	}
-	if _, err := RegisterAdmitted(registry, client); err != nil {
+	// the real authorization seam: a mutating MCP tool is dispatchable only while the accepted loop durably
+	// records this exact invocation under an ALLOW admission
+	if _, err := RegisterAdmitted(registry, client, openTestAuthorization(t, workspace)); err != nil {
 		return run, err
 	}
 	scripted := agentloop.NewScriptedProvider()
@@ -234,7 +236,7 @@ func TestTP0605UnadmittedMutationNeverReachesTheServer(t *testing.T) {
 	if err != nil {
 		t.Fatalf("registry: %v", err)
 	}
-	registered, err := RegisterAdmitted(registry, client)
+	registered, err := RegisterAdmitted(registry, client, nil)
 	if err != nil {
 		t.Fatalf("register: %v", err)
 	}
@@ -289,7 +291,7 @@ func TestTP0606UncertainMutationIsNotReplayedAcrossRestart(t *testing.T) {
 	if err != nil {
 		t.Fatalf("registry: %v", err)
 	}
-	if _, err := RegisterAdmitted(registry, client); err != nil {
+	if _, err := RegisterAdmitted(registry, client, openTestAuthorization(t, workspace)); err != nil {
 		t.Fatalf("register: %v", err)
 	}
 	scripted := agentloop.NewScriptedProvider()

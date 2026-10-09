@@ -55,7 +55,7 @@ func TestTP0601StdioRealChildProcess(t *testing.T) {
 		t.Fatalf("the declared schema must be recorded within bounds: %+v", echo)
 	}
 
-	tool, err := NewTool(client, mustAdmission(t, client, "mcp.echo"))
+	tool, err := NewTool(client, mustAdmission(t, client, "mcp.echo"), nil)
 	if err != nil {
 		t.Fatalf("tool: %v", err)
 	}
@@ -78,12 +78,25 @@ func TestTP0601StdioRealChildProcess(t *testing.T) {
 		t.Fatalf("the real result content must be reported: %q", outcome.Stdout)
 	}
 	calls := readCalls(journal)
-	if len(calls) != 1 || calls[0].Tool != "echo" {
+	if countCalls(journal, "echo") != 1 {
 		t.Fatalf("exactly one remote tool call must be served by the child: %+v", calls)
 	}
-	if calls[0].PID != discovery.ProcessID {
-		t.Fatalf("the served call must come from the reported child: journal pid=%d reported=%d", calls[0].PID,
-			discovery.ProcessID)
+	started := false
+	for _, call := range calls {
+		if call.Tool == childStartedMarker {
+			started = true
+			if call.PID != discovery.ProcessID {
+				t.Fatalf("the startup marker must come from the reported child: journal pid=%d reported=%d",
+					call.PID, discovery.ProcessID)
+			}
+		}
+		if call.Tool == "echo" && call.PID != discovery.ProcessID {
+			t.Fatalf("the served call must come from the reported child: journal pid=%d reported=%d", call.PID,
+				discovery.ProcessID)
+		}
+	}
+	if !started {
+		t.Fatal("the child process must really have started and recorded its startup marker")
 	}
 
 	if err := client.Close(); err != nil {
@@ -95,7 +108,7 @@ func TestTP0601StdioRealChildProcess(t *testing.T) {
 	if outcome := tool.Invoke(ctx(), agentloop.ToolRequest{ActionID: "act-2"}); outcome.Started {
 		t.Fatal("a closed session must not serve another call")
 	}
-	if len(readCalls(journal)) != 1 {
+	if countCalls(journal, "echo") != 1 {
 		t.Fatal("no call may reach the child after the session closed")
 	}
 }
@@ -138,7 +151,7 @@ func TestTP0602StreamableHTTPStatelessNegotiation(t *testing.T) {
 		t.Fatalf("discovery and listing must be request-scoped: %v", versions)
 	}
 
-	tool, err := NewTool(client, mustAdmission(t, client, "mcp.echo"))
+	tool, err := NewTool(client, mustAdmission(t, client, "mcp.echo"), nil)
 	if err != nil {
 		t.Fatalf("tool: %v", err)
 	}
@@ -190,7 +203,7 @@ func TestTP0603LegacyNegotiationAndIncompatiblePeer(t *testing.T) {
 	if legacy.observer.count("initialize") == 0 {
 		t.Fatalf("the legacy handshake must really happen: %v", legacy.observer.snapshot())
 	}
-	tool, err := NewTool(client, mustAdmission(t, client, "mcp.echo"))
+	tool, err := NewTool(client, mustAdmission(t, client, "mcp.echo"), nil)
 	if err != nil {
 		t.Fatalf("tool: %v", err)
 	}
@@ -247,7 +260,7 @@ func TestTP0608DeprecatedFeaturesAbsentAndIdentityIndependent(t *testing.T) {
 		t.Fatal("the fixture must expose a real session identity for this proof")
 	}
 
-	tool, err := NewTool(client, mustAdmission(t, client, "mcp.echo"))
+	tool, err := NewTool(client, mustAdmission(t, client, "mcp.echo"), nil)
 	if err != nil {
 		t.Fatalf("tool: %v", err)
 	}

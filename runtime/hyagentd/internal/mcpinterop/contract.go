@@ -209,15 +209,16 @@ func (b ServerBinding) Validate() error {
 					"%w: MCP endpoint %q uses http; plain HTTP must be declared explicitly and is only "+
 						"accepted for a loopback endpoint", ErrInvalidBinding, b.Endpoint)
 			}
-			if !loopbackHost(parsed.Hostname()) {
-				return fmt.Errorf("%w: plain HTTP is only accepted for a loopback MCP endpoint, got %q",
-					ErrInvalidBinding, parsed.Hostname())
+			// PRIVATE != LOOPBACK (R1-P0-3): plain HTTP carries the credential in clear text, so only a
+			// genuine loopback endpoint is accepted. An RFC1918/ULA private address is NOT loopback and is
+			// refused here, before any transport exists; a `localhost`-style name is accepted at
+			// registration and must still resolve exclusively to loopback at every dial.
+			if err := requireLoopbackEndpoint(parsed.Hostname()); err != nil {
+				return fmt.Errorf("%w (plain HTTP is accepted only for a loopback endpoint; use https for a "+
+					"private-network MCP server)", err)
 			}
 		default:
 			return fmt.Errorf("%w: unsupported MCP endpoint scheme %q", ErrInvalidBinding, parsed.Scheme)
-		}
-		if b.Egress == provider.EgressLocalOnly && parsed.Scheme == "http" && !loopbackHost(parsed.Hostname()) {
-			return fmt.Errorf("%w: LOCAL_ONLY MCP over plain HTTP must be loopback", ErrInvalidBinding)
 		}
 		for _, host := range b.AllowedHosts {
 			if strings.TrimSpace(host) == "" {
@@ -252,7 +253,11 @@ func (b ServerBinding) Validate() error {
 	return b.validateOwners()
 }
 
-// validateOwners requires an explicit statement for every dimension. UNKNOWN is legal; silence is refused.
+// validateOwners requires an explicit statement for every dimension, and it refuses the one ownership claim
+// this module cannot ground. UNKNOWN is legal; silence is not; a self-ascribed HyAgent ownership is refused
+// (R1-P0-1): #90 integrates external MCP servers only, and no accepted, independently current #93
+// responsibility evidence exists that could ground a HyAgent-owned MCP lifecycle here. Endpoint, cwd, child
+// pid or a declaration string are not grounding, so the claim fails closed instead of being recorded.
 func (b ServerBinding) validateOwners() error {
 	seen := map[provider.OwnerDimension]bool{}
 	for _, fact := range b.Owners {
@@ -268,6 +273,21 @@ func (b ServerBinding) validateOwners() error {
 		default:
 			return fmt.Errorf("%w: unknown MCP owner state %q", ErrInvalidBinding, fact.State)
 		}
+		if fact.State != provider.OwnerKnown {
+			continue
+		}
+		if !validOwnerParty(fact.Party) {
+			return fmt.Errorf(
+				"%w: MCP server %s declares a KNOWN owner for %s without a valid party; UNKNOWN is a legal "+
+					"statement, a party-less KNOWN claim is not", ErrInvalidBinding, b.ServerID, fact.Dimension)
+		}
+		if fact.Party == provider.PartyHyAgent {
+			return fmt.Errorf(
+				"%w: MCP server %s claims HyAgent ownership of %s, but no accepted responsibility evidence "+
+					"grounds a HyAgent-owned MCP server; #90 integrates external MCP servers, so the claim is "+
+					"refused before any transport is created (state UNKNOWN with a recorded source is the honest "+
+					"statement)", ErrOwnershipClaim, b.ServerID, fact.Dimension)
+		}
 	}
 	for _, dimension := range []provider.OwnerDimension{provider.OwnerService, provider.OwnerRuntime,
 		provider.OwnerLifecycle, provider.OwnerResource} {
@@ -278,6 +298,15 @@ func (b ServerBinding) validateOwners() error {
 		}
 	}
 	return nil
+}
+
+func validOwnerParty(party provider.OwnerParty) bool {
+	switch party {
+	case provider.PartyHyAgent, provider.PartyUser, provider.PartyExternal, provider.PartyEnterprise:
+		return true
+	default:
+		return false
+	}
 }
 
 // OwnerFor returns the declared ownership statement for one dimension.
@@ -417,8 +446,26 @@ func (d Discovery) OwnershipStaysExternal() error {
 	return nil
 }
 
+// RefusalKind states why a dispatch did not happen. It exists so a policy refusal of a successfully resolved
+// tool is never misreported as an unresolved identity (R1-P1-4): TOOL_NOT_FOUND means the executable or the
+// remote tool identity genuinely could not be resolved, not that a known tool was refused.
+type RefusalKind string
+
+const (
+	// RefusalNone: no refusal; the call was attempted.
+	RefusalNone RefusalKind = ""
+	// RefusalPolicy: the tool identity is resolved, and the dispatch was refused by authority, policy, state or
+	// the transport boundary (cancelled, closed, unadmitted, egress denied, no verified loop admission).
+	RefusalPolicy RefusalKind = "REFUSED_BY_POLICY"
+	// RefusalToolIdentity: the local tool identity is unknown to this runtime, or an admitted remote tool is
+	// absent from the server's listing: a genuine resolution failure.
+	RefusalToolIdentity RefusalKind = "UNRESOLVED_TOOL_IDENTITY"
+)
+
 // CallOutcome is the honest classification of one remote CallTool.
 type CallOutcome struct {
+	// Refusal records why nothing was dispatched, when nothing was dispatched.
+	Refusal RefusalKind
 	// Sent reports whether the request was actually written to the transport. A refusal decided locally
 	// before dispatch is Sent=false, which is what keeps it out of the uncertainty fence.
 	Sent bool
@@ -502,11 +549,43 @@ func (b ServerBinding) allowedHosts() ([]string, error) {
 	return []string{strings.ToLower(parsed.Hostname())}, nil
 }
 
-// loopbackHost reports whether a hostname is a loopback literal or an exactly delimited localhost name. It
-// uses the accepted zone vocabulary so a name that merely resembles a local address is not accepted.
+// loopbackHost reports whether a hostname is a local-zone literal or an exactly delimited localhost name.
+// It uses the accepted zone vocabulary, so a name that merely resembles a local address is not accepted.
 func loopbackHost(host string) bool {
 	if addr, ok := provider.ParseAddressLiteral(host); ok {
 		return provider.LocalZoneAllowed(provider.AddressZone(addr))
 	}
-	return strings.EqualFold(host, "localhost") || strings.HasSuffix(strings.ToLower(host), ".localhost")
+	return isLocalhostName(host)
+}
+
+// isLocalhostName reports whether a name is `localhost` or an exactly delimited `*.localhost` label set.
+func isLocalhostName(host string) bool {
+	lowered := strings.ToLower(strings.TrimSpace(host))
+	return lowered == "localhost" || strings.HasSuffix(lowered, ".localhost")
+}
+
+// isLoopbackLiteral reports whether a host is an address literal that is genuinely loopback. It is deliberately
+// stricter than the accepted local-zone predicate: a private LAN address is local but NOT loopback, and plain
+// HTTP must never be used over it (R1-P0-3).
+func isLoopbackLiteral(host string) bool {
+	addr, ok := provider.ParseAddressLiteral(host)
+	return ok && addr.IsLoopback()
+}
+
+// requireLoopbackEndpoint refuses anything that is not a genuine loopback endpoint: a loopback literal passes,
+// a localhost-style name passes registration and is re-checked against its resolution at every dial, and a
+// private/ULA/public literal or any other name is refused.
+func requireLoopbackEndpoint(host string) error {
+	if isLoopbackLiteral(host) {
+		return nil
+	}
+	if _, isLiteral := provider.ParseAddressLiteral(host); isLiteral {
+		return fmt.Errorf("%w: plain HTTP is refused for the non-loopback address %q", ErrInvalidBinding, host)
+	}
+	if isLocalhostName(host) {
+		return nil
+	}
+	return fmt.Errorf(
+		"%w: plain HTTP is refused for the name %q; only a loopback literal or an exactly delimited localhost "+
+			"name is accepted, because a name cannot be proven loopback before it resolves", ErrInvalidBinding, host)
 }

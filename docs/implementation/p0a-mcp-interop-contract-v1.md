@@ -33,9 +33,13 @@ Server product (TP-09), model adapters, `#126` scratch engine, `#130` positive r
   *observed*, and a mismatch with the operator's declaration is reported (`IdentityMismatch`) rather than
   overwritten.
 - Ownership must be stated for SERVICE, RUNTIME, LIFECYCLE and RESOURCE. `UNKNOWN` is a legal statement,
-  silence is refused. A discovery that claims `KNOWN`/`HYAGENT` ownership is refused with
-  `ErrOwnershipClaim`: an external MCP server stays EXTERNAL/UNKNOWN until accepted `#93` responsibility
-  evidence says otherwise.
+  silence is refused. A `KNOWN` claim that names HyAgent is refused with `ErrOwnershipClaim` (R1-P0-1), and the
+  gate is enforced at three points, not as an opt-in diagnostic: `ServerBinding.Validate()` refuses the
+  declaration, `Connect()` re-checks it **before any transport exists** (so no stdio child is started and no
+  socket is opened), and `Client.discover()` refuses an ownership claim that arrives over the wire. Endpoint,
+  working directory, child pid or a declaration string is explicitly not grounding: #90 integrates external MCP
+  servers, so an ungrounded HyAgent-owned lifecycle path does not exist and cannot be claimed. An external MCP
+  server stays EXTERNAL/UNKNOWN until accepted `#93` responsibility evidence says otherwise.
 - `Discovery.SessionID` (the remote session identity, `Mcp-Session-Id` in the stateful model) is recorded for
   diagnostics only. It is never Goal, Work, Execution, Result or Evidence identity; `TestTP0608` asserts the
   durable Result does not carry it, and `TestTP0605` asserts the same against the durable event store.
@@ -70,6 +74,12 @@ credential boundary (`provider.CredentialRef`, `provider.Secret`, `provider.NewS
 - The request host and scheme are checked against the declaration before the credential is attached or a body
   is written; a redirect is refused rather than followed; the credential is attached only after the checks
   pass, by reference, and is never logged, stored or serialised (`provider.Secret` masking, `Redact`).
+- **Plain HTTP is loopback-only (R1-P0-3): PRIVATE != LOOPBACK.** A private-RFC1918/ULA address is inside the
+  local zone but is *not* loopback, so `AllowPlainHTTP` accepts only a genuine loopback literal
+  (`netip.Addr.IsLoopback`, IPv4 and IPv6) at registration, and a `localhost`/`*.localhost` endpoint must
+  resolve **exclusively** to loopback at the eager pre-flight and at every dial: a name that resolves to
+  `10.0.0.0/8`, `192.168.0.0/16`, a ULA or a public address is refused with zero credential, zero body and
+  zero dial. HTTPS keeps the accepted LOCAL_ONLY private-zone capability, with TLS identity verification on.
 - `LOCAL_ONLY` decides the zone **before** any client is handed out (eager resolution pre-flight) and again at
   every dial: a name-shaped non-local host, a public resolution, or a rebinding is refused with
   `ErrEgressDenied`, and no connection, request or credential leaves. Domain-level boundary refusals are
@@ -91,6 +101,46 @@ credential boundary (`provider.CredentialRef`, `provider.Secret`, `provider.NewS
   `UNKNOWN` for a mutation (and `NOT_STARTED` for a read-only tool); a remote tool error is a failed assertion
   with a non-zero exit status. In no case is a transport status, a remote success or an MCP capability a PASS
   by itself.
+
+## 5a. Mutating dispatch requires a live accepted-loop admission (R1-P0-2)
+
+Accepted WBS V2 §7 requires every mutation path to pass Goal Guard admission. The exported surface therefore
+has no mutating form:
+
+- the raw SDK session is **not exported** (`session()` is internal): handing out `*mcp.ClientSession` would be
+  a general `CallTool` capability for any listed remote tool, broader than the locally admitted tool
+  specifications;
+- the public direct call is `Client.CallReadOnly`, which refuses a `MUTATION` admission with
+  `ErrMutationRequiresLoop` and makes zero remote calls. There is no caller-supplied authority string, token,
+  flag or IAM anywhere in this module;
+- `NewTool` / `RegisterAdmitted` require a `MutationAuthorization` for a mutating admission, so a mutating tool
+  value cannot even be constructed (let alone registered) without the seam;
+- the reference seam, `FactstoreMutationAuthorization`, mints nothing: it answers from the accepted loop's own
+  durable state — the current `agentloop.ToolInvocation` fact (`KindToolInvocation`, `agentloop.DefaultAgentScope`)
+  must exist for the exact invocation identity, be **currently `STARTED`** (a finished, denied or replayed
+  identity is refused), declare `MUTATION`, and carry the Goal Guard's own `AdmissionOutcome == ALLOW` plus a
+  non-empty `AdmissionFactID`. It consumes the accepted loop and Goal Guard records; it never re-admits, and it
+  changes no `#88` source;
+- `Tool.Invoke` re-verifies that seam for every mutating invocation before dispatching, so a forged
+  `ToolRequest` (no durable invocation), a Work the Goal Guard does not admit, or an unregistered Work produces
+  zero remote calls and no side-effect claim.
+
+**Trust boundary (honest):** `MutationAuthorization` is privileged in-process code. A process that can replace
+the implementation is already inside the runtime; the boundary this contract establishes is that the
+*unprivileged public surfaces* (no raw session, no public mutating call, no constructible mutating tool) cannot
+perform a remote mutation, and that the honest implementation is grounded in accepted durable state rather than
+a caller string.
+
+## 5b. Refusal classification (R1-P1-4)
+
+A pre-dispatch refusal carries a `RefusalKind`, so a policy decision is never misreported as an unresolved
+identity: `RefusalToolIdentity` (the local tool id is unknown to this runtime, or an admitted remote tool is
+absent from the server's listing) maps to `agentloop.ResolutionNotFound`; `RefusalPolicy` (cancelled, closed
+session, discovered-but-unadmitted, egress denied, mutating dispatch without a verified loop admission) maps to
+`agentloop.ResolutionResolved` with a categorical error and `SideEffect=NOT_STARTED`. A genuinely unresolvable
+stdio command fails at `Connect` with `ErrExecutableNotFound` and starts no child. In every refusal case
+`AssertionSatisfied` stays false: a refusal is never a PASS. `TOOL_NOT_FOUND` therefore keeps its root
+meaning — the executable or remote tool identity could not be resolved.
 
 ## 6. What MCP success does not grant
 
@@ -119,6 +169,10 @@ credential boundary (`provider.CredentialRef`, `provider.Secret`, `provider.NewS
 | TP06-07 | absent/wrong credential, forbidden egress and hosts: fail closed with zero forbidden requests; secret never in an error, a result or durable state | `TestTP0607CredentialAndEgressBoundaries`, `TestTP0607SecretNeverReachesDurableState` |
 | TP06-08 | deprecated roots/sampling/logging are not dependencies; session identity is not Goal/Work identity; schema stays 11 | `TestTP0608DeprecatedFeaturesAbsentAndIdentityIndependent` |
 | TP06-09 | frame/response bounds, timeouts, cleanup and repeated runs | `TestTP0609BoundsTimeoutsAndCleanup` |
+| R1-P0-1 | ungrounded HyAgent ownership refused at validation and at Connect: HTTP sends nothing, stdio starts no child, `UNKNOWN` stays usable | `TestR1P01UngroundedHyAgentOwnershipIsRefused` |
+| R1-P0-2 | no raw-SDK escape and no public mutating call; forged invocation identity, no Work and a guard-refused Work all produce zero remote mutations, while the admitted loop performs exactly one | `TestR1P02DirectMutationBypassIsClosed` |
+| R1-P0-3 | plain HTTP is loopback-only: private/ULA literals refused at registration, a localhost name resolving into the private zone or to a public address refused at the dial, loopback and HTTPS-private positives preserved | `TestR1P03PlainHTTPIsLoopbackOnly` |
+| R1-P1-4 | refusal classification: genuine unresolved identity is `NOT_FOUND`, policy refusals stay `RESOLVED` with `NOT_STARTED` and no PASS, unresolvable stdio command starts no child | `TestR1P14RefusalIsNotMisclassifiedAsNotFound` |
 
 ## 8. Residual limits (honest)
 
@@ -129,8 +183,14 @@ credential boundary (`provider.CredentialRef`, `provider.Secret`, `provider.NewS
    implemented and is not claimed.
 4. Tool arguments are carried as strings, matching the accepted `agentloop.ToolRequest.Args` boundary; a
    remote schema expecting other JSON types rejects the call and that rejection is reported, not coerced.
-5. `DialPolicy` injection is a privileged local/test seam and cannot be proven safe against arbitrary
-   in-process code (see §4).
+5. `DialPolicy` injection and `MutationAuthorization` are privileged local/in-process seams and cannot be
+   proven safe against arbitrary in-process code that can replace them (see §4 and §5a). What is proven is that
+   the unprivileged public surfaces cannot dispatch a mutation and that the reference implementation is grounded
+   in the accepted loop's durable state.
+5a. The Goal Guard freeze path is internal to the accepted runtimes and is not reachable from this package's
+   public API, so the "no recognized ALLOW" negatives are proven with an unregistered Work and with a Work whose
+   action class the guard does not admit (both produce zero remote calls); a frozen-goal scenario would be an
+   accepted-runtime test, not an MCP-layer one.
 6. Bounded frames mean a single very large event is refused (`ErrBounds`/transport error) rather than
    streamed; pagination of `tools/list` beyond the SDK's default page handling is not exercised.
 7. External MCP servers are never attributed to HyAgent; a real `#93` grounded ownership statement is required

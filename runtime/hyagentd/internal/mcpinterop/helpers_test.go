@@ -26,6 +26,9 @@ import (
 
 // Environment variables the child MCP server reads. The child is this test binary re-executed, which is a
 // genuine second process: its pid, its journal and its exit are observed rather than assumed.
+// childStartedMarker is the journal entry a stdio child writes when it starts.
+const childStartedMarker = "__child_started"
+
 const (
 	childEnvVar     = "MCP90_CHILD"
 	journalEnvVar   = "MCP90_JOURNAL"
@@ -191,6 +194,9 @@ func newServer(name string, journalPath, notePath string, versions []string) *mc
 func runChildServer() int {
 	journal := os.Getenv(journalEnvVar)
 	note := os.Getenv(notePathEnvVar)
+	// a startup marker makes "the child really started" observable, so a refusal that must not start a child
+	// can be proven by the absence of any journal entry at all
+	appendCall(journal, recordedCall{Tool: childStartedMarker, PID: os.Getpid(), Method: "startup"})
 	server := newServer("mcp90-child", journal, note, nil)
 	if err := server.Run(context.Background(), &mcp.StdioTransport{}); err != nil {
 		return 2
@@ -545,3 +551,26 @@ func admissions() []ToolAdmission {
 func ctx() context.Context { return context.Background() }
 
 func ptr[T any](value T) *T { return &value }
+
+// allowAllAuthorization is a test double for the privileged MutationAuthorization seam. It is used only by
+// tests whose subject is failure classification (timeout, EOF, ambiguity), not authorization: the
+// authorization boundary itself is proven against the real durable loop admission in r1_test.go and
+// tp06int_test.go.
+type allowAllAuthorization struct{}
+
+// AuthorizeMutation always allows; it exists only for classification tests.
+func (allowAllAuthorization) AuthorizeMutation(context.Context, MutationRequest) error { return nil }
+
+// testAuthorization returns the seam a unit-level classification test needs.
+func testAuthorization() MutationAuthorization { return allowAllAuthorization{} }
+
+// openTestAuthorization opens the real authorization over the accepted factstore of a test workspace.
+func openTestAuthorization(t *testing.T, workspace string) *FactstoreMutationAuthorization {
+	t.Helper()
+	authorization, err := OpenFactstoreMutationAuthorization(ctx(), workspace)
+	if err != nil {
+		t.Fatalf("open mutation authorization: %v", err)
+	}
+	t.Cleanup(func() { _ = authorization.Close() })
+	return authorization
+}

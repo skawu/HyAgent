@@ -94,17 +94,17 @@ func newGuardedHTTPClient(binding ServerBinding, credential provider.Secret,
 		return nil, err
 	}
 	endpointHost := strings.ToLower(parsed.Hostname())
+	plainHTTP := parsed.Scheme == "http"
 	if !containsHost(allowed, endpointHost) {
 		return nil, fmt.Errorf(
 			"%w: MCP endpoint host %q is not in the declared host allowlist %v; the declaration and the "+
 				"endpoint disagree", ErrEgressDenied, endpointHost, allowed)
 	}
 	if binding.Egress == provider.EgressLocalOnly {
-		if err := requireLocalHost(endpointHost); err != nil {
+		if err := requireLocalHost(endpointHost, plainHTTP); err != nil {
 			return nil, err
 		}
 	}
-	plainHTTP := parsed.Scheme == "http"
 
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.Proxy = nil
@@ -151,10 +151,8 @@ func newGuardedHTTPClient(binding ServerBinding, credential provider.Secret,
 				endpointHost))
 		}
 		for _, addr := range preflight {
-			if zone := provider.AddressZone(addr); !provider.LocalZoneAllowed(zone) {
-				return nil, deny(fmt.Sprintf(
-					"MCP server %s declares LOCAL_ONLY but %q resolves to %s (%s); nothing was sent",
-					binding.ServerID, endpointHost, addr, zone))
+			if err := checkDialZone(binding, plainHTTP, endpointHost, addr); err != nil {
+				return nil, deny(err.Error())
 			}
 		}
 	}
@@ -177,10 +175,8 @@ func newGuardedHTTPClient(binding ServerBinding, credential provider.Secret,
 		}
 		if binding.Egress == provider.EgressLocalOnly {
 			for _, addr := range addrs {
-				if zone := provider.AddressZone(addr); !provider.LocalZoneAllowed(zone) {
-					return nil, deny(fmt.Sprintf(
-						"MCP server %s declares LOCAL_ONLY but %q resolves to %s (%s); nothing was sent",
-						binding.ServerID, host, addr, zone))
+				if err := checkDialZone(binding, plainHTTP, host, addr); err != nil {
+					return nil, deny(err.Error())
 				}
 			}
 		}
@@ -232,7 +228,7 @@ func (g *requestGuard) RoundTrip(request *http.Request) (*http.Response, error) 
 			g.scheme, request.URL.Scheme))
 	}
 	if g.binding.Egress == provider.EgressLocalOnly {
-		if err := requireLocalHost(host); err != nil {
+		if err := requireLocalHost(host, g.plainHTTP); err != nil {
 			return nil, g.deny(err.Error())
 		}
 	}
@@ -253,7 +249,38 @@ func ensureTLSConfig(config *tls.Config) *tls.Config {
 	return clone
 }
 
-func requireLocalHost(host string) error {
+// checkDialZone decides whether one resolved address may be connected to. Plain HTTP is loopback-only
+// (R1-P0-3): a private LAN address is local but not loopback, and the credential must never travel in clear
+// text over it. HTTPS keeps the accepted LOCAL_ONLY zone rule.
+func checkDialZone(binding ServerBinding, plainHTTP bool, host string, addr netip.Addr) error {
+	if plainHTTP {
+		if !addr.IsLoopback() {
+			return fmt.Errorf(
+				"%w: MCP server %s uses plain HTTP but %q resolves to %s, which is not loopback; plain HTTP is "+
+					"accepted only for a genuine loopback endpoint (use https for a private-network server)",
+				ErrEgressDenied, binding.ServerID, host, addr)
+		}
+		return nil
+	}
+	if zone := provider.AddressZone(addr); !provider.LocalZoneAllowed(zone) {
+		return fmt.Errorf(
+			"%w: MCP server %s declares LOCAL_ONLY but %q resolves to %s (%s); nothing was sent",
+			ErrEgressDenied, binding.ServerID, host, addr, zone)
+	}
+	return nil
+}
+
+// requireLocalHost checks the request host before anything is written. Plain HTTP requires a loopback literal
+// or a localhost-style name whose resolution is then re-checked at dial time; HTTPS keeps the local zone rule.
+func requireLocalHost(host string, plainHTTP bool) error {
+	if plainHTTP {
+		if isLoopbackLiteral(host) || isLocalhostName(host) {
+			return nil
+		}
+		return fmt.Errorf(
+			"%w: plain HTTP is refused for host %q; only a loopback literal or an exactly delimited localhost "+
+				"name is accepted", ErrEgressDenied, host)
+	}
 	if loopbackHost(host) {
 		return nil
 	}
