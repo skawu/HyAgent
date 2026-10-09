@@ -76,7 +76,7 @@ Human Evidence：`requirements/evidence/HRE-20260928-027-local-build-test-defaul
 
 命令结果的判定规则（command resolution → process invocation → exit-code validation → stdout/stderr capture → semantic assertion；`TOOL_NOT_FOUND` / `COMMAND_FAILED` / `ASSERTION_FAILED` / `PASS`）**不在本文件重复定义**；canonical 定义见 `AGENTS.md` § Validation execution policy / Validation command result truthfulness（Issue #105）。
 
-## 当前实施主线（as-of 2026-10-08）
+## 当前实施主线（as-of 2026-10-09）
 
 **当前权威链**：root `AGENTS.md` → `.agents/` Accepted Human/Product/Architecture/Design/Technology facts → `docs/implementation/implementation-wbs-v2.md` → GitHub #86（总主线）及当前 Issue/PR。旧的 HOLD/Runner 快照不是当前授权。
 
@@ -86,8 +86,8 @@ Human Evidence：`requirements/evidence/HRE-20260928-027-local-build-test-defaul
 - #101 Requirement Realization：**ENGINEERING ACCEPTED / INTEGRATED**（PR #123，最终 Owner #6050379786）。
 - #93 Responsibility / Resource Attribution：**ENGINEERING ACCEPTED / INTEGRATED**（PR #124，最终 Owner #6051409657）。
 - **#88 Native Agent Loop：P0A-05 WBS V2 最小范围 ENGINEERING ACCEPTED / INTEGRATED / CLOSED**（PR #125 merge `6e09f9c3775fd8b679560709199ab2f314e82db7`；TP-11/TP-12 的 admission、durability、fail-closed 非重放等已接受）。**正向 Work No-op 和不确定副作用解围栏尚不可用**，不能伪称为已实现。
-- **#130：DEFERRED_WORK_CANDIDATE / NON-GATING**，未取得正向 Work No-op / UNCERTAIN recovery 实施授权，不作为 WBS P0A-06 前置。**#89 Provider Router + Runtime Binding：READY FOR OWNER ADMISSION / NOT DISPATCHED**（TP-04/25）；**#90/#91** 依赖 #89 仍阻断；**#102** 按 Phase 0C 排队。
-- **#126 ADS-owned AI scratch governance**：HRE-20261008-001/002/003 随 PR #127 正式归档，D0 设计随 PR #128 归档；**D1 实施与确定性验证未执行，D2 历史资产安全清理未执行**。旧有 55 个 ADS-owned 临时脚本仍处工作区根目录；R3 在该根新增 0 个文件。其本地实施需经真实 dispatch，并避免同时修改活动 worktree；不能以 #126 替代产品主线 #89。
+- **#89 Provider Router + Runtime Binding：P0A-06 ENGINEERING ACCEPTED / INTEGRATED / CLOSED**（TP-04/25；PR #133 merge `9eae4a21027305bc2643b5b6cc9ca9da4d98c31c`；官方 OpenAI Go SDK、三类 Provider、能力/责任/网络出口受限验证）。**#90 MCP Interop P0A-07：OWNER ADMITTED / LOCAL EXECUTOR NOT DISPATCHED**（TP-06；official MCP Go SDK、2026-07-28 stateless、stdio / Streamable HTTP）。**#91** 依赖 #90 仍 BLOCKED；**#102** Phase 0C。**#130：DEFERRED / NON-GATING**，正向 No-op/UNCERTAIN recovery 未实现，不得冒充。
+- **#126 ADS-owned AI scratch governance**：HRE-20261008-001/002/003 随 PR #127 正式归档，D0 设计随 PR #128 归档；**D1 实施与确定性验证未执行，D2 历史资产安全清理未执行**。旧有 55 个 ADS-owned 临时脚本仍处工作区根目录；R3 在该根新增 0 个文件。其本地实施需经真实 dispatch，并避免同时修改活动 worktree；不能以 #126 替代产品主线 #90。
 - **角色和执行真实性**：远程 Owner 与本地 Executor 都遵循 ADS；发布 Issue Packet != 实际 dispatch；`git status clean` != ADS 临时资产清理完成；机器 PASS != Owner Review / Acceptance。
 - **验证政策**：local build/test 为默认；workflow 仅在 Human 明确授权时介入。环境 toolchain 为宿主前置条件，不被自动变成 HyAgent Product subsystem（#108）。
 
