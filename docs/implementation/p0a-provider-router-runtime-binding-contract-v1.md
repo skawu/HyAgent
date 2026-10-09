@@ -46,10 +46,17 @@ class 只描述**部署类别**：它既不决定 capability，也不决定 owne
 `TURN_TOOL_PROPOSAL` / `TURN_FINAL_SUMMARY` / `STRUCTURED_JSON_OUTPUT` / `STREAMING` / `LONG_CONTEXT`。
 
 - 路由**只依赖 verified capability**；
-- verified 的来源是**真实的有界 probe**（`/models` 协商），不是 liveness、不是品牌、不是 endpoint 位置；
-- 若已存在 probe，则 `EffectiveCapabilities = probe 实测 ∩ binding 声明`（probe 与声明冲突时以 probe 为准；
-  未声明的 capability 即使实测通过也不可用）；
-- 无 probe 时不得由假设补齐；声明型验证（`Declared`）仅用于解释拒绝原因。
+- **声明不是验证**（R1-P0-2）：caller 传入的 `ProviderBinding.Capabilities.Verified` 在写入时被丢弃（仅在 fact
+  provenance 中作为 `claimed_verified` 留痕），因此任何调用方都无法把"自述"变成"已验证"；
+- **公开 `RecordProbe` 只记录可用性/标识观测**：它会把 caller 传入的 `VerifiedCapabilities`、`Attestations`、
+  `ObservationID` 清空，所以一个任意的公开 API 调用只能记录"该 endpoint 有/没有应答"；
+- verified 的唯一来源是**运行时的内部观测路径**：`Router.ProbeProvider` 对**该 binding 修订**执行真实有界观测，
+  只有断言成立才写入 `Attestations`（每条包含 `ObservedBy`（哪个有界观测）与 `ExchangeDigest`（该次交换摘要））；
+- **`GET /models` 只证明模型标识/可用性**（R1-P1-5）：它不 attest 任何 capability。capability 必须由
+  **有界语义观测**断言（见 §8：结构化 JSON + 收尾回合形状断言、tool proposal 形状断言），观测使用合成 tool 标识
+  `hyagent.capability.probe`，**永不执行**任何动作；
+- 若某 capability 无法被验证则保持 **UNKNOWN** 并 fail closed（要求它的路由被拒），不提供"假 verified"兜底；
+- 无观测时 `Declared` 只用于解释拒绝原因。
 
 ## 5. ProviderBinding（持久身份）
 
@@ -76,6 +83,14 @@ Provenance（SourceDocument, Authority, RecordedBy, RecordedAt, ConfigDigest） 
 - egress 与 endpoint 必须自洽：`LOCAL_ONLY` 要求 loopback/private host；`http` 需显式 `AllowInsecure`；
   `PUBLIC_INTERNET` 不允许明文 http；endpoint 不得内嵌凭据；host 必须在 `AllowedHosts` 内。
 - `CLOUD_API` 不得声明为 `Managed`，也不得声明 `LOCAL_ONLY`。
+
+## 5.1 观测与 binding 修订的绑定（R1-P0-3）
+
+`ProbeResult` 记录 `BindingFactID`、`BindingRevision`、`AdapterID`、`EndpointHost`：观测属于**被观测的那一个修订**。
+`CapabilityStatus` 在读取时逐项核对（`FactID` / `Revision` / `AdapterID` 一致、可用性不是 UNREACHABLE、且 capability
+被 binding 声明），否则标记 `Stale` 并给出原因；`EffectiveCapabilities` 只在非 stale 时返回 verified。
+登记同一 ProviderID 的新修订（换 endpoint / credential / adapter / egress）**不会**继承旧观测：在缺少新观测前，
+路由以 `PROBE_STALE` 拒绝且不会向新 endpoint 发出任何 turn（重启后同样成立）。
 
 ## 6. 凭证边界
 
@@ -124,6 +139,19 @@ lifecycle accountability**，每个候选记录 `RouteExclusion{ProviderID, Code
 （binding 或 policy）时才尝试；授权/契约/能力/取消**永不**降级。降级只换 provider，不换 Goal identity，
 不重放任何外部动作，并在 `RouteDecision.FallbackFrom` 与 reasons 中留痕。
 
+### 9.1 不可变选路与 TOCTOU 防护（R1-P0-4）
+
+`selectBinding` 是唯一的准入计算：它把通过全部 gate 的**那一个 binding 修订**（连同 adapter、capability profile、
+probe fact）作为不可变 `selection` 返回。`Prepare`：
+
+1. 用该 `selection` 构造请求——有界 client（其 egress guard/白名单来自**被准入的** binding）、adapter、credential
+   引用全部取自 `selection`，因此即使存储随后变化，请求也无法越过被批准的策略（不可能"执行另一个修订"）；
+2. 在派发前**确认**该修订仍是 current（逐项比较 `FactID`/`Revision`/adapter/transport/class/egress/endpoint/
+   credential/state）；不一致即 `ErrBindingChanged` 并**拒绝派发**，不执行新修订。
+
+Egress 要求、credential、capability、probe 新鲜度、managed grounding、currentness 全部在 `selection` 上检查。
+`EgressRequirement` 以 `<=` 比较：binding 的 egress 不能比要求更宽松。
+
 ## 10. 与 Native Agent Loop 的集成
 
 `RouterProvider` 实现既有 `agentloop.Provider.Turn(ctx, ProviderRequest)`（**接口未改动**）：
@@ -152,6 +180,23 @@ lifecycle accountability**，每个候选记录 `RouteExclusion{ProviderID, Code
 supersession：`SupersedeBinding` 写入新的、标记 `SUPERSEDED` 的修订（历史保留、可审计），并从索引移除；
 读路径 `CurrentBinding` 返回该投影且 `Current()==false`，路由按 `BINDING_STALE` 拒绝，**不得静默复用**；
 重新登记同一 ProviderID 产生新修订并恢复 current。重启后 binding/probe/当前性/不变量全部一致。
+
+## 11.1 R1 Owner 复审后的修正（#89 R1）
+
+1. **Managed 不能自证**（R1-P0-1）：默认 `Open()` / `OpenWithOptions(..., Options{})` 现在**总是**在同一工作区
+   打开 accepted #93 responsibility registry，因此默认路径也能校验；`Managed=true` 必须同时满足：binding 具名
+   responsibility resource 与 managed-resource-contract evidence、该契约 evidence **current 且未被 supersede**、
+   覆盖 LIFECYCLE 维度且其 managed resource 一致、并且 #93 当前对 LIFECYCLE 报 `KNOWN/HYAGENT`、其授权 evidence
+   **current**。契约 id、`OwnerFact.Basis`、`Source`、`Provenance.Authority` 都**不是**授权。拒绝时**不写入任何
+   durable managed fact**（不在 index 中）。此外**消费时复核**：授权 evidence 一旦被 supersede，路由以
+   `MANAGED_GROUNDING_INVALID` 拒绝，重新观测 capability 也不能修复。
+2. **声明不能充当验证**（R1-P0-2）：见 §4。公开 `RecordProbe` 不再能铸造 verified。
+3. **观测绑定修订**（R1-P0-3）：见 §5.1。
+4. **不可变选路**（R1-P0-4）：见 §9.1。为可确定性复现该竞态，`RouterConfig` 提供 `BeforeConfirm` 测试 seam
+   （在准入之后、派发确认之前执行）；它**不能**放松任何 gate，生产路径为 nil。`RouterConfig.ReadBinding` 为可选
+   读 seam。
+5. **模型清单不等于能力**（R1-P1-5）：见 §4/§8。观测请求随基线：`1 × GET /models` + `2 × POST chat/completions`
+   （结构化/收尾形状断言 + tool proposal 形状断言），全部有界、无动作执行；capability 无法被断言时保持 UNKNOWN。
 
 ## 12. 未实现 / 明确不做（不得被读作已支持）
 
@@ -187,6 +232,11 @@ supersession：`SupersedeBinding` 写入新的、标记 `SUPERSEDED` 的修订�
 | TP-04 9 关系/观测不产生 ownership | `TestTP04Case9ObservationDoesNotBecomeOwnershipAcrossRestart` |
 | TP-04 10 端到端：router 满足 `agentloop.Provider`，Admission→执行一次→Result/Evidence→Work 完成 | `TestTP04Case10RouterProviderDrivesTheRealAgentLoop` |
 | TP-04 11 两个防漂移负向：正向 No-op 仍 UNSUPPORTED；UNCERTAIN 同一逻辑 mutation 跨 provider 切换仍被围栏 | `TestTP04Case11…` ×2 |
+| R1-P0-1 自证 managed 被拒（默认构造路径）+ 零持久化 + 消费时 stale 授权失效 | `TestR1P01ManagedClaimCannotBeSelfAuthorized` · `TestR1P01StaleResponsibilityGrantCannotAuthorizeManagement` |
+| R1-P0-2 caller `Verified` 与伪造 `RecordProbe` 都不能铸验证 + 真实观测后可用 | `TestR1P02CallerVerifiedCapabilityCannotMintVerification` |
+| R1-P0-3 观测绑定精确修订；换 endpoint 后（含重启）不可路由且零 turn；重新观测后可用 | `TestR1P03ProbeIsBoundToTheExactBindingRevision` |
+| R1-P0-4 准入与派发之间的替换不被执行（egress 放宽 / credential 变更 / adapter 变更），正常路径不受影响 | `TestR1P04BindingChangeBetweenAdmissionAndDispatch` |
+| R1-P1-5 `/models` 不等于能力；断言成立的语义观测才验证；探测不执行动作 | `TestR1P05ModelListingIsNotCapability` |
 
 ## 15. Query / Explain
 

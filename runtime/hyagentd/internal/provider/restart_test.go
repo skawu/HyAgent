@@ -71,8 +71,8 @@ func TestTP04Case8RestartRecreatesBindingsAndProbes(t *testing.T) {
 	if decision.ProviderID != "provider.local" || response.Text == "" {
 		t.Fatalf("the recreated binding must still serve: %s", describe(decision))
 	}
-	if local.callCount("/chat/completions") != 1 {
-		t.Fatalf("exactly one invocation after the restart: %d", local.callCount("/chat/completions"))
+	if local.turnCallCount("/chat/completions") != 1 {
+		t.Fatalf("exactly one invocation after the restart: %d", local.turnCallCount("/chat/completions"))
 	}
 }
 
@@ -102,19 +102,32 @@ func TestTP04Case8SupersededBindingIsNotSilentlyReused(t *testing.T) {
 	if exclusion, ok := exclusionFor(decision, "provider.local"); !ok || exclusion.Code != ExcludeStale {
 		t.Fatalf("the exclusion must name staleness: %+v", decision.Excluded)
 	}
-	if local.callCount("/chat/completions") != 0 {
+	if local.turnCallCount("/chat/completions") != 0 {
 		t.Fatal("a retired binding must never be reused after a restart")
 	}
 
-	// a replacement deployment for the same identity becomes current again, with a new revision
+	// a replacement deployment for the same identity becomes current again, with a new revision — but it is
+	// NOT verified by the previous endpoint's observation: the probe is bound to the binding revision
+	// (R1-P0-3), so the replacement is not routable until it is probed itself.
 	replacement := localBinding("provider.local", local)
 	replacement.Provenance.ConfigDigest = "config:local:v2"
 	stored := reopened.register(replacement)
 	if !stored.Current() || stored.Revision != 3 {
 		t.Fatalf("the replacement must become the current revision: %+v", stored)
 	}
+	staleDecision, err := reopened.router.Explain(ctx(), routeRequest("provider.local"))
+	mustError(t, err, ErrNoEligibleProvider, "replacement on the previous revision's probe")
+	if exclusion, ok := exclusionFor(staleDecision, "provider.local"); !ok ||
+		exclusion.Code != ExcludeProbeStale {
+		t.Fatalf("the exclusion must name the stale observation: %+v", staleDecision.Excluded)
+	}
+	if local.turnCallCount("/chat/completions") != 0 {
+		t.Fatal("an unprobed replacement endpoint must serve no turn")
+	}
+	// a real bounded observation of the replacement makes it routeable
+	reopened.probe("provider.local")
 	if _, err := reopened.router.Explain(ctx(), routeRequest("provider.local")); err != nil {
-		t.Fatalf("the replacement must be routable once probed: %v", err)
+		t.Fatalf("the replacement must be routable once observed: %v", err)
 	}
 }
 

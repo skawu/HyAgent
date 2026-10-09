@@ -208,7 +208,7 @@ func TestTP04Case10RouterProviderDrivesTheRealAgentLoop(t *testing.T) {
 	}
 
 	// two real provider turns were served over HTTP
-	if calls := endpoint.callCount("/chat/completions"); calls != 2 {
+	if calls := endpoint.turnCallCount("/chat/completions"); calls != 2 {
 		t.Fatalf("the loop must have served exactly two provider turns, got %d", calls)
 	}
 
@@ -266,7 +266,7 @@ func TestTP04Case10RouterProviderDrivesTheRealAgentLoop(t *testing.T) {
 	}
 
 	// the second turn was built from the *durable* evidence, not from a chat transcript
-	turns := endpoint.calls("/chat/completions")
+	turns := endpoint.turnCalls("/chat/completions")
 	if len(turns) != 2 {
 		t.Fatalf("two turns expected: %d", len(turns))
 	}
@@ -334,9 +334,9 @@ func TestTP04Case5ProviderSwitchAndTransportLossKeepDurableTruth(t *testing.T) {
 		t.Fatalf("the gateway work must complete: %+v", outcome)
 	}
 	// each provider served exactly its own work: one proposal turn and one closing turn
-	if cloud.callCount("/chat/completions") != 2 || gateway.callCount("/chat/completions") != 2 {
+	if cloud.turnCallCount("/chat/completions") != 2 || gateway.turnCallCount("/chat/completions") != 2 {
 		t.Fatalf("each provider must have served exactly its own work (cloud=%d gateway=%d)",
-			cloud.callCount("/chat/completions"), gateway.callCount("/chat/completions"))
+			cloud.turnCallCount("/chat/completions"), gateway.turnCallCount("/chat/completions"))
 	}
 	if h.tool.Calls() != 2 {
 		t.Fatalf("each work must have executed its admitted action once: %d", h.tool.Calls())
@@ -350,13 +350,15 @@ func TestTP04Case5ProviderSwitchAndTransportLossKeepDurableTruth(t *testing.T) {
 			goalAfter.Revision)
 	}
 
-	// a retryable transport loss is not success, and the retry keeps the identity
+	// a retryable transport loss is not success, and the retry keeps the identity. The endpoint is observed
+	// while healthy first: a capability observation of a failing endpoint would verify nothing and the
+	// failure would (correctly) be a capability failure rather than a transport failure.
 	lossy := newFakeEndpoint(t, "")
-	lossy.setStatus(503)
 	thirdLoop := openLoopWithProvider(t, h.root, h.env, h.tools, "provider.lossy")
 	t.Cleanup(func() { _ = thirdLoop.Close() })
 	h.env.register(localBinding("provider.lossy", lossy))
 	h.env.probe("provider.lossy")
+	lossy.setStatus(503)
 	third := h.registerWork(agentloop.Work{WorkID: "work.pipeline.lossy"})
 	outcome, err = thirdLoop.RunWork(ctx(), third.WorkID, agentloop.Budget{})
 	if err != nil {
@@ -535,7 +537,7 @@ func TestTP04Case11UncertainMutationStaysFencedAcrossProviderSwitch(t *testing.T
 		!strings.Contains(joined, "may already have taken effect") {
 		t.Fatalf("the refusal must explain the uncertainty fence: %s", joined)
 	}
-	if second.callCount("/chat/completions") == 0 {
+	if second.turnCallCount("/chat/completions") == 0 {
 		t.Log("the switched provider was not called before the fence was evaluated: acceptable and safer")
 	}
 }

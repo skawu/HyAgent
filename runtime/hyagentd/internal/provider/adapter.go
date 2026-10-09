@@ -47,14 +47,33 @@ type AdapterResponse struct {
 }
 
 // ProbeObservation is one bounded capability observation.
+//
+// Verified is never a declaration: each entry must also appear in Attestations, which names the bounded
+// observation that asserted the behaviour and digests its exchange (R1-P1-5).
 type ProbeObservation struct {
 	Availability Availability
 	Verified     []Capability
+	Attestations []CapabilityAttestation
+	// ModelMatched reports the model identity a model listing matched. It is availability/identity evidence
+	// and attests no capability by itself.
+	ModelMatched string
 	StatusCode   int
 	FailureClass ProbeFailureClass
 	Detail       string
 	Facts        TransportFacts
 }
+
+// ProbeSystemPrompt marks a bounded capability observation so it is distinguishable from a work turn (a probe
+// never carries goal/work metadata and never proposes an executed action).
+const ProbeSystemPrompt = "HYAGENT-CAPABILITY-PROBE: this is a bounded capability observation of the " +
+	"endpoint. Answer with exactly one JSON object in the required schema and nothing else."
+
+// ProbeSyntheticToolID is a tool identity used only inside a capability observation. It is never declared to
+// an agent loop and never executed: the observation only checks that the endpoint can emit the proposal shape.
+const ProbeSyntheticToolID = "hyagent.capability.probe"
+
+// ProbeMaxOutputTokens bounds the answer of one capability observation.
+const ProbeMaxOutputTokens = 96
 
 // Adapter is one bounded provider integration. An adapter never selects providers, never retries, never
 // manages credentials and never decides authority: the router selects, the loop retries and classifies, the

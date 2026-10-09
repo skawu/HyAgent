@@ -35,6 +35,12 @@ const (
 	ExcludeAdapter ExclusionCode = "ADAPTER_MISMATCH"
 	// ExcludeLifecycleUnknown: the request needs an accountable runtime owner and the binding states UNKNOWN.
 	ExcludeLifecycleUnknown ExclusionCode = "LIFECYCLE_OWNER_UNKNOWN"
+	// ExcludeProbeStale: an observation exists but does not apply to this exact binding revision/adapter, so
+	// no capability can be treated as verified (R1-P0-3).
+	ExcludeProbeStale ExclusionCode = "PROBE_STALE"
+	// ExcludeManagedGrounding: the management claim is no longer grounded in current accepted responsibility
+	// facts (R1-P0-1).
+	ExcludeManagedGrounding ExclusionCode = "MANAGED_GROUNDING_INVALID"
 )
 
 // RouteExclusion is one recorded reason.
@@ -115,6 +121,8 @@ type Router struct {
 	credentials   CredentialBoundary
 	policy        Policy
 	baseTransport http.RoundTripper
+	readBinding   func(ctx context.Context, providerID string) (ProviderBinding, error)
+	beforeConfirm func(ctx context.Context) error
 	clock         func() time.Time
 }
 
@@ -126,6 +134,13 @@ type RouterConfig struct {
 	Credentials   CredentialBoundary
 	Policy        Policy
 	BaseTransport http.RoundTripper
+	// ReadBinding is an optional read seam used by tests to interleave a concurrent binding replacement
+	// deterministically between admission and dispatch. Production leaves it nil.
+	ReadBinding func(ctx context.Context, providerID string) (ProviderBinding, error)
+	// BeforeConfirm is an optional seam invoked after admission and before the dispatch confirmation, so a test
+	// can reproduce the R1-P0-4 interleaving deterministically. It cannot relax any gate: whatever it does, the
+	// confirmation and the immutable selection still decide.
+	BeforeConfirm func(ctx context.Context) error
 }
 
 // NewRouter validates the wiring once, so a misconfigured router fails at construction rather than mid-turn.
@@ -151,8 +166,9 @@ func NewRouter(config RouterConfig) (*Router, error) {
 		}
 	}
 	return &Router{registry: config.Registry, adapters: config.Adapters, credentials: config.Credentials,
-		policy: policy, baseTransport: config.BaseTransport,
-		clock: func() time.Time { return time.Now().UTC() }}, nil
+		policy: policy, baseTransport: config.BaseTransport, readBinding: config.ReadBinding,
+		beforeConfirm: config.BeforeConfirm,
+		clock:         func() time.Time { return time.Now().UTC() }}, nil
 }
 
 // Policy returns the effective policy (diagnostic).
@@ -161,15 +177,33 @@ func (r *Router) Policy() Policy { return r.policy }
 // Registry exposes the binding registry for callers that persist bindings.
 func (r *Router) Registry() *Registry { return r.registry }
 
-// Explain returns the decision for a request *without* invoking anything: it is the auditable answer to "which
-// provider would serve this turn, and why not the others".
-func (r *Router) Explain(ctx context.Context, request RouteRequest) (RouteDecision, error) {
+// selection is the immutable result of admission: the exact binding revision, adapter, capability profile and
+// probe that passed every gate. Prepare builds the request from *this* value and never from a re-read, so a
+// concurrent rebind cannot make the runtime execute a revision that admission never approved (R1-P0-4).
+type selection struct {
+	binding     ProviderBinding
+	adapter     Adapter
+	profile     CapabilityProfile
+	probeFactID string
+}
+
+// readCurrent reads the current projection through the configured read seam.
+func (r *Router) readCurrent(ctx context.Context, providerID string) (ProviderBinding, error) {
+	if r.readBinding != nil {
+		return r.readBinding(ctx, providerID)
+	}
+	return r.registry.CurrentBinding(ctx, providerID)
+}
+
+// selectBinding runs every admission gate and returns the chosen decision together with the immutable
+// selection. It invokes nothing: the returned selection is what Prepare is allowed to dispatch.
+func (r *Router) selectBinding(ctx context.Context, request RouteRequest) (RouteDecision, *selection, error) {
 	required := request.RequiredCapabilities
 	if len(required) == 0 {
 		required = r.policy.RequiredCapabilities
 	}
 	if len(required) == 0 {
-		return RouteDecision{}, fmt.Errorf("%w: a route needs at least one required capability",
+		return RouteDecision{}, nil, fmt.Errorf("%w: a route needs at least one required capability",
 			ErrNoEligibleProvider)
 	}
 	decision := RouteDecision{GoalID: request.GoalID, GoalRevision: request.GoalRevision,
@@ -178,7 +212,7 @@ func (r *Router) Explain(ctx context.Context, request RouteRequest) (RouteDecisi
 
 	candidates, exclusions, err := r.candidates(ctx, request)
 	if err != nil {
-		return decision, err
+		return decision, nil, err
 	}
 	decision.Excluded = exclusions
 	egressRequirement := request.EgressRequirement
@@ -186,9 +220,10 @@ func (r *Router) Explain(ctx context.Context, request RouteRequest) (RouteDecisi
 		egressRequirement = r.policy.EgressRequirement
 	}
 	// The checks run in a fixed, documented order so an exclusion reason stays deterministic: egress boundary,
-	// credential boundary, verified capability, adapter, availability, lifecycle accountability. Boundary
-	// failures are reported before capability questions: a request that may not leave the process cannot even
-	// be asked, and an endpoint that cannot be authenticated cannot verify anything.
+	// credential boundary, management grounding, verified capability (with probe freshness), adapter,
+	// availability, lifecycle accountability. Boundary failures are reported before capability questions: a
+	// request that may not leave the process cannot even be asked, and an endpoint that cannot be authenticated
+	// cannot verify anything.
 	for _, binding := range candidates {
 		if egressRequirement != "" && binding.Egress.rank() > egressRequirement.rank() {
 			decision.Excluded = append(decision.Excluded, RouteExclusion{ProviderID: binding.ProviderID,
@@ -202,17 +237,37 @@ func (r *Router) Explain(ctx context.Context, request RouteRequest) (RouteDecisi
 				Code: ExcludeCredential, Reason: err.Error()})
 			continue
 		}
-		profile, err := r.registry.EffectiveCapabilities(ctx, binding)
+		// a management claim is re-checked at consumption time: accepted responsibility facts can be
+		// superseded after the binding was registered, and a stale grant must not keep authorising it (R1-P0-1)
+		if binding.Managed {
+			if err := r.registry.VerifyManagedGrounding(ctx, binding); err != nil {
+				decision.Excluded = append(decision.Excluded, RouteExclusion{ProviderID: binding.ProviderID,
+					Code: ExcludeManagedGrounding, Reason: err.Error()})
+				continue
+			}
+		}
+		status, err := r.registry.CapabilityStatus(ctx, binding)
 		if err != nil {
 			decision.Excluded = append(decision.Excluded, RouteExclusion{ProviderID: binding.ProviderID,
 				Code: ExcludeCapability, Reason: err.Error()})
 			continue
 		}
+		if status.Stale {
+			// an observation exists but does not apply to this exact revision/adapter: it must never authorise
+			// a route to an endpoint that was never probed (R1-P0-3)
+			decision.Excluded = append(decision.Excluded, RouteExclusion{ProviderID: binding.ProviderID,
+				Code: ExcludeProbeStale,
+				Reason: "the recorded observation does not apply to this binding revision: " +
+					status.StaleReason})
+			continue
+		}
+		profile := CapabilityProfile{Declared: status.Declared, Verified: status.Verified,
+			Model: binding.Capabilities.Model, MaxContextTokens: binding.Capabilities.MaxContextTokens}
 		if missing := missingCapabilities(required, profile); len(missing) > 0 {
 			decision.Excluded = append(decision.Excluded, RouteExclusion{ProviderID: binding.ProviderID,
 				Code: ExcludeCapability,
-				Reason: fmt.Sprintf("capabilities not verified: %v (declared %v, verified %v)",
-					capabilityStrings(missing), capabilityStrings(profile.Declared),
+				Reason: fmt.Sprintf("capabilities not verified by a bounded observation: %v (declared %v, "+
+					"verified %v)", capabilityStrings(missing), capabilityStrings(profile.Declared),
 					capabilityStrings(profile.Verified))})
 			continue
 		}
@@ -231,7 +286,7 @@ func (r *Router) Explain(ctx context.Context, request RouteRequest) (RouteDecisi
 		if probe != nil && probe.Availability == AvailabilityUnreachable && !r.policy.AllowUnreachable {
 			decision.Excluded = append(decision.Excluded, RouteExclusion{ProviderID: binding.ProviderID,
 				Code:   ExcludeAvailability,
-				Reason: "the last capability probe could not reach the endpoint"})
+				Reason: "the last observation could not reach the endpoint"})
 			continue
 		}
 		if request.RequireKnownLifecycleOwner {
@@ -260,23 +315,33 @@ func (r *Router) Explain(ctx context.Context, request RouteRequest) (RouteDecisi
 			decision.Availability = AvailabilityUnknown
 		}
 		decision.Reasons = []string{
-			fmt.Sprintf("capabilities verified: %v", capabilityStrings(required)),
+			fmt.Sprintf("capabilities verified by bounded observation: %v (attested by %v)",
+				capabilityStrings(required), attestationNames(status.Attestations)),
 			fmt.Sprintf("class %s selected by explicit policy order %v", binding.Class,
 				classStrings(r.policy.ClassPreference)),
 			fmt.Sprintf("egress %s satisfies the requirement %s", binding.Egress,
 				fallback(string(egressRequirement), "<none>")),
 			DescribeRef(binding.Credential),
+			fmt.Sprintf("binding %s revision %d is the admitted revision", binding.FactID, binding.Revision),
 			"provider session/state is integration state: Goal identity " +
 				bindingIdentity(decision) + " is unchanged by this decision",
 		}
-		if probe == nil {
+		if binding.Managed {
 			decision.Reasons = append(decision.Reasons,
-				"no capability probe has been recorded: only explicitly asserted capabilities are relied on")
+				"managed=true is grounded in current accepted responsibility facts at admission time")
 		}
-		return decision, nil
+		return decision, &selection{binding: binding, adapter: adapter, profile: profile,
+			probeFactID: decision.ProbeFactID}, nil
 	}
-	return decision, fmt.Errorf("%w: no current binding satisfies %v (see exclusions)",
+	return decision, nil, fmt.Errorf("%w: no current binding satisfies %v (see exclusions)",
 		ErrNoEligibleProvider, capabilityStrings(required))
+}
+
+// Explain returns the decision for a request *without* invoking anything: it is the auditable answer to "which
+// provider would serve this turn, and why not the others".
+func (r *Router) Explain(ctx context.Context, request RouteRequest) (RouteDecision, error) {
+	decision, _, err := r.selectBinding(ctx, request)
+	return decision, err
 }
 
 // candidates orders the candidate bindings deterministically: an explicit pin first, then the policy class
@@ -293,7 +358,7 @@ func (r *Router) candidates(ctx context.Context, request RouteRequest) ([]Provid
 		return nil, exclusions, err
 	}
 	if pinned != "" {
-		binding, err := r.registry.CurrentBinding(ctx, pinned)
+		binding, err := r.readCurrent(ctx, pinned)
 		if err != nil {
 			exclusions = append(exclusions, RouteExclusion{ProviderID: pinned, Code: ExcludeNotFound,
 				Reason: err.Error()})
@@ -318,8 +383,8 @@ func (r *Router) candidates(ctx context.Context, request RouteRequest) ([]Provid
 	return ranked, exclusions, nil
 }
 
-// Prepare resolves everything one turn needs: the decision, the binding, the adapter, the bounded client and
-// the credential. Any failure is fail-closed and nothing is sent.
+// Prepare resolves everything one turn needs from the *immutable* selection: the decision, the binding, the
+// adapter, the bounded client and the credential. Any failure is fail-closed and nothing is sent.
 type PreparedTurn struct {
 	Decision   RouteDecision
 	Binding    ProviderBinding
@@ -329,29 +394,78 @@ type PreparedTurn struct {
 }
 
 // Prepare implements selection plus preparation without invoking the provider.
+//
+// The request is built entirely from the binding revision that admission checked (its egress guard, allowlist,
+// adapter and credential reference), and the current projection is then re-checked: when the revision changed
+// between admission and dispatch, the request is refused with ErrBindingChanged instead of executing a
+// revision that no gate approved (R1-P0-4).
 func (r *Router) Prepare(ctx context.Context, request RouteRequest) (PreparedTurn, error) {
-	decision, err := r.Explain(ctx, request)
+	decision, selected, err := r.selectBinding(ctx, request)
+	if err != nil || selected == nil {
+		return PreparedTurn{Decision: decision}, err
+	}
+	if r.beforeConfirm != nil {
+		if err := r.beforeConfirm(ctx); err != nil {
+			return PreparedTurn{Decision: decision}, err
+		}
+	}
+	if err := r.confirmUnchanged(ctx, selected); err != nil {
+		return PreparedTurn{Decision: decision}, err
+	}
+	client, err := NewBoundedClientWithTransport(selected.binding, RequestTimeout(selected.binding),
+		r.baseTransport)
 	if err != nil {
 		return PreparedTurn{Decision: decision}, err
 	}
-	binding, err := r.registry.CurrentBinding(ctx, decision.ProviderID)
+	credential, err := r.credentials.Resolve(ctx, selected.binding)
 	if err != nil {
 		return PreparedTurn{Decision: decision}, err
 	}
-	adapter, err := r.adapters.For(binding)
+	return PreparedTurn{Decision: decision, Binding: selected.binding, Adapter: selected.adapter,
+		Client: client, Credential: credential}, nil
+}
+
+// confirmUnchanged fails closed when the admitted revision is no longer the current one. Every security
+// relevant field is compared, so a concurrent replacement cannot be executed silently even if a fact id were
+// reused.
+func (r *Router) confirmUnchanged(ctx context.Context, selected *selection) error {
+	current, err := r.readCurrent(ctx, selected.binding.ProviderID)
 	if err != nil {
-		return PreparedTurn{Decision: decision}, err
+		return fmt.Errorf("%w: %s: the admitted binding can no longer be read: %v", ErrBindingChanged,
+			selected.binding.ProviderID, err)
 	}
-	client, err := NewBoundedClientWithTransport(binding, RequestTimeout(binding), r.baseTransport)
-	if err != nil {
-		return PreparedTurn{Decision: decision}, err
+	admitted := selected.binding
+	if current.FactID != admitted.FactID || current.Revision != admitted.Revision {
+		return fmt.Errorf("%w: provider %s was admitted at %s revision %d but is now %s revision %d",
+			ErrBindingChanged, admitted.ProviderID, admitted.FactID, admitted.Revision, current.FactID,
+			current.Revision)
 	}
-	credential, err := r.credentials.Resolve(ctx, binding)
-	if err != nil {
-		return PreparedTurn{Decision: decision}, err
+	if current.AdapterID != admitted.AdapterID || current.Transport != admitted.Transport ||
+		current.Class != admitted.Class || current.Egress != admitted.Egress ||
+		current.RequestBaseURL() != admitted.RequestBaseURL() ||
+		current.Credential != admitted.Credential || current.AllowedHosts == nil {
+		return fmt.Errorf("%w: provider %s changed adapter/transport/class/egress/endpoint/credential after "+
+			"admission", ErrBindingChanged, admitted.ProviderID)
 	}
-	return PreparedTurn{Decision: decision, Binding: binding, Adapter: adapter, Client: client,
-		Credential: credential}, nil
+	if current.State != BindingCurrent {
+		return fmt.Errorf("%w: provider %s is no longer current (%s)", ErrBindingChanged, admitted.ProviderID,
+			current.State)
+	}
+	return nil
+}
+
+func attestationNames(attestations []CapabilityAttestation) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, attestation := range attestations {
+		if seen[attestation.ObservedBy] {
+			continue
+		}
+		seen[attestation.ObservedBy] = true
+		out = append(out, attestation.ObservedBy)
+	}
+	sort.Strings(out)
+	return out
 }
 
 // Turn selects a provider, performs one bounded turn and, only on a retryable transport failure with an
@@ -406,8 +520,12 @@ func (r *Router) Turn(ctx context.Context, request RouteRequest,
 	return AdapterResponse{}, prepared.Decision, lastErr
 }
 
-// ProbeProvider performs a real bounded capability probe and records it durably. Capability and availability
-// are recorded as observations, never as ownership.
+// ProbeProvider performs a real bounded capability probe and records the result durably.
+//
+// Availability/identity and capability verification are written through the internal observation path, bound
+// to the exact binding fact id, revision, adapter and endpoint host that were probed. Capability verification
+// can only come from this path: it is produced by a real invoked observation whose assertions held
+// (R1-P0-2, R1-P0-3, R1-P1-5). Capability and availability are recorded as observations, never as ownership.
 func (r *Router) ProbeProvider(ctx context.Context, providerID string) (ProbeResult, error) {
 	binding, err := r.registry.CurrentBinding(ctx, providerID)
 	if err != nil {
@@ -424,13 +542,17 @@ func (r *Router) ProbeProvider(ctx context.Context, providerID string) (ProbeRes
 	if err != nil {
 		return ProbeResult{}, err
 	}
+	base := ProbeResult{ProviderID: providerID, AdapterID: adapter.ID(),
+		BindingFactID: binding.FactID, BindingRevision: binding.Revision,
+		EndpointHost:  hostOf(binding.RequestBaseURL()),
+		ObservationID: uniqueFactID("provider:observation:" + providerID)}
 	credential, err := r.credentials.Resolve(ctx, binding)
 	if err != nil {
 		// a missing credential is recorded as a credential failure observation: nothing was sent
-		probe := ProbeResult{ProviderID: providerID, AdapterID: adapter.ID(),
-			Availability: AvailabilityUnknown, FailureClass: ProbeCredential,
-			Detail: Redact(err.Error(), credential)}
-		return r.registry.RecordProbe(ctx, probe)
+		base.Availability = AvailabilityUnknown
+		base.FailureClass = ProbeCredential
+		base.Detail = Redact(err.Error(), credential)
+		return r.registry.RecordProbe(ctx, base)
 	}
 	observation, err := adapter.Probe(ctx, binding, credential, client)
 	if err != nil {
@@ -438,11 +560,15 @@ func (r *Router) ProbeProvider(ctx context.Context, providerID string) (ProbeRes
 			FailureClass: classifyProbeFailure(err), Detail: Redact(err.Error(), credential),
 			Facts: TransportFacts{ProviderID: providerID, AdapterID: adapter.ID(), Egress: binding.Egress}}
 	}
-	probe := ProbeResult{ProviderID: providerID, AdapterID: adapter.ID(),
-		Availability: observation.Availability, VerifiedCapabilities: observation.Verified,
-		StatusCode: observation.StatusCode, FailureClass: observation.FailureClass,
-		LatencyMillis: observation.Facts.LatencyMillis, Detail: Redact(observation.Detail, credential)}
-	return r.registry.RecordProbe(ctx, probe)
+	probe := base
+	probe.Availability = observation.Availability
+	probe.VerifiedCapabilities = append([]Capability{}, observation.Verified...)
+	probe.Attestations = append([]CapabilityAttestation{}, observation.Attestations...)
+	probe.StatusCode = observation.StatusCode
+	probe.FailureClass = observation.FailureClass
+	probe.LatencyMillis = observation.Facts.LatencyMillis
+	probe.Detail = Redact(observation.Detail, credential)
+	return r.registry.recordObservation(ctx, probe)
 }
 
 func missingCapabilities(required []Capability, profile CapabilityProfile) []Capability {

@@ -70,7 +70,7 @@ func TestTP25ThreeClassesRouteAndInvoke(t *testing.T) {
 			t.Fatalf("%s: egress boundary must be the declared one: %s", tc.providerID, describe(decision))
 		}
 
-		before := tc.endpoint.callCount("/chat/completions")
+		before := tc.endpoint.turnCallCount("/chat/completions")
 		response, served, err := e.router.Turn(ctx(), routeRequest(tc.providerID), turnInput(tools...))
 		if err != nil {
 			t.Fatalf("%s: turn: %v", tc.providerID, err)
@@ -79,7 +79,7 @@ func TestTP25ThreeClassesRouteAndInvoke(t *testing.T) {
 			t.Fatalf("%s: the turn must be served by the selected provider: %s", tc.providerID,
 				describe(served))
 		}
-		if after := tc.endpoint.callCount("/chat/completions"); after != before+1 {
+		if after := tc.endpoint.turnCallCount("/chat/completions"); after != before+1 {
 			t.Fatalf("%s: exactly one real HTTP turn must be invoked, got %d", tc.providerID, after-before)
 		}
 		turn, err := ParseModelTurn(response.Text, tools)
@@ -98,7 +98,7 @@ func TestTP25ThreeClassesRouteAndInvoke(t *testing.T) {
 	// the credential boundary is exercised for real: the cloud and gateway endpoints required the token, the
 	// local endpoint required none
 	for _, endpoint := range []*fakeEndpoint{cloud, gateway} {
-		requests := endpoint.calls("/chat/completions")
+		requests := endpoint.turnCalls("/chat/completions")
 		if len(requests) != 1 {
 			t.Fatalf("expected exactly one authenticated turn, got %d", len(requests))
 		}
@@ -106,7 +106,7 @@ func TestTP25ThreeClassesRouteAndInvoke(t *testing.T) {
 			t.Fatalf("the credential must be presented as a bearer header, got %q", requests[0].Authorization)
 		}
 	}
-	if requests := local.calls("/chat/completions"); len(requests) != 1 ||
+	if requests := local.turnCalls("/chat/completions"); len(requests) != 1 ||
 		requests[0].Authorization != "" {
 		t.Fatalf("a local endpoint that declares no credential must receive no authorization header: %+v",
 			requests)
@@ -236,15 +236,32 @@ func TestTP25ManagedLocalRuntimeRequiresResponsibilityEvidence(t *testing.T) {
 	local := newFakeEndpoint(t, "")
 	e := newEnv(t)
 
-	// without any accepted responsibility fact, management cannot be claimed
+	// without any accepted responsibility fact, management cannot be claimed: a self-authored contract id and
+	// a self-authored OwnerFact are not a grant (R1-P0-1)
 	premature := localBinding("provider.local-managed", local)
 	premature.Managed = true
 	premature.ResponsibilityResourceID = "res.local-helper"
+	premature.ManagedResourceContractID = "mrc.local-helper"
 	premature.Owners = replaceOwner(premature.Owners, OwnerFact{Dimension: OwnerLifecycle,
 		State: OwnerKnown, Party: PartyHyAgent, Basis: BasisManagedResourceContract,
 		Source: "mrc.local-helper", ManagedResourceContractID: "mrc.local-helper"})
-	if _, err := e.registry.RegisterBinding(ctx(), premature); !isError(err, ErrInvalidBinding) {
-		t.Fatalf("management without an accepted responsibility resource must be refused, got %v", err)
+	stored, err := e.registry.RegisterBinding(ctx(), premature)
+	if !isError(err, ErrManagedGroundingMissing) {
+		t.Fatalf("management without an accepted responsibility resource must be refused with a grounding "+
+			"failure, got %v (%+v)", err, stored)
+	}
+	// and nothing durable may exist for the refused claim
+	if _, lookupErr := e.registry.CurrentBinding(ctx(), "provider.local-managed"); lookupErr == nil {
+		t.Fatal("a refused management claim must not leave a durable binding")
+	}
+	ids, err := e.registry.ProviderIDs(ctx())
+	if err != nil {
+		t.Fatalf("index: %v", err)
+	}
+	for _, id := range ids {
+		if id == "provider.local-managed" {
+			t.Fatalf("the refused provider must not be in the durable index: %v", ids)
+		}
 	}
 
 	// now the accepted responsibility path establishes the fact, using real #93 APIs
@@ -257,8 +274,8 @@ func TestTP25ManagedLocalRuntimeRequiresResponsibilityEvidence(t *testing.T) {
 	grounded.Owners = replaceOwner(grounded.Owners, OwnerFact{Dimension: OwnerLifecycle,
 		State: OwnerKnown, Party: PartyHyAgent, Basis: BasisManagedResourceContract,
 		Source: "mrc.local-helper", ManagedResourceContractID: "mrc.local-helper"})
-	stored := e.register(grounded)
-	if !stored.Managed {
+	groundedStored := e.register(grounded)
+	if !groundedStored.Managed {
 		t.Fatal("the grounded management claim must be stored")
 	}
 

@@ -44,8 +44,8 @@ func TestTP04Case1CloudSelectedByCapabilityEgressAndCredential(t *testing.T) {
 	if err != nil || !turn.Final {
 		t.Fatalf("the bounded response must come from the real endpoint: %+v (%v)", turn, err)
 	}
-	if cloud.callCount("/chat/completions") != 1 {
-		t.Fatalf("exactly one real invocation must have happened: %d", cloud.callCount("/chat/completions"))
+	if cloud.turnCallCount("/chat/completions") != 1 {
+		t.Fatalf("exactly one real invocation must have happened: %d", cloud.turnCallCount("/chat/completions"))
 	}
 	// the probe was also a real invocation
 	if cloud.callCount("/models") != 1 {
@@ -85,11 +85,11 @@ func TestTP04Case2EnterpriseGatewayRoutesByPolicyWithStableGoalIdentity(t *testi
 	if decision.GoalID != "goal-provider" || decision.GoalRevision != 3 {
 		t.Fatalf("the goal identity must be unchanged by the class switch: %s", describe(decision))
 	}
-	if gateway.callCount("/chat/completions") != 1 {
-		t.Fatalf("the gateway must have been invoked once: %d", gateway.callCount("/chat/completions"))
+	if gateway.turnCallCount("/chat/completions") != 1 {
+		t.Fatalf("the gateway must have been invoked once: %d", gateway.turnCallCount("/chat/completions"))
 	}
-	if cloud.callCount("/chat/completions") != 0 {
-		t.Fatalf("the cloud endpoint must not have been called: %d", cloud.callCount("/chat/completions"))
+	if cloud.turnCallCount("/chat/completions") != 0 {
+		t.Fatalf("the cloud endpoint must not have been called: %d", cloud.turnCallCount("/chat/completions"))
 	}
 	if strings.TrimSpace(response.Text) == "" {
 		t.Fatal("the gateway turn must return a bounded answer")
@@ -108,7 +108,7 @@ func TestTP04Case4FailClosedMatrix(t *testing.T) {
 		if !ok || exclusion.Code != ExcludeCapability {
 			t.Fatalf("the exclusion must name the capability: %+v", decision.Excluded)
 		}
-		if local.callCount("/chat/completions") != 0 {
+		if local.turnCallCount("/chat/completions") != 0 {
 			t.Fatal("no request may be sent when no provider is eligible")
 		}
 	})
@@ -125,7 +125,7 @@ func TestTP04Case4FailClosedMatrix(t *testing.T) {
 		if exclusion, ok := exclusionFor(decision, "provider.local"); !ok || exclusion.Code != ExcludeStale {
 			t.Fatalf("the exclusion must name staleness: %+v", decision.Excluded)
 		}
-		if local.callCount("/chat/completions") != 0 {
+		if local.turnCallCount("/chat/completions") != 0 {
 			t.Fatal("a superseded binding must never be reused")
 		}
 	})
@@ -147,7 +147,7 @@ func TestTP04Case4FailClosedMatrix(t *testing.T) {
 			exclusion.Code != ExcludeLifecycleUnknown {
 			t.Fatalf("the exclusion must name the unknown lifecycle owner: %+v", decision.Excluded)
 		}
-		if local.callCount("/chat/completions") != 0 {
+		if local.turnCallCount("/chat/completions") != 0 {
 			t.Fatal("nothing may be sent when the required accountability is unknown")
 		}
 		// the same provider is usable when the operation does not need an accountable runtime owner
@@ -180,7 +180,7 @@ func TestTP04Case4FailClosedMatrix(t *testing.T) {
 			exclusion.Code != ExcludeEgress {
 			t.Fatalf("the exclusion must name the egress boundary: %+v", decision.Excluded)
 		}
-		if cloud.callCount("/chat/completions") != 0 {
+		if cloud.turnCallCount("/chat/completions") != 0 {
 			t.Fatal("a refused egress must not send anything")
 		}
 	})
@@ -196,7 +196,7 @@ func TestTP04Case4FailClosedMatrix(t *testing.T) {
 			exclusion.Code != ExcludeCredential {
 			t.Fatalf("the exclusion must name the credential boundary: %+v", decision.Excluded)
 		}
-		if cloud.callCount("/chat/completions") != 0 {
+		if cloud.turnCallCount("/chat/completions") != 0 {
 			t.Fatal("an unresolvable credential must not send a request")
 		}
 	})
@@ -426,8 +426,6 @@ func TestTP04Case5TransportFailureDoesNotChangeIdentityAndUsesOnlyDeclaredFallba
 	}
 
 	// and an undeclared fallback is not used at all
-	undeclared := localBinding("provider.undeclared", newFakeEndpoint(t, ""))
-	_ = undeclared
 	primary.setStatus(503)
 	policy.FallbackProviderIDs = nil
 	primaryBindingNoFallback := primaryBinding
@@ -435,6 +433,10 @@ func TestTP04Case5TransportFailureDoesNotChangeIdentityAndUsesOnlyDeclaredFallba
 	if _, err := e.registry.RegisterBinding(ctx(), primaryBindingNoFallback); err != nil {
 		t.Fatalf("re-register without fallback: %v", err)
 	}
+	// the new revision needs its own bounded observation before it may serve a turn (R1-P0-3)
+	primary.setStatus(0)
+	e.probe("provider.primary")
+	primary.setStatus(503)
 	routerNoFallback, err := NewRouter(RouterConfig{Registry: e.registry, Adapters: e.adapters,
 		Credentials: e.credentials, Policy: Policy{AllowFallback: true}, BaseTransport: e.base})
 	if err != nil {
@@ -444,8 +446,8 @@ func TestTP04Case5TransportFailureDoesNotChangeIdentityAndUsesOnlyDeclaredFallba
 		ErrTransportRetryable) {
 		t.Fatalf("without a declared fallback the transport failure must be reported, got %v", err)
 	}
-	if secondary.callCount("/chat/completions") != 1 {
+	if secondary.turnCallCount("/chat/completions") != 1 {
 		t.Fatalf("the undeclared provider must not have been called: %d",
-			secondary.callCount("/chat/completions"))
+			secondary.turnCallCount("/chat/completions"))
 	}
 }

@@ -36,6 +36,9 @@ type recordedRequest struct {
 	Authorization string
 	HasToken      bool
 	Body          []byte
+	// IsProbe marks a bounded capability observation (R1-P1-5), so a test can distinguish "the runtime probed"
+	// from "the runtime served a work turn".
+	IsProbe bool
 }
 
 // fakeEndpoint is a real HTTP endpoint. It records what it received and answers the OpenAI-compatible
@@ -54,10 +57,43 @@ type fakeEndpoint struct {
 	token string
 	// modelsStatus forces a status code for /v1/models when non-zero.
 	modelsStatus int
+	// capable false means the endpoint lists models but does not satisfy the bounded capability observations.
+	capable *bool
 	// hold, when set, makes the endpoint wait until it is closed or the caller cancels.
 	hold     chan struct{}
 	requests []recordedRequest
 	server   *httptest.Server
+}
+
+// setCapable controls whether the endpoint satisfies the bounded capability observations. A non-capable
+// endpoint still answers /models with 200 and the declared model (R1-P1-5 counterexample).
+func (f *fakeEndpoint) setCapable(capable bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.capable = &capable
+}
+
+func (f *fakeEndpoint) isCapable() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.capable == nil || *f.capable
+}
+
+// probeAnswer renders the answer of one bounded capability observation, or reports that the request is not a
+// probe observation.
+func (f *fakeEndpoint) probeAnswer(body []byte) (string, bool) {
+	text := string(body)
+	if !strings.Contains(text, "HYAGENT-CAPABILITY-PROBE") {
+		return "", false
+	}
+	if !f.isCapable() {
+		// the endpoint lists models but cannot satisfy the required answer shape
+		return "I am not able to answer with the required structure.", true
+	}
+	if strings.Contains(text, ProbeSyntheticToolID) {
+		return answer(false, "schema probe", proposal("probe-1", ProbeSyntheticToolID, "", nil)), true
+	}
+	return answer(true, "capability probe"), true
 }
 
 // setHold makes subsequent requests wait until release is called.
@@ -108,10 +144,15 @@ func (f *fakeEndpoint) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Body != nil {
 		body, _ = ReadBounded(r.Body, DefaultMaxResponseBytes)
 	}
+	_, isProbe := f.probeAnswer(body)
+	// a model listing is only ever used by a bounded capability observation, never by a work turn
+	if strings.HasSuffix(r.URL.Path, "/models") && r.Method == http.MethodGet {
+		isProbe = true
+	}
 	f.mu.Lock()
 	f.requests = append(f.requests, recordedRequest{Method: r.Method, Path: r.URL.Path,
 		Authorization: r.Header.Get("Authorization"), HasToken: r.Header.Get("Authorization") != "",
-		Body: body})
+		Body: body, IsProbe: isProbe})
 	required := f.token
 	status := f.status
 	answerText := f.answer
@@ -157,11 +198,16 @@ func (f *fakeEndpoint) serveHTTP(w http.ResponseWriter, r *http.Request) {
 			_, _ = w.Write([]byte(`{"error":{"message":"forced failure"}}`))
 			return
 		}
+		// a bounded capability observation is answered by the observation semantics, never by the work script
+		content := answerText
+		if probeText, ok := f.probeAnswer(body); ok {
+			content = probeText
+		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"id": "chatcmpl-fixture", "model": testModel,
 			"choices": []map[string]any{{"index": 0, "finish_reason": "stop",
-				"message": map[string]string{"role": "assistant", "content": answerText}}},
+				"message": map[string]string{"role": "assistant", "content": content}}},
 		})
 	default:
 		w.WriteHeader(http.StatusNotFound)
@@ -182,6 +228,32 @@ func (f *fakeEndpoint) calls(path string) []recordedRequest {
 }
 
 func (f *fakeEndpoint) callCount(path string) int { return len(f.calls(path)) }
+
+// turnCalls returns the served *work turns* (provider turns), excluding bounded capability observations.
+func (f *fakeEndpoint) turnCalls(path string) []recordedRequest {
+	var out []recordedRequest
+	for _, request := range f.calls(path) {
+		if !request.IsProbe {
+			out = append(out, request)
+		}
+	}
+	return out
+}
+
+// turnCallCount counts served work turns, which is what "no forbidden network call" means: probing is allowed,
+// serving a turn is not.
+func (f *fakeEndpoint) turnCallCount(path string) int { return len(f.turnCalls(path)) }
+
+// probeCallCount counts the bounded capability observations the runtime performed.
+func (f *fakeEndpoint) probeCallCount(path string) int {
+	count := 0
+	for _, request := range f.calls(path) {
+		if request.IsProbe {
+			count++
+		}
+	}
+	return count
+}
 
 func (f *fakeEndpoint) setAnswer(text string) {
 	f.mu.Lock()

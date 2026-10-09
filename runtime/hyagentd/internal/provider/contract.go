@@ -45,6 +45,15 @@ var (
 	// ErrProviderContractViolation is a provider response that violates the turn contract (unknown tool,
 	// malformed payload). It is not retryable: repeating it cannot help.
 	ErrProviderContractViolation = errors.New("provider: provider response violated the turn contract")
+	// ErrBindingChanged means the current binding is no longer the exact revision that passed admission. The
+	// request is refused rather than dispatched against an unchecked revision (R1-P0-4).
+	ErrBindingChanged = errors.New("provider: the binding changed between admission and dispatch")
+	// ErrObservationNotTrusted means a capability verification was not produced by a real bounded observation
+	// for this binding revision (R1-P0-2).
+	ErrObservationNotTrusted = errors.New("provider: capability is not backed by a trusted observation")
+	// ErrManagedGroundingMissing means a management claim is not grounded in current accepted responsibility
+	// facts (R1-P0-1).
+	ErrManagedGroundingMissing = errors.New("provider: management claim is not grounded in accepted responsibility")
 )
 
 // Class is the provider class dimension of TP-04/TP-25. The class carries no capability or ownership
