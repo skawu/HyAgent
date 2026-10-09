@@ -1,0 +1,137 @@
+# P0A-07 MCP Interoperability Contract v1
+
+Status: implementation projection for WBS V2 P0A-07 / Technology Validation V3 TP-06 (Issue #90).
+Authority: Product Requirements V4, Architecture V3, Detailed Design V2, Technology Selection V3 §12,
+WBS V2 P0A-07, and the accepted runtimes this module consumes (`#87` Factstore V11, `#88` Native Agent
+Loop, `#89` Provider Router boundary, `#93` Responsibility, `#100` Goal Guard, `#101` Requirement
+Realization). This document is a projection: the accepted artifacts win on conflict.
+
+Scope: `runtime/hyagentd/internal/mcpinterop/**`, the official MCP Go SDK pin, and this paragraph.
+Out of scope by Owner order: Qt Desktop (`#91`), the full MCP Governance Wrapper (TP-07), a HyAgent MCP
+Server product (TP-09), model adapters, `#126` scratch engine, `#130` positive recovery.
+
+## 1. Official SDK and supported protocol
+
+- Pinned dependency: `github.com/modelcontextprotocol/go-sdk v1.8.0` (2016-09-14 release; its tagged `go.mod`
+  requires `go 1.25.0`; the local toolchain is Go 1.27.1). Resolved transitive modules are recorded in
+  `runtime/hyagentd/go.sum`.
+- Protocol revisions the pinned SDK supports: `2026-07-28`, `2025-11-25`, `2025-06-18`, `2025-03-26`,
+  `2024-11-05`. The client uses `server/discover` first and falls back to the legacy `initialize`
+  handshake for a peer that does not support discovery.
+- For `2026-07-28` over Streamable HTTP the server must set `StreamableHTTPOptions.Stateless = true`;
+  otherwise a new-revision request is rejected and old version negotiation applies. In the stateless model
+  there is no handshake and each request carries `_meta` (`io.modelcontextprotocol/protocolVersion`).
+- `mcp.NewServer` validates `ServerOptions.SupportedProtocolVersions` and **panics** on an unknown version
+  string, so a fixture cannot advertise an invented revision.
+- The negotiated revision is never assumed: it is read from the SDK's negotiation result and reported as
+  observed, together with the model actually used (`STATELESS_2026_07_28` or `LEGACY_STATEFUL`) and, when the
+  operator declared an expectation, an explicit mismatch flag.
+
+## 2. Truthful identity
+
+- `ServerBinding.ServerID` is the local identity; the remote self-reported name/version is recorded as
+  *observed*, and a mismatch with the operator's declaration is reported (`IdentityMismatch`) rather than
+  overwritten.
+- Ownership must be stated for SERVICE, RUNTIME, LIFECYCLE and RESOURCE. `UNKNOWN` is a legal statement,
+  silence is refused. A discovery that claims `KNOWN`/`HYAGENT` ownership is refused with
+  `ErrOwnershipClaim`: an external MCP server stays EXTERNAL/UNKNOWN until accepted `#93` responsibility
+  evidence says otherwise.
+- `Discovery.SessionID` (the remote session identity, `Mcp-Session-Id` in the stateful model) is recorded for
+  diagnostics only. It is never Goal, Work, Execution, Result or Evidence identity; `TestTP0608` asserts the
+  durable Result does not carry it, and `TestTP0605` asserts the same against the durable event store.
+
+## 3. Capability comes from the local admission record
+
+- `ToolAdmission` is the only source of a tool's capability. It maps a local `ToolID` to an explicit remote
+  `MCPToolName` and declares `READ_ONLY` or `MUTATION` (with a mutation kind), exactly as the accepted
+  `agentloop.ToolRegistry` requires.
+- MCP `annotations` (`readOnlyHint`, `destructiveHint`, `idempotentHint`) are recorded as a *claim by the
+  remote server*. They never become a `ToolSpec` permission.
+- Disagreements are surfaced by `AdmissionConflicts`, and the stricter reading wins: a server-declared
+  destructive tool behind a local `READ_ONLY` admission is refused at registration
+  (`refuseDestructiveReadOnly`), while a server-declared read-only tool declared locally as `MUTATION` keeps
+  the local (stricter) declaration.
+- An unknown, discovered-only or unadmitted tool produces **zero** remote `tools/call` requests: admission is
+  checked before the session is used, so the refusal cannot be silently converted into a network attempt.
+
+## 4. Egress, TLS and credential boundary
+
+The MCP Streamable HTTP client is built fresh and known-safe, mirroring the accepted provider transport rules
+(`#89` R1/R2/R3) with the accepted zone vocabulary (`provider.EgressBoundary`, `provider.Zone`,
+`provider.AddressZone`, `provider.LocalZoneAllowed`, `provider.ParseAddressLiteral`) and the accepted
+credential boundary (`provider.CredentialRef`, `provider.Secret`, `provider.NewSecret`,
+`provider.CredentialResolver`, `provider.Redact`):
+
+- `Proxy`, `Dial`, `DialTLS`, `DialTLSContext`, `TLSNextProto` and the proxy callbacks are explicitly nil, so
+  HTTP and HTTPS both use the single guarded `DialContext`; no base transport is accepted, so no inherited
+  dispatch path can be smuggled in.
+- TLS server identity verification stays on: a declaration with `InsecureSkipVerify` is refused, and the
+  accepted test root is supplied explicitly instead.
+- The request host and scheme are checked against the declaration before the credential is attached or a body
+  is written; a redirect is refused rather than followed; the credential is attached only after the checks
+  pass, by reference, and is never logged, stored or serialised (`provider.Secret` masking, `Redact`).
+- `LOCAL_ONLY` decides the zone **before** any client is handed out (eager resolution pre-flight) and again at
+  every dial: a name-shaped non-local host, a public resolution, or a rebinding is refused with
+  `ErrEgressDenied`, and no connection, request or credential leaves. Domain-level boundary refusals are
+  recorded so the refusal stays classifiable even when the SDK reports it as its own transport error.
+- `DialPolicy` (resolver/dialer injection) is privileged local configuration / a test seam, exactly like the
+  accepted `#89` `DialPolicy`; it is not an untrusted provider-config field, and this contract does not claim
+  that arbitrary Go callbacks in the same process can be proven safe by this guard.
+
+## 5. Lifecycle, bounds and failure truth
+
+- stdio: `argv[0]` is resolved **before** a process starts (an unresolvable executable is `NOT_FOUND`, never a
+  launched-and-guessed PASS); the child is terminated with a bounded grace period and reaped on close, and the
+  child pid is reported.
+- Bounds: `MaxEventBytes` bounds a transport frame (`StreamableClientTransport.MaxEventSize`), and
+  `MaxResponseBytes` bounds the decoded result. A bound violation is an error, never a truncated PASS.
+- `CallTimeout` bounds one operation; a request-scoped context also cancels.
+- Classification: a refusal decided locally before dispatch is `Sent=false` / `NOT_STARTED`; a call that was
+  really written but whose response cannot be classified is `Started=true` + `Inconclusive` + side effect
+  `UNKNOWN` for a mutation (and `NOT_STARTED` for a read-only tool); a remote tool error is a failed assertion
+  with a non-zero exit status. In no case is a transport status, a remote success or an MCP capability a PASS
+  by itself.
+
+## 6. What MCP success does not grant
+
+- A tool listing, a negotiated revision or a successful remote `tools/call` grants no workspace mutation, no
+  execution permission, no Work completion and no Acceptance.
+- Only an admitted tool invoked through the accepted Native Agent Loop path may reach a mutating MCP tool;
+  admission, the UNCERTAIN non-replay fence, the durable Result/Evidence path and Work completion remain owned
+  by `#88`, which this module consumes without change.
+- An MCP tool result is a **Result**, not workspace Evidence. A Work that declares `AdvancesEvidence` for a
+  goal obligation is therefore not closed by an MCP call alone; such a Work requires the accepted
+  evidence-producing path. Requirement Acceptance is never written from an MCP response
+  (`TestTP0605` asserts `RequirementAccepted` stays false).
+- `#130` positive No-op and positive uncertain-release remain unsupported; this module neither implements nor
+  implies them.
+
+## 7. TP-06 proof matrix
+
+| TP | Proof | Test |
+|---|---|---|
+| TP06-01 | real stdio child process: discovery, one read-only call, observed pid/journal, child reaped on close | `TestTP0601StdioRealChildProcess` |
+| TP06-02 | real stateless Streamable HTTP: `server/discover`, negotiated `2026-07-28`, per-request `_meta`, no stateful session dependency | `TestTP0602StreamableHTTPStatelessNegotiation` |
+| TP06-03 | legacy peer downgrades through `initialize`; a peer with no mutual version fails honestly with zero `tools/call` | `TestTP0603LegacyNegotiationAndIncompatiblePeer` |
+| TP06-04 | capability from the local admission; zero remote calls for unknown/discovered-only/unadmitted tools; annotation contradictions handled strictly | `TestTP0604NoRemoteCallWithoutLocalAdmission`, `TestTP0604CapabilityIsLocalAndContradictionIsRefused` |
+| TP06-05 | admitted agentloop tool → one real SDK `CallTool` → durable Result under a stable Goal/Work, no Acceptance | `TestTP0605AdmittedMCPToolProducesDurableResult`, `TestTP0605UnadmittedMutationNeverReachesTheServer` |
+| TP06-06 | cancel / timeout / HTTP disconnect / stdio EOF classification; UNCERTAIN is not replayed across restart | `TestTP0606FailureClassification`, `TestTP0606UncertainMutationIsNotReplayedAcrossRestart` |
+| TP06-07 | absent/wrong credential, forbidden egress and hosts: fail closed with zero forbidden requests; secret never in an error, a result or durable state | `TestTP0607CredentialAndEgressBoundaries`, `TestTP0607SecretNeverReachesDurableState` |
+| TP06-08 | deprecated roots/sampling/logging are not dependencies; session identity is not Goal/Work identity; schema stays 11 | `TestTP0608DeprecatedFeaturesAbsentAndIdentityIndependent` |
+| TP06-09 | frame/response bounds, timeouts, cleanup and repeated runs | `TestTP0609BoundsTimeoutsAndCleanup` |
+
+## 8. Residual limits (honest)
+
+1. Only the official SDK's stdio and Streamable HTTP client transports are wired; legacy SSE is not.
+2. STATELESS mode is required for `2026-07-28` over Streamable HTTP; a non-stateless server is treated as an
+   older-compatible peer and negotiated down (reported, never hidden).
+3. MCP tool results are Results, not Evidence (see §6); producing goal evidence from an MCP exchange is not
+   implemented and is not claimed.
+4. Tool arguments are carried as strings, matching the accepted `agentloop.ToolRequest.Args` boundary; a
+   remote schema expecting other JSON types rejects the call and that rejection is reported, not coerced.
+5. `DialPolicy` injection is a privileged local/test seam and cannot be proven safe against arbitrary
+   in-process code (see §4).
+6. Bounded frames mean a single very large event is refused (`ErrBounds`/transport error) rather than
+   streamed; pagination of `tools/list` beyond the SDK's default page handling is not exercised.
+7. External MCP servers are never attributed to HyAgent; a real `#93` grounded ownership statement is required
+   before any managed claim could be made.
