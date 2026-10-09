@@ -1,0 +1,230 @@
+// Command hyagentd is the HyAgent runtime core of P0A-08 (#91): a real executable that owns one workspace,
+// projects the accepted Goal Guard / Native Agent Loop truth over the typed local IPC contract of
+// internal/desktopipc, and governs the managed processes HyAgent itself starts.
+//
+// It composes the accepted runtimes; it does not re-implement or bypass them:
+//
+//	#87 Factstore V11      - the durable facts, opened read/write exactly as the accepted runtimes do
+//	#100 Goal Guard        - Goal, guard state, allowed work, blockers, human attention
+//	#88 Native Agent Loop  - Work / Execution / Result records, read as durable projection
+//	#93 Responsibility     - grounded owner attribution for managed resources
+//	#91 resourcegov        - bounded concurrency, cancellation, orphan cleanup, CPU/RAM sampling
+//
+// It is not a shell runner, not a model host and not a fact store of its own; the Goal truth it reports is read
+// from accepted facts, never derived from the desktop.
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"net"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"google.golang.org/grpc"
+
+	"github.com/skawu/HyAgent/runtime/hyagentd/internal/desktopipc"
+	"github.com/skawu/HyAgent/runtime/hyagentd/internal/factstore"
+	"github.com/skawu/HyAgent/runtime/hyagentd/internal/goalguard"
+	"github.com/skawu/HyAgent/runtime/hyagentd/internal/resourcegov"
+)
+
+func main() {
+	if err := run(); err != nil {
+		fmt.Fprintf(os.Stderr, "hyagentd: %v\n", err)
+		os.Exit(1)
+	}
+}
+
+func run() error {
+	var (
+		workspace     = flag.String("workspace", ".", "workspace root this runtime owns")
+		port          = flag.Int("port", 0, "loopback port to bind (0 selects an ephemeral port)")
+		globalLimit   = flag.Uint("global-limit", 4, "maximum concurrently running managed processes")
+		projectLimit  = flag.Uint("project-limit", 2, "maximum concurrently running managed processes per project")
+		queueLimit    = flag.Uint("queue-limit", 4, "bounded admission queue before requests are refused")
+		stopGrace     = flag.Duration("stop-grace", 5*time.Second, "grace period before an owned process is terminated")
+		idleTimeout   = flag.Duration("idle-timeout", 0, "cancel a managed process that stays idle this long (0 disables)")
+		printEndpoint = flag.Bool("print-endpoint", false, "print the endpoint record as JSON and keep running")
+		reportPath    = flag.String("report", "", "write a machine-readable runtime report to this path")
+	)
+	flag.Parse()
+
+	root, err := desktopipc.NormalizeWorkspaceRoot(*workspace)
+	if err != nil {
+		return err
+	}
+	absolute, err := desktopipc.AbsoluteWorkspace(root)
+	if err != nil {
+		return err
+	}
+
+	guard, err := goalguard.Open(context.Background(), absolute)
+	if err != nil {
+		return fmt.Errorf("opening the accepted goal guard failed: %w", err)
+	}
+	defer func() { _ = guard.Close() }()
+
+	store, err := factstore.Open(context.Background(), absolute)
+	if err != nil {
+		return fmt.Errorf("opening the accepted factstore failed: %w", err)
+	}
+	defer func() { _ = store.Close() }()
+
+	schemaVersion, err := store.SchemaVersion(context.Background())
+	if err != nil {
+		return fmt.Errorf("reading the accepted schema version failed: %w", err)
+	}
+	facts := desktopipc.NewFactProjection(store)
+
+	governor := resourcegov.New(resourcegov.Options{GlobalLimit: uint32(*globalLimit),
+		PerProjectLimit: uint32(*projectLimit), QueueLimit: uint32(*queueLimit), StopGrace: *stopGrace,
+		DefaultIdleTimeout: *idleTimeout, Policy: "bounded-queue-then-reject"},
+		func(workID string) error { return facts.ActiveWorkReportsUncertain(context.Background(), workID) })
+
+	workspaceID, err := desktopipc.WorkspaceIdentity(absolute)
+	if err != nil {
+		return err
+	}
+	instanceID, token, err := desktopipc.NewInstanceIdentity()
+	if err != nil {
+		return err
+	}
+
+	listener, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", *port))
+	if err != nil {
+		return fmt.Errorf("binding the loopback endpoint failed: %w", err)
+	}
+	boundPort := listener.Addr().(*net.TCPAddr).Port
+
+	stopRequested := make(chan struct{}, 1)
+	server, err := desktopipc.NewServer(desktopipc.Sources{
+		WorkspaceRoot: absolute, WorkspaceID: workspaceID, InstanceID: instanceID, SessionToken: token,
+		AppVersion: desktopipc.ApplicationVersion, Guard: guard, Facts: facts, Governor: governor,
+		SchemaVersion: uint64(schemaVersion),
+		RequestStop: func(ctx context.Context, reason string) desktopipc.StopDecision {
+			return decideStop(ctx, governor, facts, reason, func() {
+				select {
+				case stopRequested <- struct{}{}:
+				default:
+				}
+			})
+		},
+	})
+	if err != nil {
+		return err
+	}
+
+	endpoint := desktopipc.Endpoint{ProtocolVersion: desktopipc.ProtocolVersion,
+		AppVersion: desktopipc.ApplicationVersion, RuntimeInstanceID: instanceID, PID: os.Getpid(),
+		Port: boundPort, WorkspaceID: workspaceID, SessionToken: token,
+		FactsSchemaVersion: uint64(schemaVersion), StartedUnixMS: time.Now().UTC().UnixMilli()}
+	path, err := desktopipc.WriteEndpoint(absolute, endpoint)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = desktopipc.RemoveEndpoint(absolute, instanceID) }()
+
+	grpcServer := grpc.NewServer(grpc.UnaryInterceptor(server.UnaryInterceptor),
+		grpc.StreamInterceptor(server.StreamInterceptor))
+	server.Register(grpcServer)
+
+	if *printEndpoint {
+		payload, err := json.Marshal(endpoint)
+		if err != nil {
+			return err
+		}
+		fmt.Println(string(payload))
+	}
+	if *reportPath != "" {
+		if err := writeReport(*reportPath, endpoint, path, schemaVersion); err != nil {
+			return err
+		}
+	}
+
+	serveErr := make(chan error, 1)
+	go func() { serveErr <- grpcServer.Serve(listener) }()
+
+	signals := make(chan os.Signal, 1)
+	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
+
+	select {
+	case err := <-serveErr:
+		if err != nil {
+			return fmt.Errorf("the local IPC server stopped: %w", err)
+		}
+		return nil
+	case <-signals:
+		fmt.Fprintln(os.Stderr, "hyagentd: stop signal received; stopping owned resources")
+	case <-stopRequested:
+		fmt.Fprintln(os.Stderr, "hyagentd: admitted grace stop; stopping owned resources")
+	}
+
+	stopped, retained := governor.StopAll(context.Background())
+	for _, resource := range stopped {
+		fmt.Fprintf(os.Stderr, "hyagentd: stopped managed resource %s (pid %d)\n", resource.ResourceID,
+			resource.PID)
+	}
+	for _, resource := range retained {
+		fmt.Fprintf(os.Stderr, "hyagentd: retained managed resource %s (pid %d) - not provably safe to stop\n",
+			resource.ResourceID, resource.PID)
+	}
+	grpcServer.GracefulStop()
+	return nil
+}
+
+// decideStop answers a grace-stop request from accepted durable state: an owned resource that serves a work whose
+// effect is not provably settled is retained, and the runtime keeps running (explicit background continuation)
+// rather than blind-killing an uncertain mutation.
+func decideStop(ctx context.Context, governor *resourcegov.Registry, facts *desktopipc.FactProjection,
+	reason string, requestExit func()) desktopipc.StopDecision {
+	resources := governor.Snapshot(ctx)
+	for _, resource := range resources {
+		if resource.State != resourcegov.StateRunning || resource.WorkID == "" {
+			continue
+		}
+		if err := facts.ActiveWorkReportsUncertain(ctx, resource.WorkID); err != nil {
+			return desktopipc.StopDecision{Accepted: false, State: "BACKGROUND_CONTINUATION", WillExit: false,
+				Detail: fmt.Sprintf("%s: managed resource %s serves work %s (%v); the runtime continues in the "+
+					"background instead of blind-killing it", reason, resource.ResourceID, resource.WorkID, err)}
+		}
+	}
+	requestExit()
+	return desktopipc.StopDecision{Accepted: true, State: "STOPPING", WillExit: true,
+		Detail: fmt.Sprintf("%s: no owned resource serves an unsettled work", reason)}
+}
+
+func writeReport(path string, endpoint desktopipc.Endpoint, endpointPath string, schemaVersion int) error {
+	report := map[string]any{
+		"runtime_instance_id":  endpoint.RuntimeInstanceID,
+		"pid":                  endpoint.PID,
+		"port":                 endpoint.Port,
+		"workspace_id":         endpoint.WorkspaceID,
+		"protocol_version":     endpoint.ProtocolVersion,
+		"app_version":          endpoint.AppVersion,
+		"facts_schema_version": schemaVersion,
+		"endpoint_path":        endpointPath,
+		"loopback_only":        true,
+	}
+	payload, err := json.MarshalIndent(report, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(dirOf(path), 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(path, payload, 0o644)
+}
+
+func dirOf(path string) string {
+	for i := len(path) - 1; i > 0; i-- {
+		if path[i] == os.PathSeparator || path[i] == '/' {
+			return path[:i]
+		}
+	}
+	return "."
+}

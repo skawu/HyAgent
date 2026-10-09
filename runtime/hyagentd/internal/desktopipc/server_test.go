@@ -1,0 +1,475 @@
+package desktopipc
+
+import (
+	"context"
+	"fmt"
+	"net"
+	"os"
+	"os/exec"
+	"runtime"
+	"testing"
+	"time"
+
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
+
+	"github.com/skawu/HyAgent/runtime/hyagentd/internal/agentloop"
+	"github.com/skawu/HyAgent/runtime/hyagentd/internal/desktopipc/gen/hyagentv1"
+	"github.com/skawu/HyAgent/runtime/hyagentd/internal/factstore"
+	"github.com/skawu/HyAgent/runtime/hyagentd/internal/goalguard"
+	"github.com/skawu/HyAgent/runtime/hyagentd/internal/provider"
+	"github.com/skawu/HyAgent/runtime/hyagentd/internal/resourcegov"
+)
+
+// harness wires the accepted runtimes into a real local gRPC server exactly as cmd/hyagentd does.
+type harness struct {
+	t          *testing.T
+	workspace  string
+	guard      *goalguard.Guard
+	store      *factstore.Store
+	governor   *resourcegov.Registry
+	server     *Server
+	grpcServer *grpc.Server
+	listener   net.Listener
+	endpoint   Endpoint
+	client     *Client
+}
+
+func newHarness(t *testing.T) *harness {
+	t.Helper()
+	workspace := t.TempDir()
+	guard, err := goalguard.Open(context.Background(), workspace)
+	if err != nil {
+		t.Fatalf("opening the accepted goal guard: %v", err)
+	}
+	if _, err := guard.BootstrapGoal(context.Background(), "goal.p0a08", testContract()); err != nil {
+		t.Fatalf("bootstrapping the goal: %v", err)
+	}
+	store, err := factstore.Open(context.Background(), workspace)
+	if err != nil {
+		t.Fatalf("opening the accepted factstore: %v", err)
+	}
+	schemaVersion, err := store.SchemaVersion(context.Background())
+	if err != nil {
+		t.Fatalf("reading the accepted schema version: %v", err)
+	}
+	facts := NewFactProjection(store)
+	governor := resourcegov.New(resourcegov.Options{GlobalLimit: 2, StopGrace: 300 * time.Millisecond},
+		func(workID string) error { return facts.ActiveWorkReportsUncertain(context.Background(), workID) })
+	workspaceID, err := WorkspaceIdentity(workspace)
+	if err != nil {
+		t.Fatalf("deriving the workspace identity: %v", err)
+	}
+	instanceID, token, err := NewInstanceIdentity()
+	if err != nil {
+		t.Fatalf("creating the runtime identity: %v", err)
+	}
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("binding the loopback endpoint: %v", err)
+	}
+	stopCh := make(chan struct{}, 1)
+	server, err := NewServer(Sources{WorkspaceRoot: workspace, WorkspaceID: workspaceID,
+		InstanceID: instanceID, SessionToken: token, Guard: guard, Facts: facts, Governor: governor,
+		SchemaVersion: uint64(schemaVersion),
+		RequestStop: func(ctx context.Context, reason string) StopDecision {
+			select {
+			case stopCh <- struct{}{}:
+			default:
+			}
+			return StopDecision{Accepted: true, State: "STOPPING", WillExit: true, Detail: reason}
+		}})
+	if err != nil {
+		t.Fatalf("creating the ipc server: %v", err)
+	}
+	grpcServer := grpc.NewServer(grpc.UnaryInterceptor(server.UnaryInterceptor),
+		grpc.StreamInterceptor(server.StreamInterceptor))
+	server.Register(grpcServer)
+	go func() { _ = grpcServer.Serve(listener) }()
+
+	endpoint := Endpoint{ProtocolVersion: ProtocolVersion, AppVersion: ApplicationVersion,
+		RuntimeInstanceID: instanceID, PID: os.Getpid(), Port: listener.Addr().(*net.TCPAddr).Port,
+		WorkspaceID: workspaceID, SessionToken: token, FactsSchemaVersion: uint64(schemaVersion),
+		StartedUnixMS: time.Now().UTC().UnixMilli()}
+	if _, err := WriteEndpoint(workspace, endpoint); err != nil {
+		t.Fatalf("writing the endpoint record: %v", err)
+	}
+	client, err := Dial(context.Background(), endpoint)
+	if err != nil {
+		t.Fatalf("dialling the runtime: %v", err)
+	}
+	h := &harness{t: t, workspace: workspace, guard: guard, store: store, governor: governor, server: server,
+		grpcServer: grpcServer, listener: listener, endpoint: endpoint, client: client}
+	t.Cleanup(func() {
+		_ = client.Close()
+		grpcServer.Stop()
+		_ = RemoveEndpoint(workspace, instanceID)
+		_ = store.Close()
+		_ = guard.Close()
+	})
+	return h
+}
+
+func testContract() goalguard.GoalContract {
+	return goalguard.GoalContract{
+		Why:              "ship a governed desktop runtime",
+		StateChange:      "the desktop workbench reflects accepted runtime truth",
+		ExpectedOutcome:  "a two-core-process vertical slice with truthful status",
+		Scope:            []string{"work.desktop"},
+		OutOfScope:       []string{"work.unrelated"},
+		Invariants:       []string{"localhost is not ownership"},
+		RequiredEvidence: []string{"ev.desktop"},
+		Acceptance:       []string{"owner review"},
+		StopConditions:   []string{"STOP_IF_CANCELLED"},
+		BlockingBoundary: "blocked only when the runtime cannot be reached",
+		HumanDecisions:   []string{"scope change"},
+	}
+}
+
+// TestLocalSecurityGate proves TP02-02: the loopback endpoint accepts only the caller that presents the
+// workspace session identity, refuses a foreign or mismatched caller categorically, and mutates no fact while
+// doing so.
+func TestLocalSecurityGate(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+
+	before, err := h.guard.CurrentGoal(ctx)
+	if err != nil {
+		t.Fatalf("reading the accepted goal: %v", err)
+	}
+
+	// a caller without the session identity is refused outright
+	raw, err := grpc.NewClient(h.endpoint.Address(), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatalf("creating the unidentified client: %v", err)
+	}
+	defer func() { _ = raw.Close() }()
+	unidentified := hyagentv1.NewRuntimeClient(raw)
+	if _, err := unidentified.GetStatus(ctx, &hyagentv1.StatusRequest{}); status.Code(err) != codes.Unauthenticated {
+		t.Fatalf("a caller without the session identity must be refused, got %v", err)
+	}
+	if _, err := unidentified.Handshake(ctx, &hyagentv1.HandshakeRequest{}); status.Code(err) != codes.Unauthenticated {
+		t.Fatalf("the handshake must be refused without the session identity, got %v", err)
+	}
+	stream, err := unidentified.WatchStatus(ctx, &hyagentv1.WatchStatusRequest{})
+	if err == nil {
+		_, err = stream.Recv()
+	}
+	if status.Code(err) != codes.Unauthenticated {
+		t.Fatalf("the stream must be refused without the session identity, got %v", err)
+	}
+
+	// a caller with the session identity but the wrong workspace is refused, and the mismatch is named
+	wrongWorkspace := h.endpoint
+	wrongWorkspace.WorkspaceID = "ws-0000000000000000"
+	foreign, err := Dial(ctx, wrongWorkspace)
+	if err != nil {
+		t.Fatalf("dialling with a foreign workspace claim: %v", err)
+	}
+	defer func() { _ = foreign.Close() }()
+	if _, err := foreign.Status(ctx, ""); status.Code(err) != codes.FailedPrecondition {
+		t.Fatalf("a foreign workspace claim must be refused, got %v", err)
+	}
+	if _, err := foreign.Handshake(ctx, &hyagentv1.HandshakeRequest{ProtocolVersion: ProtocolVersion,
+		WorkspaceId: "ws-0000000000000000"}); status.Code(err) != codes.FailedPrecondition {
+		t.Fatalf("the transport gate must refuse a foreign workspace before the handshake runs, got %v", err)
+	}
+
+	// a payload-level mismatch (the metadata is correct, the question is not) answers categorically without a
+	// transport fault, so the desktop can tell "wrong workspace" from "cannot talk to the runtime at all"
+	handshake, err := h.client.Handshake(ctx, &hyagentv1.HandshakeRequest{ProtocolVersion: ProtocolVersion,
+		WorkspaceId: "ws-0000000000000000"})
+	if err != nil {
+		t.Fatalf("the handshake answers categorically instead of faulting: %v", err)
+	}
+	if handshake.GetCompatible() || handshake.GetErrorCategory() !=
+		hyagentv1.ErrorCategory_ERROR_CATEGORY_WORKSPACE_MISMATCH {
+		t.Fatalf("the handshake must name the workspace mismatch categorically: %+v", handshake)
+	}
+	incompatibleVersion, err := h.client.Handshake(ctx, &hyagentv1.HandshakeRequest{
+		ProtocolVersion: ProtocolVersion + 7, WorkspaceId: h.endpoint.WorkspaceID})
+	if err != nil {
+		t.Fatalf("an incompatible revision answers categorically instead of faulting: %v", err)
+	}
+	if incompatibleVersion.GetCompatible() || incompatibleVersion.GetErrorCategory() !=
+		hyagentv1.ErrorCategory_ERROR_CATEGORY_PROTOCOL_VERSION {
+		t.Fatalf("the handshake must name the revision mismatch categorically: %+v", incompatibleVersion)
+	}
+
+	// the same workspace still reuses the runtime safely
+	reused, err := DialWorkspace(ctx, h.workspace)
+	if err != nil {
+		t.Fatalf("the matching workspace must still reuse the runtime: %v", err)
+	}
+	defer func() { _ = reused.Close() }()
+
+	// and the projection itself refuses an incompatible protocol revision, categorically
+	incompatible, err := Dial(ctx, h.endpoint, grpc.WithUnaryInterceptor(func(ctx context.Context, method string,
+		req, reply any, cc *grpc.ClientConn, invoker grpc.UnaryInvoker, opts ...grpc.CallOption) error {
+		ctx = withProtocolOverride(ctx, ProtocolVersion+7)
+		return invoker(ctx, method, req, reply, cc, opts...)
+	}))
+	if err != nil {
+		t.Fatalf("dialling with an incompatible protocol claim: %v", err)
+	}
+	defer func() { _ = incompatible.Close() }()
+	_, err = incompatible.Status(ctx, "")
+	if status.Code(err) != codes.FailedPrecondition {
+		t.Fatalf("an incompatible protocol revision must be refused, got %v", err)
+	}
+
+	// no refusal may have changed any accepted fact
+	after, err := h.guard.CurrentGoal(ctx)
+	if err != nil {
+		t.Fatalf("reading the accepted goal after the refusals: %v", err)
+	}
+	if before.GoalID != after.GoalID || before.Revision != after.Revision || before.FactID != after.FactID {
+		t.Fatalf("a refused caller must not change the accepted goal: before=%+v after=%+v", before, after)
+	}
+}
+
+// withProtocolOverride replaces the protocol metadata of a call, so a test can present an incompatible revision.
+func withProtocolOverride(ctx context.Context, version uint32) context.Context {
+	return metadata.AppendToOutgoingContext(ctx, MetadataProtocolKey, fmt.Sprint(version))
+}
+
+// TestProjectionReflectsAcceptedFacts proves TP02-01: the projection is derived from accepted durable state, so
+// a Work that the accepted loop registers and completes is visible through the typed contract.
+func TestProjectionReflectsAcceptedFacts(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+
+	handshake, err := h.client.Handshake(ctx, &hyagentv1.HandshakeRequest{ClientId: "hyagent-desktop",
+		ProtocolVersion: ProtocolVersion, WorkspaceId: h.endpoint.WorkspaceID})
+	if err != nil {
+		t.Fatalf("handshake: %v", err)
+	}
+	if !handshake.GetCompatible() || handshake.GetProtocolVersion() != ProtocolVersion {
+		t.Fatalf("the handshake must negotiate this contract: %+v", handshake)
+	}
+	if got := handshake.GetAllowedControls(); len(got) != 1 || got[0] != "grace_stop" {
+		t.Fatalf("the admitted control surface must be exactly the graceful stop: %v", got)
+	}
+
+	status, err := h.client.Status(ctx, "")
+	if err != nil {
+		t.Fatalf("status: %v", err)
+	}
+	if status.GetGoal().GetGoalId() != "goal.p0a08" || status.GetGoal().GetGuardState() == "" {
+		t.Fatalf("the projection must carry the accepted goal: %+v", status.GetGoal())
+	}
+	if status.GetFactsSchemaVersion() != 11 {
+		t.Fatalf("the projection must report the accepted schema version, got %d",
+			status.GetFactsSchemaVersion())
+	}
+
+	// the accepted loop registers and completes a Work: the projection follows the durable change
+	registry, err := agentloop.NewToolRegistry(declaredTool{})
+	if err != nil {
+		t.Fatalf("registry: %v", err)
+	}
+	scripted := agentloop.NewScriptedProvider()
+	loop, err := agentloop.Open(ctx, h.workspace, agentloop.Options{Provider: scripted, Tools: registry})
+	if err != nil {
+		t.Fatalf("opening the accepted loop: %v", err)
+	}
+	defer func() { _ = loop.Close() }()
+	work, err := loop.RegisterWork(ctx, agentloop.Work{WorkID: "work.desktop.status", Title: "projected work",
+		WorkClass: "work.desktop", ActionClass: "work.desktop",
+		ServesOutcome: testContract().ExpectedOutcome, AdvancesEvidence: []string{"ev.desktop"}})
+	if err != nil {
+		t.Fatalf("registering the work: %v", err)
+	}
+	pending, err := h.client.Status(ctx, work.WorkID)
+	if err != nil {
+		t.Fatalf("status of the pending work: %v", err)
+	}
+	if pending.GetWork().GetState() != string(agentloop.WorkPending) {
+		t.Fatalf("the projection must show the pending accepted work: %+v", pending.GetWork())
+	}
+
+	watchCtx, cancelWatch := context.WithCancel(ctx)
+	defer cancelWatch()
+	stream, err := h.client.Watch(ctx, work.WorkID, 100)
+	if err != nil {
+		t.Fatalf("watch: %v", err)
+	}
+	first, err := stream.Recv()
+	if err != nil {
+		t.Fatalf("first watch projection: %v", err)
+	}
+	if first.GetWork().GetState() != string(agentloop.WorkPending) {
+		t.Fatalf("the watch must start from the accepted state: %+v", first.GetWork())
+	}
+
+	scripted.Script(work.WorkID, agentloop.ProviderResponse{Proposals: []agentloop.ToolProposal{
+		{ActionID: "act.desktop", ToolID: "tool.desktop.probe"}}},
+		agentloop.ProviderResponse{Final: true, Summary: "probed"})
+	outcome, err := loop.RunWork(watchCtx, work.WorkID, agentloop.Budget{MaxTurns: 3, MaxToolInvocations: 3})
+	if err != nil {
+		t.Fatalf("running the accepted work: %v", err)
+	}
+	if outcome.WorkState != agentloop.WorkSucceeded {
+		t.Fatalf("the accepted work must succeed: %+v", outcome)
+	}
+
+	changed := waitForProjection(t, stream, func(response *hyagentv1.StatusResponse) bool {
+		return response.GetWork().GetState() == string(agentloop.WorkSucceeded)
+	})
+	if changed.GetWork().GetResultId() == "" || !changed.GetWork().GetProcessStarted() {
+		t.Fatalf("the projection must carry the accepted execution truth: %+v", changed.GetWork())
+	}
+	if changed.GetWork().GetResultState() != string(agentloop.ResultPass) {
+		t.Fatalf("the projection must carry the accepted result state: %+v", changed.GetWork())
+	}
+}
+
+// TestOwnedResourceProjection proves TP24-01/TP24-03 at the contract boundary: the runtime projects the real
+// owned process with grounded attribution and measured counters, and never an external process.
+func TestOwnedResourceProjection(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+
+	executable, args := managedFixture(t)
+	spec := resourcegov.Spec{ResourceID: "resource.desktop.helper", Kind: resourcegov.KindProcess,
+		Purpose: "desktop helper owned by the runtime", WorkID: "", Principal: "hyagentd",
+		Executable: executable, Args: args, ProjectID: "project.desktop",
+		Ownership: resourcegov.Ownership{State: provider.OwnerKnown, Party: provider.PartyHyAgent,
+			Basis: provider.BasisManagedResourceContract, Source: "owner decision: managed runtime process",
+			ManagedResourceContractID: "mrc.p0a08.managed-process"}}
+	resource, err := h.governor.Start(ctx, spec)
+	if err != nil {
+		t.Fatalf("starting the managed resource: %v", err)
+	}
+	defer func() { _, _ = h.governor.Cancel(ctx, resource.ResourceID) }()
+	if resource.PID <= 0 {
+		t.Fatal("the managed resource must report its real pid")
+	}
+
+	resources, err := h.client.Resources(ctx)
+	if err != nil {
+		t.Fatalf("listing owned resources: %v", err)
+	}
+	if len(resources.GetResources()) != 1 {
+		t.Fatalf("exactly the owned resource must be projected: %+v", resources.GetResources())
+	}
+	projected := resources.GetResources()[0]
+	if projected.GetPid() != int32(resource.PID) || projected.GetOwnerState() != "KNOWN" ||
+		projected.GetOwnerParty() != "HYAGENT" || projected.GetManagedResourceContractId() == "" {
+		t.Fatalf("the projection must carry the grounded attribution of the real process: %+v", projected)
+	}
+	if len(projected.GetControls()) != 1 || projected.GetControls()[0] != "cancel" {
+		t.Fatalf("the projection must advertise the admitted controls: %+v", projected.GetControls())
+	}
+	if runtime.GOOS == "windows" {
+		waitForCondition(t, 3*time.Second, func() bool {
+			snapshot, err := h.client.Resources(ctx)
+			return err == nil && len(snapshot.GetResources()) == 1 && snapshot.GetResources()[0].GetRssBytes() > 0
+		}, "the runtime must measure the real working set of the owned process")
+	}
+
+	status, err := h.client.Status(ctx, "")
+	if err != nil {
+		t.Fatalf("status: %v", err)
+	}
+	if len(status.GetResources()) != 1 || status.GetBudget().GetGlobalLimit() != 2 {
+		t.Fatalf("the status must carry the owned resources and the budget: %+v %+v", status.GetResources(),
+			status.GetBudget())
+	}
+
+	if _, err := h.governor.Cancel(ctx, resource.ResourceID); err != nil {
+		t.Fatalf("cancelling the managed resource: %v", err)
+	}
+	after, err := h.client.Resources(ctx)
+	if err != nil {
+		t.Fatalf("listing owned resources after the cancel: %v", err)
+	}
+	if len(after.GetResources()) != 1 || after.GetResources()[0].GetState() != "CANCELLED" {
+		t.Fatalf("the projection must follow the managed lifecycle: %+v", after.GetResources())
+	}
+}
+
+// TestUnsupportedOperationsAreRefused proves the negative half of TP02-02: the contract has no shell, no
+// mutation and no arbitrary operation, and an attempt at one is refused as unimplemented.
+func TestUnsupportedOperationsAreRefused(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	for _, method := range []string{"/hyagent.v1.Runtime/Shell", "/hyagent.v1.Runtime/MutateFact",
+		"/hyagent.v1.Runtime/WriteAcceptance"} {
+		request := &hyagentv1.StatusRequest{}
+		response := &hyagentv1.StatusResponse{}
+		err := h.client.conn.Invoke(ctx, method, request, response)
+		if status.Code(err) != codes.Unimplemented {
+			t.Fatalf("%s must be refused as unimplemented, got %v", method, err)
+		}
+	}
+}
+
+// --- test fixtures ---------------------------------------------------------------------------------------
+
+// declaredTool is a real read-only tool the accepted loop can invoke in this test.
+type declaredTool struct{}
+
+func (declaredTool) Spec() agentloop.ToolSpec {
+	return agentloop.ToolSpec{ToolID: "tool.desktop.probe", Capability: agentloop.CapabilityReadOnly,
+		Summary: "read-only probe used by the desktop projection test"}
+}
+
+func (declaredTool) Invoke(_ context.Context, _ agentloop.ToolRequest) agentloop.ToolOutcome {
+	return agentloop.ToolOutcome{Resolution: agentloop.ResolutionResolved, Started: true,
+		ResolvedExecutable: "in-process fixture", Transport: "in-process", ExitStatus: 0,
+		Assertion: "the probe ran", AssertionSatisfied: true, SideEffect: agentloop.SideEffectNotStarted,
+		// the probe reports the evidence the work declares, so the accepted loop can map the result to the
+		// work's obligations without inventing anything
+		ProducedEvidence: []string{"ev.desktop"},
+		Summary:          "probe ran"}
+}
+
+// managedFixture returns a real long-lived OS process for the resource projection test.
+func managedFixture(t *testing.T) (string, []string) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		executable, err := exec.LookPath("cmd.exe")
+		if err != nil {
+			t.Skipf("TOOL_NOT_FOUND: cmd.exe is required for the managed fixture: %v", err)
+		}
+		return executable, []string{"/c", "ping -n 30 127.0.0.1 >nul"}
+	}
+	executable, err := exec.LookPath("sleep")
+	if err != nil {
+		t.Skipf("TOOL_NOT_FOUND: sleep is required for the managed fixture: %v", err)
+	}
+	return executable, []string{"30"}
+}
+
+func waitForProjection(t *testing.T, stream grpc.ServerStreamingClient[hyagentv1.StatusResponse],
+	condition func(*hyagentv1.StatusResponse) bool) *hyagentv1.StatusResponse {
+	t.Helper()
+	deadline := time.Now().Add(15 * time.Second)
+	for time.Now().Before(deadline) {
+		response, err := stream.Recv()
+		if err != nil {
+			t.Fatalf("watch stream failed: %v", err)
+		}
+		if condition(response) {
+			return response
+		}
+	}
+	t.Fatal("the watch stream never reported the expected accepted state")
+	return nil
+}
+
+func waitForCondition(t *testing.T, timeout time.Duration, condition func() bool, message string) {
+	t.Helper()
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		if condition() {
+			return
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+	t.Fatal(message)
+}

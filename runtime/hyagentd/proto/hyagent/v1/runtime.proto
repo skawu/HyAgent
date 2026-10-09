@@ -1,0 +1,211 @@
+// HyAgent Desktop <-> Runtime local IPC contract (P0A-08 / #91, TP-02 + TP-24 subset).
+//
+// This is the versioned canonical contract between the Qt Desktop workbench and the hyagentd runtime. It is a
+// *projection* surface only:
+//
+//   - it exposes the accepted Goal Guard / Native Agent Loop truth (Goal, current Work, allowed work, blockers,
+//     execution + human attention) and the HyAgent-owned resource registry;
+//   - it exposes NO arbitrary shell, NO workspace mutation, NO Goal or Acceptance write and NO authority
+//     minting. The desktop is a human workbench, never the canonical fact store and never the source of Goal
+//     truth: every field below is derived from accepted durable facts;
+//   - unknown or unsupported operations are refused categorically (see ErrorCategory) rather than emulated.
+//
+// The transport is local only: the runtime binds the loopback interface and every call must carry the
+// per-launch session identity published in the workspace endpoint file. A foreign client, a wrong workspace or
+// an incompatible protocol version is refused without mutating any fact.
+
+syntax = "proto3";
+
+package hyagent.v1;
+
+option go_package = "github.com/skawu/HyAgent/runtime/hyagentd/internal/desktopipc/gen/hyagentv1;hyagentv1";
+
+// Runtime is the typed local status/control surface of one hyagentd instance bound to one workspace.
+service Runtime {
+  // Handshake negotiates protocol/app version, workspace identity and the caller's authority.
+  rpc Handshake(HandshakeRequest) returns (HandshakeResponse);
+  // GetStatus returns the current accepted projection for one workspace (optionally focused on one work).
+  rpc GetStatus(StatusRequest) returns (StatusResponse);
+  // WatchStatus streams a new projection whenever the accepted durable state changes.
+  rpc WatchStatus(WatchStatusRequest) returns (stream StatusResponse);
+  // ListOwnedResources returns the HyAgent-owned managed resource snapshot.
+  rpc ListOwnedResources(ListOwnedResourcesRequest) returns (ListOwnedResourcesResponse);
+  // RequestGraceStop asks the runtime for a controlled stop; it never force-kills an uncertain mutation.
+  rpc RequestGraceStop(GraceStopRequest) returns (GraceStopResponse);
+}
+
+// ErrorCategory is the categorical refusal taxonomy of this contract.
+enum ErrorCategory {
+  ERROR_CATEGORY_UNSPECIFIED = 0;
+  ERROR_CATEGORY_OK = 1;
+  // the caller speaks a protocol revision this runtime does not implement
+  ERROR_CATEGORY_PROTOCOL_VERSION = 2;
+  // the caller targets a different workspace identity than the one this runtime owns
+  ERROR_CATEGORY_WORKSPACE_MISMATCH = 3;
+  // the caller does not present the workspace session identity
+  ERROR_CATEGORY_UNIDENTIFIED_CLIENT = 4;
+  // the caller's authority does not admit the requested control operation
+  ERROR_CATEGORY_UNAUTHORIZED_CONTROL = 5;
+  // the requested operation is not part of this contract (for example an arbitrary shell or mutation)
+  ERROR_CATEGORY_UNSUPPORTED_OPERATION = 6;
+  ERROR_CATEGORY_INTERNAL = 7;
+}
+
+message HandshakeRequest {
+  // stable identifier of the calling process kind, e.g. "hyagent-desktop"
+  string client_id = 1;
+  // protocol revision the caller implements
+  uint32 protocol_version = 2;
+  // workspace identity the caller believes it is talking to
+  string workspace_id = 3;
+  // caller application version (diagnostic only, never authority)
+  string app_version = 4;
+}
+
+message HandshakeResponse {
+  uint32 protocol_version = 1;
+  string app_version = 2;
+  string workspace_id = 3;
+  bool compatible = 4;
+  // authority the runtime grants this caller; control operations outside this list are refused
+  repeated string allowed_controls = 5;
+  string runtime_instance_id = 6;
+  uint64 facts_schema_version = 7;
+  ErrorCategory error_category = 8;
+  string error_detail = 9;
+}
+
+message StatusRequest {
+  // optional focus: a specific work to project in detail
+  string work_id = 1;
+}
+
+message GoalProjection {
+  string goal_id = 1;
+  int64 revision = 2;
+  string guard_state = 3;
+  string why = 4;
+  string state_change = 5;
+  string expected_outcome = 6;
+  repeated string scope = 7;
+  repeated string out_of_scope = 8;
+  repeated string invariants = 9;
+  repeated string required_evidence = 10;
+  repeated string acceptance = 11;
+  repeated string stop_conditions = 12;
+  string blocking_boundary = 13;
+  repeated string human_decisions = 14;
+  string goal_fact_id = 15;
+}
+
+message WorkProjection {
+  bool present = 1;
+  string work_id = 2;
+  string title = 3;
+  string state = 4;
+  string work_class = 5;
+  string action_class = 6;
+  string serves_outcome = 7;
+  repeated string required_evidence = 8;
+  repeated string advances_evidence = 9;
+  bool mutates_workspace = 10;
+  bool requires_human = 11;
+  int64 goal_revision_at_registration = 12;
+  // latest execution of this work
+  string execution_id = 13;
+  string execution_state = 14;
+  string stop_reason = 15;
+  int32 attempt = 16;
+  // latest result of that execution
+  string result_id = 17;
+  string result_state = 18;
+  bool process_started = 19;
+  bool assertion_satisfied = 20;
+  string side_effect = 21;
+  repeated string produced_evidence_ids = 22;
+  string completion_basis = 23;
+}
+
+message HumanAttentionProjection {
+  bool required = 1;
+  repeated string reasons = 2;
+  string recovery_status = 3;
+  repeated string blockers = 4;
+  repeated string deferred_work = 5;
+}
+
+message ResourceBudgetProjection {
+  uint32 global_limit = 1;
+  uint32 global_in_use = 2;
+  uint32 global_queued = 3;
+  uint32 per_project_limit = 4;
+  uint32 per_project_in_use = 5;
+  string policy = 6;
+  uint64 throttle_events = 7;
+  uint64 rejected_requests = 8;
+}
+
+message OwnedResource {
+  string resource_id = 1;
+  string kind = 2;
+  string purpose = 3;
+  string work_id = 4;
+  string state = 5;
+  // responsibility attribution: a managed resource started by HyAgent is grounded by its launch contract
+  string owner_state = 6;
+  string owner_party = 7;
+  string owner_basis = 8;
+  string owner_source = 9;
+  string managed_resource_contract_id = 10;
+  int32 pid = 11;
+  string principal = 12;
+  string executable = 13;
+  // measured by the runtime from the real OS process, never estimated
+  int64 cpu_millis = 14;
+  uint64 rss_bytes = 15;
+  int64 started_unix_ms = 16;
+  bool sampled = 17;
+  repeated string controls = 18;
+}
+
+message StatusResponse {
+  GoalProjection goal = 1;
+  WorkProjection work = 2;
+  HumanAttentionProjection attention = 3;
+  repeated string allowed_work = 4;
+  repeated OwnedResource resources = 5;
+  ResourceBudgetProjection budget = 6;
+  uint64 facts_schema_version = 7;
+  string workspace_id = 8;
+  string runtime_instance_id = 9;
+  uint64 sequence = 10;
+  int64 observed_unix_ms = 11;
+  ErrorCategory error_category = 12;
+  string error_detail = 13;
+}
+
+message WatchStatusRequest {
+  string work_id = 1;
+  // bounded poll interval the runtime should respect while watching accepted state
+  uint32 poll_millis = 2;
+}
+
+message ListOwnedResourcesRequest {}
+
+message ListOwnedResourcesResponse {
+  repeated OwnedResource resources = 1;
+  ResourceBudgetProjection budget = 2;
+  ErrorCategory error_category = 3;
+  string error_detail = 4;
+}
+
+message GraceStopRequest {
+  string reason = 1;
+}
+
+message GraceStopResponse {
+  bool accepted = 1;
+  string state = 2;
+  bool runtime_will_exit = 3;
+  string error_detail = 4;
+}

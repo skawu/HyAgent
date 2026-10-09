@@ -1,0 +1,369 @@
+package resourcegov
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"runtime"
+	"testing"
+	"time"
+
+	"github.com/skawu/HyAgent/runtime/hyagentd/internal/provider"
+)
+
+// managedProcess returns a real, long-lived OS process the governor can own. An OS utility is used rather than
+// the test binary, so the test image stays unlocked and the Go tool can clean up after the run.
+func managedProcess(t *testing.T, seconds int) (string, []string) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		executable, err := exec.LookPath("cmd.exe")
+		if err != nil {
+			t.Skipf("TOOL_NOT_FOUND: cmd.exe is required for the managed-process fixture: %v", err)
+		}
+		return executable, []string{"/c", fmt.Sprintf("ping -n %d 127.0.0.1 >nul", seconds)}
+	}
+	executable, err := exec.LookPath("sleep")
+	if err != nil {
+		t.Skipf("TOOL_NOT_FOUND: sleep is required for the managed-process fixture: %v", err)
+	}
+	return executable, []string{fmt.Sprint(seconds)}
+}
+
+// idleProcess returns a real process that consumes no measurable CPU, used to prove the idle policy from two
+// genuine samples rather than from a guess.
+func idleProcess(t *testing.T, seconds int) (string, []string) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		executable, err := exec.LookPath("powershell.exe")
+		if err != nil {
+			t.Skipf("TOOL_NOT_FOUND: powershell.exe is required for the idle fixture: %v", err)
+		}
+		return executable, []string{"-NoProfile", "-NonInteractive", "-Command",
+			fmt.Sprintf("Start-Sleep -Seconds %d", seconds)}
+	}
+	return managedProcess(t, seconds)
+}
+
+func ctx() context.Context { return context.Background() }
+
+// groundedOwnership is the attribution shape a HyAgent-owned managed process must carry (#93 grounding).
+func groundedOwnership() Ownership {
+	return Ownership{State: provider.OwnerKnown, Party: provider.PartyHyAgent,
+		Basis: provider.BasisManagedResourceContract, Source: "owner decision: managed runtime process",
+		ManagedResourceContractID: "mrc.p0a08.managed-process"}
+}
+
+// childSpec declares a real managed child process.
+func childSpec(t *testing.T, id string) Spec {
+	t.Helper()
+	executable, args := managedProcess(t, 30)
+	return Spec{ResourceID: id, Kind: KindProcess, Purpose: "test managed process", WorkID: "work.tp24",
+		Principal: "hyagentd-test", Executable: executable, Args: args, ProjectID: "project.alpha",
+		Ownership: groundedOwnership()}
+}
+
+func startChild(t *testing.T, registry *Registry, id string) Resource {
+	t.Helper()
+	spec := childSpec(t, id)
+	resource, err := registry.Start(ctx(), spec)
+	if err != nil {
+		t.Fatalf("starting managed resource %s: %v", id, err)
+	}
+	if resource.PID <= 0 {
+		t.Fatalf("a managed resource must report the real pid it started: %+v", resource)
+	}
+	return resource
+}
+
+// TestOwnershipMustBeGrounded proves TP24-01's negative half: an ungrounded, external or conflicting attribution
+// is refused before any process exists.
+func TestOwnershipMustBeGrounded(t *testing.T) {
+	registry := New(Options{GlobalLimit: 2, StopGrace: 300 * time.Millisecond}, nil)
+	cases := []struct {
+		name      string
+		ownership Ownership
+	}{
+		{name: "UNKNOWN state", ownership: Ownership{State: provider.OwnerUnknown,
+			Basis: provider.BasisManagedResourceContract, Source: "s", ManagedResourceContractID: "m"}},
+		{name: "CONFLICT state", ownership: Ownership{State: provider.OwnerConflict,
+			Basis: provider.BasisManagedResourceContract, Source: "s", ManagedResourceContractID: "m"}},
+		{name: "external party", ownership: Ownership{State: provider.OwnerKnown, Party: provider.PartyExternal,
+			Basis: provider.BasisManagedResourceContract, Source: "s", ManagedResourceContractID: "m"}},
+		{name: "declaration basis only", ownership: Ownership{State: provider.OwnerKnown,
+			Party: provider.PartyHyAgent, Basis: provider.BasisDeclaration, Source: "s",
+			ManagedResourceContractID: "m"}},
+		{name: "no contract id", ownership: Ownership{State: provider.OwnerKnown, Party: provider.PartyHyAgent,
+			Basis: provider.BasisManagedResourceContract, Source: "s"}},
+		{name: "no source", ownership: Ownership{State: provider.OwnerKnown, Party: provider.PartyHyAgent,
+			Basis: provider.BasisManagedResourceContract, ManagedResourceContractID: "m"}},
+	}
+	for _, testCase := range cases {
+		tc := testCase
+		t.Run(tc.name, func(t *testing.T) {
+			spec := childSpec(t, "resource."+tc.name)
+			spec.Ownership = tc.ownership
+			if err := registry.Admit(spec); !errors.Is(err, ErrOwnershipNotGrounded) {
+				t.Fatalf("an ungrounded attribution must be refused, got %v", err)
+			}
+			if _, err := registry.Start(ctx(), spec); !errors.Is(err, ErrOwnershipNotGrounded) {
+				t.Fatalf("Start must refuse the same declaration, got %v", err)
+			}
+		})
+	}
+	if _, err := registry.Start(ctx(), Spec{ResourceID: "resource.adopted", Kind: "endpoint",
+		Purpose: "an external model runtime", Executable: "cmd.exe", Ownership: groundedOwnership()}); !errors.Is(err,
+		ErrInvalidSpec) {
+		t.Fatalf("only real child processes are governable, got %v", err)
+	}
+}
+
+// TestExternalProcessIsNeverGoverned proves that an external process the runtime did not start can neither be
+// observed nor controlled: there is no adoption path, and control is by resource identity, never by pid.
+func TestExternalProcessIsNotGovernable(t *testing.T) {
+	registry := New(Options{GlobalLimit: 2, StopGrace: 300 * time.Millisecond}, nil)
+	foreignExecutable, foreignArgs := managedProcess(t, 30)
+	foreign := exec.Command(foreignExecutable, foreignArgs...)
+	if err := foreign.Start(); err != nil {
+		t.Fatalf("starting the foreign process: %v", err)
+	}
+	defer func() {
+		_ = foreign.Process.Kill()
+		_, _ = foreign.Process.Wait()
+	}()
+	if !processRunning(foreign.Process.Pid) {
+		t.Fatal("the foreign fixture process must be running")
+	}
+
+	if _, err := registry.Cancel(ctx(), "external.ollama"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("an external runtime must not be controllable, got %v", err)
+	}
+	for _, resource := range registry.Snapshot(ctx()) {
+		if resource.PID == foreign.Process.Pid {
+			t.Fatal("the registry must never list a process it did not start")
+		}
+	}
+	if !processRunning(foreign.Process.Pid) {
+		t.Fatal("a refused control operation must not have touched the external process")
+	}
+
+	managed := startChild(t, registry, "resource.managed")
+	if managed.PID == foreign.Process.Pid {
+		t.Fatal("the managed resource must be the process the registry started")
+	}
+	snapshot := registry.Snapshot(ctx())
+	if len(snapshot) != 1 || snapshot[0].PID != managed.PID {
+		t.Fatalf("exactly the owned resource must be listed: %+v", snapshot)
+	}
+}
+
+// TestBudgetsQueueAndReject proves TP24-02: configured concurrency is enforced, excess work is refused or queued
+// deterministically, and pressure is accounted rather than silently throttled.
+func TestBudgetsQueueAndReject(t *testing.T) {
+	t.Run("limit 1 rejects the second request with no queue", func(t *testing.T) {
+		registry := New(Options{GlobalLimit: 1, QueueLimit: 0, StopGrace: 300 * time.Millisecond}, nil)
+		first := startChild(t, registry, "resource.one")
+		defer func() { _, _ = registry.Cancel(ctx(), first.ResourceID) }()
+		spec := childSpec(t, "resource.two")
+		if _, err := registry.Start(ctx(), spec); !errors.Is(err, ErrBudgetRejected) {
+			t.Fatalf("the second request must be refused at the budget, got %v", err)
+		}
+		budget := registry.Budget()
+		if budget.RejectedRequests != 1 || budget.GlobalInUse != 1 {
+			t.Fatalf("the rejection must be accounted: %+v", budget)
+		}
+	})
+
+	t.Run("limit 2 with a queue starts the third after a slot frees", func(t *testing.T) {
+		registry := New(Options{GlobalLimit: 2, PerProjectLimit: 2, QueueLimit: 4, StopGrace: 300 * time.Millisecond},
+			func(string) error { return nil })
+		first := startChild(t, registry, "resource.a")
+		second := startChild(t, registry, "resource.b")
+		if registry.Budget().GlobalInUse != 2 {
+			t.Fatalf("two resources must be in use: %+v", registry.Budget())
+		}
+
+		type result struct {
+			resource Resource
+			err      error
+		}
+		third := make(chan result, 1)
+		go func() {
+			spec := childSpec(t, "resource.c")
+			resource, err := registry.Start(ctx(), spec)
+			third <- result{resource: resource, err: err}
+		}()
+		// the third request waits for a slot and is counted as throttling, not as a failure
+		waitFor(t, 2*time.Second, func() bool {
+			return registry.Budget().GlobalQueued == 1 && func() bool {
+				resource, err := registry.Get("resource.c")
+				return err == nil && resource.State == StateQueued
+			}()
+		}, "the third request must queue while both slots are busy")
+
+		if _, err := registry.Cancel(ctx(), second.ResourceID); err != nil {
+			t.Fatalf("cancelling the second resource: %v", err)
+		}
+		select {
+		case outcome := <-third:
+			if outcome.err != nil {
+				t.Fatalf("the queued request must start once a slot frees: %v", outcome.err)
+			}
+			if outcome.resource.PID <= 0 || outcome.resource.State != StateRunning {
+				t.Fatalf("the queued request must become a running managed process: %+v", outcome.resource)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("the queued request never started after a slot was freed")
+		}
+		if registry.Budget().ThrottleEvents == 0 {
+			t.Fatal("waiting for a slot must be accounted as a throttle event")
+		}
+		_, _ = registry.Cancel(ctx(), first.ResourceID)
+		_, _ = registry.Cancel(ctx(), "resource.c")
+	})
+
+	t.Run("per-project limit bounds one project", func(t *testing.T) {
+		registry := New(Options{GlobalLimit: 4, PerProjectLimit: 1, QueueLimit: 0, StopGrace: 300 * time.Millisecond}, nil)
+		first := startChild(t, registry, "resource.p1")
+		defer func() { _, _ = registry.Cancel(ctx(), first.ResourceID) }()
+		other := childSpec(t, "resource.p2")
+		if _, err := registry.Start(ctx(), other); !errors.Is(err, ErrBudgetRejected) {
+			t.Fatalf("the per-project budget must bound one project, got %v", err)
+		}
+	})
+}
+
+// TestLifecycleSamplingAndOrphanCleanup proves TP24-01/TP24-04: real pid, real OS sampling, deterministic
+// termination and orphan cleanup, and that sampling is never invented.
+func TestLifecycleSamplingAndOrphanCleanup(t *testing.T) {
+	registry := New(Options{GlobalLimit: 2, StopGrace: 3 * time.Second}, func(string) error { return nil })
+	resource := startChild(t, registry, "resource.sampled")
+	if !processRunning(resource.PID) {
+		t.Fatalf("the managed pid %d must be a running OS process", resource.PID)
+	}
+
+	// let the child accumulate a measurable working set, then read the real counters
+	waitFor(t, 3*time.Second, func() bool {
+		snapshot := registry.Snapshot(ctx())
+		return len(snapshot) == 1 && snapshot[0].Sampled && snapshot[0].RSSBytes > 0
+	}, "the runtime must measure the real OS counters of an owned process")
+
+	if _, err := registry.Get("resource.missing"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("an unknown resource must be reported as not found, got %v", err)
+	}
+
+	cancelled, err := registry.Cancel(ctx(), resource.ResourceID)
+	if err != nil {
+		t.Fatalf("cancelling the managed resource: %v", err)
+	}
+	if cancelled.State != StateCancelled {
+		t.Fatalf("the resource must be recorded as cancelled: %+v", cancelled)
+	}
+	waitFor(t, 5*time.Second, func() bool { return !processRunning(resource.PID) },
+		"the owned process must actually terminate")
+	if _, err := registry.Cancel(ctx(), resource.ResourceID); !errors.Is(err, ErrNotRunning) {
+		t.Fatalf("a cancelled resource must not be cancellable again, got %v", err)
+	}
+
+	reaped := registry.Reap(ctx())
+	if len(reaped) != 1 || reaped[0].ResourceID != resource.ResourceID {
+		t.Fatalf("the orphan cleanup must report exactly the terminated resource: %+v", reaped)
+	}
+	if len(registry.Snapshot(ctx())) != 0 {
+		t.Fatal("the reaped resource must leave the registry")
+	}
+}
+
+// TestUncertainWorkIsRetainedNotKilled proves the uncertain-mutation boundary: a resource that serves a work
+// whose effect is uncertain is retained and reported instead of being blind-killed.
+func TestUncertainWorkIsRetainedNotKilled(t *testing.T) {
+	uncertain := errors.New("work.tp24.uncertain: execution is UNCERTAIN")
+	registry := New(Options{GlobalLimit: 2, StopGrace: time.Second},
+		func(workID string) error {
+			if workID == "work.tp24" {
+				return uncertain
+			}
+			return nil
+		})
+	uncertainSpec := childSpec(t, "resource.uncertain")
+	// a short-lived child, so the deliberately retained process exits on its own and the test leaks nothing
+	uncertainSpec.Executable, uncertainSpec.Args = managedProcess(t, 3)
+	resource, err := registry.Start(ctx(), uncertainSpec)
+	if err != nil {
+		t.Fatalf("starting the uncertain resource: %v", err)
+	}
+	outcome, err := registry.Cancel(ctx(), resource.ResourceID)
+	if !errors.Is(err, ErrUncertainWork) {
+		t.Fatalf("an uncertain work must refuse a blind stop, got %v", err)
+	}
+	if outcome.State != StateRetained {
+		t.Fatalf("the resource must be reported as retained: %+v", outcome)
+	}
+	if !processRunning(resource.PID) {
+		t.Fatal("a retained resource must still be running")
+	}
+	stopped, retained := registry.StopAll(ctx())
+	if len(stopped) != 0 || len(retained) != 1 {
+		t.Fatalf("a grace stop must retain the uncertain resource: stopped=%v retained=%v", stopped, retained)
+	}
+	if !processRunning(resource.PID) {
+		t.Fatal("the retained process must survive the grace stop")
+	}
+	// and a resource whose work is provably settled is stopped
+	settledSpec := childSpec(t, "resource.settled")
+	settledSpec.WorkID = "work.tp24.settled"
+	settled, err := registry.Start(ctx(), settledSpec)
+	if err != nil {
+		t.Fatalf("starting the settled resource: %v", err)
+	}
+	if _, err := registry.Cancel(ctx(), settled.ResourceID); err != nil {
+		t.Fatalf("a settled work must be stoppable: %v", err)
+	}
+	waitFor(t, 5*time.Second, func() bool { return !processRunning(settled.PID) },
+		"the settled resource must terminate")
+	_, _ = registry.Cancel(ctx(), resource.ResourceID)
+}
+
+// TestIdlePolicyStopsIdleResources proves the idle policy is applied and reported.
+func TestIdlePolicyStopsIdleResources(t *testing.T) {
+	registry := New(Options{GlobalLimit: 2, DefaultIdleTimeout: 50 * time.Millisecond,
+		StopGrace: 2 * time.Second}, func(string) error { return nil })
+	idleSpec := childSpec(t, "resource.idle")
+	idleSpec.Executable, idleSpec.Args = idleProcess(t, 30)
+	resource, err := registry.Start(ctx(), idleSpec)
+	if err != nil {
+		t.Fatalf("starting the idle resource: %v", err)
+	}
+	stopped := []Resource{}
+	waitFor(t, 5*time.Second, func() bool {
+		stopped = registry.ApplyIdlePolicy(ctx())
+		return len(stopped) == 1
+	}, "the idle policy must stop a resource that consumed no measurable cpu")
+	if stopped[0].ResourceID != resource.ResourceID || stopped[0].State != StateCancelled {
+		t.Fatalf("the idle stop must be reported: %+v", stopped)
+	}
+	waitFor(t, 5*time.Second, func() bool { return !processRunning(resource.PID) },
+		"the idle resource must actually terminate")
+}
+
+// processRunning is a test-side liveness probe (the governor itself never looks a process up by pid).
+func processRunning(pid int) bool {
+	process, err := os.FindProcess(pid)
+	if err != nil {
+		return false
+	}
+	return processAliveForTest(process)
+}
+
+func waitFor(t *testing.T, timeout time.Duration, condition func() bool, message string) {
+	t.Helper()
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		if condition() {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatal(message)
+}
