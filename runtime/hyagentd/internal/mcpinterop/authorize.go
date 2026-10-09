@@ -143,6 +143,22 @@ func (a *FactstoreMutationAuthorization) AuthorizeMutation(ctx context.Context, 
 			"%w: the recorded invocation %s was admitted for a different action payload (its action identity "+
 				"covers the action, tool, target and every argument)", ErrMutationNotAuthorized,
 			request.InvocationID)
+	case invocation.AuthorizedArgsDigest == "":
+		// a record written before the exact-argument fingerprint existed. The legacy ActionIdentity is not
+		// injective over argument maps (#90 R3-P0-1), so it cannot prove the exact payload: fail closed rather
+		// than infer a grant, and never mint one.
+		return fmt.Errorf(
+			"%w: invocation %s carries no authorized argument digest, so the exact argument set cannot be "+
+				"proven; a legacy record is refused instead of inferred", ErrMutationNotAuthorized,
+			request.InvocationID)
+	case invocation.AuthorizedArgsDigest != agentloop.CanonicalActionArgsDigest(request.Args):
+		// R3-P0-1: the discriminating check. Two different argument maps can share one legacy ActionIdentity
+		// (unescaped `key=value;` concatenation), so admission requires the unambiguous argument fingerprint
+		// written by the accepted loop for the exact admitted arguments.
+		return fmt.Errorf(
+			"%w: the recorded invocation %s was admitted for a different exact argument set (its canonical "+
+				"argument digest differs), even if the legacy action identity matches", ErrMutationNotAuthorized,
+			request.InvocationID)
 	}
 	return nil
 }

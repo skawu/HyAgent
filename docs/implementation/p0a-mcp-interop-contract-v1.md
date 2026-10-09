@@ -125,6 +125,21 @@ has no mutating form:
   identity is refused), declare `MUTATION`, and carry the Goal Guard's own `AdmissionOutcome == ALLOW` plus a
   non-empty `AdmissionFactID`. It consumes the accepted loop and Goal Guard records; it never re-admits, and it
   changes no `#88` semantics;
+- **the exact arguments are proven by an unambiguous fingerprint (R3-P0-1).** The accepted #88 action identity
+  concatenates unescaped `key=value;` pairs, so it is **not injective** over argument maps: with the same
+  action/tool/target, `{"text":"authorized;u=1"}` and `{"text":"authorized","u":"1"}` produce the *identical*
+  pre-hash bytes (`…|text=authorized;u=1;`) and therefore the identical `ActionIdentity` — measured on this
+  branch as `c1f2da15…8041fd` for both maps. That legacy algorithm is deliberately **unchanged**, because
+  altering it would silently change durable dedupe and the UNCERTAIN non-replay semantics of accepted #88.
+  Instead the accepted loop now persists an additive, optional `ToolInvocation.AuthorizedArgsDigest`
+  (`agentloop.CanonicalActionArgsDigest`: domain-separated SHA-256 over `encoding/json.Marshal` of the
+  normalised argument map, whose sorted-key encoding is unambiguous, with nil normalised to an empty map). It
+  stores a digest only, never raw argument values, and it changes no identity, dedupe or recovery semantics. A
+  consumer that must prove the exact payload — this module before any MCP `CallTool` — requires **both** the
+  legacy identity/target checks **and** `recorded AuthorizedArgsDigest == CanonicalActionArgsDigest(args)`;
+  a record without a digest (written before this field existed) is refused, never inferred. Because a Factstore
+  payload is opaque JSON and the field is additive and optional, this needs **no schema change or migration**
+  (schema stays 11) and historical rows keep their previous payloads;
 - **the whole admitted action is bound, not just its identity (R2-P0-1).** The proof additionally requires the
   persisted `TargetResource` to equal the dispatched `TargetResourceID` **and** the persisted
   `ActionIdentity` to equal `agentloop.WorkActionIdentity(ActionID, ToolID, TargetResourceID, args)` over the
@@ -192,6 +207,9 @@ meaning — the executable or remote tool identity could not be resolved.
 | R2-P0-1 | the admitted action is bound exactly: a real current STARTED/ALLOW invocation reused with altered args, an altered target, both, or an extra argument is refused with zero remote calls and no remote effect, while the identical action executes exactly once; a completed invocation authorizes nothing afterwards and a restart does not repeat it | `TestR2P01ActionPayloadAndTargetAreBoundToTheAdmission` |
 | R2-P0-1 helper | the exported read-only identity projection equals the accepted internal identity for every pinned case, and any target/argument/action change changes it | `agentloop.TestWorkActionIdentityParity` |
 | R2-P0-2 | plain HTTP is loopback-only under `LOCAL_ONLY`, `ENTERPRISE_NETWORK` and `PUBLIC_INTERNET`: literals refused at registration, private/public/mixed resolutions refused before any socket, body or token, loopback positives serve with the credential, and HTTPS is not loopback-restricted | `TestR2P02PlainHTTPIsLoopbackOnlyForEveryEgressClass` |
+| R3-P0-1 | colliding argument maps: with a real current STARTED/ALLOW invocation, the payload whose legacy identity is identical is refused (`ErrMutationNotAuthorized`, `RESOLVED`, `NOT_STARTED`, zero remote `tools/call`, no file effect) while the approved payload executes exactly once with the exact approved text, and completed/restart cannot repeat it | `TestR3P01CollidingArgumentSetsCannotReuseAnAdmittedInvocation` |
+| R3-P0-1 legacy | a record rewritten into the pre-R3 shape (same identity and ALLOW, no digest) fails closed with no remote call, including for the identical action and for an empty-argument request | `TestR3P01LegacyRecordWithoutDigestFailsClosed` |
+| R3-P0-1 digest | the digest is deterministic across key order, distinguishes every collision pair the legacy identity conflates, normalises nil/empty to one representation, stays injective across Unicode/separator/escape edge cases, and is domain separated from a bare JSON hash | `agentloop.TestCanonicalActionArgsDigestIsUnambiguous` |
 
 ## 8. Residual limits (honest)
 
@@ -210,6 +228,14 @@ meaning — the executable or remote tool identity could not be resolved.
    pure projection of the private `workActionIdentity`) plus a focused parity test in `agentloop/identity_test.go`.
    No #88 algorithm, admission, recovery or persistence behaviour changed, no other #88 file was edited, and the
    Factstore schema stays 11.
+5c. The legacy #88 `ActionIdentity` remains non-injective over argument maps for **#88's own** dedupe and
+   UNCERTAIN non-replay logic: two colliding maps can still produce a conservative *false positive* there (an
+   action may be treated as already attempted although the arguments differ). The additive `AuthorizedArgsDigest`
+   fixes that only for consumers that explicitly verify it, such as this module's mutation gate; it does not
+   change, and must not be described as having fixed, that general baseline limitation. Changing the legacy
+   identity would need broader migration authority and is out of scope for #90.
+5d. An invocation record written before R3 has no digest, so this module refuses to authorize any MCP mutation
+   from it (fail closed, no inference). Such a record remains fully valid for #88's own dedupe/fence semantics.
 5a. The Goal Guard freeze path is internal to the accepted runtimes and is not reachable from this package's
    public API, so the "no recognized ALLOW" negatives are proven with an unregistered Work and with a Work whose
    action class the guard does not admit (both produce zero remote calls); a frozen-goal scenario would be an

@@ -359,23 +359,31 @@ type ToolInvocation struct {
 	InvocationID string `json:"invocation_id"`
 	// Identity is unique inside one execution; ActionIdentity is the same action seen from the Work level, so
 	// an uncertain side effect from an earlier attempt can be recognised by a later attempt (packet §24).
-	Identity         string          `json:"identity"`
-	ActionIdentity   string          `json:"action_identity"`
-	ExecutionID      string          `json:"execution_id"`
-	WorkID           string          `json:"work_id"`
-	GoalID           string          `json:"goal_id"`
-	GoalRevision     int64           `json:"goal_revision"`
-	ActionID         string          `json:"action_id"`
-	ToolID           string          `json:"tool_id"`
-	Capability       Capability      `json:"capability"`
-	MutationKind     string          `json:"mutation_kind,omitempty"`
-	MutationClass    string          `json:"mutation_class,omitempty"`
-	TargetResource   string          `json:"target_resource_id,omitempty"`
-	ReadOnly         bool            `json:"read_only"`
-	State            InvocationState `json:"state"`
-	StateReason      string          `json:"state_reason,omitempty"`
-	AdmissionOutcome string          `json:"admission_outcome,omitempty"`
-	AdmissionFactID  string          `json:"admission_decision_fact_id,omitempty"`
+	Identity       string `json:"identity"`
+	ActionIdentity string `json:"action_identity"`
+	ExecutionID    string `json:"execution_id"`
+	WorkID         string `json:"work_id"`
+	GoalID         string `json:"goal_id"`
+	GoalRevision   int64  `json:"goal_revision"`
+	ActionID       string `json:"action_id"`
+	// AuthorizedArgsDigest is an additive, optional fingerprint of the exact argument map this invocation was
+	// admitted with (CanonicalActionArgsDigest). It exists because the legacy ActionIdentity byte layout is not
+	// injective over argument maps (#90 R3-P0-1), so a consumer that must prove the exact arguments — such as an
+	// external system call — verifies this digest in addition to the legacy identity. It stores a digest only,
+	// never raw argument values, and it changes no existing identity, dedupe or non-replay semantics. Records
+	// written before this field existed leave it empty, and a consumer must then fail closed rather than infer
+	// an exact-argument grant.
+	AuthorizedArgsDigest string          `json:"authorized_args_digest,omitempty"`
+	ToolID               string          `json:"tool_id"`
+	Capability           Capability      `json:"capability"`
+	MutationKind         string          `json:"mutation_kind,omitempty"`
+	MutationClass        string          `json:"mutation_class,omitempty"`
+	TargetResource       string          `json:"target_resource_id,omitempty"`
+	ReadOnly             bool            `json:"read_only"`
+	State                InvocationState `json:"state"`
+	StateReason          string          `json:"state_reason,omitempty"`
+	AdmissionOutcome     string          `json:"admission_outcome,omitempty"`
+	AdmissionFactID      string          `json:"admission_decision_fact_id,omitempty"`
 	// Resolution / ProcessStarted / AssertionSatisfied / ExitStatus mirror the completion attestation of this
 	// invocation, and RecoveryDecisionID records the durable reconciliation decision that released an
 	// uncertainty fence (#88 B2). All of them are recorded facts, never caller assertions.
