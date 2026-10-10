@@ -354,6 +354,26 @@ func TestBudgetsQueueAndReject(t *testing.T) {
 	})
 }
 
+// TestPreCancelledStartNeverSpawns verifies the native detached-child launch
+// only escapes caller cancellation AFTER an actual admitted process is started.
+func TestPreCancelledStartNeverSpawns(t *testing.T) {
+	registry := newTestRegistry(t, Options{GlobalLimit: 1, QueueLimit: 0,
+		StopGrace: 300 * time.Millisecond}, nil)
+	spec := groundTestSpec(t, registry, childSpec(t, "resource.cancel.pre-start"))
+	canceled, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := registry.Start(canceled, spec); !errors.Is(err, context.Canceled) {
+		t.Fatalf("a canceled request must never spawn a detached child: %v", err)
+	}
+	if resources := registry.Snapshot(ctx()); len(resources) != 0 {
+		t.Fatalf("canceled pre-start request created managed resources: %+v", resources)
+	}
+	if budget := registry.Budget(); budget.AdmittedRequests != 0 ||
+		budget.GlobalInUse != 0 || budget.GlobalQueued != 0 {
+		t.Fatalf("canceled pre-start request mutated admission accounting: %+v", budget)
+	}
+}
+
 // TestDuplicateQueueIDCannotStealAdmission exercises a competing caller
 // targeting a currently queued ResourceID and explicit queue cancellation.
 // Neither the old waiter nor a duplicate may overwrite the active registry entry.
