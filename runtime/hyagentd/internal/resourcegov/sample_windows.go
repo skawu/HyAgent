@@ -85,10 +85,11 @@ func (p *processSample) sample() (int64, uint64, bool) {
 
 // terminate offers the owned process a bounded window to exit on its own, then terminates it through its own
 // handle (never through a pid lookup).
-func (p *processSample) terminate(grace time.Duration) {
+func (p *processSample) terminate(grace time.Duration, done <-chan struct{}) {
 	if p == nil || p.handle == 0 {
 		return
 	}
+	_ = done // command.Wait remains the sole reaper; process handle is the Windows control identity.
 	if grace > 0 {
 		deadline := time.Now().Add(grace)
 		for time.Now().Before(deadline) {
