@@ -331,16 +331,42 @@ func (r *Registry) Start(ctx context.Context, spec Spec) (Resource, error) {
 		r.entries[spec.ResourceID] = &entry{resource: queued}
 		r.mu.Unlock()
 
-		waitErr := r.waitForSlot(ctx, spec.ProjectID, sequence)
-		if waitErr != nil {
+		// Waking only observes a free slot; it does NOT reserve one. More than one queued
+		// request can wake for the same slot, so recheck capacity after reacquiring the mutex
+		// and retry without starting a child until admission is atomic.
+		for {
+			waitErr := r.waitForSlot(ctx, spec.ProjectID, sequence)
+			if waitErr != nil {
+				r.mu.Lock()
+				if item, ok := r.entries[spec.ResourceID]; ok && item.resource.State == StateQueued {
+					delete(r.entries, spec.ResourceID)
+				}
+				r.mu.Unlock()
+				return Resource{}, waitErr
+			}
 			r.mu.Lock()
-			if item, ok := r.entries[spec.ResourceID]; ok && item.resource.State == StateQueued {
+			item, queued := r.entries[spec.ResourceID]
+			if !queued || item.resource.State != StateQueued {
+				r.mu.Unlock()
+				return Resource{}, fmt.Errorf("%w: queued resource %s was cancelled or replaced",
+					ErrNotRunning, spec.ResourceID)
+			}
+			if err := ctx.Err(); err != nil {
 				delete(r.entries, spec.ResourceID)
+				r.mu.Unlock()
+				return Resource{}, err
+			}
+			observed = r.countsLocked()
+			globalFree := r.options.GlobalLimit == 0 || observed.global < r.options.GlobalLimit
+			projectFree := r.options.PerProjectLimit == 0 ||
+				r.projectInUseLocked(spec.ProjectID) < r.options.PerProjectLimit
+			if globalFree && projectFree {
+				// Hold r.mu through startSampled and StateRunning insertion below. The single
+				// freed capacity slot cannot be claimed by another waking waiter.
+				break
 			}
 			r.mu.Unlock()
-			return Resource{}, waitErr
 		}
-		r.mu.Lock()
 	}
 
 	resource := Resource{ResourceID: spec.ResourceID, Kind: spec.Kind, Purpose: spec.Purpose, WorkID: spec.WorkID,
@@ -353,6 +379,10 @@ func (r *Registry) Start(ctx context.Context, spec Spec) (Resource, error) {
 	}
 	sample, err := startSampled(command)
 	if err != nil {
+		// Failed process starts must not leave a permanent queued admission behind.
+		if item, ok := r.entries[spec.ResourceID]; ok && item.resource.State == StateQueued {
+			delete(r.entries, spec.ResourceID)
+		}
 		r.mu.Unlock()
 		return Resource{}, fmt.Errorf("resourcegov: starting managed process %s failed: %w", spec.ResourceID, err)
 	}
