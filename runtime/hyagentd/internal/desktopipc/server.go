@@ -130,13 +130,14 @@ func (s *Server) authenticate(ctx context.Context) error {
 		return status.Error(codes.FailedPrecondition, fmt.Sprintf("%v: this runtime serves %s", ErrWorkspaceMismatch,
 			s.sources.WorkspaceID))
 	}
-	// a caller may present the revision more than once (for example per-call credentials merged with an explicit
-	// header). Every presented value must be compatible: an ambiguous request is refused rather than interpreted
-	// by picking one, so conflicting metadata cannot be used to slip past the gate.
-	for _, presented := range incoming.Get(MetadataProtocolKey) {
-		if presented == "" {
-			continue
-		}
+	// Every RPC must state the protocol revision. An absent/empty value is NOT negotiation: it is
+	// ambiguous and must fail closed, including on streams. Repeated values must ALL match.
+	revisions := incoming.Get(MetadataProtocolKey)
+	if len(revisions) == 0 {
+		return status.Error(codes.FailedPrecondition, fmt.Sprintf("%v: protocol metadata is required",
+			ErrProtocolVersion))
+	}
+	for _, presented := range revisions {
 		if presented != fmt.Sprint(ProtocolVersion) {
 			return status.Error(codes.FailedPrecondition, fmt.Sprintf("%v: this runtime implements %d, the "+
 				"request presented %q", ErrProtocolVersion, ProtocolVersion, presented))
