@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
@@ -228,6 +229,86 @@ func TestLocalSecurityGate(t *testing.T) {
 	}
 	if before.GoalID != after.GoalID || before.Revision != after.Revision || before.FactID != after.FactID {
 		t.Fatalf("a refused caller must not change the accepted goal: before=%+v after=%+v", before, after)
+	}
+}
+
+// TestPublicInstanceIdentityCannotAuthorize verifies a real local gRPC call cannot recover the
+// session bearer from the runtime instance ID displayed in status and diagnostics.
+func TestPublicInstanceIdentityCannotAuthorize(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	before, err := h.guard.CurrentGoal(ctx)
+	if err != nil {
+		t.Fatalf("reading accepted goal before attack: %v", err)
+	}
+	published := h.server.InstanceID()
+	if !strings.HasPrefix(published, "rt-") {
+		t.Fatalf("unexpected public runtime instance format: %q", published)
+	}
+	guessedToken := strings.TrimPrefix(published, "rt-")
+	if guessedToken == h.endpoint.SessionToken {
+		t.Fatal("public instance ID deterministically discloses the session bearer")
+	}
+	if len(h.endpoint.SessionToken) != 64 {
+		t.Fatalf("session bearer must have 256 bits of random material, got %d hex digits",
+			len(h.endpoint.SessionToken))
+	}
+
+	for _, guess := range []string{guessedToken, published} {
+		spoof := h.endpoint
+		spoof.SessionToken = guess
+		attacker, err := Dial(ctx, spoof)
+		if err != nil {
+			t.Fatalf("connecting guessed bearer to actual gRPC endpoint: %v", err)
+		}
+		_, callErr := attacker.Status(ctx, "")
+		_ = attacker.Close()
+		if status.Code(callErr) != codes.Unauthenticated {
+			t.Fatalf("public instance ID must not authenticate to runtime, guessed=%q: %v", guess, callErr)
+		}
+	}
+	if _, err := h.client.Status(ctx, ""); err != nil {
+		t.Fatalf("private endpoint bearer must still authenticate: %v", err)
+	}
+	after, err := h.guard.CurrentGoal(ctx)
+	if err != nil {
+		t.Fatalf("reading accepted goal after attack: %v", err)
+	}
+	if before.GoalID != after.GoalID || before.Revision != after.Revision || before.FactID != after.FactID {
+		t.Fatalf("guessed bearer calls changed accepted goal: before=%+v after=%+v", before, after)
+	}
+}
+
+// TestProtocolMetadataMustBePresent proves missing, blank and ambiguous versions fail closed before
+// any gRPC method handler; repeated compatible versions are still accepted.
+func TestProtocolMetadataMustBePresent(t *testing.T) {
+	h := newHarness(t)
+	base := metadata.Pairs(MetadataSessionKey, h.endpoint.SessionToken,
+		MetadataWorkspaceKey, h.endpoint.WorkspaceID)
+	testCases := []struct {
+		name      string
+		versions  []string
+		wantError codes.Code
+	}{
+		{name: "missing", wantError: codes.FailedPrecondition},
+		{name: "empty", versions: []string{""}, wantError: codes.FailedPrecondition},
+		{name: "compatible", versions: []string{fmt.Sprint(ProtocolVersion)}, wantError: codes.OK},
+		{name: "compatible repeated", versions: []string{fmt.Sprint(ProtocolVersion), fmt.Sprint(ProtocolVersion)}, wantError: codes.OK},
+		{name: "compatible then blank", versions: []string{fmt.Sprint(ProtocolVersion), ""}, wantError: codes.FailedPrecondition},
+		{name: "compatible then incompatible", versions: []string{fmt.Sprint(ProtocolVersion), fmt.Sprint(ProtocolVersion + 1)}, wantError: codes.FailedPrecondition},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			md := base.Copy()
+			for _, version := range tc.versions {
+				md.Append(MetadataProtocolKey, version)
+			}
+			ctx := metadata.NewIncomingContext(context.Background(), md)
+			if got := status.Code(h.server.authenticate(ctx)); got != tc.wantError {
+				t.Fatalf("protocol metadata %q should yield %s, got %s",
+					tc.versions, tc.wantError, got)
+			}
+		})
 	}
 }
 
