@@ -136,7 +136,7 @@ func (b *Bridge) FocusWork(workID string) Snapshot {
     return b.Snapshot()
 }
 
-// StartRuntime can ONLY launch the signed/packaged sibling binary, not a
+// StartRuntime can ONLY launch the packaged sibling binary, not a
 // user-supplied command or renderer-controlled executable. A foreign live or
 // insecure endpoint is never replaced automatically.
 func (b *Bridge) StartRuntime() Snapshot {
