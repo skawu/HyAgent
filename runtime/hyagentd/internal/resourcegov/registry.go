@@ -31,6 +31,7 @@ import (
 	"time"
 
 	"github.com/skawu/HyAgent/runtime/hyagentd/internal/provider"
+	"github.com/skawu/HyAgent/runtime/hyagentd/internal/responsibility"
 )
 
 // Errors.
@@ -183,6 +184,10 @@ type Budget struct {
 
 // Options configures the governor.
 type Options struct {
+	// Responsibility is the real accepted #93 Factstore-backed current responsibility reader.
+	// Without it every managed process admission fails closed, even if a caller
+	// provides a syntactically valid KNOWN/HYAGENT ownership struct.
+	Responsibility *responsibility.Registry
 	// GlobalLimit bounds concurrently running managed processes across the whole runtime.
 	GlobalLimit uint32
 	// PerProjectLimit bounds concurrently running managed processes of one project.
@@ -278,10 +283,66 @@ func (r *Registry) projectInUseLocked(projectID string) uint32 {
 	return result
 }
 
+// verifyAcceptedOwnership uses CURRENT accepted #93 responsibility facts for the
+// exact resource. A declaration is merely provenance, never a permission grant.
+// A managed-resource contract covers Lifecycle and Resource, while Authority
+// must have an independent accepted claim. Relation/localhost/PID cannot grant it.
+func (r *Registry) verifyAcceptedOwnership(ctx context.Context, spec Spec) error {
+	reader := r.options.Responsibility
+	if reader == nil {
+		return fmt.Errorf("%w: no accepted #93 responsibility reader is bound", ErrOwnershipNotGrounded)
+	}
+	for _, dimension := range []responsibility.Dimension{
+		responsibility.DimensionLifecycle,
+		responsibility.DimensionResource,
+		responsibility.DimensionAuthority,
+	} {
+		attribution, err := reader.WhoIsResponsible(ctx, spec.ResourceID, dimension)
+		if err != nil {
+			return fmt.Errorf("%w: cannot read current %s responsibility for %s: %v",
+				ErrOwnershipNotGrounded, dimension, spec.ResourceID, err)
+		}
+		if attribution.State != responsibility.StateKnown ||
+			attribution.Party != responsibility.PartyHyAgent ||
+			attribution.ClaimID == "" || attribution.EvidenceID == "" {
+			return fmt.Errorf("%w: current %s for %s is %s/%s (no accepted HYAGENT claim)",
+				ErrOwnershipNotGrounded, dimension, spec.ResourceID, attribution.State, attribution.Party)
+		}
+		evidence, err := reader.CurrentResponsibilityEvidence(ctx, attribution.EvidenceID)
+		if err != nil || evidence.Superseded {
+			return fmt.Errorf("%w: current evidence %s for %s is invalid: %v",
+				ErrOwnershipNotGrounded, attribution.EvidenceID, dimension, err)
+		}
+		switch dimension {
+		case responsibility.DimensionLifecycle, responsibility.DimensionResource:
+			if evidence.Kind != responsibility.EvidenceManagedResourceContract ||
+				evidence.ManagedResourceID != spec.ResourceID ||
+				evidence.EvidenceID != spec.Ownership.ManagedResourceContractID ||
+				evidence.Locator != spec.Ownership.Source {
+				return fmt.Errorf("%w: %s for %s is not grounded in the exact managed contract",
+					ErrOwnershipNotGrounded, dimension, spec.ResourceID)
+			}
+		case responsibility.DimensionAuthority:
+			// A managed-resource contract is structurally forbidden by #93 from
+			// minting AUTHORITY; independent Human/Product/Architecture evidence is required.
+			if evidence.Kind != responsibility.EvidenceProductAuthority &&
+				evidence.Kind != responsibility.EvidenceArchitectureAuthority &&
+				evidence.Kind != responsibility.EvidenceHumanDecision {
+				return fmt.Errorf("%w: %s for %s lacks independent authority evidence",
+					ErrOwnershipNotGrounded, dimension, spec.ResourceID)
+			}
+		}
+	}
+	return nil
+}
+
 // Admit validates ownership grounding and resolves the executable without starting anything, so a rejected
 // declaration is observable before any process exists.
 func (r *Registry) Admit(spec Spec) error {
 	if err := spec.validate(); err != nil {
+		return err
+	}
+	if err := r.verifyAcceptedOwnership(context.Background(), spec); err != nil {
 		return err
 	}
 	if _, err := exec.LookPath(spec.Executable); err != nil {
@@ -370,6 +431,17 @@ func (r *Registry) Start(ctx context.Context, spec Spec) (Resource, error) {
 			}
 			r.mu.Unlock()
 		}
+	}
+
+	// Reverify CURRENT #93 responsibility immediately before spawning, under
+	// the same mutex that reserves budget. Preflight evidence may have changed
+	// while a request waited for a slot; no stale ownership grant is cached.
+	if err := r.verifyAcceptedOwnership(ctx, spec); err != nil {
+		if item, ok := r.entries[spec.ResourceID]; ok && item.resource.State == StateQueued {
+			delete(r.entries, spec.ResourceID)
+		}
+		r.mu.Unlock()
+		return Resource{}, err
 	}
 
 	resource := Resource{ResourceID: spec.ResourceID, Kind: spec.Kind, Purpose: spec.Purpose, WorkID: spec.WorkID,
