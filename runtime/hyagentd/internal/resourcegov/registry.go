@@ -350,8 +350,14 @@ func (r *Registry) Admit(spec Spec) error {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if existing, ok := r.entries[spec.ResourceID]; ok && existing.resource.State == StateRunning {
-		return fmt.Errorf("%w: managed resource %s is already running", ErrInvalidSpec, spec.ResourceID)
+	if existing, ok := r.entries[spec.ResourceID]; ok {
+		switch existing.resource.State {
+		case StateRunning, StateRetained, StateQueued:
+			// Neither an active child nor a waiting admission can be displaced
+			// by another caller claiming the same resource identity.
+			return fmt.Errorf("%w: managed resource %s is already %s",
+				ErrInvalidSpec, spec.ResourceID, existing.resource.State)
+		}
 	}
 	return nil
 }
@@ -368,8 +374,13 @@ func (r *Registry) Start(ctx context.Context, spec Spec) (Resource, error) {
 	}
 
 	r.mu.Lock()
-	if existing, ok := r.entries[spec.ResourceID]; ok && existing.resource.State == StateQueued {
-		delete(r.entries, spec.ResourceID)
+	if existing, ok := r.entries[spec.ResourceID]; ok {
+		switch existing.resource.State {
+		case StateRunning, StateRetained, StateQueued:
+			r.mu.Unlock()
+			return Resource{}, fmt.Errorf("%w: resource %s is already %s",
+				ErrInvalidSpec, spec.ResourceID, existing.resource.State)
+		}
 	}
 	observed := r.countsLocked()
 	limitReached := r.options.GlobalLimit > 0 && observed.global >= r.options.GlobalLimit
