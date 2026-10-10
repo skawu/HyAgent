@@ -127,3 +127,24 @@ func projectSnapshot(workspace string, s *hyagentv1.StatusResponse) Snapshot {
     }
     return result
 }
+
+
+// projectAuthorizedSnapshot is the final renderer boundary. FocusWork checks
+// allowed Work at selection time, but the Goal Guard may revoke that choice
+// before any subsequent poll. Never serialize a revoked Work or its evidence
+// from a retained native focus into the WebView.
+func projectAuthorizedSnapshot(workspace, focus string, status *hyagentv1.StatusResponse) (Snapshot, bool) {
+    snapshot := projectSnapshot(workspace, status)
+    if focus == "" {
+        return snapshot, true
+    }
+    if len(focus) <= 256 {
+        for _, allowed := range snapshot.AllowedWork {
+            if allowed == focus && (!snapshot.Work.Present || snapshot.Work.ID == focus) {
+                return snapshot, true
+            }
+        }
+    }
+    snapshot.Work = WorkView{}
+    return snapshot, false
+}

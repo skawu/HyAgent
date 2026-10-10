@@ -32,11 +32,24 @@ func (b *Bridge) startup(ctx context.Context) {
     b.mu.Unlock()
 }
 func (b *Bridge) shutdown(context.Context) {
-    // The window is NOT the owner of running Work. Never kill a daemon just
-    // because its UI closes; its own Resource Governor remains responsible.
+    // Closing the last UI does not own or kill running Work. Ask the Runtime
+    // to make its own fact-based stop decision; uncertain Work must remain
+    // supervised if the daemon refuses an idle shutdown.
     b.mu.Lock()
+    root := b.root
     b.window = nil
     b.mu.Unlock()
+    if root == "" {
+        return
+    }
+    ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+    defer cancel()
+    client, err := desktopipc.DialWorkspace(ctx, root)
+    if err != nil {
+        return // absent/incompatible endpoints are never displaced
+    }
+    defer func() { _ = client.Close() }()
+    _, _ = client.GraceStop(ctx, "workbench window closed")
 }
 
 func (b *Bridge) ChooseWorkspace() Snapshot {
@@ -87,7 +100,15 @@ func (b *Bridge) Snapshot() Snapshot {
         return Snapshot{Workspace: root, Connection: "ERROR",
             Detail: fmt.Sprintf("Runtime 已连接，但事实投影无法读取：%v", err)}
     }
-    return projectSnapshot(root, status)
+    snapshot, allowed := projectAuthorizedSnapshot(root, focus, status)
+    if !allowed {
+        b.mu.Lock()
+        if b.root == root && b.focus == focus {
+            b.focus = ""
+        }
+        b.mu.Unlock()
+    }
+    return snapshot
 }
 
 // FocusWork reads details of a Work that the accepted Goal Guard has

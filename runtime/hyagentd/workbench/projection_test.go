@@ -45,3 +45,34 @@ func TestProjectionCarriesAcceptedTruthWithoutCredentials(t *testing.T) {
         t.Fatalf("no Runtime status must not manufacture a goal: %+v",offline)
     }
 }
+
+
+// A Work once permitted can be revoked between UI selections and later
+// polling. Neither its content nor its evidence may pass to the renderer.
+func TestRevokedWorkFocusIsNotProjected(t *testing.T) {
+    status := &hyagentv1.StatusResponse{
+        AllowedWork: []string{"work.other"},
+        Work: &hyagentv1.WorkProjection{
+            Present: true, WorkId: "work.revoked", Title: "should remain private",
+            ProducedEvidenceIds: []string{"evidence.revoked"},
+        },
+    }
+    revoked, allowed := projectAuthorizedSnapshot("C:/workspace", "work.revoked", status)
+    if allowed || revoked.Work.Present || revoked.Work.ID != "" || len(revoked.Work.Evidence) != 0 {
+        t.Fatalf("revoked Work cannot reach the renderer: %+v", revoked.Work)
+    }
+    if revoked.Connection != "CONNECTED" || len(revoked.AllowedWork) != 1 {
+        t.Fatalf("revocation must preserve truthful current status: %+v", revoked)
+    }
+    status.AllowedWork = []string{"work.revoked"}
+    current, allowed := projectAuthorizedSnapshot("C:/workspace", "work.revoked", status)
+    if !allowed || !current.Work.Present || current.Work.ID != "work.revoked" ||
+        len(current.Work.Evidence) != 1 {
+        t.Fatalf("an actually allowed focused Work should be visible: %+v", current.Work)
+    }
+    status.Work.WorkId = "work.other"
+    mismatched, allowed := projectAuthorizedSnapshot("C:/workspace", "work.revoked", status)
+    if allowed || mismatched.Work.Present {
+        t.Fatalf("a mismatched returned Work must fail closed: %+v", mismatched.Work)
+    }
+}
