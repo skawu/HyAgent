@@ -354,6 +354,50 @@ func TestBudgetsQueueAndReject(t *testing.T) {
 	})
 }
 
+// TestCanceledButUnreapedChildStillOccupiesCapacity holds the in-flight
+// termination boundary open deterministically. State CANCELLED is NOT a
+// physical exit signal; only command.Wait may release its capacity.
+func TestCanceledButUnreapedChildStillOccupiesCapacity(t *testing.T) {
+	registry := newTestRegistry(t, Options{GlobalLimit: 1, PerProjectLimit: 1,
+		QueueLimit: 0}, nil)
+	spec := groundTestSpec(t, registry, childSpec(t, "resource.exit.pending"))
+	registry.mu.Lock()
+	registry.entries[spec.ResourceID] = &entry{
+		resource: Resource{ResourceID: spec.ResourceID, ProjectID: spec.ProjectID,
+			State: StateCancelled}, cmd: &exec.Cmd{}, reaped: false,
+	}
+	registry.mu.Unlock()
+
+	if budget := registry.Budget(); budget.GlobalInUse != 1 {
+		t.Fatalf("not-yet-reaped OS child must retain the occupied capacity: %+v", budget)
+	}
+	if actual := registry.Reap(ctx()); len(actual) != 0 {
+		t.Fatalf("Reap must never delete a child until command.Wait completes: %+v", actual)
+	}
+	if _, err := registry.Start(ctx(), spec); !errors.Is(err, ErrInvalidSpec) {
+		t.Fatalf("same resource identity may not restart before physical exit: %v", err)
+	}
+	stopped, pending := registry.StopAll(ctx())
+	if len(stopped) != 0 || len(pending) != 1 ||
+		pending[0].ResourceID != spec.ResourceID {
+		t.Fatalf("runtime shutdown must wait for actual child exit: stopped=%+v pending=%+v",
+			stopped, pending)
+	}
+	registry.mu.Lock()
+	registry.entries[spec.ResourceID].reaped = true // deterministic equivalent of command.Wait completion
+	registry.mu.Unlock()
+	if budget := registry.Budget(); budget.GlobalInUse != 0 {
+		t.Fatalf("confirmed child exit must release its concurrency capacity: %+v", budget)
+	}
+	if stopped, pending := registry.StopAll(ctx()); len(stopped) != 0 || len(pending) != 0 {
+		t.Fatalf("fully reaped child must not block shutdown: stopped=%+v pending=%+v",
+			stopped, pending)
+	}
+	if actual := registry.Reap(ctx()); len(actual) != 1 || actual[0].ResourceID != spec.ResourceID {
+		t.Fatalf("a confirmed child exit may now be collected: %+v", actual)
+	}
+}
+
 // TestPreCancelledStartNeverSpawns verifies the native detached-child launch
 // only escapes caller cancellation AFTER an actual admitted process is started.
 func TestPreCancelledStartNeverSpawns(t *testing.T) {
