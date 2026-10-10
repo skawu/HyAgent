@@ -673,10 +673,11 @@ func (r *Registry) Cancel(ctx context.Context, resourceID string) (Resource, err
 		return resource, fmt.Errorf("%w: %s has no accepted Work settlement verifier",
 			ErrUncertainWork, resourceID)
 	}
-	command := item.cmd
 	item.resource.State = StateCancelled
-	// A cancellation request is not process completion. The Wait owner
-	// publishes FinishedAt only when the child is actually reaped.
+	// Return the admitted cancellation decision, not a racy lookup after
+	// termination: Reap may collect the record as soon as command.Wait exits.
+	// FinishedAt is intentionally empty until the OS child is truly reaped.
+	decision := item.resource
 	process := item.process
 	done := item.done
 	r.mu.Unlock()
@@ -684,10 +685,8 @@ func (r *Registry) Cancel(ctx context.Context, resourceID string) (Resource, err
 	if process != nil {
 		process.terminate(r.options.StopGrace, done)
 	}
-	_ = command
 	_ = ctx
-	resource, err := r.Get(resourceID)
-	return resource, err
+	return decision, nil
 }
 
 // Reap performs deterministic orphan cleanup: it reports the resources that terminated on their own and clears
