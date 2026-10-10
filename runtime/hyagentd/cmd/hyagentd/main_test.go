@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"os/exec"
 	"runtime"
@@ -117,5 +116,4 @@ func TestSignalShutdownKeepsUncertainChildSupervised(t *testing.T) {
 	if err != nil || reaped.State != resourcegov.StateExited {
 		t.Fatalf("the retained subprocess must exit naturally and be accounted: %+v: %v", reaped, err)
 	}
-	_ = fmt.Sprint(reaped.PID)
 }
