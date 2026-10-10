@@ -31,6 +31,7 @@ import (
 	"github.com/skawu/HyAgent/runtime/hyagentd/internal/factstore"
 	"github.com/skawu/HyAgent/runtime/hyagentd/internal/goalguard"
 	"github.com/skawu/HyAgent/runtime/hyagentd/internal/resourcegov"
+	"github.com/skawu/HyAgent/runtime/hyagentd/internal/responsibility"
 )
 
 func main() {
@@ -81,7 +82,15 @@ func run() error {
 	}
 	facts := desktopipc.NewFactProjection(store)
 
-	governor := resourcegov.New(resourcegov.Options{GlobalLimit: uint32(*globalLimit),
+	// Only CURRENT #93 accepted responsibility facts may authorize a managed process.
+	// An empty registry fails closed; no caller can mint lifecycle ownership by declaring it.
+	responsibilities, err := responsibility.Open(context.Background(), absolute)
+	if err != nil {
+		return fmt.Errorf("opening the accepted responsibility reader failed: %w", err)
+	}
+	defer func() { _ = responsibilities.Close() }()
+
+	governor := resourcegov.New(resourcegov.Options{Responsibility: responsibilities, GlobalLimit: uint32(*globalLimit),
 		PerProjectLimit: uint32(*projectLimit), QueueLimit: uint32(*queueLimit), StopGrace: *stopGrace,
 		DefaultIdleTimeout: *idleTimeout, Policy: "bounded-queue-then-reject"},
 		func(workID string) error { return facts.ActiveWorkReportsUncertain(context.Background(), workID) })
