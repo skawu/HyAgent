@@ -11,7 +11,74 @@ import (
 	"time"
 
 	"github.com/skawu/HyAgent/runtime/hyagentd/internal/provider"
+	"github.com/skawu/HyAgent/runtime/hyagentd/internal/responsibility"
 )
+
+// newTestRegistry binds an actual Factstore-backed #93 responsibility registry.
+// No fake always-allow verifier is installed: launches require current accepted facts.
+func newTestRegistry(t *testing.T, options Options, canStop func(string) error) *Registry {
+	t.Helper()
+	facts, err := responsibility.Open(context.Background(), t.TempDir())
+	if err != nil {
+		t.Fatalf("opening current #93 responsibility facts: %v", err)
+	}
+	t.Cleanup(func() { _ = facts.Close() })
+	options.Responsibility = facts
+	return New(options, canStop)
+}
+
+func groundTestSpec(t *testing.T, registry *Registry, spec Spec) Spec {
+	t.Helper()
+	facts := registry.options.Responsibility
+	if facts == nil {
+		t.Fatal("test cannot create ownership without an accepted #93 reader")
+	}
+	ctx := context.Background()
+	spec.Ownership = groundedOwnership()
+	spec.Ownership.ManagedResourceContractID = "mrc." + spec.ResourceID
+	spec.Ownership.Source = "test/managed/" + spec.ResourceID
+	if _, err := facts.RegisterResource(ctx, responsibility.Resource{ResourceID: spec.ResourceID,
+		Kind: "helper_process", DisplayName: spec.Purpose}); err != nil {
+		t.Fatalf("registering managed resource identity: %v", err)
+	}
+	contract, err := facts.RegisterResponsibilityEvidence(ctx, responsibility.ResponsibilityEvidence{
+		EvidenceID: spec.Ownership.ManagedResourceContractID,
+		Kind: responsibility.EvidenceManagedResourceContract,
+		ManagedResourceID: spec.ResourceID,
+		Locator: spec.Ownership.Source,
+		Basis: "accepted test managed-process responsibility contract",
+		CoveredDimensions: []responsibility.Dimension{
+			responsibility.DimensionLifecycle, responsibility.DimensionResource},
+	})
+	if err != nil {
+		t.Fatalf("registering accepted managed resource contract: %v", err)
+	}
+	for _, dimension := range contract.CoveredDimensions {
+		if _, err := facts.WriteResponsibilityClaim(ctx, responsibility.WriteClaimInput{
+			ClaimID: "claim." + spec.ResourceID + "." + string(dimension),
+			ResourceID: spec.ResourceID, Dimension: dimension, Party: responsibility.PartyHyAgent,
+			EvidenceID: contract.EvidenceID, Basis: contract.Basis}); err != nil {
+			t.Fatalf("writing accepted %s responsibility: %v", dimension, err)
+		}
+	}
+	authority, err := facts.RegisterResponsibilityEvidence(ctx, responsibility.ResponsibilityEvidence{
+		EvidenceID: "ev." + spec.ResourceID + ".authority",
+		Kind: responsibility.EvidenceProductAuthority,
+		Locator: "TPR-FORM-005#managed-test-resource",
+		Basis: "accepted test authority to manage this exact child",
+	})
+	if err != nil {
+		t.Fatalf("registering separate authority evidence: %v", err)
+	}
+	if _, err := facts.WriteResponsibilityClaim(ctx, responsibility.WriteClaimInput{
+		ClaimID: "claim." + spec.ResourceID + ".AUTHORITY",
+		ResourceID: spec.ResourceID, Dimension: responsibility.DimensionAuthority,
+		Party: responsibility.PartyHyAgent, EvidenceID: authority.EvidenceID,
+		Basis: authority.Basis}); err != nil {
+		t.Fatalf("writing independent authority responsibility: %v", err)
+	}
+	return spec
+}
 
 // managedProcess returns a real, long-lived OS process the governor can own. An OS utility is used rather than
 // the test binary, so the test image stays unlocked and the Go tool can clean up after the run.
@@ -66,7 +133,7 @@ func childSpec(t *testing.T, id string) Spec {
 
 func startChild(t *testing.T, registry *Registry, id string) Resource {
 	t.Helper()
-	spec := childSpec(t, id)
+	spec := groundTestSpec(t, registry, childSpec(t, id))
 	resource, err := registry.Start(ctx(), spec)
 	if err != nil {
 		t.Fatalf("starting managed resource %s: %v", id, err)
@@ -80,7 +147,7 @@ func startChild(t *testing.T, registry *Registry, id string) Resource {
 // TestOwnershipMustBeGrounded proves TP24-01's negative half: an ungrounded, external or conflicting attribution
 // is refused before any process exists.
 func TestOwnershipMustBeGrounded(t *testing.T) {
-	registry := New(Options{GlobalLimit: 2, StopGrace: 300 * time.Millisecond}, nil)
+	registry := newTestRegistry(t, Options{GlobalLimit: 2, StopGrace: 300 * time.Millisecond}, nil)
 	cases := []struct {
 		name      string
 		ownership Ownership
@@ -122,7 +189,7 @@ func TestOwnershipMustBeGrounded(t *testing.T) {
 // TestExternalProcessIsNeverGoverned proves that an external process the runtime did not start can neither be
 // observed nor controlled: there is no adoption path, and control is by resource identity, never by pid.
 func TestExternalProcessIsNotGovernable(t *testing.T) {
-	registry := New(Options{GlobalLimit: 2, StopGrace: 300 * time.Millisecond}, nil)
+	registry := newTestRegistry(t, Options{GlobalLimit: 2, StopGrace: 300 * time.Millisecond}, nil)
 	foreignExecutable, foreignArgs := managedProcess(t, 30)
 	foreign := exec.Command(foreignExecutable, foreignArgs...)
 	if err := foreign.Start(); err != nil {
@@ -162,10 +229,10 @@ func TestExternalProcessIsNotGovernable(t *testing.T) {
 // deterministically, and pressure is accounted rather than silently throttled.
 func TestBudgetsQueueAndReject(t *testing.T) {
 	t.Run("limit 1 rejects the second request with no queue", func(t *testing.T) {
-		registry := New(Options{GlobalLimit: 1, QueueLimit: 0, StopGrace: 300 * time.Millisecond}, nil)
+		registry := newTestRegistry(t, Options{GlobalLimit: 1, QueueLimit: 0, StopGrace: 300 * time.Millisecond}, nil)
 		first := startChild(t, registry, "resource.one")
 		defer func() { _, _ = registry.Cancel(ctx(), first.ResourceID) }()
-		spec := childSpec(t, "resource.two")
+		spec := groundTestSpec(t, registry, childSpec(t, "resource.two"))
 		if _, err := registry.Start(ctx(), spec); !errors.Is(err, ErrBudgetRejected) {
 			t.Fatalf("the second request must be refused at the budget, got %v", err)
 		}
@@ -176,7 +243,7 @@ func TestBudgetsQueueAndReject(t *testing.T) {
 	})
 
 	t.Run("limit 2 with a queue starts the third after a slot frees", func(t *testing.T) {
-		registry := New(Options{GlobalLimit: 2, PerProjectLimit: 2, QueueLimit: 4, StopGrace: 300 * time.Millisecond},
+		registry := newTestRegistry(t, Options{GlobalLimit: 2, PerProjectLimit: 2, QueueLimit: 4, StopGrace: 300 * time.Millisecond},
 			func(string) error { return nil })
 		first := startChild(t, registry, "resource.a")
 		second := startChild(t, registry, "resource.b")
@@ -190,7 +257,7 @@ func TestBudgetsQueueAndReject(t *testing.T) {
 		}
 		third := make(chan result, 1)
 		go func() {
-			spec := childSpec(t, "resource.c")
+			spec := groundTestSpec(t, registry, childSpec(t, "resource.c"))
 			resource, err := registry.Start(ctx(), spec)
 			third <- result{resource: resource, err: err}
 		}()
@@ -224,10 +291,10 @@ func TestBudgetsQueueAndReject(t *testing.T) {
 	})
 
 	t.Run("per-project limit bounds one project", func(t *testing.T) {
-		registry := New(Options{GlobalLimit: 4, PerProjectLimit: 1, QueueLimit: 0, StopGrace: 300 * time.Millisecond}, nil)
+		registry := newTestRegistry(t, Options{GlobalLimit: 4, PerProjectLimit: 1, QueueLimit: 0, StopGrace: 300 * time.Millisecond}, nil)
 		first := startChild(t, registry, "resource.p1")
 		defer func() { _, _ = registry.Cancel(ctx(), first.ResourceID) }()
-		other := childSpec(t, "resource.p2")
+		other := groundTestSpec(t, registry, childSpec(t, "resource.p2"))
 		if _, err := registry.Start(ctx(), other); !errors.Is(err, ErrBudgetRejected) {
 			t.Fatalf("the per-project budget must bound one project, got %v", err)
 		}
@@ -238,7 +305,7 @@ func TestBudgetsQueueAndReject(t *testing.T) {
 // launches at the exact global/project capacity boundary. One released slot must
 // admit exactly one contender; a second admission requires the next release.
 func TestQueuedContendersNeverShareOneSlot(t *testing.T) {
-	registry := New(Options{GlobalLimit: 1, PerProjectLimit: 1, QueueLimit: 3,
+	registry := newTestRegistry(t, Options{GlobalLimit: 1, PerProjectLimit: 1, QueueLimit: 3,
 		StopGrace: 300 * time.Millisecond}, func(string) error { return nil })
 	first := startChild(t, registry, "resource.queue.initial")
 	defer func() { _, _ = registry.Cancel(ctx(), first.ResourceID) }()
@@ -251,7 +318,7 @@ func TestQueuedContendersNeverShareOneSlot(t *testing.T) {
 	waitCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	for index := 0; index < 3; index++ {
-		spec := childSpec(t, fmt.Sprintf("resource.queue.waiter.%d", index))
+		spec := groundTestSpec(t, registry, childSpec(t, fmt.Sprintf("resource.queue.waiter.%d", index)))
 		defer func(id string) { _, _ = registry.Cancel(ctx(), id) }(spec.ResourceID)
 		go func(candidate Spec) {
 			resource, err := registry.Start(waitCtx, candidate)
@@ -297,7 +364,7 @@ func TestQueuedContendersNeverShareOneSlot(t *testing.T) {
 // TestLifecycleSamplingAndOrphanCleanup proves TP24-01/TP24-04: real pid, real OS sampling, deterministic
 // termination and orphan cleanup, and that sampling is never invented.
 func TestLifecycleSamplingAndOrphanCleanup(t *testing.T) {
-	registry := New(Options{GlobalLimit: 2, StopGrace: 3 * time.Second}, func(string) error { return nil })
+	registry := newTestRegistry(t, Options{GlobalLimit: 2, StopGrace: 3 * time.Second}, func(string) error { return nil })
 	resource := startChild(t, registry, "resource.sampled")
 	if !processRunning(resource.PID) {
 		t.Fatalf("the managed pid %d must be a running OS process", resource.PID)
@@ -339,14 +406,14 @@ func TestLifecycleSamplingAndOrphanCleanup(t *testing.T) {
 // whose effect is uncertain is retained and reported instead of being blind-killed.
 func TestUncertainWorkIsRetainedNotKilled(t *testing.T) {
 	uncertain := errors.New("work.tp24.uncertain: execution is UNCERTAIN")
-	registry := New(Options{GlobalLimit: 2, StopGrace: time.Second},
+	registry := newTestRegistry(t, Options{GlobalLimit: 2, StopGrace: time.Second},
 		func(workID string) error {
 			if workID == "work.tp24" {
 				return uncertain
 			}
 			return nil
 		})
-	uncertainSpec := childSpec(t, "resource.uncertain")
+	uncertainSpec := groundTestSpec(t, registry, childSpec(t, "resource.uncertain"))
 	// a short-lived child, so the deliberately retained process exits on its own and the test leaks nothing
 	uncertainSpec.Executable, uncertainSpec.Args = managedProcess(t, 3)
 	resource, err := registry.Start(ctx(), uncertainSpec)
@@ -371,7 +438,7 @@ func TestUncertainWorkIsRetainedNotKilled(t *testing.T) {
 		t.Fatal("the retained process must survive the grace stop")
 	}
 	// and a resource whose work is provably settled is stopped
-	settledSpec := childSpec(t, "resource.settled")
+	settledSpec := groundTestSpec(t, registry, childSpec(t, "resource.settled"))
 	settledSpec.WorkID = "work.tp24.settled"
 	settled, err := registry.Start(ctx(), settledSpec)
 	if err != nil {
@@ -387,9 +454,9 @@ func TestUncertainWorkIsRetainedNotKilled(t *testing.T) {
 
 // TestIdlePolicyStopsIdleResources proves the idle policy is applied and reported.
 func TestIdlePolicyStopsIdleResources(t *testing.T) {
-	registry := New(Options{GlobalLimit: 2, DefaultIdleTimeout: 50 * time.Millisecond,
+	registry := newTestRegistry(t, Options{GlobalLimit: 2, DefaultIdleTimeout: 50 * time.Millisecond,
 		StopGrace: 2 * time.Second}, func(string) error { return nil })
-	idleSpec := childSpec(t, "resource.idle")
+	idleSpec := groundTestSpec(t, registry, childSpec(t, "resource.idle"))
 	idleSpec.Executable, idleSpec.Args = idleProcess(t, 30)
 	resource, err := registry.Start(ctx(), idleSpec)
 	if err != nil {
