@@ -2,10 +2,13 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
@@ -172,5 +175,35 @@ func registerAcceptedManagedChild(t *testing.T, facts *responsibility.Registry, 
 		Dimension: responsibility.DimensionAuthority, Party: responsibility.PartyHyAgent,
 		EvidenceID: authority.EvidenceID, Basis: authority.Basis}); err != nil {
 		t.Fatalf("write accepted authority claim: %v", err)
+	}
+}
+
+// TestPublicEndpointDiagnosticsNeverPrintBearer proves stdout and the machine
+// report use one intentionally redacted projection.
+func TestPublicEndpointDiagnosticsNeverPrintBearer(t *testing.T) {
+	endpoint := desktopipc.Endpoint{
+		RuntimeInstanceID: "rt-public-test", SessionToken: "SENSITIVE-BEARER-MUST-NOT-APPEAR",
+		PID: os.Getpid(), Port: 12345, WorkspaceID: "ws-test", ProtocolVersion: desktopipc.ProtocolVersion,
+	}
+	public, err := json.Marshal(publicEndpointReport(endpoint, "private-endpoint.json", 11))
+	if err != nil {
+		t.Fatalf("encode stdout projection: %v", err)
+	}
+	if strings.Contains(string(public), endpoint.SessionToken) || strings.Contains(string(public), "session_token") {
+		t.Fatalf("stdout projection exposed bearer metadata: %s", public)
+	}
+	if !strings.Contains(string(public), endpoint.RuntimeInstanceID) {
+		t.Fatal("public diagnostics must retain instance identity without bearer")
+	}
+	path := filepath.Join(t.TempDir(), "runtime-report.json")
+	if err := writeReport(path, endpoint, "private-endpoint.json", 11); err != nil {
+		t.Fatalf("write redacted diagnostics: %v", err)
+	}
+	report, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read diagnostics: %v", err)
+	}
+	if strings.Contains(string(report), endpoint.SessionToken) || strings.Contains(string(report), "session_token") {
+		t.Fatalf("machine-readable diagnostic report exposed bearer: %s", report)
 	}
 }
