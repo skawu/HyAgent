@@ -2,6 +2,7 @@ package desktopipc
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -24,20 +25,24 @@ import (
 	"github.com/skawu/HyAgent/runtime/hyagentd/internal/goalguard"
 	"github.com/skawu/HyAgent/runtime/hyagentd/internal/provider"
 	"github.com/skawu/HyAgent/runtime/hyagentd/internal/resourcegov"
+	"github.com/skawu/HyAgent/runtime/hyagentd/internal/responsibility"
 )
 
 // harness wires the accepted runtimes into a real local gRPC server exactly as cmd/hyagentd does.
 type harness struct {
-	t          *testing.T
-	workspace  string
-	guard      *goalguard.Guard
-	store      *factstore.Store
-	governor   *resourcegov.Registry
-	server     *Server
-	grpcServer *grpc.Server
-	listener   net.Listener
-	endpoint   Endpoint
-	client     *Client
+	t         *testing.T
+	workspace string
+	guard     *goalguard.Guard
+	store     *factstore.Store
+	// responsibilities is the accepted #93 reader the governor verifies ownership against, exactly as the
+	// production runtime binds it.
+	responsibilities *responsibility.Registry
+	governor         *resourcegov.Registry
+	server           *Server
+	grpcServer       *grpc.Server
+	listener         net.Listener
+	endpoint         Endpoint
+	client           *Client
 }
 
 func newHarness(t *testing.T) *harness {
@@ -59,7 +64,15 @@ func newHarness(t *testing.T) *harness {
 		t.Fatalf("reading the accepted schema version: %v", err)
 	}
 	facts := NewFactProjection(store)
-	governor := resourcegov.New(resourcegov.Options{GlobalLimit: 2, StopGrace: 300 * time.Millisecond},
+	// The accepted #93 responsibility reader is bound exactly as cmd/hyagentd binds it. Without it the governor
+	// fails every Start closed ("no accepted #93 responsibility reader is bound"), so a harness that omitted it
+	// could not exercise the real grounding rule at all.
+	responsibilities, err := responsibility.Open(context.Background(), workspace)
+	if err != nil {
+		t.Fatalf("opening the accepted responsibility reader: %v", err)
+	}
+	governor := resourcegov.New(resourcegov.Options{Responsibility: responsibilities, GlobalLimit: 2,
+		StopGrace: 300 * time.Millisecond},
 		func(workID string) error { return facts.ActiveWorkReportsUncertain(context.Background(), workID) })
 	workspaceID, err := WorkspaceIdentity(workspace)
 	if err != nil {
@@ -103,12 +116,14 @@ func newHarness(t *testing.T) *harness {
 	if err != nil {
 		t.Fatalf("dialling the runtime: %v", err)
 	}
-	h := &harness{t: t, workspace: workspace, guard: guard, store: store, governor: governor, server: server,
-		grpcServer: grpcServer, listener: listener, endpoint: endpoint, client: client}
+	h := &harness{t: t, workspace: workspace, guard: guard, store: store, responsibilities: responsibilities,
+		governor: governor, server: server, grpcServer: grpcServer, listener: listener, endpoint: endpoint,
+		client: client}
 	t.Cleanup(func() {
 		_ = client.Close()
 		grpcServer.Stop()
 		_ = RemoveEndpoint(workspace, instanceID)
+		_ = responsibilities.Close()
 		_ = store.Close()
 		_ = guard.Close()
 	})
@@ -409,6 +424,123 @@ func TestProjectionReflectsAcceptedFacts(t *testing.T) {
 	}
 }
 
+// openAcceptedLoopWithWork opens the accepted Native Agent Loop on the harness workspace and registers one real
+// Work, so a managed resource or projection can reference genuine accepted Work instead of a bare label.
+func openAcceptedLoopWithWork(t *testing.T, h *harness, workID string) *agentloop.Loop {
+	t.Helper()
+	registry, err := agentloop.NewToolRegistry(declaredTool{})
+	if err != nil {
+		t.Fatalf("registry: %v", err)
+	}
+	loop, err := agentloop.Open(context.Background(), h.workspace, agentloop.Options{
+		Provider: agentloop.NewScriptedProvider(), Tools: registry})
+	if err != nil {
+		t.Fatalf("opening the accepted loop: %v", err)
+	}
+	if _, err := loop.RegisterWork(context.Background(), agentloop.Work{WorkID: workID,
+		Title: "serve the managed desktop resource", WorkClass: "work.desktop", ActionClass: "work.desktop",
+		ServesOutcome: testContract().ExpectedOutcome}); err != nil {
+		_ = loop.Close()
+		t.Fatalf("registering the served work: %v", err)
+	}
+	return loop
+}
+
+// TestUnattributedResourceIsRetainedNotKilled proves the accepted safety rule at the governor boundary: a real
+// owned process whose work effect cannot be proven settled is never blind-killed. The refusal is reported, the
+// process keeps running under supervision until it exits on its own, and the projection never claims a stop that
+// did not happen.
+func TestUnattributedResourceIsRetainedNotKilled(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+
+	executable, args := managedShortFixture(t)
+	spec := resourcegov.Spec{ResourceID: "resource.desktop.unattributed", Kind: resourcegov.KindProcess,
+		Purpose: "helper without accepted work attribution", Principal: "hyagentd",
+		Executable: executable, Args: args, ProjectID: "project.desktop",
+		Ownership: resourcegov.Ownership{State: provider.OwnerKnown, Party: provider.PartyHyAgent,
+			Basis: provider.BasisManagedResourceContract, Source: "owner decision: managed runtime process",
+			ManagedResourceContractID: "mrc.p0a08.unattributed"}}
+	registerGroundedOwnership(t, h.responsibilities, spec)
+	resource, err := h.governor.Start(ctx, spec)
+	if err != nil {
+		t.Fatalf("starting the managed resource: %v", err)
+	}
+
+	if _, err := h.governor.Cancel(ctx, resource.ResourceID); !errors.Is(err, resourcegov.ErrUncertainWork) {
+		t.Fatalf("a resource with no accepted Work attribution must not be stopped: %v", err)
+	}
+	live, err := h.governor.Get(resource.ResourceID)
+	if err != nil {
+		t.Fatalf("reading the retained resource: %v", err)
+	}
+	if live.State == resourcegov.StateExited || live.State == resourcegov.StateCancelled {
+		t.Fatalf("a refused stop must not have terminated the real process: %+v", live)
+	}
+	resources, err := h.client.Resources(ctx)
+	if err != nil {
+		t.Fatalf("listing owned resources: %v", err)
+	}
+	if len(resources.GetResources()) != 1 || resources.GetResources()[0].GetState() == "CANCELLED" {
+		t.Fatalf("the projection must still show the supervised resource, not a stop that never happened: %+v",
+			resources.GetResources())
+	}
+
+	// supervision continues: the refused process is still accounted when it exits on its own
+	waitForCondition(t, 20*time.Second, func() bool {
+		current, err := h.governor.Get(resource.ResourceID)
+		return err == nil && current.State == resourcegov.StateExited
+	}, "the retained process must stay supervised until it really exits")
+}
+
+// registerGroundedOwnership writes the accepted #93 facts the governor verifies, through the real
+// responsibility API rather than a fake ownership callback. The governor still reads them back through the
+// accepted reader, so a resource whose managed contract or independent authority evidence is missing continues
+// to fail closed.
+func registerGroundedOwnership(t *testing.T, responsibilities *responsibility.Registry, spec resourcegov.Spec) {
+	t.Helper()
+	ctx := context.Background()
+	if _, err := responsibilities.RegisterResource(ctx, responsibility.Resource{
+		ResourceID: spec.ResourceID, Kind: "helper_process", DisplayName: spec.Purpose}); err != nil {
+		t.Fatalf("register accepted resource: %v", err)
+	}
+	contract, err := responsibilities.RegisterResponsibilityEvidence(ctx, responsibility.ResponsibilityEvidence{
+		EvidenceID:        spec.Ownership.ManagedResourceContractID,
+		Kind:              responsibility.EvidenceManagedResourceContract,
+		ManagedResourceID: spec.ResourceID,
+		Locator:           spec.Ownership.Source,
+		Basis:             "accepted managed runtime process contract",
+		CoveredDimensions: []responsibility.Dimension{
+			responsibility.DimensionLifecycle, responsibility.DimensionResource},
+	})
+	if err != nil {
+		t.Fatalf("register managed resource contract evidence: %v", err)
+	}
+	for _, dimension := range contract.CoveredDimensions {
+		if _, err := responsibilities.WriteResponsibilityClaim(ctx, responsibility.WriteClaimInput{
+			ClaimID: "claim." + spec.ResourceID + "." + string(dimension), ResourceID: spec.ResourceID,
+			Dimension: dimension, Party: responsibility.PartyHyAgent, EvidenceID: contract.EvidenceID,
+			Basis: contract.Basis}); err != nil {
+			t.Fatalf("write accepted %s claim: %v", dimension, err)
+		}
+	}
+	authority, err := responsibilities.RegisterResponsibilityEvidence(ctx, responsibility.ResponsibilityEvidence{
+		EvidenceID: "ev." + spec.ResourceID + ".authority",
+		Kind:       responsibility.EvidenceProductAuthority,
+		Locator:    "TPR-FORM-005#test-owned-resource",
+		Basis:      "independent product authority for the test owned process",
+	})
+	if err != nil {
+		t.Fatalf("register authority evidence: %v", err)
+	}
+	if _, err := responsibilities.WriteResponsibilityClaim(ctx, responsibility.WriteClaimInput{
+		ClaimID: "claim." + spec.ResourceID + ".AUTHORITY", ResourceID: spec.ResourceID,
+		Dimension: responsibility.DimensionAuthority, Party: responsibility.PartyHyAgent,
+		EvidenceID: authority.EvidenceID, Basis: authority.Basis}); err != nil {
+		t.Fatalf("write accepted authority claim: %v", err)
+	}
+}
+
 // TestOwnedResourceProjection proves TP24-01/TP24-03 at the contract boundary: the runtime projects the real
 // owned process with grounded attribution and measured counters, and never an external process.
 func TestOwnedResourceProjection(t *testing.T) {
@@ -416,12 +548,18 @@ func TestOwnedResourceProjection(t *testing.T) {
 	ctx := context.Background()
 
 	executable, args := managedFixture(t)
+	// A managed resource is only provably safe to stop when the accepted loop can read the Work it serves, so
+	// this fixture serves a real accepted Work rather than an empty attribution (which the runtime must treat as
+	// unprovable and retain).
+	loop := openAcceptedLoopWithWork(t, h, "work.desktop.helper")
+	defer func() { _ = loop.Close() }()
 	spec := resourcegov.Spec{ResourceID: "resource.desktop.helper", Kind: resourcegov.KindProcess,
-		Purpose: "desktop helper owned by the runtime", WorkID: "", Principal: "hyagentd",
+		Purpose: "desktop helper owned by the runtime", WorkID: "work.desktop.helper", Principal: "hyagentd",
 		Executable: executable, Args: args, ProjectID: "project.desktop",
 		Ownership: resourcegov.Ownership{State: provider.OwnerKnown, Party: provider.PartyHyAgent,
 			Basis: provider.BasisManagedResourceContract, Source: "owner decision: managed runtime process",
 			ManagedResourceContractID: "mrc.p0a08.managed-process"}}
+	registerGroundedOwnership(t, h.responsibilities, spec)
 	resource, err := h.governor.Start(ctx, spec)
 	if err != nil {
 		t.Fatalf("starting the managed resource: %v", err)
@@ -536,7 +674,7 @@ func TestProjectionFingerprintCoversChangesWithoutClockNoise(t *testing.T) {
 			s.Attention.Reasons = append(s.Attention.Reasons, "human choice required")
 		},
 		"resource sample": func(s *hyagentv1.StatusResponse) { s.Resources[0].RssBytes += 4096 },
-		"budget counter": func(s *hyagentv1.StatusResponse) { s.Budget.GlobalInUse = 2 },
+		"budget counter":  func(s *hyagentv1.StatusResponse) { s.Budget.GlobalInUse = 2 },
 	}
 	for name, mutate := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -568,6 +706,24 @@ func (declaredTool) Invoke(_ context.Context, _ agentloop.ToolRequest) agentloop
 		// work's obligations without inventing anything
 		ProducedEvidence: []string{"ev.desktop"},
 		Summary:          "probe ran"}
+}
+
+// managedShortFixture returns a real owned process that ends on its own quickly, so a test that must NOT kill it
+// can still observe natural completion and leave no stray process behind.
+func managedShortFixture(t *testing.T) (string, []string) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		executable, err := exec.LookPath("cmd.exe")
+		if err != nil {
+			t.Skipf("TOOL_NOT_FOUND: cmd.exe is required for the managed fixture: %v", err)
+		}
+		return executable, []string{"/c", "ping -n 3 127.0.0.1 >nul"}
+	}
+	executable, err := exec.LookPath("sleep")
+	if err != nil {
+		t.Skipf("TOOL_NOT_FOUND: sleep is required for the managed fixture: %v", err)
+	}
+	return executable, []string{"2"}
 }
 
 // managedFixture returns a real long-lived OS process for the resource projection test.

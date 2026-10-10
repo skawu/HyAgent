@@ -222,14 +222,14 @@ type Registry struct {
 }
 
 type entry struct {
-	resource    Resource
+	resource Resource
 	// queueSequence binds a waiter to exactly one queue admission. A canceled
 	// resource ID may be reused only after the old waiter has been invalidated.
 	queueSequence uint64
 	// reaped becomes true only after cmd.Wait observes the actual OS process exit.
 	// CANCELLED is a requested termination, not proof that the child is gone.
-	reaped      bool
-	cmd         *exec.Cmd
+	reaped bool
+	cmd    *exec.Cmd
 	// done is closed by the single command.Wait owner after OS exit is recorded.
 	done        chan struct{}
 	process     *processSample
