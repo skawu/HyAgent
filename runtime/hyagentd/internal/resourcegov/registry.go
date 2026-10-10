@@ -448,6 +448,17 @@ func (r *Registry) Start(ctx context.Context, spec Spec) (Resource, error) {
 		}
 	}
 
+	// WithoutCancel below intentionally keeps an already-started child alive
+	// beyond the caller RPC. It must NEVER turn a canceled pre-spawn request
+	// into a new process. Honor cancellation while the reserved slot is locked.
+	if err := ctx.Err(); err != nil {
+		if item, ok := r.entries[spec.ResourceID]; ok &&
+			item.resource.State == StateQueued {
+			delete(r.entries, spec.ResourceID)
+		}
+		r.mu.Unlock()
+		return Resource{}, err
+	}
 	// Reverify CURRENT #93 responsibility immediately before spawning, under
 	// the same mutex that reserves budget. Preflight evidence may have changed
 	// while a request waited for a slot; no stale ownership grant is cached.
@@ -459,6 +470,16 @@ func (r *Registry) Start(ctx context.Context, spec Spec) (Resource, error) {
 		return Resource{}, err
 	}
 
+	// Responsibility fact reads may block; re-check the caller cancellation
+	// once more immediately before invoking the actual OS process creation.
+	if err := ctx.Err(); err != nil {
+		if item, ok := r.entries[spec.ResourceID]; ok &&
+			item.resource.State == StateQueued {
+			delete(r.entries, spec.ResourceID)
+		}
+		r.mu.Unlock()
+		return Resource{}, err
+	}
 	resource := Resource{ResourceID: spec.ResourceID, Kind: spec.Kind, Purpose: spec.Purpose, WorkID: spec.WorkID,
 		Principal: spec.Principal, Executable: resolved, ProjectID: spec.ProjectID, State: StateRunning,
 		Ownership: spec.Ownership, Attempts: 1, AdmittedUnderGlobalBudget: r.options.GlobalLimit,
