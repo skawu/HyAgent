@@ -37,5 +37,23 @@ export const useWorkbench = defineStore('workbench-ui', () => {
   const refresh = () => invoke('Snapshot')
   const choose = () => invoke('ChooseWorkspace')
   const startRuntime = () => invoke('StartRuntime')
-  return { snapshot, busy, lastError, connected, attentionRequired, refresh, choose, startRuntime }
+  async function focusWork(workId: string) {
+    if (busy.value) return
+    busy.value = true
+    try {
+      const host = bridge()
+      if (!host) {
+        lastError.value = '原生 Runtime 桥接未就绪'
+        return
+      }
+      snapshot.value = await host.FocusWork(workId)
+      lastError.value = ''
+    } catch (error) {
+      lastError.value = error instanceof Error ? error.message : String(error)
+      if (snapshot.value) snapshot.value = { ...snapshot.value, connection: 'DISCONNECTED' }
+    } finally {
+      busy.value = false
+    }
+  }
+  return { snapshot, busy, lastError, connected, attentionRequired, refresh, choose, startRuntime, focusWork }
 })
