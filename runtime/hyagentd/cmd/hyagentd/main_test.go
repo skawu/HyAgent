@@ -13,6 +13,7 @@ import (
 
 	"github.com/skawu/HyAgent/runtime/hyagentd/internal/provider"
 	"github.com/skawu/HyAgent/runtime/hyagentd/internal/resourcegov"
+	"github.com/skawu/HyAgent/runtime/hyagentd/internal/responsibility"
 )
 
 func testManagedChild(t *testing.T) (string, []string) {
@@ -36,7 +37,13 @@ func testManagedChild(t *testing.T) (string, []string) {
 // substitute for Windows console control-event delivery testing.
 func TestSignalShutdownKeepsUncertainChildSupervised(t *testing.T) {
 	binary, args := testManagedChild(t)
-	governor := resourcegov.New(resourcegov.Options{GlobalLimit: 1, PerProjectLimit: 1,
+	facts, err := responsibility.Open(context.Background(), t.TempDir())
+	if err != nil {
+		t.Fatalf("opening accepted #93 responsibility facts: %v", err)
+	}
+	defer func() { _ = facts.Close() }()
+	governor := resourcegov.New(resourcegov.Options{Responsibility: facts,
+		GlobalLimit: 1, PerProjectLimit: 1,
 		QueueLimit: 0, StopGrace: 100 * time.Millisecond},
 		func(workID string) error { return errors.New("UNCERTAIN: " + workID) })
 	spec := resourcegov.Spec{ResourceID: "resource.signal.child", Kind: resourcegov.KindProcess,
@@ -44,6 +51,7 @@ func TestSignalShutdownKeepsUncertainChildSupervised(t *testing.T) {
 		Principal: "hyagentd-test", Executable: binary, Args: args,
 		Ownership: resourcegov.Ownership{State: provider.OwnerKnown, Party: provider.PartyHyAgent,
 			Basis: provider.BasisManagedResourceContract, Source: "test contract", ManagedResourceContractID: "mrc.signal"}}
+	registerAcceptedManagedChild(t, facts, spec)
 	child, err := governor.Start(context.Background(), spec)
 	if err != nil {
 		t.Fatalf("starting actual OS process: %v", err)
@@ -115,5 +123,49 @@ func TestSignalShutdownKeepsUncertainChildSupervised(t *testing.T) {
 	reaped, err := governor.Get(child.ResourceID)
 	if err != nil || reaped.State != resourcegov.StateExited {
 		t.Fatalf("the retained subprocess must exit naturally and be accounted: %+v: %v", reaped, err)
+	}
+}
+
+// registerAcceptedManagedChild uses the actual #93 Factstore API, not a fake
+// ownership callback, so the subprocess/signal test exercises the production guard.
+func registerAcceptedManagedChild(t *testing.T, facts *responsibility.Registry, spec resourcegov.Spec) {
+	t.Helper()
+	ctx := context.Background()
+	if _, err := facts.RegisterResource(ctx, responsibility.Resource{
+		ResourceID: spec.ResourceID, Kind: "helper_process", DisplayName: spec.Purpose}); err != nil {
+		t.Fatalf("register accepted resource: %v", err)
+	}
+	contract, err := facts.RegisterResponsibilityEvidence(ctx, responsibility.ResponsibilityEvidence{
+		EvidenceID: spec.Ownership.ManagedResourceContractID,
+		Kind: responsibility.EvidenceManagedResourceContract,
+		ManagedResourceID: spec.ResourceID, Locator: spec.Ownership.Source,
+		Basis: "accepted managed child subprocess contract",
+		CoveredDimensions: []responsibility.Dimension{
+			responsibility.DimensionLifecycle, responsibility.DimensionResource},
+	})
+	if err != nil {
+		t.Fatalf("register contract evidence: %v", err)
+	}
+	for _, dim := range contract.CoveredDimensions {
+		if _, err := facts.WriteResponsibilityClaim(ctx, responsibility.WriteClaimInput{
+			ClaimID: "claim." + spec.ResourceID + "." + string(dim),
+			ResourceID: spec.ResourceID, Dimension: dim, Party: responsibility.PartyHyAgent,
+			EvidenceID: contract.EvidenceID, Basis: contract.Basis}); err != nil {
+			t.Fatalf("write accepted %s claim: %v", dim, err)
+		}
+	}
+	authority, err := facts.RegisterResponsibilityEvidence(ctx, responsibility.ResponsibilityEvidence{
+		EvidenceID: "ev." + spec.ResourceID + ".authority",
+		Kind: responsibility.EvidenceProductAuthority, Locator: "TPR-FORM-005#test-managed-child",
+		Basis: "independent product authority for the test child",
+	})
+	if err != nil {
+		t.Fatalf("register authority evidence: %v", err)
+	}
+	if _, err := facts.WriteResponsibilityClaim(ctx, responsibility.WriteClaimInput{
+		ClaimID: "claim." + spec.ResourceID + ".AUTHORITY", ResourceID: spec.ResourceID,
+		Dimension: responsibility.DimensionAuthority, Party: responsibility.PartyHyAgent,
+		EvidenceID: authority.EvidenceID, Basis: authority.Basis}); err != nil {
+		t.Fatalf("write accepted authority claim: %v", err)
 	}
 }
