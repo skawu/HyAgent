@@ -574,6 +574,13 @@ func (r *Registry) wait(resourceID string, command *exec.Cmd, done chan struct{}
 		// an old waiter must never publish its exit into the new child entry.
 		return
 	}
+	// Release the native Windows process handle on both normal exit and
+	// cancellation, never while the child is still running. The platform
+	// helper is idempotent; this also prevents long-running Agent sessions
+	// from leaking one OpenProcess handle per completed Work.
+	if item.process != nil {
+		item.process.close()
+	}
 	item.reaped = true
 	item.resource.FinishedAt = r.now()
 	if command.ProcessState != nil {
