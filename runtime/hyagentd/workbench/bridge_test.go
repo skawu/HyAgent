@@ -1,0 +1,285 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	goruntime "runtime"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/skawu/HyAgent/runtime/hyagentd/internal/agentloop"
+	"github.com/skawu/HyAgent/runtime/hyagentd/internal/desktopipc"
+	"github.com/skawu/HyAgent/runtime/hyagentd/internal/goalguard"
+)
+
+// probeTool is the minimal accepted tool the seeded loop needs; the bridge tests never invoke it.
+type probeTool struct{}
+
+func (probeTool) Spec() agentloop.ToolSpec {
+	return agentloop.ToolSpec{ToolID: "tool.workbench.probe", Capability: agentloop.CapabilityReadOnly,
+		Summary: "read-only probe used by the workbench bridge test"}
+}
+
+func (probeTool) Invoke(_ context.Context, _ agentloop.ToolRequest) agentloop.ToolOutcome {
+	return agentloop.ToolOutcome{Resolution: agentloop.ResolutionResolved, Started: true,
+		ResolvedExecutable: "in-process fixture", Transport: "in-process",
+		Assertion: "the probe ran", AssertionSatisfied: true, SideEffect: agentloop.SideEffectNotStarted,
+		Summary: "probe ran"}
+}
+
+// seedAcceptedWorkspace writes genuine accepted facts (a Goal and one Work) through the accepted APIs, so the
+// bridge tests exercise the real Runtime projection instead of a hand-made JSON fixture.
+func seedAcceptedWorkspace(t *testing.T, workID string) string {
+	t.Helper()
+	workspace := t.TempDir()
+	guard, err := goalguard.Open(context.Background(), workspace)
+	if err != nil {
+		t.Fatalf("opening the accepted goal guard: %v", err)
+	}
+	contract := goalguard.GoalContract{
+		Why:              "ship a governed desktop workbench",
+		StateChange:      "the workbench reflects accepted runtime truth",
+		ExpectedOutcome:  "a real Workbench connected to a real runtime",
+		Scope:            []string{"work.desktop"},
+		OutOfScope:       []string{"work.unrelated"},
+		Invariants:       []string{"the renderer never holds the bearer"},
+		RequiredEvidence: []string{"ev.workbench"},
+		Acceptance:       []string{"owner review"},
+		StopConditions:   []string{"STOP_IF_CANCELLED"},
+		BlockingBoundary: "blocked only when the runtime cannot be reached",
+		HumanDecisions:   []string{"scope change"},
+	}
+	if _, err := guard.BootstrapGoal(context.Background(), "goal.p0a08", contract); err != nil {
+		t.Fatalf("bootstrapping the accepted goal: %v", err)
+	}
+	if err := guard.Close(); err != nil {
+		t.Fatalf("closing the goal guard: %v", err)
+	}
+	registry, err := agentloop.NewToolRegistry(probeTool{})
+	if err != nil {
+		t.Fatalf("registry: %v", err)
+	}
+	loop, err := agentloop.Open(context.Background(), workspace, agentloop.Options{
+		Provider: agentloop.NewScriptedProvider(), Tools: registry})
+	if err != nil {
+		t.Fatalf("opening the accepted loop: %v", err)
+	}
+	defer func() { _ = loop.Close() }()
+	if _, err := loop.RegisterWork(context.Background(), agentloop.Work{WorkID: workID,
+		Title: "serve the desktop workbench", WorkClass: "work.desktop", ActionClass: "work.desktop",
+		ServesOutcome: contract.ExpectedOutcome}); err != nil {
+		t.Fatalf("registering the accepted work: %v", err)
+	}
+	publishAllowedWork(t, workspace, workID)
+	return workspace
+}
+
+// publishAllowedWork publishes a genuine Goal Guard allowed-work set through the accepted admission flow, so the
+// bridge is tested against a real Guard exposure rather than an invented one. The boundary is recorded as already
+// cleared, which is the accepted shape for "recovery satisfied, this work is still allowed".
+func publishAllowedWork(t *testing.T, workspace, workID string) {
+	t.Helper()
+	guard, err := goalguard.Open(context.Background(), workspace)
+	if err != nil {
+		t.Fatalf("reopening the accepted goal guard: %v", err)
+	}
+	defer func() { _ = guard.Close() }()
+	current, err := guard.CurrentGoal(context.Background())
+	if err != nil {
+		t.Fatalf("reading the accepted goal: %v", err)
+	}
+	decision, err := guard.Admit(context.Background(), goalguard.AdmissionRequest{
+		ActionID:         "act.boundary.workbench",
+		GoalID:           current.GoalID,
+		ExpectedRevision: current.Revision,
+		ServesOutcome:    current.Contract.ExpectedOutcome,
+		AdvancesEvidence: append([]string{}, current.Contract.RequiredEvidence...),
+		ActionClass:      "work.desktop",
+		MutationClass:    goalguard.MutationBlockingBoundary,
+	})
+	if err != nil {
+		t.Fatalf("admitting the boundary mutation: %v", err)
+	}
+	if !decision.Allowed || decision.Grant == nil {
+		t.Fatalf("the accepted guard refused a legitimate boundary admission: %+v", decision)
+	}
+	if _, err := guard.SetBlockingBoundary(context.Background(), decision.Grant, goalguard.BlockingBoundary{
+		BlockerID:      "blocker.workbench.fixture",
+		BlockerType:    "VERIFICATION_PENDING",
+		BlockedOutcome: current.Contract.ExpectedOutcome,
+		AffectedWork:   []string{},
+		StillAllowedWork: []string{
+			workID,
+		},
+		ForbiddenExpansion:         []string{"work.unrelated"},
+		SafetyAuthorityConsequence: "unrelated work stays closed",
+		Freshness:                  "current",
+		RecoveryCondition:          "the accepted review completes",
+		Cleared:                    true,
+	}); err != nil {
+		t.Fatalf("publishing the allowed work set: %v", err)
+	}
+}
+
+// buildDaemon builds the real standalone runtime that the packaged Workbench starts.
+func buildDaemon(t *testing.T) string {
+	t.Helper()
+	output := filepath.Join(t.TempDir(), "hyagentd.exe")
+	command := exec.Command("go", "build", "-o", output, "../cmd/hyagentd")
+	if combined, err := command.CombinedOutput(); err != nil {
+		t.Fatalf("building the real daemon: %v: %s", err, combined)
+	}
+	return output
+}
+
+// installDaemonBesideTestBinary reproduces the packaged layout: the daemon sits next to the application binary,
+// which is the only place StartRuntime will look.
+func installDaemonBesideTestBinary(t *testing.T, built string) {
+	t.Helper()
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatalf("resolving the test binary: %v", err)
+	}
+	payload, err := os.ReadFile(built)
+	if err != nil {
+		t.Fatalf("reading the built daemon: %v", err)
+	}
+	destination := filepath.Join(filepath.Dir(self), "hyagentd.exe")
+	if err := os.WriteFile(destination, payload, 0o755); err != nil {
+		t.Fatalf("installing the daemon beside the application: %v", err)
+	}
+	t.Cleanup(func() { _ = os.Remove(destination) })
+}
+
+// TestBridgeWithoutWorkspaceRefusesEveryOperation proves the UI cannot reach the Runtime before a real
+// workspace was chosen: no dial, no spawn, no projection.
+func TestBridgeWithoutWorkspaceRefusesEveryOperation(t *testing.T) {
+	bridge := &Bridge{}
+	if snapshot := bridge.Snapshot(); snapshot.Connection != "NO_WORKSPACE" ||
+		!strings.Contains(snapshot.Detail, "请先选择本地工作区") {
+		t.Fatalf("an unselected workbench must not project anything: %+v", snapshot)
+	}
+	if snapshot := bridge.FocusWork("work.desktop.anything"); snapshot.Connection != "NO_WORKSPACE" {
+		t.Fatalf("focus must be refused before a workspace exists: %+v", snapshot)
+	}
+	if snapshot := bridge.StartRuntime(); snapshot.Connection != "NO_WORKSPACE" {
+		t.Fatalf("the runtime must not be started before a workspace exists: %+v", snapshot)
+	}
+}
+
+// TestBridgeReportsViolatedEndpointsHonestly proves the UI is told the truth for an absent runtime, a
+// foreign-workspace endpoint and an incompatible protocol version, and that no such endpoint is displaced.
+func TestBridgeReportsViolatedEndpointsHonestly(t *testing.T) {
+	absent := seedAcceptedWorkspace(t, "work.desktop.absent")
+	snapshot := (&Bridge{root: absent}).Snapshot()
+	if snapshot.Connection != "DISCONNECTED" || !strings.Contains(snapshot.Detail, "尚未连接到真实 hyagentd") {
+		t.Fatalf("an absent runtime must be reported as disconnected: %+v", snapshot)
+	}
+
+	for name, endpoint := range map[string]desktopipc.Endpoint{
+		"foreign workspace": {ProtocolVersion: desktopipc.ProtocolVersion, AppVersion: desktopipc.ApplicationVersion,
+			RuntimeInstanceID: "rt-foreign", PID: os.Getpid(), Port: 65001, WorkspaceID: "ws-foreign",
+			SessionToken: "foreign-token", FactsSchemaVersion: 11, StartedUnixMS: time.Now().UnixMilli()},
+		"incompatible protocol": {ProtocolVersion: 99, AppVersion: desktopipc.ApplicationVersion,
+			RuntimeInstanceID: "rt-protocol", PID: os.Getpid(), Port: 65002, WorkspaceID: "ws-foreign",
+			SessionToken: "protocol-token", FactsSchemaVersion: 11, StartedUnixMS: time.Now().UnixMilli()},
+	} {
+		t.Run(name, func(t *testing.T) {
+			workspace := seedAcceptedWorkspace(t, "work.desktop."+strings.ReplaceAll(name, " ", "."))
+			path, err := desktopipc.WriteEndpoint(workspace, endpoint)
+			if err != nil {
+				t.Fatalf("writing the endpoint record: %v", err)
+			}
+			result := (&Bridge{root: workspace}).Snapshot()
+			if result.Connection != "DISCONNECTED" {
+				t.Fatalf("%s must be refused, not projected: %+v", name, result)
+			}
+			if _, err := os.Stat(path); err != nil {
+				t.Fatalf("a refused endpoint must never be displaced: %v", err)
+			}
+		})
+	}
+}
+
+// TestBridgeStartRuntimeConnectsProjectsAcceptedTruthAndStopsIdleRuntime is the real end-to-end path the
+// renderer drives: start the packaged sibling daemon, project accepted truth, refuse a non-allowed Work,
+// never carry the bearer, and ask an idle runtime to stop when the window closes.
+func TestBridgeStartRuntimeConnectsProjectsAcceptedTruthAndStopsIdleRuntime(t *testing.T) {
+	if goruntime.GOOS != "windows" {
+		t.Skip("the packaged sibling daemon layout is a Windows layout")
+	}
+	const workID = "work.desktop.bridge"
+	workspace := seedAcceptedWorkspace(t, workID)
+	installDaemonBesideTestBinary(t, buildDaemon(t))
+
+	bridge := &Bridge{root: workspace}
+	snapshot := bridge.StartRuntime()
+	if snapshot.Connection != "CONNECTED" {
+		t.Fatalf("the packaged daemon must really connect: %+v", snapshot)
+	}
+	if snapshot.Goal.ID != "goal.p0a08" || snapshot.Goal.State == "" || snapshot.Goal.Outcome == "" {
+		t.Fatalf("the connected snapshot must carry the real accepted goal: %+v", snapshot.Goal)
+	}
+	if len(snapshot.AllowedWork) == 0 {
+		t.Fatalf("the connected snapshot must carry the real Goal Guard allowed work set: %+v", snapshot)
+	}
+	allowed := false
+	for _, candidate := range snapshot.AllowedWork {
+		if candidate == workID {
+			allowed = true
+		}
+	}
+	if !allowed {
+		t.Fatalf("the registered accepted work must be allowed: %v", snapshot.AllowedWork)
+	}
+
+	// The bearer lives only in the private endpoint record; it must never reach the renderer.
+	endpoint, err := desktopipc.ReadEndpoint(workspace)
+	if err != nil {
+		t.Fatalf("reading the private endpoint record: %v", err)
+	}
+	if endpoint.SessionToken == "" {
+		t.Fatal("this end-to-end proof needs a real session token to look for")
+	}
+	encoded, err := json.Marshal(snapshot)
+	if err != nil {
+		t.Fatalf("encoding the renderer snapshot: %v", err)
+	}
+	if strings.Contains(string(encoded), endpoint.SessionToken) || strings.Contains(string(encoded), "sessionToken") ||
+		strings.Contains(strings.ToLower(string(encoded)), "token") {
+		t.Fatalf("the renderer snapshot must never carry bearer metadata: %s", encoded)
+	}
+
+	focused := bridge.FocusWork(workID)
+	if !focused.Work.Present || focused.Work.ID != workID || focused.Work.State == "" {
+		t.Fatalf("a Goal Guard allowed work must be focusable with its real state: %+v", focused.Work)
+	}
+	refused := bridge.FocusWork("work.desktop.not-allowed")
+	if refused.Work.Present || !strings.Contains(refused.Detail, "不在当前 Goal Guard 允许查看") {
+		t.Fatalf("a work outside the allowed set must be refused: %+v", refused)
+	}
+
+	// Closing the window asks the idle runtime to stop through its own fact-based decision.
+	bridge.shutdown(context.Background())
+	waitUntil(t, 15*time.Second, func() bool {
+		_, err := desktopipc.DialWorkspace(context.Background(), workspace)
+		return errors.Is(err, desktopipc.ErrNoEndpoint)
+	}, "the idle runtime must exit and remove its endpoint after the window closed")
+}
+
+func waitUntil(t *testing.T, timeout time.Duration, condition func() bool, message string) {
+	t.Helper()
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		if condition() {
+			return
+		}
+		time.Sleep(150 * time.Millisecond)
+	}
+	t.Fatal(message)
+}
