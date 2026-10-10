@@ -41,6 +41,10 @@ function humanTime(value: string | undefined): string {
   const date = new Date(value)
   return Number.isNaN(date.getTime()) ? '时间未知' : date.toLocaleString('zh-CN')
 }
+function onFocusWork(event: Event) {
+  const target = event.target as HTMLSelectElement
+  void store.focusWork(target.value)
+}
 function formatMemory(bytes: number): string {
   return bytes >= 1024 * 1024 ? (bytes / (1024 * 1024)).toFixed(1) + ' MiB'
     : (bytes / 1024).toFixed(1) + ' KiB'
@@ -178,6 +182,15 @@ onUnmounted(() => {
 
           <section v-else-if="currentTab === 'work'" class="panel">
             <div class="panel-heading"><h2>当前工作与执行</h2><span>WORK / RESULT</span></div>
+            <div class="focus-toolbar">
+              <label for="work-focus">聚焦一个已允许的 Work</label>
+              <select id="work-focus" class="work-select" :value="work?.id || ''" :disabled="store.busy"
+                @change="onFocusWork">
+                <option value="">选择 Work</option>
+                <option v-if="work?.present && !s?.allowedWork?.includes(work.id)" :value="work.id">{{ work.id }}（当前聚焦）</option>
+                <option v-for="id in s?.allowedWork || []" :key="id" :value="id">{{ id }}</option>
+              </select>
+            </div>
             <template v-if="work?.present">
               <div class="work-title"><strong>{{ work.title || work.id }}</strong>
                 <el-tag :type="stateType(work.state)">{{ labelState(work.state) }}</el-tag></div>
