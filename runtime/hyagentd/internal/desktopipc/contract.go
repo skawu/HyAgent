@@ -117,6 +117,11 @@ func WriteEndpoint(workspaceRoot string, endpoint Endpoint) (string, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return "", fmt.Errorf("desktopipc: creating the runtime directory failed: %w", err)
 	}
+	// A restrictive directory DACL/mode must exist BEFORE a bearer token file
+	// is created. Windows does not reliably implement owner-only ACL via 0700.
+	if err := secureEndpointPath(filepath.Dir(path), true); err != nil {
+		return "", fmt.Errorf("desktopipc: private endpoint directory is required: %w", err)
+	}
 	if existing, err := ReadEndpoint(workspaceRoot); err == nil {
 		if ProcessAlive(existing.PID) {
 			return "", fmt.Errorf("%w: pid %d already serves %s", ErrAlreadyRunning, existing.PID,
@@ -136,13 +141,25 @@ func WriteEndpoint(workspaceRoot string, endpoint Endpoint) (string, error) {
 		}
 		return "", fmt.Errorf("desktopipc: writing the endpoint failed: %w", err)
 	}
+	// Protect and verify the newly-created file while it is still empty.
+	// Never publish secret bytes into a file whose ACL cannot be proven safe.
+	if err := secureEndpointPath(path, false); err != nil {
+		_ = file.Close()
+		_ = os.Remove(path)
+		return "", fmt.Errorf("desktopipc: endpoint token ACL cannot be secured: %w", err)
+	}
 	if _, err := file.Write(payload); err != nil {
 		_ = file.Close()
 		_ = os.Remove(path)
 		return "", fmt.Errorf("desktopipc: writing the endpoint failed: %w", err)
 	}
 	if err := file.Close(); err != nil {
+		_ = os.Remove(path)
 		return "", fmt.Errorf("desktopipc: closing the endpoint failed: %w", err)
+	}
+	if err := verifyEndpointPath(path, false); err != nil {
+		_ = os.Remove(path)
+		return "", fmt.Errorf("desktopipc: endpoint ACL changed during publication: %w", err)
 	}
 	return path, nil
 }
@@ -150,6 +167,15 @@ func WriteEndpoint(workspaceRoot string, endpoint Endpoint) (string, error) {
 // ReadEndpoint reads the endpoint record of a workspace.
 func ReadEndpoint(workspaceRoot string) (Endpoint, error) {
 	path := EndpointPath(workspaceRoot)
+	if _, err := os.Lstat(path); os.IsNotExist(err) {
+		return Endpoint{}, fmt.Errorf("%w: %s", ErrNoEndpoint, path)
+	}
+	if err := verifyEndpointPath(filepath.Dir(path), true); err != nil {
+		return Endpoint{}, fmt.Errorf("desktopipc: refusing insecure endpoint directory: %w", err)
+	}
+	if err := verifyEndpointPath(path, false); err != nil {
+		return Endpoint{}, fmt.Errorf("desktopipc: refusing insecure bearer token file: %w", err)
+	}
 	payload, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
