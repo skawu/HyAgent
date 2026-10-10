@@ -413,6 +413,45 @@ func TestQueuedContendersNeverShareOneSlot(t *testing.T) {
 	}
 }
 
+// TestQueuedLaunchRevokedResponsibilityCannotStart verifies admission never
+// caches a #93 claim. If accepted contract evidence is withdrawn while a real
+// process request waits for capacity, the eventual spawn must be refused.
+func TestQueuedLaunchRevokedResponsibilityCannotStart(t *testing.T) {
+	registry := newTestRegistry(t, Options{GlobalLimit: 1, PerProjectLimit: 1,
+		QueueLimit: 1, StopGrace: 300 * time.Millisecond}, func(string) error { return nil })
+	first := startChild(t, registry, "resource.revoke.first")
+	defer func() { _, _ = registry.Cancel(ctx(), first.ResourceID) }()
+	candidate := groundTestSpec(t, registry, childSpec(t, "resource.revoke.waiter"))
+	result := make(chan error, 1)
+	go func() {
+		_, err := registry.Start(ctx(), candidate)
+		result <- err
+	}()
+	waitFor(t, 3*time.Second, func() bool {
+		return registry.Budget().GlobalQueued == 1
+	}, "second managed process must wait behind the global and project budget")
+
+	if _, err := registry.options.Responsibility.SupersedeResponsibilityEvidence(ctx(),
+		candidate.Ownership.ManagedResourceContractID, "accepted managed contract withdrawn"); err != nil {
+		t.Fatalf("supersede accepted contract while request waits: %v", err)
+	}
+	if _, err := registry.Cancel(ctx(), first.ResourceID); err != nil {
+		t.Fatalf("free initial slot: %v", err)
+	}
+	select {
+	case err := <-result:
+		if !errors.Is(err, ErrOwnershipNotGrounded) {
+			t.Fatalf("withdrawn responsibility must refuse the queued spawn: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("queued request did not revalidate the revoked responsibility")
+	}
+	if budget := registry.Budget(); budget.GlobalInUse != 0 || budget.GlobalQueued != 0 ||
+		budget.AdmittedRequests != 1 {
+		t.Fatalf("rejected queued launch must not create a second child: %+v", budget)
+	}
+}
+
 // TestLifecycleSamplingAndOrphanCleanup proves TP24-01/TP24-04: real pid, real OS sampling, deterministic
 // termination and orphan cleanup, and that sampling is never invented.
 func TestLifecycleSamplingAndOrphanCleanup(t *testing.T) {
