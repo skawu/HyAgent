@@ -223,6 +223,9 @@ type Registry struct {
 
 type entry struct {
 	resource    Resource
+	// queueSequence binds a waiter to exactly one queue admission. A canceled
+	// resource ID may be reused only after the old waiter has been invalidated.
+	queueSequence uint64
 	cmd         *exec.Cmd
 	process     *processSample
 	idleTimeout time.Duration
@@ -403,17 +406,18 @@ func (r *Registry) Start(ctx context.Context, spec Spec) (Resource, error) {
 			WorkID: spec.WorkID, Principal: spec.Principal, Executable: resolved, ProjectID: spec.ProjectID,
 			State: StateQueued, Ownership: spec.Ownership, AdmittedUnderGlobalBudget: r.options.GlobalLimit,
 			AdmittedUnderProjectLimit: r.options.PerProjectLimit}
-		r.entries[spec.ResourceID] = &entry{resource: queued}
+		r.entries[spec.ResourceID] = &entry{resource: queued, queueSequence: sequence}
 		r.mu.Unlock()
 
 		// Waking only observes a free slot; it does NOT reserve one. More than one queued
 		// request can wake for the same slot, so recheck capacity after reacquiring the mutex
 		// and retry without starting a child until admission is atomic.
 		for {
-			waitErr := r.waitForSlot(ctx, spec.ProjectID, sequence)
+			waitErr := r.waitForSlot(ctx, spec.ResourceID, spec.ProjectID, sequence)
 			if waitErr != nil {
 				r.mu.Lock()
-				if item, ok := r.entries[spec.ResourceID]; ok && item.resource.State == StateQueued {
+				if item, ok := r.entries[spec.ResourceID]; ok &&
+					item.resource.State == StateQueued && item.queueSequence == sequence {
 					delete(r.entries, spec.ResourceID)
 				}
 				r.mu.Unlock()
@@ -421,7 +425,7 @@ func (r *Registry) Start(ctx context.Context, spec Spec) (Resource, error) {
 			}
 			r.mu.Lock()
 			item, queued := r.entries[spec.ResourceID]
-			if !queued || item.resource.State != StateQueued {
+			if !queued || item.resource.State != StateQueued || item.queueSequence != sequence {
 				r.mu.Unlock()
 				return Resource{}, fmt.Errorf("%w: queued resource %s was cancelled or replaced",
 					ErrNotRunning, spec.ResourceID)
@@ -487,7 +491,7 @@ func (r *Registry) Start(ctx context.Context, spec Spec) (Resource, error) {
 }
 
 // waitForSlot blocks until a running slot frees or the context ends.
-func (r *Registry) waitForSlot(ctx context.Context, projectID string, sequence uint64) error {
+func (r *Registry) waitForSlot(ctx context.Context, resourceID, projectID string, sequence uint64) error {
 	ticker := time.NewTicker(10 * time.Millisecond)
 	defer ticker.Stop()
 	for {
@@ -496,6 +500,12 @@ func (r *Registry) waitForSlot(ctx context.Context, projectID string, sequence u
 			return ctx.Err()
 		case <-ticker.C:
 			r.mu.Lock()
+			item, exists := r.entries[resourceID]
+			if !exists || item.resource.State != StateQueued || item.queueSequence != sequence {
+				r.mu.Unlock()
+				return fmt.Errorf("%w: queue admission for %s was cancelled or replaced",
+					ErrNotRunning, resourceID)
+			}
 			observed := r.countsLocked()
 			globalFree := r.options.GlobalLimit == 0 || observed.global < r.options.GlobalLimit
 			projectFree := r.options.PerProjectLimit == 0 ||
