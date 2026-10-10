@@ -10,7 +10,7 @@ const nav = [
   { key: 'product', label: '产品', caption: '工程与产品范围' },
   { key: 'goal', label: '目标', caption: '结果与阻断' },
   { key: 'work', label: '执行', caption: 'Work · Agent' },
-  { key: 'attention', label: '待我处理', caption: '人工决策' },
+  { key: 'attention', label: '待我处理', caption: '真实授权事项' },
   { key: 'evidence', label: '证据', caption: '验证与交付' },
   { key: 'resources', label: '运行资源', caption: '进程与预算' },
 ]
@@ -150,7 +150,7 @@ onUnmounted(() => {
               <small>来自当前工作区事实</small>
             </div>
             <div class="stat-card"><span>人工关注</span>
-              <div><strong>{{ attention?.required ? '需要处理' : '无当前请求' }}</strong></div>
+              <div><strong>{{ isAttention ? '需人工授权' : '无授权请求' }}</strong></div>
               <small>{{ attention?.blockers?.length ?? 0 }} 个当前阻断</small>
             </div>
             <div class="stat-card"><span>受管进程</span>
@@ -207,8 +207,8 @@ onUnmounted(() => {
 
           <section v-else-if="currentTab === 'attention'" class="panel">
             <div class="panel-heading"><h2>Human Attention</h2><span>ONLY REQUIRED DECISIONS</span></div>
-            <div v-if="attention?.required" class="attention-header">当前事实明确要求人工处理</div>
-            <div v-else class="quiet-state">当前状态未请求 Human 决策；不把普通执行状态当成确认按钮。</div>
+            <div v-if="isAttention" class="attention-header">Goal Guard 明确要求 Human Authority 决策</div>
+            <div v-else class="quiet-state">当前未发现明确的 Human Authority 请求；普通阻断、恢复或延期信息不等于需要人工点击“继续”。</div>
             <div v-for="(reason, i) in attention?.reasons || []" :key="'r'+i" class="attention-row">{{ reason }}</div>
             <div v-for="(blocker, i) in attention?.blockers || []" :key="'b'+i" class="attention-row warning">{{ blocker }}</div>
             <div class="panel-subsection"><h3>恢复与延期</h3>
