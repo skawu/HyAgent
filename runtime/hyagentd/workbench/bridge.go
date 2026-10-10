@@ -84,8 +84,8 @@ func (b *Bridge) Snapshot() Snapshot {
     defer func() { _ = client.Close() }()
     status, err := client.Status(ctx, focus)
     if err != nil {
-        return Snapshot{Workspace: root, Connection: "DISCONNECTED",
-            Detail: fmt.Sprintf("读取运行时事实失败：%v", err)}
+        return Snapshot{Workspace: root, Connection: "ERROR",
+            Detail: fmt.Sprintf("Runtime 已连接，但事实投影无法读取：%v", err)}
     }
     return projectSnapshot(root, status)
 }
