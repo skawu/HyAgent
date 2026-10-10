@@ -17,7 +17,7 @@ export const useWorkbench = defineStore('workbench-ui', () => {
     return window.go?.main?.Bridge
   }
 
-  async function invoke(method: keyof NativeBridge) {
+  async function invoke(method: 'ChooseWorkspace' | 'Snapshot' | 'StartRuntime') {
     if (busy.value) return
     busy.value = true
     try {
