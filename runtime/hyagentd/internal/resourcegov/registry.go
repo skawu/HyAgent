@@ -226,6 +226,9 @@ type entry struct {
 	// queueSequence binds a waiter to exactly one queue admission. A canceled
 	// resource ID may be reused only after the old waiter has been invalidated.
 	queueSequence uint64
+	// reaped becomes true only after cmd.Wait observes the actual OS process exit.
+	// CANCELLED is a requested termination, not proof that the child is gone.
+	reaped      bool
 	cmd         *exec.Cmd
 	process     *processSample
 	idleTimeout time.Duration
@@ -265,9 +268,12 @@ func (r *Registry) countsLocked() counts {
 	for _, item := range r.entries {
 		switch item.resource.State {
 		case StateRunning, StateRetained:
-			// RETAINED means the child is still physically running, not that its
-			// CPU/memory slot is free for a second managed child.
 			result.global++
+		case StateCancelled:
+			// A termination request alone does not free physical capacity.
+			if !item.reaped && item.cmd != nil {
+				result.global++
+			}
 		case StateQueued:
 			result.queued++
 		}
@@ -278,7 +284,8 @@ func (r *Registry) countsLocked() counts {
 func (r *Registry) projectInUseLocked(projectID string) uint32 {
 	var result uint32
 	for _, item := range r.entries {
-		if (item.resource.State == StateRunning || item.resource.State == StateRetained) &&
+		if (item.resource.State == StateRunning || item.resource.State == StateRetained ||
+			(item.resource.State == StateCancelled && !item.reaped && item.cmd != nil)) &&
 			item.resource.ProjectID == projectID {
 			result++
 		}
@@ -356,10 +363,13 @@ func (r *Registry) Admit(spec Spec) error {
 	if existing, ok := r.entries[spec.ResourceID]; ok {
 		switch existing.resource.State {
 		case StateRunning, StateRetained, StateQueued:
-			// Neither an active child nor a waiting admission can be displaced
-			// by another caller claiming the same resource identity.
 			return fmt.Errorf("%w: managed resource %s is already %s",
 				ErrInvalidSpec, spec.ResourceID, existing.resource.State)
+		case StateCancelled:
+			if !existing.reaped {
+				return fmt.Errorf("%w: resource %s is still terminating",
+					ErrInvalidSpec, spec.ResourceID)
+			}
 		}
 	}
 	return nil
@@ -383,6 +393,12 @@ func (r *Registry) Start(ctx context.Context, spec Spec) (Resource, error) {
 			r.mu.Unlock()
 			return Resource{}, fmt.Errorf("%w: resource %s is already %s",
 				ErrInvalidSpec, spec.ResourceID, existing.resource.State)
+		case StateCancelled:
+			if !existing.reaped {
+				r.mu.Unlock()
+				return Resource{}, fmt.Errorf("%w: resource %s has not exited",
+					ErrInvalidSpec, spec.ResourceID)
+			}
 		}
 	}
 	observed := r.countsLocked()
@@ -549,6 +565,12 @@ func (r *Registry) wait(resourceID string, command *exec.Cmd) {
 	if !ok {
 		return
 	}
+	if item.cmd != command {
+		// A new admitted process may reuse a fully reaped resource identity;
+		// an old waiter must never publish its exit into the new child entry.
+		return
+	}
+	item.reaped = true
 	if item.resource.State == StateCancelled {
 		return
 	}
@@ -607,6 +629,7 @@ func (r *Registry) Cancel(ctx context.Context, resourceID string) (Resource, err
 		// A waiting request has never started a subprocess. Canceling its
 		// reservation needs no Work-effect inference and frees queue capacity.
 		item.resource.State = StateCancelled
+		item.reaped = true // Queue admission never created an OS child.
 		item.resource.FinishedAt = r.now()
 		resource := item.resource
 		r.mu.Unlock()
@@ -668,7 +691,8 @@ func (r *Registry) Reap(ctx context.Context) []Resource {
 	defer r.mu.Unlock()
 	reaped := []Resource{}
 	for id, item := range r.entries {
-		if item.resource.State == StateExited || item.resource.State == StateCancelled {
+		if item.resource.State == StateExited ||
+			(item.resource.State == StateCancelled && item.reaped) {
 			reaped = append(reaped, item.resource)
 			delete(r.entries, id)
 		}
@@ -720,6 +744,15 @@ func (r *Registry) ApplyIdlePolicy(ctx context.Context) []Resource {
 	return stopped
 }
 
+// childExitPending is about OS process completion, not state labels or PID
+// probing. The only completion signal is command.Wait on the owned child.
+func (r *Registry) childExitPending(resourceID string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	item, exists := r.entries[resourceID]
+	return exists && item.cmd != nil && !item.reaped
+}
+
 // StopAll stops every managed resource, honouring the uncertain-work refusal. Resources that cannot be stopped
 // safely are retained and reported, never killed blindly, and a resource that was already retained by an earlier
 // refusal is reported again rather than disappearing from the accounting.
@@ -727,8 +760,6 @@ func (r *Registry) StopAll(ctx context.Context) (stopped []Resource, retained []
 	for _, resource := range r.Snapshot(ctx) {
 		switch resource.State {
 		case StateRunning, StateRetained, StateQueued:
-			// Retry RETAINED only when current Work facts now prove a safe
-			// termination. QUEUED is safe to cancel because no child started.
 			result, err := r.Cancel(ctx, resource.ResourceID)
 			if err != nil {
 				if result.State == StateRetained || result.State == StateQueued {
@@ -736,7 +767,17 @@ func (r *Registry) StopAll(ctx context.Context) (stopped []Resource, retained []
 				}
 				continue
 			}
-			stopped = append(stopped, result)
+			if r.childExitPending(result.ResourceID) {
+				retained = append(retained, result)
+			} else {
+				stopped = append(stopped, result)
+			}
+		case StateCancelled:
+			// A previously canceled process may still be terminating. The
+			// supervisor cannot exit until command.Wait has actually reaped it.
+			if r.childExitPending(resource.ResourceID) {
+				retained = append(retained, resource)
+			}
 		}
 	}
 	return stopped, retained
