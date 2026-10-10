@@ -256,7 +256,9 @@ func (r *Registry) countsLocked() counts {
 	var result counts
 	for _, item := range r.entries {
 		switch item.resource.State {
-		case StateRunning:
+		case StateRunning, StateRetained:
+			// RETAINED means the child is still physically running, not that its
+			// CPU/memory slot is free for a second managed child.
 			result.global++
 		case StateQueued:
 			result.queued++
@@ -268,7 +270,8 @@ func (r *Registry) countsLocked() counts {
 func (r *Registry) projectInUseLocked(projectID string) uint32 {
 	var result uint32
 	for _, item := range r.entries {
-		if item.resource.State == StateRunning && item.resource.ProjectID == projectID {
+		if (item.resource.State == StateRunning || item.resource.State == StateRetained) &&
+			item.resource.ProjectID == projectID {
 			result++
 		}
 	}
@@ -452,7 +455,7 @@ func (r *Registry) Snapshot(ctx context.Context) []Resource {
 	out := make([]Resource, 0, len(r.entries))
 	for _, item := range r.entries {
 		resource := item.resource
-		if resource.State == StateRunning && item.process != nil {
+		if (resource.State == StateRunning || resource.State == StateRetained) && item.process != nil {
 			if millis, rss, ok := item.process.sample(); ok {
 				resource.CPUMillis = millis
 				resource.RSSBytes = rss
