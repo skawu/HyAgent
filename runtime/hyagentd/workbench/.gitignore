@@ -1,0 +1,9 @@
+# Generated locally by Wails/Vite/Go. Lockfiles are source evidence and MUST be committed.
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+build/bin/
+build/darwin/
+build/linux/
+*.exe
+*.log
