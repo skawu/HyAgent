@@ -157,13 +157,13 @@ Issue：#90。
 
 必须覆盖 official Go SDK、2026-07-28 negotiation/stateless path、stdio/Streamable HTTP；deprecated roots/sampling/logging 不作为 core dependency。
 
-### P0A-08 Desktop ↔ Runtime + Resource Governor
+### P0A-08 Independent Workbench ↔ Runtime + Resource Governor (V1)
 
 Issue：#91。
 
 对应：TP-02 / TP-24 部分。
 
-除 IPC/packaging 外，增加 managed resource registry、resource attribution、background execution visibility、concurrency/resource governor。
+**Current Human V1 product form:** independent AI workbench, **no embedded human source editor/IDE**. Human reads/edits/debugs source in a separate user-selected application, while Executors continue authorized file/Git/build/test mutations. Retain existing Go Runtime/proto IPC and owned-resource responsibilities. Besides IPC/packaging, implement managed resource registry, resource attribution, background execution visibility, concurrency/resource governor. **Qt-specific Client/QtGrpc implementation is superseded and not authorized for new work;** after a small local PoC, bind a lightweight installable workbench UI/host on verifiable commercial-use-compatible OSS terms without preselecting a framework. IDE plugin, integrated code view/editor, Fork and embedded debugging are NOT V1 acceptance tasks.
 
 ### P0A-09 Qt License / LTS / Supply Chain
 
@@ -177,7 +177,7 @@ Human 2026-10-09 已明确 **禁止 Qt Commercial，采用可合规商业使用�
 
 保留 WBS V1 的：
 
-- Product Workbench ↔ IDE Bridge — TP-01；
+- Product Workbench → external IDE basic handoff — TP-01 applies only to optional launch/open-project identity; full embedded editor/VS Code extension/deep IDE Bridge DEFERRED pending real user demand and new Human decision (`HYDEC-20261010-001`)；
 - MCP Governance Wrapper — TP-07；
 - HyAgent as MCP Server — TP-09；
 - Git / worktree / LSP / DAP reuse — TP-13。
@@ -262,7 +262,7 @@ P0A-00 是"执行就绪前置 + ADS 拥有的执行/Evidence 契约"，**不是*
 - P0A-05 #88 Native Agent Loop: **WBS V2 TP-11 / TP-12 planned minimum ENGINEERING ACCEPTED / INTEGRATED**, PR #125 merge `6e09f9c3775fd8b679560709199ab2f314e82db7`. Confirmed: proposal != authorization, Goal Guard admission/allowed-work/drift/replan, durable Result/Evidence, crash/restart and fail-closed non-repeat. **Not claimed**: positive Work no-op or action-specific UNCERTAIN recovery/retry authorization. These are unsupported and remain safely fenced.
 - **DEFERRED, not hard blocker**: #130 positive Work No-op and uncertain effect reconciliation is a distinct authority-analysis candidate. No accepted P0A-05 / TP-11 / TP-12 scope or dependency graph makes it a prerequisite for #89. Reassess only when a real admitted scenario proves a need and authority exists.
 - **P0A-06 #89 Provider Capability Router + Runtime Binding — ENGINEERING ACCEPTED / INTEGRATED / CLOSED** (TP-04/25; PR #133 merged at `9eae4a21027305bc2643b5b6cc9ca9da4d98c31c`). Three provider classes with bounded verified capabilities, explicit ownership and LOCAL_ONLY HTTPS/egress proofs. Other SDK adapters and production secret store are NOT claimed.
-- **P0A-07 #90 MCP Interop + Protocol Refresh — ENGINEERING ACCEPTED / INTEGRATED / CLOSED**: TP-06, official MCP Go SDK v1.8.0 stdio/Streamable HTTP 2026-07-28 + legacy, bounded admission/ownership/network/args digest evidence. PR #135 merged `ed8a9829fbca045f59dca6bf18eacc54ba16b302` after Owner source review. **CURRENT PRODUCT WORK P0A-08 #91 Desktop ↔ Runtime + Resource Governor — IMPLEMENTATION STARTED / GO R1 REWORK REQUIRED / OSS DESKTOP PENDING**, TP-02/24; bounded packet #91 comment 6074989084, Qt 6.8 OSS LGPLv3 + upstream gRPC C++/Protobuf + Go hyagentd two-process and managed-resource/packaging PoC. Go Runtime PR #137 has been submitted but Owner R1 faults remain; current Qt 6.8.3 kit's OSS provenance is unverified and Qt Desktop not delivered. #102 is later Phase 0C; #92 LGPLv3 commercial-use release compliance Evidence separate.
+- **P0A-07 #90 MCP Interop + Protocol Refresh — ENGINEERING ACCEPTED / INTEGRATED / CLOSED**: TP-06, official MCP Go SDK v1.8.0 stdio/Streamable HTTP 2026-07-28 + legacy, bounded admission/ownership/network/args digest evidence. PR #135 merged `ed8a9829fbca045f59dca6bf18eacc54ba16b302` after Owner source review. **CURRENT PRODUCT WORK P0A-08 #91 Independent Workbench ↔ Runtime + Resource Governor — GO R1 REWORK REQUIRED / UI HOST REBASELINE PENDING**, TP-02/24; bounded packet #91 comment 6074989084, independently installable Workbench + accepted Go hyagentd / typed IPC / managed-resource / packaging PoC, with manual source work in external IDE and no V1 editor. UI host selection needs a small bounded technology proof; Qt-only client build no longer authorized. Go Runtime PR #137 has been submitted but Owner R1 faults remain; existing Qt Desktop not delivered and **out of V1 scope as previously specified**; Qt OSS provenance is only relevant if that dependency actually ships. #102 is later Phase 0C; #92 LGPLv3 commercial-use release compliance Evidence separate.
 - **PARALLEL ADS SELF-HOSTING GOVERNANCE**: #126 (Human HRE-20261008-001/002/003) owns AI-development scratch directory / lifecycle / safe cleanup. D0 design accepted as design-only; D1 enforcement and D2 physical cleanup are NOT implemented or locally proven. ADS scratch currently NOT CLEAN. It must not mutate WBS product dependency arrows, introduce a generic file manager/toolchain subsystem, or race with an active local execution.
 - Local build/test remains the default; CI/workflow require Human opt-in. Machine PASS != Owner Acceptance. No artificial static-review work may replace real Qt+Go Desktop/Runtime IPC, process/packaging, resource-governor TP-02/24 evidence.
 
@@ -283,7 +283,7 @@ P0A-00 是"执行就绪前置 + ADS 拥有的执行/Evidence 契约"，**不是*
 
 ## 10. Current Entry (as-of 2026-10-09)
 
-**Primary Product Runtime entry**: P0A-08 **#91 Desktop ↔ Runtime + Resource Governor**. #90 P0A-07 TP-06 is ENGINEERING ACCEPTED / INTEGRATED (PR #135); #91 was actually dispatched to the local Windows Executor and delivered incomplete Go Runtime PR #137; Owner R1 fixes and OSS Qt Desktop are still required before TP-02/24 can PASS. Local Executor shall implement and prove actual Qt 6.8 OSS LGPLv3+C++20 Desktop, Go hyagentd, local typed gRPC/Protobuf IPC, lifecycle/reconnect, admitted managed-resource attribution/governor and Windows packaging/process/resource observations. Qt GRPC GPL-only module is prohibited: use upstream gRPC C++/Protobuf with Qt async adapter. No TP-07/TP-09 governance wrapper, generic model-runtime manager or CI scope expansion.
+**Primary Product Runtime entry**: P0A-08 **#91 Desktop ↔ Runtime + Resource Governor**. #90 P0A-07 TP-06 is ENGINEERING ACCEPTED / INTEGRATED (PR #135); #91 was actually dispatched to the local Windows Executor and delivered incomplete Go Runtime PR #137; Owner R1 fixes and a new independently installable **non-editor** workbench with measurable host/IPC/packaging evidence are still required before TP-02/24 can PASS. Local Executor shall first complete the existing four independent Go Runtime R1 safety defects on PR #137, then under a separately accepted bounded technology proof implement a runnable standalone Workbench UI/host with typed local IPC, lifecycle/reconnect, real Resource Governor and Windows packaging/process/resource observations. Human source reading/editing stays in a separate IDE, and no embedded code editor/IDE plugin/Fork is permitted within V1. No TP-07/TP-09 governance wrapper, generic model-runtime manager or CI scope expansion.
 
 **Governance entry, separately bounded**: #126 ADS-owned scratch discipline may be implemented in a non-conflicting local execution window under its Human requirement; do not conflate source-control Git state with AI temporary asset hygiene. Keep scope minimal and deterministic; no second schema if existing execution contract can be safely extended.
 
