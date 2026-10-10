@@ -575,14 +575,16 @@ func (r *Registry) wait(resourceID string, command *exec.Cmd, done chan struct{}
 		return
 	}
 	item.reaped = true
-	if item.resource.State == StateCancelled {
-		return
-	}
-	item.resource.State = StateExited
 	item.resource.FinishedAt = r.now()
 	if command.ProcessState != nil {
 		item.resource.ExitCode = command.ProcessState.ExitCode()
 	}
+	if item.resource.State == StateCancelled {
+		// Preserve the cancellation outcome but record the real OS exit
+		// timestamp and exit code only after command.Wait confirms exit.
+		return
+	}
+	item.resource.State = StateExited
 	_ = err
 }
 
@@ -673,7 +675,8 @@ func (r *Registry) Cancel(ctx context.Context, resourceID string) (Resource, err
 	}
 	command := item.cmd
 	item.resource.State = StateCancelled
-	item.resource.FinishedAt = r.now()
+	// A cancellation request is not process completion. The Wait owner
+	// publishes FinishedAt only when the child is actually reaped.
 	process := item.process
 	done := item.done
 	r.mu.Unlock()
