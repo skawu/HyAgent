@@ -23,16 +23,14 @@ func startSampled(command *exec.Cmd) (*processSample, error) {
 
 func (p *processSample) sample() (int64, uint64, bool) { return 0, 0, false }
 
-func (p *processSample) terminate(grace time.Duration) {
+func (p *processSample) terminate(grace time.Duration, done <-chan struct{}) {
 	if p == nil || p.process == nil {
 		return
 	}
+	// command.Wait in the registry is the ONLY OS reaper. Calling os.Process.Wait
+	// from this helper creates two competing waiters and can lose the true exit
+	// status or falsely report a child as reaped.
 	if grace > 0 {
-		done := make(chan struct{})
-		go func() {
-			_, _ = p.process.Wait()
-			close(done)
-		}()
 		select {
 		case <-done:
 			return
