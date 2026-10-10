@@ -1,6 +1,6 @@
 # HyAgent Implementation
 
-> 当前阶段：**Human Stage Gate A 已授权 Product Runtime implementation；#90 P0A-07 TP-06 已集成；下一主线 #91 OWNER ADMITTED / NOT DISPATCHED**（历史阶段见下文）
+> 当前阶段：**Human Stage Gate A 已授权 Product Runtime implementation；#90 P0A-07 TP-06 已集成；#91 Go Runtime R1 返工 / V1 独立工作台技术待验证**（历史阶段见下文）
 
 ## 当前基线
 
@@ -30,7 +30,7 @@ Human Stage Gate A 已由 #86 明确授权 **HyAgent Product Runtime implementat
 | P0A-05 enhancement | #130 Work No-op / UNCERTAIN reconciliation | **DEFERRED_WORK_CANDIDATE / NON-GATING**; fail-closed until accepted authority |
 | P0A-06 | #89 Provider Capability Router + Runtime Binding | **ENGINEERING ACCEPTED / INTEGRATED / CLOSED** — PR #133 merge `9eae4a21`, TP-04/25; bounded cloud/gateway/local routing and responsibility/egress proofs; broader vendor SDKs not claimed |
 | P0A-07 | #90 MCP Interop + Protocol Refresh | **ENGINEERING ACCEPTED / INTEGRATED / CLOSED** — PR #135 merge `ed8a9829`, official Go SDK v1.8.0 stdio/Streamable HTTP 2026-07-28 + legacy, scoped Guard/Args proof TP-06 |
-| P0A-08 | #91 Desktop ↔ Runtime + Resource Governor | **CURRENT / IMPLEMENTATION STARTED / GO R1 REWORK REQUIRED / OSS DESKTOP PENDING**; PR #137 Go Runtime code submitted but not Owner accepted; Qt OSS LGPLv3 Desktop + upstream gRPC C++/Protobuf and packaging require actual build validation |
+| P0A-08 | #91 Independent Workbench ↔ Runtime + Resource Governor | **CURRENT / GO R1 REWORK REQUIRED / UI HOST SELECTION PENDING**; V1 independently installable AI Workbench with no embedded editor, manual code reading/editing in external IDE; PR #137 Go Runtime R1 still not accepted; lightweight host/IPC/packaging PoC still required |
 | P0C-06 | #102 | BLOCKED |
 | P0A-09 | #92 Qt OSS LGPLv3 commercial-use compliance | OPEN — source/module/installer/relink legal Evidence; Qt Commercial forbidden |
 

@@ -22,8 +22,8 @@
 ## 2. Current Accepted Stack
 
 ```text
-HyAgent Desktop
-Qt 6.8 LTS + C++20 + Qt Quick/QML
+HyAgent Independent Workbench (V1)
+Web UI / local desktop host: technology evaluation PENDING (`HYDEC-20261010-001`)
         │
         │ Protobuf + gRPC local typed contract
         ▼
@@ -63,16 +63,16 @@ Capability Distribution
 OCI / ORAS + Sigstore / Cosign
 ```
 
-## 3. Desktop
+## 3. Independent Workbench V1 — CLIENT TECHNOLOGY RE-EVALUATION
 
-保留 Qt 6.8 LTS + C++20 + Qt Quick/QML。
+**Human 产品边界已确定，UI 技术尚未选型：** 独立可安装的 AI 工程工作台，人工源代码阅读/编辑在外部 IDE 中完成，V1 不内嵌编辑器/Debugger/VS Code Fork，也不需要自行开发 IDE 插件（`HRE-20261010-001` / `HYDEC-20261010-001`）。原先 Qt 6.8 LTS + C++20 + Qt Quick/QML 绑定在 **V1 客户端部分已被覆盖，不能继续作为新 UI 实现授权**。允许在独立工作台的 Web UI/桌面宿主候选中按产品任务、安装/IPC/资源、脱机、安全和分发许可证证据选择，不预设 Vue/React/Tauri/Electron/Wails。以下 Desktop 职责保持，专属 IDE 功能移交外部编辑器。
 
 Desktop 负责：
 
 - Product / Goal / progress / decision / delivery 工作台；
 - Human Attention；
 - 当前事实和 explainability projection；
-- 工程下钻和 IDE bridge；
+- 工程结果/变更摘要/测试与日志的只读投影；可打开用户选择的外部 IDE，但内置人工代码编辑/查看和 IDE 插件均不作为 V1 交付前置条件；
 - managed runtime 状态展示。
 
 Desktop 不负责：
@@ -334,6 +334,6 @@ Human Technology Gate 已 PASS，但不直接“恢复旧 WBS”。
 
 **PASS / CURRENT ACCEPTED TECHNOLOGY BASELINE。**
 
-Human 已选择 1 / PASS。Technology Selection V3 没有发现需要降低 Product/Architecture/Detailed Design 语义才能实现的冲突；核心栈保持稳定，新增责任均可在现有 Qt/Go/SQLite/gRPC/SDK/semantic-sync 架构中显式实现。
+Human 已选择 1 / PASS 的历史完整技术基线仍可追溯。**其 V1 Desktop Qt 绑定已被 2026-10-10 新 Human 产品形态决策局部 supersede；当前客户端 UI/宿主尚未重新接受，不能引用旧 Qt 绑定推进开发。** Go/SQLite/gRPC/SDK/semantic-sync 的权限与运行时约束保持已接受状态，最终独立工作台技术栈须在 TP-02/24 对应的本地 PoC 后得到正式绑定。
 
 Implementation 已获准进入 WBS delta replan；任何已有代码仍需按新 baseline 重新计算 execution authorization 与 Evidence Gate。
