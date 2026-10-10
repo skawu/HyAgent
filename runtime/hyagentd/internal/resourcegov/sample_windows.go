@@ -5,6 +5,7 @@ package resourcegov
 import (
 	"fmt"
 	"os/exec"
+	"sync"
 	"syscall"
 	"time"
 	"unsafe"
@@ -16,11 +17,8 @@ var (
 	kernel32                 = syscall.NewLazyDLL("kernel32.dll")
 	psapi                    = syscall.NewLazyDLL("psapi.dll")
 	procGetProcessTimes      = kernel32.NewProc("GetProcessTimes")
-	procWaitForSingleObject  = kernel32.NewProc("WaitForSingleObject")
 	procGetProcessMemoryInfo = psapi.NewProc("GetProcessMemoryInfo")
 )
-
-const waitObject0 = 0x00000000
 
 type processMemoryCounters struct {
 	cb                         uint32
@@ -38,6 +36,7 @@ type processMemoryCounters struct {
 // processSample holds the OS handle of the process this registry launched. Every later control operation uses
 // this handle, so a recycled pid can never be targeted by mistake.
 type processSample struct {
+	mu     sync.Mutex // guards native handle across sampling, termination and reaping
 	handle syscall.Handle
 	pid    int
 }
@@ -52,15 +51,24 @@ func startSampled(command *exec.Cmd) (*processSample, error) {
 	if err != nil {
 		// the process is running but not controllable: terminate it through the os package rather than leaving
 		// an ungoverned child behind
-		_ = command.Process.Kill()
-		return nil, fmt.Errorf("opening the process handle failed: %w", err)
+		killErr := command.Process.Kill()
+		// This branch does not start the registry's normal wait goroutine.
+		// Reap it here instead of leaving an unowned child or zombie behind.
+		_, waitErr := command.Process.Wait()
+		return nil, fmt.Errorf("opening the process handle failed: %w (kill: %v, reap: %v)",
+			err, killErr, waitErr)
 	}
 	return &processSample{handle: handle, pid: command.Process.Pid}, nil
 }
 
 // sample reads the real CPU time and working set of the owned process.
 func (p *processSample) sample() (int64, uint64, bool) {
-	if p == nil || p.handle == 0 {
+	if p == nil {
+		return 0, 0, false
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.handle == 0 {
 		return 0, 0, false
 	}
 	var creation, exit, kernel, user syscall.Filetime
@@ -86,28 +94,36 @@ func (p *processSample) sample() (int64, uint64, bool) {
 // terminate offers the owned process a bounded window to exit on its own, then terminates it through its own
 // handle (never through a pid lookup).
 func (p *processSample) terminate(grace time.Duration, done <-chan struct{}) {
-	if p == nil || p.handle == 0 {
+	if p == nil {
 		return
 	}
-	_ = done // command.Wait remains the sole reaper; process handle is the Windows control identity.
+	// command.Wait is the sole OS reaper. It may finish during the grace
+	// period; no parallel WaitForSingleObject/Wait or early handle close.
 	if grace > 0 {
-		deadline := time.Now().Add(grace)
-		for time.Now().Before(deadline) {
-			result, _, _ := procWaitForSingleObject.Call(uintptr(p.handle), 0)
-			if uint32(result) == waitObject0 {
-				_ = syscall.CloseHandle(p.handle)
-				return
-			}
-			time.Sleep(25 * time.Millisecond)
+		select {
+		case <-done:
+			return
+		case <-time.After(grace):
 		}
 	}
-	_ = syscall.TerminateProcess(p.handle, 1)
-	_ = syscall.CloseHandle(p.handle)
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.handle != 0 {
+		// Never close the native handle here: r.wait owns final release,
+		// and capacity remains occupied until the OS confirms exit.
+		_ = syscall.TerminateProcess(p.handle, 1)
+	}
 }
 
 // close releases the handle without terminating anything.
 func (p *processSample) close() {
-	if p != nil && p.handle != 0 {
+	if p == nil {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.handle != 0 {
 		_ = syscall.CloseHandle(p.handle)
+		p.handle = 0
 	}
 }
