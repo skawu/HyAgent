@@ -234,6 +234,66 @@ func TestBudgetsQueueAndReject(t *testing.T) {
 	})
 }
 
+// TestQueuedContendersNeverShareOneSlot exercises multiple genuine waiting OS-process
+// launches at the exact global/project capacity boundary. One released slot must
+// admit exactly one contender; a second admission requires the next release.
+func TestQueuedContendersNeverShareOneSlot(t *testing.T) {
+	registry := New(Options{GlobalLimit: 1, PerProjectLimit: 1, QueueLimit: 3,
+		StopGrace: 300 * time.Millisecond}, func(string) error { return nil })
+	first := startChild(t, registry, "resource.queue.initial")
+	defer func() { _, _ = registry.Cancel(ctx(), first.ResourceID) }()
+
+	type outcome struct {
+		resource Resource
+		err      error
+	}
+	results := make(chan outcome, 3)
+	waitCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	for index := 0; index < 3; index++ {
+		spec := childSpec(t, fmt.Sprintf("resource.queue.waiter.%d", index))
+		defer func(id string) { _, _ = registry.Cancel(ctx(), id) }(spec.ResourceID)
+		go func(candidate Spec) {
+			resource, err := registry.Start(waitCtx, candidate)
+			results <- outcome{resource: resource, err: err}
+		}(spec)
+	}
+	waitFor(t, 3*time.Second, func() bool {
+		budget := registry.Budget()
+		return budget.GlobalInUse == 1 && budget.GlobalQueued == 3
+	}, "all three contenders must queue behind one running child")
+	if _, err := registry.Cancel(ctx(), first.ResourceID); err != nil {
+		t.Fatalf("releasing initial slot: %v", err)
+	}
+
+	for remaining := 2; remaining >= 0; remaining-- {
+		var admitted outcome
+		select {
+		case admitted = <-results:
+		case <-time.After(5 * time.Second):
+			t.Fatal("queued candidate did not start after a slot became available")
+		}
+		if admitted.err != nil || admitted.resource.PID <= 0 || admitted.resource.State != StateRunning {
+			t.Fatalf("admission must launch exactly one actual child: %+v", admitted)
+		}
+		if budget := registry.Budget(); budget.GlobalInUse != 1 || budget.GlobalQueued != uint32(remaining) {
+			t.Fatalf("only one queued worker may own the freed slot: %+v", budget)
+		}
+		// A competing waiter must not silently consume the same slot during an additional poll tick.
+		select {
+		case extra := <-results:
+			t.Fatalf("another process started before the running slot was released: %+v", extra)
+		case <-time.After(75 * time.Millisecond):
+		}
+		if _, err := registry.Cancel(ctx(), admitted.resource.ResourceID); err != nil {
+			t.Fatalf("releasing next capacity slot: %v", err)
+		}
+	}
+	if budget := registry.Budget(); budget.GlobalInUse != 0 || budget.GlobalQueued != 0 {
+		t.Fatalf("all admitted children must be accounted after release: %+v", budget)
+	}
+}
+
 // TestLifecycleSamplingAndOrphanCleanup proves TP24-01/TP24-04: real pid, real OS sampling, deterministic
 // termination and orphan cleanup, and that sampling is never invented.
 func TestLifecycleSamplingAndOrphanCleanup(t *testing.T) {
