@@ -29,6 +29,7 @@ export interface NativeBridge {
   ChooseWorkspace(): Promise<Snapshot>
   Snapshot(): Promise<Snapshot>
   StartRuntime(): Promise<Snapshot>
+  FocusWork(workId: string): Promise<Snapshot>
 }
 declare global {
   interface Window {
