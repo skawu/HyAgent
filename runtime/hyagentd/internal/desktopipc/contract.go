@@ -91,16 +91,19 @@ func WorkspaceIdentity(workspaceRoot string) (string, error) {
 	return "ws-" + hex.EncodeToString(sum[:])[:16], nil
 }
 
-// NewInstanceIdentity creates the per-launch identity and session token. The token is the real authentication
-// gate for the local socket: a client that cannot read the private endpoint file cannot call the runtime.
+// NewInstanceIdentity creates independent per-launch public identity and secret session credentials.
+// InstanceID is included in status/diagnostic projections, so it MUST NOT reveal or derive the bearer token.
+// Only the private workspace endpoint record may contain the token.
 func NewInstanceIdentity() (instanceID, token string, err error) {
-	raw := make([]byte, 16)
-	if _, err := rand.Read(raw); err != nil {
+	var publicID [16]byte
+	if _, err := rand.Read(publicID[:]); err != nil {
 		return "", "", fmt.Errorf("desktopipc: generating the runtime identity failed: %w", err)
 	}
-	instanceID = "rt-" + hex.EncodeToString(raw)
-	token = hex.EncodeToString(raw)
-	return instanceID, token, nil
+	var sessionSecret [32]byte
+	if _, err := rand.Read(sessionSecret[:]); err != nil {
+		return "", "", fmt.Errorf("desktopipc: generating the session secret failed: %w", err)
+	}
+	return "rt-" + hex.EncodeToString(publicID[:]), hex.EncodeToString(sessionSecret[:]), nil
 }
 
 // EndpointPath returns the absolute endpoint path of a workspace.
