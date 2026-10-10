@@ -48,8 +48,10 @@ HyAgent 对目标从产品理解、需求分析、设计、执行组织、复核
 ### TPR-FORM-001 — HyAgent Desktop 是第一等完整产品【P0】
 不依赖团队服务器也能完成工作空间、产品理解、需求、目标、多 Agent 交付、验证、交付和经验闭环。
 
+**V1 Human scope refinement (`HRE-20261010-001` / `HYDEC-20261010-001`):** Desktop means an independent, installable **AI engineering workbench**, not an embedded code IDE. Human source browsing/editing/debugging occurs in a separate editor application; HyAgent Executors still modify files through authorized tools. The current 94 requirement identifiers/count are unchanged. Whether an IDE is integrated later is not an accepted V1 requirement.
+
 ### TPR-FORM-002 — Desktop 是实际开发与 Agent 交付中心【P0】
-源码、Git、构建、测试、SDK、设备、工具链以及负责人 / 执行者 Agent 的主要开发执行发生在 Desktop 所在真实工程环境。
+源码、Git、构建、测试、SDK、设备、工具链以及负责人 / 执行者 Agent 的主要开发执行发生在 Desktop 所在真实工程环境。**这定义运行环境和 Agent 的职责，不要求在工作台内嵌入人工源代码查看/编辑器、Debugger 或 IDE。V1 Human 使用独立 IDE 查看和编辑代码。**
 
 ### TPR-FORM-003 — Chat 不是产品主界面模型【P0】
 产品中心是当前产品，而不是当前聊天会话。
