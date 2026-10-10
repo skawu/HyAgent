@@ -16,12 +16,13 @@ import (
 )
 
 // Bridge deliberately binds only three narrow operations to the WebView:
-// select workspace, read accepted Runtime projections, start packaged daemon.
+// select workspace, read or focus accepted Runtime projections, start packaged daemon.
 // It never exposes bearer credentials, arbitrary paths, shell, or write APIs.
 type Bridge struct {
     mu sync.RWMutex
     window context.Context
     root string
+    focus string
     launching bool
 }
 
@@ -60,6 +61,7 @@ func (b *Bridge) ChooseWorkspace() Snapshot {
     }
     b.mu.Lock()
     b.root = absolute
+    b.focus = "" // Work focus is scoped to a single accepted workspace.
     b.mu.Unlock()
     return b.Snapshot()
 }
@@ -67,6 +69,7 @@ func (b *Bridge) ChooseWorkspace() Snapshot {
 func (b *Bridge) Snapshot() Snapshot {
     b.mu.RLock()
     root := b.root
+    focus := b.focus
     b.mu.RUnlock()
     if root == "" {
         return Snapshot{Connection: "NO_WORKSPACE", Detail: "请先选择本地工作区"}
@@ -79,12 +82,58 @@ func (b *Bridge) Snapshot() Snapshot {
             Detail: fmt.Sprintf("尚未连接到真实 hyagentd：%v", err)}
     }
     defer func() { _ = client.Close() }()
-    status, err := client.Status(ctx, "")
+    status, err := client.Status(ctx, focus)
     if err != nil {
         return Snapshot{Workspace: root, Connection: "DISCONNECTED",
             Detail: fmt.Sprintf("读取运行时事实失败：%v", err)}
     }
     return projectSnapshot(root, status)
+}
+
+// FocusWork reads details of a Work that the accepted Goal Guard has
+// exposed as allowed. It does NOT admit, start or accept a Work. The renderer
+// cannot use this method to enumerate arbitrary Factstore subjects.
+func (b *Bridge) FocusWork(workID string) Snapshot {
+    b.mu.RLock()
+    root := b.root
+    b.mu.RUnlock()
+    if root == "" {
+        return Snapshot{Connection: "NO_WORKSPACE", Detail: "请先选择工作区"}
+    }
+    if workID == "" {
+        b.mu.Lock()
+        if b.root == root { b.focus = "" }
+        b.mu.Unlock()
+        return b.Snapshot()
+    }
+    ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+    defer cancel()
+    client, err := desktopipc.DialWorkspace(ctx, root)
+    if err != nil {
+        return Snapshot{Workspace: root, Connection: "DISCONNECTED",
+            Detail: fmt.Sprintf("Work 选择前无法核验 Goal Guard：%v", err)}
+    }
+    defer func() { _ = client.Close() }()
+    current, err := client.Status(ctx, "")
+    if err != nil {
+        return Snapshot{Workspace: root, Connection: "DISCONNECTED",
+            Detail: fmt.Sprintf("无法核验当前允许的 Work：%v", err)}
+    }
+    allowed := false
+    for _, candidate := range current.GetAllowedWork() {
+        if candidate == workID {
+            allowed = true
+            break
+        }
+    }
+    if !allowed {
+        return Snapshot{Workspace: root, Connection: "ERROR",
+            Detail: "该 Work 不在当前 Goal Guard 允许查看的聚焦列表中"}
+    }
+    b.mu.Lock()
+    if b.root == root { b.focus = workID }
+    b.mu.Unlock()
+    return b.Snapshot()
 }
 
 // StartRuntime can ONLY launch the signed/packaged sibling binary, not a
