@@ -414,6 +414,8 @@ func TestDuplicateQueueIDCannotStealAdmission(t *testing.T) {
 	if _, err := registry.Cancel(ctx(), first.ResourceID); err != nil {
 		t.Fatalf("release initial actual child: %v", err)
 	}
+	waitFor(t, 3*time.Second, func() bool { return registry.Budget().GlobalInUse == 0 },
+		"an owned child termination must be reaped before capacity can be reused")
 	started, err := registry.Start(ctx(), spec)
 	if err != nil || started.State != StateRunning || started.PID <= 0 {
 		t.Fatalf("resource ID must become reusable only after old admission invalidation: %+v / %v", started, err)
@@ -456,15 +458,15 @@ func TestRetainedChildCanBeReclaimedAfterWorkSettles(t *testing.T) {
 	settled = true
 	settlementMu.Unlock()
 	stopped, stillRetained := registry.StopAll(ctx())
-	if len(stopped) != 1 || stopped[0].State != StateCancelled || len(stillRetained) != 0 {
-		t.Fatalf("settled Work must release previously retained process: stopped=%+v retained=%+v",
+	if len(stopped)+len(stillRetained) != 1 ||
+		(len(stopped) == 1 && stopped[0].State != StateCancelled) ||
+		(len(stillRetained) == 1 && stillRetained[0].State != StateCancelled) {
+		t.Fatalf("settled Work must request safe termination, with pending OS exit still supervised: stopped=%+v retained=%+v",
 			stopped, stillRetained)
 	}
-	waitFor(t, 3*time.Second, func() bool { return !processRunning(child.PID) },
-		"safe cancellation after settlement must stop the actual OS process")
-	if budget := registry.Budget(); budget.GlobalInUse != 0 {
-		t.Fatalf("reclaimed retained subprocess still occupies the capacity slot: %+v", budget)
-	}
+	waitFor(t, 3*time.Second, func() bool {
+		return !processRunning(child.PID) && registry.Budget().GlobalInUse == 0
+	}, "safe cancellation must reach command.Wait before the capacity slot is released")
 }
 
 // TestQueuedContendersNeverShareOneSlot exercises multiple genuine waiting OS-process
@@ -522,9 +524,10 @@ func TestQueuedContendersNeverShareOneSlot(t *testing.T) {
 			t.Fatalf("releasing next capacity slot: %v", err)
 		}
 	}
-	if budget := registry.Budget(); budget.GlobalInUse != 0 || budget.GlobalQueued != 0 {
-		t.Fatalf("all admitted children must be accounted after release: %+v", budget)
-	}
+	waitFor(t, 3*time.Second, func() bool {
+		budget := registry.Budget()
+		return budget.GlobalInUse == 0 && budget.GlobalQueued == 0
+	}, "the final child must be reaped before all capacity is released")
 }
 
 // TestQueuedLaunchRevokedResponsibilityCannotStart verifies admission never
@@ -560,9 +563,12 @@ func TestQueuedLaunchRevokedResponsibilityCannotStart(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("queued request did not revalidate the revoked responsibility")
 	}
-	if budget := registry.Budget(); budget.GlobalInUse != 0 || budget.GlobalQueued != 0 ||
-		budget.AdmittedRequests != 1 {
-		t.Fatalf("rejected queued launch must not create a second child: %+v", budget)
+	waitFor(t, 3*time.Second, func() bool {
+		budget := registry.Budget()
+		return budget.GlobalInUse == 0 && budget.GlobalQueued == 0
+	}, "the initial child must be reaped and revoked waiter must not spawn")
+	if budget := registry.Budget(); budget.AdmittedRequests != 1 {
+		t.Fatalf("revoked queued launch must not create a second child: %+v", budget)
 	}
 }
 
@@ -592,8 +598,9 @@ func TestLifecycleSamplingAndOrphanCleanup(t *testing.T) {
 	if cancelled.State != StateCancelled {
 		t.Fatalf("the resource must be recorded as cancelled: %+v", cancelled)
 	}
-	waitFor(t, 5*time.Second, func() bool { return !processRunning(resource.PID) },
-		"the owned process must actually terminate")
+	waitFor(t, 5*time.Second, func() bool {
+		return !processRunning(resource.PID) && registry.Budget().GlobalInUse == 0
+	}, "the owned process must actually terminate and be reaped before capacity release")
 	if _, err := registry.Cancel(ctx(), resource.ResourceID); !errors.Is(err, ErrNotRunning) {
 		t.Fatalf("a cancelled resource must not be cancellable again, got %v", err)
 	}
