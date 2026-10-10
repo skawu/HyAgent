@@ -16,6 +16,7 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/skawu/HyAgent/runtime/hyagentd/internal/agentloop"
 	"github.com/skawu/HyAgent/runtime/hyagentd/internal/desktopipc/gen/hyagentv1"
@@ -486,6 +487,66 @@ func TestUnsupportedOperationsAreRefused(t *testing.T) {
 		if status.Code(err) != codes.Unimplemented {
 			t.Fatalf("%s must be refused as unimplemented, got %v", method, err)
 		}
+	}
+}
+
+// Status subscriptions must surface every accepted fact change relevant to
+// the renderer, not only changes to top-level state labels.
+func TestProjectionFingerprintCoversChangesWithoutClockNoise(t *testing.T) {
+	original := &hyagentv1.StatusResponse{
+		ObservedUnixMs: 100, Sequence: 1,
+		Goal: &hyagentv1.GoalProjection{
+			GoalId: "goal.one", Revision: 3, GuardState: "READY", Why: "initial",
+		},
+		Work: &hyagentv1.WorkProjection{
+			Present: true, WorkId: "work.one", State: "RUNNING",
+			ProducedEvidenceIds: []string{"evidence.a"},
+		},
+		Attention: &hyagentv1.HumanAttentionProjection{
+			Reasons: []string{"initial reason"},
+		},
+		Resources: []*hyagentv1.OwnedResource{
+			{ResourceId: "resource.b", State: "RUNNING", RssBytes: 512},
+			{ResourceId: "resource.a", State: "RUNNING", RssBytes: 1024},
+		},
+		Budget: &hyagentv1.ResourceBudgetProjection{GlobalLimit: 4, GlobalInUse: 1},
+	}
+	fingerprint, err := projectionFingerprint(original)
+	if err != nil {
+		t.Fatal(err)
+	}
+	clockOnly := proto.Clone(original).(*hyagentv1.StatusResponse)
+	clockOnly.ObservedUnixMs = 500
+	clockOnly.Sequence = 42
+	clockOnly.Resources[0], clockOnly.Resources[1] = clockOnly.Resources[1], clockOnly.Resources[0]
+	unchanged, err := projectionFingerprint(clockOnly)
+	if err != nil || fingerprint != unchanged {
+		t.Fatalf("clock, sequence or unordered registry must not force a status event: %v", err)
+	}
+	if original.ObservedUnixMs != 100 || original.Sequence != 1 ||
+		original.Resources[0].ResourceId != "resource.b" {
+		t.Fatal("fingerprinting must not mutate the source projection")
+	}
+	cases := map[string]func(*hyagentv1.StatusResponse){
+		"goal description": func(s *hyagentv1.StatusResponse) { s.Goal.Why = "changed" },
+		"work evidence": func(s *hyagentv1.StatusResponse) {
+			s.Work.ProducedEvidenceIds = append(s.Work.ProducedEvidenceIds, "evidence.b")
+		},
+		"attention reason": func(s *hyagentv1.StatusResponse) {
+			s.Attention.Reasons = append(s.Attention.Reasons, "human choice required")
+		},
+		"resource sample": func(s *hyagentv1.StatusResponse) { s.Resources[0].RssBytes += 4096 },
+		"budget counter": func(s *hyagentv1.StatusResponse) { s.Budget.GlobalInUse = 2 },
+	}
+	for name, mutate := range cases {
+		t.Run(name, func(t *testing.T) {
+			updated := proto.Clone(original).(*hyagentv1.StatusResponse)
+			mutate(updated)
+			changed, err := projectionFingerprint(updated)
+			if err != nil || changed == fingerprint {
+				t.Fatalf("semantic status change not observed: %s, %v", name, err)
+			}
+		})
 	}
 }
 

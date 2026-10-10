@@ -2,9 +2,11 @@ package desktopipc
 
 import (
 	"context"
+	"crypto/sha256"
 	"crypto/subtle"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -13,6 +15,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/skawu/HyAgent/runtime/hyagentd/internal/agentloop"
 	"github.com/skawu/HyAgent/runtime/hyagentd/internal/desktopipc/gen/hyagentv1"
@@ -210,7 +213,10 @@ func (s *Server) WatchStatus(req *hyagentv1.WatchStatusRequest, stream grpc.Serv
 		if err != nil {
 			return err
 		}
-		fingerprint := projectionFingerprint(projection)
+		fingerprint, err := projectionFingerprint(projection)
+		if err != nil {
+			return status.Errorf(codes.Internal, "desktopipc: fingerprinting the current status failed: %v", err)
+		}
 		if fingerprint != last {
 			last = fingerprint
 			if err := stream.Send(projection); err != nil {
@@ -418,24 +424,29 @@ func budgetProjection(budget resourcegov.Budget) *hyagentv1.ResourceBudgetProjec
 }
 
 // projectionFingerprint derives a compact change key, so watching sends only real changes.
-func projectionFingerprint(response *hyagentv1.StatusResponse) string {
-	builder := strings.Builder{}
-	if response.Goal != nil {
-		fmt.Fprintf(&builder, "g:%s/%d/%s;", response.Goal.GoalId, response.Goal.Revision,
-			response.Goal.GuardState)
+// projectionFingerprint covers the full observable status, not just a few
+// selected status labels: evidence, blocking reasons, process samples and
+// resource budgets can change even when the Goal/Work state remains constant.
+// Observation clock and stream sequence are excluded so an unchanged status
+// does not generate a pointless notification on every poll.
+func projectionFingerprint(response *hyagentv1.StatusResponse) (string, error) {
+	if response == nil {
+		return "", fmt.Errorf("nil Runtime status")
 	}
-	if response.Work != nil {
-		fmt.Fprintf(&builder, "w:%s/%s/%s/%s/%s;", response.Work.WorkId, response.Work.State,
-			response.Work.ExecutionState, response.Work.ResultState, response.Work.SideEffect)
+	canonical := proto.Clone(response).(*hyagentv1.StatusResponse)
+	canonical.ObservedUnixMs = 0
+	canonical.Sequence = 0
+	// Resource snapshots may originate from an unordered registry. Their
+	// iteration order is not a semantic change.
+	sort.Slice(canonical.Resources, func(i, j int) bool {
+		return canonical.Resources[i].GetResourceId() < canonical.Resources[j].GetResourceId()
+	})
+	bytes, err := (proto.MarshalOptions{Deterministic: true}).Marshal(canonical)
+	if err != nil {
+		return "", err
 	}
-	fmt.Fprintf(&builder, "a:%t/%v/%s;", response.Attention.GetRequired(), response.Attention.GetBlockers(),
-		response.Attention.GetRecoveryStatus())
-	fmt.Fprintf(&builder, "aw:%v;", response.AllowedWork)
-	for _, resource := range response.Resources {
-		fmt.Fprintf(&builder, "r:%s/%s;", resource.ResourceId, resource.State)
-	}
-	builder.WriteString(response.Budget.GetPolicy())
-	return builder.String()
+	fingerprint := sha256.Sum256(bytes)
+	return fmt.Sprintf("%x", fingerprint), nil
 }
 
 // ensure the projection error taxonomy stays complete for callers that inspect it.
