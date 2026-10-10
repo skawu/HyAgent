@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"sync"
 	"testing"
 	"time"
 
@@ -351,6 +352,99 @@ func TestBudgetsQueueAndReject(t *testing.T) {
 			t.Fatalf("the per-project budget must bound one project, got %v", err)
 		}
 	})
+}
+
+// TestDuplicateQueueIDCannotStealAdmission exercises a competing caller
+// targeting a currently queued ResourceID and explicit queue cancellation.
+// Neither the old waiter nor a duplicate may overwrite the active registry entry.
+func TestDuplicateQueueIDCannotStealAdmission(t *testing.T) {
+	registry := newTestRegistry(t, Options{GlobalLimit: 1, QueueLimit: 1,
+		StopGrace: 300 * time.Millisecond}, nil)
+	first := startChild(t, registry, "resource.queue.occupied")
+	defer func() { _, _ = registry.Cancel(ctx(), first.ResourceID) }()
+	spec := groundTestSpec(t, registry, childSpec(t, "resource.queue.same-id"))
+	waitCtx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		_, err := registry.Start(waitCtx, spec)
+		done <- err
+	}()
+	waitFor(t, 2*time.Second, func() bool {
+		return registry.Budget().GlobalQueued == 1
+	}, "a single admitted waiter must be present")
+	if _, err := registry.Start(ctx(), spec); !errors.Is(err, ErrInvalidSpec) {
+		t.Fatalf("a second launch must not displace the original queued identity: %v", err)
+	}
+	if budget := registry.Budget(); budget.GlobalQueued != 1 || budget.GlobalInUse != 1 {
+		t.Fatalf("duplicate request must not change admitted capacity: %+v", budget)
+	}
+	removed, err := registry.Cancel(ctx(), spec.ResourceID)
+	if err != nil || removed.State != StateCancelled {
+		t.Fatalf("canceling unstarted queued Work must be safe: %+v / %v", removed, err)
+	}
+	select {
+	case err := <-done:
+		if !errors.Is(err, ErrNotRunning) {
+			t.Fatalf("canceled waiter cannot start after losing reservation: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("canceling a queued resource did not release its waiting goroutine")
+	}
+	if _, err := registry.Cancel(ctx(), first.ResourceID); err != nil {
+		t.Fatalf("release initial actual child: %v", err)
+	}
+	started, err := registry.Start(ctx(), spec)
+	if err != nil || started.State != StateRunning || started.PID <= 0 {
+		t.Fatalf("resource ID must become reusable only after old admission invalidation: %+v / %v", started, err)
+	}
+	defer func() { _, _ = registry.Cancel(ctx(), spec.ResourceID) }()
+	if budget := registry.Budget(); budget.GlobalInUse != 1 || budget.GlobalQueued != 0 {
+		t.Fatalf("exactly one new child may own reused identity: %+v", budget)
+	}
+}
+
+// TestRetainedChildCanBeReclaimedAfterWorkSettles verifies that an UNCERTAIN
+// child consumes capacity while unsettled and is safely reclaimed after a fresh
+// accepted Work check changes its state.
+func TestRetainedChildCanBeReclaimedAfterWorkSettles(t *testing.T) {
+	settled := false
+	var settlementMu sync.Mutex
+	registry := newTestRegistry(t, Options{GlobalLimit: 1, QueueLimit: 0,
+		StopGrace: 300 * time.Millisecond}, func(workID string) error {
+		settlementMu.Lock()
+		defer settlementMu.Unlock()
+		if !settled {
+			return errors.New("active Work effect remains UNCERTAIN")
+		}
+		return nil
+	})
+	spec := groundTestSpec(t, registry, childSpec(t, "resource.recover.retained"))
+	spec.Executable, spec.Args = managedProcess(t, 7)
+	child, err := registry.Start(ctx(), spec)
+	if err != nil {
+		t.Fatalf("start real managed subprocess: %v", err)
+	}
+	retained, err := registry.Cancel(ctx(), child.ResourceID)
+	if !errors.Is(err, ErrUncertainWork) || retained.State != StateRetained {
+		t.Fatalf("uncertain child must not be force-killed: %+v / %v", retained, err)
+	}
+	if budget := registry.Budget(); budget.GlobalInUse != 1 {
+		t.Fatalf("retained child continues to occupy a real resource slot: %+v", budget)
+	}
+	settlementMu.Lock()
+	settled = true
+	settlementMu.Unlock()
+	stopped, stillRetained := registry.StopAll(ctx())
+	if len(stopped) != 1 || stopped[0].State != StateCancelled || len(stillRetained) != 0 {
+		t.Fatalf("settled Work must release previously retained process: stopped=%+v retained=%+v",
+			stopped, stillRetained)
+	}
+	waitFor(t, 3*time.Second, func() bool { return !processRunning(child.PID) },
+		"safe cancellation after settlement must stop the actual OS process")
+	if budget := registry.Budget(); budget.GlobalInUse != 0 {
+		t.Fatalf("reclaimed retained subprocess still occupies the capacity slot: %+v", budget)
+	}
 }
 
 // TestQueuedContendersNeverShareOneSlot exercises multiple genuine waiting OS-process
