@@ -230,6 +230,8 @@ type entry struct {
 	// CANCELLED is a requested termination, not proof that the child is gone.
 	reaped      bool
 	cmd         *exec.Cmd
+	// done is closed by the single command.Wait owner after OS exit is recorded.
+	done        chan struct{}
 	process     *processSample
 	idleTimeout time.Duration
 	// lastCPUMillis and lastCPUChangeAt track the last observed cpu progress, so the idle policy is decided from
@@ -519,11 +521,12 @@ func (r *Registry) Start(ctx context.Context, spec Spec) (Resource, error) {
 	if idleTimeout == 0 {
 		idleTimeout = r.options.DefaultIdleTimeout
 	}
-	r.entries[spec.ResourceID] = &entry{resource: resource, cmd: command, process: sample,
+	done := make(chan struct{})
+	r.entries[spec.ResourceID] = &entry{resource: resource, cmd: command, done: done, process: sample,
 		idleTimeout: idleTimeout}
 	r.mu.Unlock()
 
-	go r.wait(resource.ResourceID, command)
+	go r.wait(resource.ResourceID, command, done)
 	return resource, nil
 }
 
@@ -557,9 +560,10 @@ func (r *Registry) waitForSlot(ctx context.Context, resourceID, projectID string
 
 // wait reaps the process and records its terminal state. It is the only place a terminal state is written, so a
 // state is never inferred from a pid.
-func (r *Registry) wait(resourceID string, command *exec.Cmd) {
+func (r *Registry) wait(resourceID string, command *exec.Cmd, done chan struct{}) {
 	err := command.Wait()
 	r.mu.Lock()
+	defer close(done)
 	defer r.mu.Unlock()
 	item, ok := r.entries[resourceID]
 	if !ok {
@@ -671,10 +675,11 @@ func (r *Registry) Cancel(ctx context.Context, resourceID string) (Resource, err
 	item.resource.State = StateCancelled
 	item.resource.FinishedAt = r.now()
 	process := item.process
+	done := item.done
 	r.mu.Unlock()
 
 	if process != nil {
-		process.terminate(r.options.StopGrace)
+		process.terminate(r.options.StopGrace, done)
 	}
 	_ = command
 	_ = ctx
