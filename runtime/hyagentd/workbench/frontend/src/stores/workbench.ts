@@ -7,7 +7,11 @@ export const useWorkbench = defineStore('workbench-ui', () => {
   const busy = ref(false)
   const lastError = ref('')
   const connected = computed(() => snapshot.value?.connection === 'CONNECTED')
-  const attentionRequired = computed(() => connected.value && snapshot.value?.attention?.required === true)
+  // Runtime currently marks generic blockers/deferred work as attention too.
+  // Do not convert that into a Human 'continue' request without an explicit
+  // Human-authority guard state; show other blockers as factual context only.
+  const attentionRequired = computed(() => connected.value &&
+    snapshot.value?.goal?.state === 'HUMAN_AUTHORITY_REQUIRED')
 
   function bridge(): NativeBridge | undefined {
     return window.go?.main?.Bridge
