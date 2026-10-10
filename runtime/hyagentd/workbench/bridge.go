@@ -126,7 +126,7 @@ func (b *Bridge) FocusWork(workID string) Snapshot {
             break
         }
     }
-    if !allowed {
+    if !allowed || len(workID) > 256 {
         return Snapshot{Workspace: root, Connection: "ERROR",
             Detail: "该 Work 不在当前 Goal Guard 允许查看的聚焦列表中"}
     }
@@ -173,8 +173,8 @@ func (b *Bridge) StartRuntime() Snapshot {
         name = "hyagentd.exe"
     }
     daemon := filepath.Join(filepath.Dir(self), name)
-    info, err := os.Stat(daemon)
-    if err != nil || info.IsDir() {
+    info, err := os.Lstat(daemon)
+    if err != nil || !info.Mode().IsRegular() {
         return Snapshot{Workspace: root, Connection: "ERROR",
             Detail: "安装目录缺少 hyagentd，不能启动未验证的替代程序"}
     }
