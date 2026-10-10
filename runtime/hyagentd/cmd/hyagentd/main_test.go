@@ -87,11 +87,16 @@ func TestSignalShutdownKeepsUncertainChildSupervised(t *testing.T) {
 	if budget := governor.Budget(); budget.GlobalInUse != 1 {
 		t.Fatalf("retained physical child must still occupy global capacity: %+v", budget)
 	}
-	if _, err := governor.Start(context.Background(), resourcegov.Spec{
+	second := resourcegov.Spec{
 		ResourceID: "resource.signal.second", Kind: resourcegov.KindProcess,
 		Purpose: "must not overbook retained child", WorkID: "work.second", ProjectID: "project.signal",
-		Principal: "hyagentd-test", Executable: binary, Args: args, Ownership: spec.Ownership,
-	}); !errors.Is(err, resourcegov.ErrBudgetRejected) {
+		Principal: "hyagentd-test", Executable: binary, Args: args,
+		Ownership: resourcegov.Ownership{State: provider.OwnerKnown, Party: provider.PartyHyAgent,
+			Basis: provider.BasisManagedResourceContract, Source: "test second contract",
+			ManagedResourceContractID: "mrc.signal.second"},
+	}
+	registerAcceptedManagedChild(t, facts, second)
+	if _, err := governor.Start(context.Background(), second); !errors.Is(err, resourcegov.ErrBudgetRejected) {
 		t.Fatalf("no child may start while a retained child occupies capacity: %v", err)
 	}
 	stop := decideStop(context.Background(), governor, nil, "retry", func() {
