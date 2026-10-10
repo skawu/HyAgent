@@ -571,12 +571,33 @@ func (r *Registry) Cancel(ctx context.Context, resourceID string) (Resource, err
 		r.mu.Unlock()
 		return Resource{}, fmt.Errorf("%w: %s (external processes are not governable)", ErrNotFound, resourceID)
 	}
-	if item.resource.State != StateRunning && item.resource.State != StateQueued {
+	switch item.resource.State {
+	case StateQueued:
+		// A waiting request has never started a subprocess. Canceling its
+		// reservation needs no Work-effect inference and frees queue capacity.
+		item.resource.State = StateCancelled
+		item.resource.FinishedAt = r.now()
+		resource := item.resource
+		r.mu.Unlock()
+		return resource, nil
+	case StateRunning, StateRetained:
+		// A retained child is still alive. It can be reclaimed only after a
+		// fresh fact-based check proves its Work has become settled.
+	default:
 		resource := item.resource
 		r.mu.Unlock()
 		return resource, fmt.Errorf("%w: %s is %s", ErrNotRunning, resourceID, resource.State)
 	}
-	if r.canStop != nil && item.resource.WorkID != "" {
+	if r.canStop != nil {
+		if item.resource.WorkID == "" {
+			// A real running child with no accepted Work cannot be assumed
+			// safe to kill merely because it is in the managed registry.
+			item.resource.State = StateRetained
+			resource := item.resource
+			r.mu.Unlock()
+			return resource, fmt.Errorf("%w: %s has no accepted Work attribution",
+				ErrUncertainWork, resourceID)
+		}
 		if err := r.canStop(item.resource.WorkID); err != nil {
 			item.resource.State = StateRetained
 			resource := item.resource
@@ -584,6 +605,13 @@ func (r *Registry) Cancel(ctx context.Context, resourceID string) (Resource, err
 			return resource, fmt.Errorf("%w: %s serves work %s: %v", ErrUncertainWork, resourceID,
 				item.resource.WorkID, err)
 		}
+	} else if item.resource.State == StateRetained {
+		// Without a fact reader, even an earlier retained child may not
+		// transition to STOPPING on an optimistic retry.
+		resource := item.resource
+		r.mu.Unlock()
+		return resource, fmt.Errorf("%w: %s has no accepted Work settlement verifier",
+			ErrUncertainWork, resourceID)
 	}
 	command := item.cmd
 	item.resource.State = StateCancelled
@@ -667,15 +695,17 @@ func (r *Registry) ApplyIdlePolicy(ctx context.Context) []Resource {
 func (r *Registry) StopAll(ctx context.Context) (stopped []Resource, retained []Resource) {
 	for _, resource := range r.Snapshot(ctx) {
 		switch resource.State {
-		case StateRunning:
+		case StateRunning, StateRetained, StateQueued:
+			// Retry RETAINED only when current Work facts now prove a safe
+			// termination. QUEUED is safe to cancel because no child started.
 			result, err := r.Cancel(ctx, resource.ResourceID)
 			if err != nil {
-				retained = append(retained, result)
+				if result.State == StateRetained || result.State == StateQueued {
+					retained = append(retained, result)
+				}
 				continue
 			}
 			stopped = append(stopped, result)
-		case StateRetained, StateQueued:
-			retained = append(retained, resource)
 		}
 	}
 	return stopped, retained
