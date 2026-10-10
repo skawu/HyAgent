@@ -9,12 +9,7 @@ export default defineConfig({
     emptyOutDir: true,
     target: 'es2022',
     cssCodeSplit: true,
-    rollupOptions: {
-      output: {
-        manualChunks(id) {
-          if (id.includes('node_modules/element-plus')) return 'ui-primitives'
-        },
-      },
-    },
+    // Do not eagerly bundle every Element Plus primitive into one shared chunk.
+    // Only explicitly imported controls and their CSS enter the frontend.
   },
 })
