@@ -67,6 +67,13 @@ func TestTP0606FailureClassification(t *testing.T) {
 		if outcome.Error == nil {
 			t.Fatal("a timeout is an error, never a success")
 		}
+		// The server records its invocation asynchronously, so asserting the instant the client-side timeout
+		// fires is a real race in the fixture: it loses the record whenever the handler is slowed down (the
+		// race detector is enough). Wait for the real effect, then assert it exactly once.
+		invocationDeadline := time.Now().Add(10 * time.Second)
+		for countCalls(fixture.journal, "slow_read") != 1 && time.Now().Before(invocationDeadline) {
+			time.Sleep(20 * time.Millisecond)
+		}
 		if countCalls(fixture.journal, "slow_read") != 1 {
 			t.Fatalf("the slow tool must really have been invoked once: %+v", readCalls(fixture.journal))
 		}
