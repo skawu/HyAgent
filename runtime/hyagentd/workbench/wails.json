@@ -1,12 +1,12 @@
 {
+  "version": "2",
   "name": "hyagent-workbench",
   "outputfilename": "HyAgent Workbench",
-  "frontend": {
-    "dir": "frontend",
-    "install": "npm install --ignore-scripts",
-    "build": "npm run build",
-    "dev": "npm run dev"
-  },
+  "frontend:dir": "frontend",
+  "frontend:install": "npm install --ignore-scripts",
+  "frontend:build": "npm run build",
+  "frontend:dev:watcher": "npm run dev",
+  "frontend:dev:serverUrl": "auto",
   "author": {
     "name": "Huayan"
   },
@@ -14,5 +14,5 @@
     "productName": "HyAgent Workbench",
     "companyName": "Huayan"
   },
-  "nsisType": 1
+  "nsisType": "multiple"
 }
