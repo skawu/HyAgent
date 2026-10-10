@@ -50,7 +50,7 @@ func run() error {
 		queueLimit    = flag.Uint("queue-limit", 4, "bounded admission queue before requests are refused")
 		stopGrace     = flag.Duration("stop-grace", 5*time.Second, "grace period before an owned process is terminated")
 		idleTimeout   = flag.Duration("idle-timeout", 0, "cancel a managed process that stays idle this long (0 disables)")
-		printEndpoint = flag.Bool("print-endpoint", false, "print the endpoint record as JSON and keep running")
+		printEndpoint = flag.Bool("print-endpoint", false, "print public endpoint metadata without bearer credentials")
 		reportPath    = flag.String("report", "", "write a machine-readable runtime report to this path")
 	)
 	flag.Parse()
@@ -143,7 +143,7 @@ func run() error {
 	server.Register(grpcServer)
 
 	if *printEndpoint {
-		payload, err := json.Marshal(endpoint)
+		payload, err := json.Marshal(publicEndpointReport(endpoint, path, schemaVersion))
 		if err != nil {
 			return err
 		}
@@ -260,8 +260,11 @@ func decideStop(ctx context.Context, governor *resourcegov.Registry, facts *desk
 		Detail: fmt.Sprintf("%s: no owned resource serves an unsettled work", reason)}
 }
 
-func writeReport(path string, endpoint desktopipc.Endpoint, endpointPath string, schemaVersion int) error {
-	report := map[string]any{
+// publicEndpointReport is the ONLY diagnostic projection of the local IPC
+// endpoint. The session bearer must never appear in stdout, a report file or
+// any UI-visible metadata; it lives exclusively in the private endpoint file.
+func publicEndpointReport(endpoint desktopipc.Endpoint, endpointPath string, schemaVersion int) map[string]any {
+	return map[string]any{
 		"runtime_instance_id":  endpoint.RuntimeInstanceID,
 		"pid":                  endpoint.PID,
 		"port":                 endpoint.Port,
@@ -272,7 +275,10 @@ func writeReport(path string, endpoint desktopipc.Endpoint, endpointPath string,
 		"endpoint_path":        endpointPath,
 		"loopback_only":        true,
 	}
-	payload, err := json.MarshalIndent(report, "", "  ")
+}
+
+func writeReport(path string, endpoint desktopipc.Endpoint, endpointPath string, schemaVersion int) error {
+	payload, err := json.MarshalIndent(publicEndpointReport(endpoint, endpointPath, schemaVersion), "", "  ")
 	if err != nil {
 		return err
 	}
