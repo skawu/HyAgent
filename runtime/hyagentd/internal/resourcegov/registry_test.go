@@ -43,11 +43,11 @@ func groundTestSpec(t *testing.T, registry *Registry, spec Spec) Spec {
 		t.Fatalf("registering managed resource identity: %v", err)
 	}
 	contract, err := facts.RegisterResponsibilityEvidence(ctx, responsibility.ResponsibilityEvidence{
-		EvidenceID: spec.Ownership.ManagedResourceContractID,
-		Kind: responsibility.EvidenceManagedResourceContract,
+		EvidenceID:        spec.Ownership.ManagedResourceContractID,
+		Kind:              responsibility.EvidenceManagedResourceContract,
 		ManagedResourceID: spec.ResourceID,
-		Locator: spec.Ownership.Source,
-		Basis: "accepted test managed-process responsibility contract",
+		Locator:           spec.Ownership.Source,
+		Basis:             "accepted test managed-process responsibility contract",
 		CoveredDimensions: []responsibility.Dimension{
 			responsibility.DimensionLifecycle, responsibility.DimensionResource},
 	})
@@ -56,7 +56,7 @@ func groundTestSpec(t *testing.T, registry *Registry, spec Spec) Spec {
 	}
 	for _, dimension := range contract.CoveredDimensions {
 		if _, err := facts.WriteResponsibilityClaim(ctx, responsibility.WriteClaimInput{
-			ClaimID: "claim." + spec.ResourceID + "." + string(dimension),
+			ClaimID:    "claim." + spec.ResourceID + "." + string(dimension),
 			ResourceID: spec.ResourceID, Dimension: dimension, Party: responsibility.PartyHyAgent,
 			EvidenceID: contract.EvidenceID, Basis: contract.Basis}); err != nil {
 			t.Fatalf("writing accepted %s responsibility: %v", dimension, err)
@@ -64,15 +64,15 @@ func groundTestSpec(t *testing.T, registry *Registry, spec Spec) Spec {
 	}
 	authority, err := facts.RegisterResponsibilityEvidence(ctx, responsibility.ResponsibilityEvidence{
 		EvidenceID: "ev." + spec.ResourceID + ".authority",
-		Kind: responsibility.EvidenceProductAuthority,
-		Locator: "TPR-FORM-005#managed-test-resource",
-		Basis: "accepted test authority to manage this exact child",
+		Kind:       responsibility.EvidenceProductAuthority,
+		Locator:    "TPR-FORM-005#managed-test-resource",
+		Basis:      "accepted test authority to manage this exact child",
 	})
 	if err != nil {
 		t.Fatalf("registering separate authority evidence: %v", err)
 	}
 	if _, err := facts.WriteResponsibilityClaim(ctx, responsibility.WriteClaimInput{
-		ClaimID: "claim." + spec.ResourceID + ".AUTHORITY",
+		ClaimID:    "claim." + spec.ResourceID + ".AUTHORITY",
 		ResourceID: spec.ResourceID, Dimension: responsibility.DimensionAuthority,
 		Party: responsibility.PartyHyAgent, EvidenceID: authority.EvidenceID,
 		Basis: authority.Basis}); err != nil {
@@ -210,8 +210,8 @@ func TestForgedKnownOwnershipWithoutCurrentFactsFailsClosed(t *testing.T) {
 		t.Fatalf("register declared identity: %v", err)
 	}
 	evidence, err := facts.RegisterResponsibilityEvidence(ctx(), responsibility.ResponsibilityEvidence{
-		EvidenceID: "mrc." + forged.ResourceID,
-		Kind: responsibility.EvidenceManagedResourceContract,
+		EvidenceID:        "mrc." + forged.ResourceID,
+		Kind:              responsibility.EvidenceManagedResourceContract,
 		ManagedResourceID: forged.ResourceID, Locator: "test/managed/" + forged.ResourceID,
 		Basis: "accepted managed process contract",
 		CoveredDimensions: []responsibility.Dimension{

@@ -14,6 +14,7 @@ import (
 
 	"google.golang.org/grpc"
 
+	"github.com/skawu/HyAgent/runtime/hyagentd/internal/desktopipc"
 	"github.com/skawu/HyAgent/runtime/hyagentd/internal/provider"
 	"github.com/skawu/HyAgent/runtime/hyagentd/internal/resourcegov"
 	"github.com/skawu/HyAgent/runtime/hyagentd/internal/responsibility"
@@ -144,8 +145,8 @@ func registerAcceptedManagedChild(t *testing.T, facts *responsibility.Registry, 
 		t.Fatalf("register accepted resource: %v", err)
 	}
 	contract, err := facts.RegisterResponsibilityEvidence(ctx, responsibility.ResponsibilityEvidence{
-		EvidenceID: spec.Ownership.ManagedResourceContractID,
-		Kind: responsibility.EvidenceManagedResourceContract,
+		EvidenceID:        spec.Ownership.ManagedResourceContractID,
+		Kind:              responsibility.EvidenceManagedResourceContract,
 		ManagedResourceID: spec.ResourceID, Locator: spec.Ownership.Source,
 		Basis: "accepted managed child subprocess contract",
 		CoveredDimensions: []responsibility.Dimension{
@@ -156,7 +157,7 @@ func registerAcceptedManagedChild(t *testing.T, facts *responsibility.Registry, 
 	}
 	for _, dim := range contract.CoveredDimensions {
 		if _, err := facts.WriteResponsibilityClaim(ctx, responsibility.WriteClaimInput{
-			ClaimID: "claim." + spec.ResourceID + "." + string(dim),
+			ClaimID:    "claim." + spec.ResourceID + "." + string(dim),
 			ResourceID: spec.ResourceID, Dimension: dim, Party: responsibility.PartyHyAgent,
 			EvidenceID: contract.EvidenceID, Basis: contract.Basis}); err != nil {
 			t.Fatalf("write accepted %s claim: %v", dim, err)
@@ -164,7 +165,7 @@ func registerAcceptedManagedChild(t *testing.T, facts *responsibility.Registry, 
 	}
 	authority, err := facts.RegisterResponsibilityEvidence(ctx, responsibility.ResponsibilityEvidence{
 		EvidenceID: "ev." + spec.ResourceID + ".authority",
-		Kind: responsibility.EvidenceProductAuthority, Locator: "TPR-FORM-005#test-managed-child",
+		Kind:       responsibility.EvidenceProductAuthority, Locator: "TPR-FORM-005#test-managed-child",
 		Basis: "independent product authority for the test child",
 	})
 	if err != nil {
