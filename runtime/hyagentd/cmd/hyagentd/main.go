@@ -152,29 +152,70 @@ func run() error {
 	signals := make(chan os.Signal, 1)
 	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
 
-	select {
-	case err := <-serveErr:
-		if err != nil {
-			return fmt.Errorf("the local IPC server stopped: %w", err)
-		}
-		return nil
-	case <-signals:
-		fmt.Fprintln(os.Stderr, "hyagentd: stop signal received; stopping owned resources")
-	case <-stopRequested:
-		fmt.Fprintln(os.Stderr, "hyagentd: admitted grace stop; stopping owned resources")
-	}
+	return superviseShutdown(governor, grpcServer, signals, stopRequested, serveErr)
+}
 
-	stopped, retained := governor.StopAll(context.Background())
-	for _, resource := range stopped {
-		fmt.Fprintf(os.Stderr, "hyagentd: stopped managed resource %s (pid %d)\n", resource.ResourceID,
-			resource.PID)
+// superviseShutdown is the single shutdown coordinator for both a local RPC grace stop
+// and OS termination signals. An unsettled child remains supervised in the running
+// daemon; a signal never turns an uncertain Work into an orphaned unmanaged process.
+// A failed IPC server also keeps supervising retained resources until they exit.
+func superviseShutdown(governor *resourcegov.Registry, grpcServer *grpc.Server,
+	signals <-chan os.Signal, stopRequested <-chan struct{}, serveErr <-chan error) error {
+	var serverFailure error
+	ticker := time.NewTicker(250 * time.Millisecond)
+	defer ticker.Stop()
+	stopping := false
+	logged := map[string]bool{}
+	for {
+		select {
+		case err := <-serveErr:
+			if err != nil {
+				serverFailure = fmt.Errorf("the local IPC server stopped: %w", err)
+			} else {
+				serverFailure = fmt.Errorf("the local IPC server exited unexpectedly")
+			}
+			// A server failure is not evidence that children are safe to abandon.
+			serveErr = nil
+			stopping = true
+		case <-signals:
+			fmt.Fprintln(os.Stderr, "hyagentd: stop signal received; checking owned resources")
+			stopping = true
+		case <-stopRequested:
+			fmt.Fprintln(os.Stderr, "hyagentd: admitted grace stop; checking owned resources")
+			stopping = true
+		case <-ticker.C:
+			if !stopping {
+				continue
+			}
+		}
+		if !stopping {
+			continue
+		}
+		stopped, retained := governor.StopAll(context.Background())
+		for _, resource := range stopped {
+			if !logged[resource.ResourceID] {
+				fmt.Fprintf(os.Stderr, "hyagentd: stopped managed resource %s (pid %d)\n",
+					resource.ResourceID, resource.PID)
+				logged[resource.ResourceID] = true
+			}
+		}
+		if len(retained) != 0 {
+			for _, resource := range retained {
+				if !logged[resource.ResourceID] {
+					fmt.Fprintf(os.Stderr, "hyagentd: BACKGROUND_CONTINUATION: retained resource %s "+
+						"(pid %d) remains supervised until safe termination\n", resource.ResourceID, resource.PID)
+					logged[resource.ResourceID] = true
+				}
+			}
+			// Keep the daemon and its process handles alive. The reaper updates
+			// terminal child state; the next tick retries only when it is safe.
+			continue
+		}
+		if serverFailure == nil {
+			grpcServer.GracefulStop()
+		}
+		return serverFailure
 	}
-	for _, resource := range retained {
-		fmt.Fprintf(os.Stderr, "hyagentd: retained managed resource %s (pid %d) - not provably safe to stop\n",
-			resource.ResourceID, resource.PID)
-	}
-	grpcServer.GracefulStop()
-	return nil
 }
 
 // decideStop answers a grace-stop request from accepted durable state: an owned resource that serves a work whose
@@ -184,8 +225,20 @@ func decideStop(ctx context.Context, governor *resourcegov.Registry, facts *desk
 	reason string, requestExit func()) desktopipc.StopDecision {
 	resources := governor.Snapshot(ctx)
 	for _, resource := range resources {
-		if resource.State != resourcegov.StateRunning || resource.WorkID == "" {
+		if resource.State == resourcegov.StateRetained || resource.State == resourcegov.StateQueued {
+			return desktopipc.StopDecision{Accepted: false, State: "BACKGROUND_CONTINUATION", WillExit: false,
+				Detail: fmt.Sprintf("%s: managed resource %s is %s; the runtime remains its supervisor",
+					reason, resource.ResourceID, resource.State)}
+		}
+		if resource.State != resourcegov.StateRunning {
 			continue
+		}
+		if resource.WorkID == "" {
+			// A running managed child without accepted Work cannot be proven safe to terminate
+			// by the fact-based stop decision; refuse the optimistic shutdown request.
+			return desktopipc.StopDecision{Accepted: false, State: "BACKGROUND_CONTINUATION", WillExit: false,
+				Detail: fmt.Sprintf("%s: managed resource %s has no accepted Work attribution",
+					reason, resource.ResourceID)}
 		}
 		if err := facts.ActiveWorkReportsUncertain(ctx, resource.WorkID); err != nil {
 			return desktopipc.StopDecision{Accepted: false, State: "BACKGROUND_CONTINUATION", WillExit: false,
