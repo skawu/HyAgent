@@ -61,7 +61,7 @@ Conversation 可以产生 Evidence，但 Conversation 本身不是持久事实�
 - 当前入口：`docs/technology/README.md`
 - 技术基线：`docs/technology/technology-selection-v3.md`
 - 技术验证：`docs/technology/technology-validation-plan-v3.md`
-- Qt Desktop 当前许可路线：**Qt OPEN-SOURCE / LGPLv3-COMPATIBLE / ACCEPTED；Commercial Qt FORBIDDEN**（Human supersession `HRE-20261009-001` / `HYDEC-20261009-001`；历史 Commercial `HRE-20260928-026` / `HYDEC-20260928-007` 已 superseded）。禁止 Qt GRPC（开源 GPLv3-only），使用 upstream gRPC C++/Protobuf + Qt bridge；商业分发需 TP-20 OSS compliance PASS。
+- **当前 V1 产品形态：独立 AI 工程工作台 + 外部 IDE 手工看/改代码**（Human `HRE-20261010-001` / `HYDEC-20261010-001`）。内嵌编辑器/IDE/Fork/插件不是 V1 任务；工作台 UI 框架与宿主不预设，需小型 PoC。若最终依赖 Qt，仍受已接受 **Commercial Qt FORBIDDEN / LGPLv3-compatible** 约束（`HRE-20261009-001` / `HYDEC-20261009-001`），不得引入 GPL-only Qt Grpc；所有实际上架 OSS 依赖需分发合规验证。
 
 ## Validation execution policy
 
@@ -85,7 +85,7 @@ Human Evidence：`requirements/evidence/HRE-20260928-027-local-build-test-defaul
 - #101 Requirement Realization：**ENGINEERING ACCEPTED / INTEGRATED**（PR #123，最终 Owner #6050379786）。
 - #93 Responsibility / Resource Attribution：**ENGINEERING ACCEPTED / INTEGRATED**（PR #124，最终 Owner #6051409657）。
 - **#88 Native Agent Loop：P0A-05 WBS V2 最小范围 ENGINEERING ACCEPTED / INTEGRATED / CLOSED**（PR #125 merge `6e09f9c3775fd8b679560709199ab2f314e82db7`；TP-11/TP-12 的 admission、durability、fail-closed 非重放等已接受）。**正向 Work No-op 和不确定副作用解围栏尚不可用**，不能伪称为已实现。
-- **#89 Provider Router：P0A-06 ENGINEERING ACCEPTED / INTEGRATED / CLOSED**（PR #133 merge `9eae4a21`；TP-04/25）。**#90 MCP Interop：P0A-07 ENGINEERING ACCEPTED / INTEGRATED / CLOSED**（PR #135 merge `ed8a9829fbca045f59dca6bf18eacc54ba16b302`；official Go SDK v1.8.0、stdio/2026-07-28 stateless + legacy、Goal Guard 和准确参数授权 TP-06）。**#91 Desktop ↔ Runtime + Resource Governor：P0A-08 IMPLEMENTATION STARTED / GO R1 REWORK REQUIRED / OSS DESKTOP PENDING**（TP-02/24；PR #137 Go runtime partially implemented, four R1 defects Owner-reviewed; Qt 6.8 OSS LGPLv3+C++20/Go gRPC; No QtGrpc GPL-only）。**#102** Phase 0C。**#130：DEFERRED / NON-GATING**，正向 No-op/UNCERTAIN recovery 尚未实现。
+- **#89 Provider Router：P0A-06 ENGINEERING ACCEPTED / INTEGRATED / CLOSED**（PR #133 merge `9eae4a21`；TP-04/25）。**#90 MCP Interop：P0A-07 ENGINEERING ACCEPTED / INTEGRATED / CLOSED**（PR #135 merge `ed8a9829fbca045f59dca6bf18eacc54ba16b302`；Go SDK v1.8.0/stdio/Streamable HTTP/Goal Guard）。**#91 V1 Independent Workbench ↔ Runtime + Resource Governor：P0A-08 GO R1 REWORK REQUIRED / UI HOST REBASELINE PENDING**（Human `HRE-20261010-001` / `HYDEC-20261010-001`：第一版不内嵌代码编辑/人工代码查看；人工使用外部 IDE；PR #137 Go Runtime 四项缺陷仍须修复，旧 Qt Desktop 实施不再作为当前准入，客户端 Web/桌面宿主待小型本地 PoC）。**#102** Phase 0C。**#130 DEFERRED / NON-GATING**。
 - **#126 ADS-owned AI scratch governance**：HRE-20261008-001/002/003 随 PR #127 正式归档，D0 设计随 PR #128 归档；**D1 实施与确定性验证未执行，D2 历史资产安全清理未执行**。最新 Executor 报告旧资产约 58 个根级脚本及 `.tmp-g4` UNKNOWN_OWNER，未触碰未清理，ADSScratchStatus=NOT_CLEAN。#126 的 D1/D2 仍需真实 dispatch，并避免并发修改活动 worktree；不能以 #126 替代产品主线 #91。
 - **角色和执行真实性**：远程 Owner 与本地 Executor 都遵循 ADS；发布 Issue Packet != 实际 dispatch；`git status clean` != ADS 临时资产清理完成；机器 PASS != Owner Review / Acceptance。
 - **验证政策**：local build/test 为默认；workflow 仅在 Human 明确授权时介入。环境 toolchain 为宿主前置条件，不被自动变成 HyAgent Product subsystem（#108）。
