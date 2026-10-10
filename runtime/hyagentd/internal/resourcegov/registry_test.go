@@ -186,6 +186,57 @@ func TestOwnershipMustBeGrounded(t *testing.T) {
 	}
 }
 
+// TestForgedKnownOwnershipWithoutCurrentFactsFailsClosed proves that a syntactically
+// valid caller-supplied KNOWN/HYAGENT claim cannot authorize a real child without
+// current #93 accepted responsibility facts for that exact identity.
+func TestForgedKnownOwnershipWithoutCurrentFactsFailsClosed(t *testing.T) {
+	registry := newTestRegistry(t, Options{GlobalLimit: 1}, nil)
+	forged := childSpec(t, "resource.forged.owner")
+	if err := registry.Admit(forged); !errors.Is(err, ErrOwnershipNotGrounded) {
+		t.Fatalf("admission with forged positive ownership needs #93 facts: %v", err)
+	}
+	if _, err := registry.Start(ctx(), forged); !errors.Is(err, ErrOwnershipNotGrounded) {
+		t.Fatalf("forged positive ownership must launch zero children: %v", err)
+	}
+	if len(registry.Snapshot(ctx())) != 0 || registry.Budget().AdmittedRequests != 0 {
+		t.Fatal("forged owner declaration created a managed OS process")
+	}
+	// Accept lifecycle/resource facts only: missing independent AUTHORITY must
+	// still fail closed even after the resource and contract exist.
+	facts := registry.options.Responsibility
+	if _, err := facts.RegisterResource(ctx(), responsibility.Resource{
+		ResourceID: forged.ResourceID, Kind: "helper_process"}); err != nil {
+		t.Fatalf("register declared identity: %v", err)
+	}
+	evidence, err := facts.RegisterResponsibilityEvidence(ctx(), responsibility.ResponsibilityEvidence{
+		EvidenceID: "mrc." + forged.ResourceID,
+		Kind: responsibility.EvidenceManagedResourceContract,
+		ManagedResourceID: forged.ResourceID, Locator: "test/managed/" + forged.ResourceID,
+		Basis: "accepted managed process contract",
+		CoveredDimensions: []responsibility.Dimension{
+			responsibility.DimensionLifecycle, responsibility.DimensionResource},
+	})
+	if err != nil {
+		t.Fatalf("register partial real contract: %v", err)
+	}
+	for _, dim := range evidence.CoveredDimensions {
+		if _, err := facts.WriteResponsibilityClaim(ctx(), responsibility.WriteClaimInput{
+			ClaimID: "claim.forged." + string(dim), ResourceID: forged.ResourceID,
+			Dimension: dim, Party: responsibility.PartyHyAgent,
+			EvidenceID: evidence.EvidenceID, Basis: evidence.Basis}); err != nil {
+			t.Fatalf("write partial %s claim: %v", dim, err)
+		}
+	}
+	forged.Ownership.ManagedResourceContractID = evidence.EvidenceID
+	forged.Ownership.Source = evidence.Locator
+	if _, err := registry.Start(ctx(), forged); !errors.Is(err, ErrOwnershipNotGrounded) {
+		t.Fatalf("lifecycle/resource ownership without independent authority must fail: %v", err)
+	}
+	if len(registry.Snapshot(ctx())) != 0 {
+		t.Fatal("partial ownership created an OS child without accepted authority")
+	}
+}
+
 // TestExternalProcessIsNeverGoverned proves that an external process the runtime did not start can neither be
 // observed nor controlled: there is no adoption path, and control is by resource identity, never by pid.
 func TestExternalProcessIsNotGovernable(t *testing.T) {
@@ -256,9 +307,10 @@ func TestBudgetsQueueAndReject(t *testing.T) {
 			err      error
 		}
 		third := make(chan result, 1)
+		// Register accepted #93 facts on the test goroutine, before launching the waiter.
+		specC := groundTestSpec(t, registry, childSpec(t, "resource.c"))
 		go func() {
-			spec := groundTestSpec(t, registry, childSpec(t, "resource.c"))
-			resource, err := registry.Start(ctx(), spec)
+			resource, err := registry.Start(ctx(), specC)
 			third <- result{resource: resource, err: err}
 		}()
 		// the third request waits for a slot and is counted as throttling, not as a failure
