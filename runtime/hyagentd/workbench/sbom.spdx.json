@@ -1,0 +1,1848 @@
+{
+  "spdxVersion": "SPDX-2.3",
+  "dataLicense": "CC0-1.0",
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "name": "HyAgent-P0A-08-Workbench-0.1.0",
+  "documentNamespace": "https://github.com/skawu/HyAgent/spdx/p0a-08-workbench-1791725357107",
+  "creationInfo": {
+    "created": "2026-10-11T13:29:17.107Z",
+    "creators": [
+      "Tool: sbom.js (local R2 dispatch)"
+    ]
+  },
+  "comment": "Scope: the dependencies actually linked into the shipped Windows binaries (read from `go version -m`) plus the packages resolved for the embedded frontend bundle. License values are classified from real LICENSE/package.json files; UNKNOWN means no licence file was found and no value was guessed.",
+  "packages": [
+    {
+      "name": "HyAgent Workbench (P0A-08 deliverable)",
+      "SPDXID": "SPDXRef-Workbench",
+      "versionInfo": "0.1.0",
+      "downloadLocation": "https://github.com/skawu/HyAgent",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "comment": "Draft artifact prepared for Issue #92. Not a compliance verdict; the Owner/#92 owns release approval."
+    },
+    {
+      "name": "git.sr.ht/~jackmordaunt/go-toast/v2",
+      "SPDXID": "SPDXRef-Go-git.sr.ht--jackmordaunt-go-toast-v2",
+      "versionInfo": "v2.0.3",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "classified from C:\\Users\\maoxu\\AppData\\Local\\HyAgent\\gopath\\pkg\\mod\\git.sr.ht\\~jackmordaunt\\go-toast\\v2@v2.0.3\\LICENSE"
+    },
+    {
+      "name": "github.com/bep/debounce",
+      "SPDXID": "SPDXRef-Go-github.com-bep-debounce",
+      "versionInfo": "v1.2.1",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "classified from C:\\Users\\maoxu\\AppData\\Local\\HyAgent\\gopath\\pkg\\mod\\github.com\\bep\\debounce@v1.2.1\\LICENSE"
+    },
+    {
+      "name": "github.com/dustin/go-humanize",
+      "SPDXID": "SPDXRef-Go-github.com-dustin-go-humanize",
+      "versionInfo": "v1.0.1",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "classified from C:\\Users\\maoxu\\AppData\\Local\\HyAgent\\gopath\\pkg\\mod\\github.com\\dustin\\go-humanize@v1.0.1\\LICENSE"
+    },
+    {
+      "name": "github.com/go-ole/go-ole",
+      "SPDXID": "SPDXRef-Go-github.com-go-ole-go-ole",
+      "versionInfo": "v1.3.0",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "classified from C:\\Users\\maoxu\\AppData\\Local\\HyAgent\\gopath\\pkg\\mod\\github.com\\go-ole\\go-ole@v1.3.0\\LICENSE"
+    },
+    {
+      "name": "github.com/google/uuid",
+      "SPDXID": "SPDXRef-Go-github.com-google-uuid",
+      "versionInfo": "v1.6.0",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "BSD-3-Clause",
+      "licenseDeclared": "BSD-3-Clause",
+      "comment": "classified from C:\\Users\\maoxu\\AppData\\Local\\HyAgent\\gopath\\pkg\\mod\\github.com\\google\\uuid@v1.6.0\\LICENSE"
+    },
+    {
+      "name": "github.com/leaanthony/go-ansi-parser",
+      "SPDXID": "SPDXRef-Go-github.com-leaanthony-go-ansi-parser",
+      "versionInfo": "v1.6.1",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "classified from C:\\Users\\maoxu\\AppData\\Local\\HyAgent\\gopath\\pkg\\mod\\github.com\\leaanthony\\go-ansi-parser@v1.6.1\\LICENSE"
+    },
+    {
+      "name": "github.com/leaanthony/slicer",
+      "SPDXID": "SPDXRef-Go-github.com-leaanthony-slicer",
+      "versionInfo": "v1.6.0",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "classified from C:\\Users\\maoxu\\AppData\\Local\\HyAgent\\gopath\\pkg\\mod\\github.com\\leaanthony\\slicer@v1.6.0\\LICENSE"
+    },
+    {
+      "name": "github.com/leaanthony/u",
+      "SPDXID": "SPDXRef-Go-github.com-leaanthony-u",
+      "versionInfo": "v1.1.1",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "classified from C:\\Users\\maoxu\\AppData\\Local\\HyAgent\\gopath\\pkg\\mod\\github.com\\leaanthony\\u@v1.1.1\\LICENSE"
+    },
+    {
+      "name": "github.com/mattn/go-isatty",
+      "SPDXID": "SPDXRef-Go-github.com-mattn-go-isatty",
+      "versionInfo": "v0.0.24",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "classified from C:\\Users\\maoxu\\AppData\\Local\\HyAgent\\gopath\\pkg\\mod\\github.com\\mattn\\go-isatty@v0.0.24\\LICENSE"
+    },
+    {
+      "name": "github.com/ncruces/go-strftime",
+      "SPDXID": "SPDXRef-Go-github.com-ncruces-go-strftime",
+      "versionInfo": "v1.0.0",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "classified from C:\\Users\\maoxu\\AppData\\Local\\HyAgent\\gopath\\pkg\\mod\\github.com\\ncruces\\go-strftime@v1.0.0\\LICENSE"
+    },
+    {
+      "name": "github.com/openai/openai-go",
+      "SPDXID": "SPDXRef-Go-github.com-openai-openai-go",
+      "versionInfo": "v1.12.0",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "Apache-2.0",
+      "licenseDeclared": "Apache-2.0",
+      "comment": "classified from C:\\Users\\maoxu\\AppData\\Local\\HyAgent\\gopath\\pkg\\mod\\github.com\\openai\\openai-go@v1.12.0\\LICENSE"
+    },
+    {
+      "name": "github.com/pkg/browser",
+      "SPDXID": "SPDXRef-Go-github.com-pkg-browser",
+      "versionInfo": "v0.0.0-20240102092130-5ac0b6a4141c",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "BSD-2-Clause",
+      "licenseDeclared": "BSD-2-Clause",
+      "comment": "classified from C:\\Users\\maoxu\\AppData\\Local\\HyAgent\\gopath\\pkg\\mod\\github.com\\pkg\\browser@v0.0.0-20240102092130-5ac0b6a4141c\\LICENSE"
+    },
+    {
+      "name": "github.com/pkg/errors",
+      "SPDXID": "SPDXRef-Go-github.com-pkg-errors",
+      "versionInfo": "v0.9.1",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "BSD-2-Clause",
+      "licenseDeclared": "BSD-2-Clause",
+      "comment": "classified from C:\\Users\\maoxu\\AppData\\Local\\HyAgent\\gopath\\pkg\\mod\\github.com\\pkg\\errors@v0.9.1\\LICENSE"
+    },
+    {
+      "name": "github.com/remyoudompheng/bigfft",
+      "SPDXID": "SPDXRef-Go-github.com-remyoudompheng-bigfft",
+      "versionInfo": "v0.0.0-20230129092748-24d4a6f8daec",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "BSD-3-Clause",
+      "licenseDeclared": "BSD-3-Clause",
+      "comment": "classified from C:\\Users\\maoxu\\AppData\\Local\\HyAgent\\gopath\\pkg\\mod\\github.com\\remyoudompheng\\bigfft@v0.0.0-20230129092748-24d4a6f8daec\\LICENSE"
+    },
+    {
+      "name": "github.com/rivo/uniseg",
+      "SPDXID": "SPDXRef-Go-github.com-rivo-uniseg",
+      "versionInfo": "v0.4.7",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "classified from C:\\Users\\maoxu\\AppData\\Local\\HyAgent\\gopath\\pkg\\mod\\github.com\\rivo\\uniseg@v0.4.7\\LICENSE.txt"
+    },
+    {
+      "name": "github.com/samber/lo",
+      "SPDXID": "SPDXRef-Go-github.com-samber-lo",
+      "versionInfo": "v1.49.1",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "classified from C:\\Users\\maoxu\\AppData\\Local\\HyAgent\\gopath\\pkg\\mod\\github.com\\samber\\lo@v1.49.1\\LICENSE"
+    },
+    {
+      "name": "github.com/tidwall/gjson",
+      "SPDXID": "SPDXRef-Go-github.com-tidwall-gjson",
+      "versionInfo": "v1.14.4",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "classified from C:\\Users\\maoxu\\AppData\\Local\\HyAgent\\gopath\\pkg\\mod\\github.com\\tidwall\\gjson@v1.14.4\\LICENSE"
+    },
+    {
+      "name": "github.com/tidwall/match",
+      "SPDXID": "SPDXRef-Go-github.com-tidwall-match",
+      "versionInfo": "v1.1.1",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "classified from C:\\Users\\maoxu\\AppData\\Local\\HyAgent\\gopath\\pkg\\mod\\github.com\\tidwall\\match@v1.1.1\\LICENSE"
+    },
+    {
+      "name": "github.com/tidwall/pretty",
+      "SPDXID": "SPDXRef-Go-github.com-tidwall-pretty",
+      "versionInfo": "v1.2.1",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "classified from C:\\Users\\maoxu\\AppData\\Local\\HyAgent\\gopath\\pkg\\mod\\github.com\\tidwall\\pretty@v1.2.1\\LICENSE"
+    },
+    {
+      "name": "github.com/tidwall/sjson",
+      "SPDXID": "SPDXRef-Go-github.com-tidwall-sjson",
+      "versionInfo": "v1.2.5",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "classified from C:\\Users\\maoxu\\AppData\\Local\\HyAgent\\gopath\\pkg\\mod\\github.com\\tidwall\\sjson@v1.2.5\\LICENSE"
+    },
+    {
+      "name": "github.com/tkrajina/go-reflector",
+      "SPDXID": "SPDXRef-Go-github.com-tkrajina-go-reflector",
+      "versionInfo": "v0.5.8",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "Apache-2.0",
+      "licenseDeclared": "Apache-2.0",
+      "comment": "classified from C:\\Users\\maoxu\\AppData\\Local\\HyAgent\\gopath\\pkg\\mod\\github.com\\tkrajina\\go-reflector@v0.5.8\\LICENSE.txt"
+    },
+    {
+      "name": "github.com/wailsapp/go-webview2",
+      "SPDXID": "SPDXRef-Go-github.com-wailsapp-go-webview2",
+      "versionInfo": "v1.0.22",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "classified from C:\\Users\\maoxu\\AppData\\Local\\HyAgent\\gopath\\pkg\\mod\\github.com\\wailsapp\\go-webview2@v1.0.22\\LICENSE"
+    },
+    {
+      "name": "github.com/wailsapp/mimetype",
+      "SPDXID": "SPDXRef-Go-github.com-wailsapp-mimetype",
+      "versionInfo": "v1.4.1",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "classified from C:\\Users\\maoxu\\AppData\\Local\\HyAgent\\gopath\\pkg\\mod\\github.com\\wailsapp\\mimetype@v1.4.1\\LICENSE"
+    },
+    {
+      "name": "github.com/wailsapp/wails/v2",
+      "SPDXID": "SPDXRef-Go-github.com-wailsapp-wails-v2",
+      "versionInfo": "v2.16.0",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "classified from C:\\Users\\maoxu\\AppData\\Local\\HyAgent\\gopath\\pkg\\mod\\github.com\\wailsapp\\wails\\v2@v2.16.0\\LICENSE"
+    },
+    {
+      "name": "golang.org/x/net",
+      "SPDXID": "SPDXRef-Go-golang.org-x-net",
+      "versionInfo": "v0.57.0",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "BSD-3-Clause",
+      "licenseDeclared": "BSD-3-Clause",
+      "comment": "classified from C:\\Users\\maoxu\\AppData\\Local\\HyAgent\\gopath\\pkg\\mod\\golang.org\\x\\net@v0.57.0\\LICENSE"
+    },
+    {
+      "name": "golang.org/x/sys",
+      "SPDXID": "SPDXRef-Go-golang.org-x-sys",
+      "versionInfo": "v0.47.0",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "BSD-3-Clause",
+      "licenseDeclared": "BSD-3-Clause",
+      "comment": "classified from C:\\Users\\maoxu\\AppData\\Local\\HyAgent\\gopath\\pkg\\mod\\golang.org\\x\\sys@v0.47.0\\LICENSE"
+    },
+    {
+      "name": "golang.org/x/text",
+      "SPDXID": "SPDXRef-Go-golang.org-x-text",
+      "versionInfo": "v0.40.0",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "BSD-3-Clause",
+      "licenseDeclared": "BSD-3-Clause",
+      "comment": "classified from C:\\Users\\maoxu\\AppData\\Local\\HyAgent\\gopath\\pkg\\mod\\golang.org\\x\\text@v0.40.0\\LICENSE"
+    },
+    {
+      "name": "google.golang.org/genproto/googleapis/rpc",
+      "SPDXID": "SPDXRef-Go-google.golang.org-genproto-googleapis-rpc",
+      "versionInfo": "v0.0.0-20260706201446-f0a921348800",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "Apache-2.0",
+      "licenseDeclared": "Apache-2.0",
+      "comment": "classified from C:\\Users\\maoxu\\AppData\\Local\\HyAgent\\gopath\\pkg\\mod\\google.golang.org\\genproto\\googleapis\\rpc@v0.0.0-20260706201446-f0a921348800\\LICENSE"
+    },
+    {
+      "name": "google.golang.org/grpc",
+      "SPDXID": "SPDXRef-Go-google.golang.org-grpc",
+      "versionInfo": "v1.84.0",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "Apache-2.0",
+      "licenseDeclared": "Apache-2.0",
+      "comment": "classified from C:\\Users\\maoxu\\AppData\\Local\\HyAgent\\gopath\\pkg\\mod\\google.golang.org\\grpc@v1.84.0\\LICENSE"
+    },
+    {
+      "name": "google.golang.org/protobuf",
+      "SPDXID": "SPDXRef-Go-google.golang.org-protobuf",
+      "versionInfo": "v1.36.12",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "BSD-3-Clause",
+      "licenseDeclared": "BSD-3-Clause",
+      "comment": "classified from C:\\Users\\maoxu\\AppData\\Local\\HyAgent\\gopath\\pkg\\mod\\google.golang.org\\protobuf@v1.36.12\\LICENSE"
+    },
+    {
+      "name": "modernc.org/libc",
+      "SPDXID": "SPDXRef-Go-modernc.org-libc",
+      "versionInfo": "v1.75.7",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "BSD-3-Clause",
+      "licenseDeclared": "BSD-3-Clause",
+      "comment": "classified from C:\\Users\\maoxu\\AppData\\Local\\HyAgent\\gopath\\pkg\\mod\\modernc.org\\libc@v1.75.7\\LICENSE"
+    },
+    {
+      "name": "modernc.org/mathutil",
+      "SPDXID": "SPDXRef-Go-modernc.org-mathutil",
+      "versionInfo": "v1.7.1",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "BSD-3-Clause",
+      "licenseDeclared": "BSD-3-Clause",
+      "comment": "classified from C:\\Users\\maoxu\\AppData\\Local\\HyAgent\\gopath\\pkg\\mod\\modernc.org\\mathutil@v1.7.1\\LICENSE"
+    },
+    {
+      "name": "modernc.org/memory",
+      "SPDXID": "SPDXRef-Go-modernc.org-memory",
+      "versionInfo": "v1.12.1",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "BSD-3-Clause",
+      "licenseDeclared": "BSD-3-Clause",
+      "comment": "classified from C:\\Users\\maoxu\\AppData\\Local\\HyAgent\\gopath\\pkg\\mod\\modernc.org\\memory@v1.12.1\\LICENSE"
+    },
+    {
+      "name": "modernc.org/sqlite",
+      "SPDXID": "SPDXRef-Go-modernc.org-sqlite",
+      "versionInfo": "v1.59.0",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "BSD-3-Clause",
+      "licenseDeclared": "BSD-3-Clause",
+      "comment": "classified from C:\\Users\\maoxu\\AppData\\Local\\HyAgent\\gopath\\pkg\\mod\\modernc.org\\sqlite@v1.59.0\\LICENSE"
+    },
+    {
+      "name": "@babel/helper-string-parser",
+      "SPDXID": "SPDXRef-Npm--babel-helper-string-parser",
+      "versionInfo": "7.29.7",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\@babel\\helper-string-parser\\package.json"
+    },
+    {
+      "name": "@babel/helper-validator-identifier",
+      "SPDXID": "SPDXRef-Npm--babel-helper-validator-identifier",
+      "versionInfo": "7.29.7",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\@babel\\helper-validator-identifier\\package.json"
+    },
+    {
+      "name": "@babel/parser",
+      "SPDXID": "SPDXRef-Npm--babel-parser",
+      "versionInfo": "7.29.9",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\@babel\\parser\\package.json"
+    },
+    {
+      "name": "@babel/types",
+      "SPDXID": "SPDXRef-Npm--babel-types",
+      "versionInfo": "7.29.8",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\@babel\\types\\package.json"
+    },
+    {
+      "name": "@ctrl/tinycolor",
+      "SPDXID": "SPDXRef-Npm--ctrl-tinycolor",
+      "versionInfo": "3.6.1",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\@ctrl\\tinycolor\\package.json"
+    },
+    {
+      "name": "@element-plus/icons-vue",
+      "SPDXID": "SPDXRef-Npm--element-plus-icons-vue",
+      "versionInfo": "2.3.2",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\@element-plus\\icons-vue\\package.json"
+    },
+    {
+      "name": "@esbuild/win32-x64",
+      "SPDXID": "SPDXRef-Npm--esbuild-win32-x64",
+      "versionInfo": "0.25.12",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\@esbuild\\win32-x64\\package.json"
+    },
+    {
+      "name": "@floating-ui/core",
+      "SPDXID": "SPDXRef-Npm--floating-ui-core",
+      "versionInfo": "1.8.0",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\@floating-ui\\core\\package.json"
+    },
+    {
+      "name": "@floating-ui/dom",
+      "SPDXID": "SPDXRef-Npm--floating-ui-dom",
+      "versionInfo": "1.8.0",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\@floating-ui\\dom\\package.json"
+    },
+    {
+      "name": "@floating-ui/utils",
+      "SPDXID": "SPDXRef-Npm--floating-ui-utils",
+      "versionInfo": "0.2.12",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\@floating-ui\\utils\\package.json"
+    },
+    {
+      "name": "@jridgewell/sourcemap-codec",
+      "SPDXID": "SPDXRef-Npm--jridgewell-sourcemap-codec",
+      "versionInfo": "1.6.0",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\@jridgewell\\sourcemap-codec\\package.json"
+    },
+    {
+      "name": "@popperjs/core",
+      "SPDXID": "SPDXRef-Npm--popperjs-core",
+      "versionInfo": "2.11.8",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\@popperjs\\core\\package.json"
+    },
+    {
+      "name": "@rollup/rollup-win32-x64-gnu",
+      "SPDXID": "SPDXRef-Npm--rollup-rollup-win32-x64-gnu",
+      "versionInfo": "4.64.4",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\@rollup\\rollup-win32-x64-gnu\\package.json"
+    },
+    {
+      "name": "@rollup/rollup-win32-x64-msvc",
+      "SPDXID": "SPDXRef-Npm--rollup-rollup-win32-x64-msvc",
+      "versionInfo": "4.64.4",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\@rollup\\rollup-win32-x64-msvc\\package.json"
+    },
+    {
+      "name": "@types/estree",
+      "SPDXID": "SPDXRef-Npm--types-estree",
+      "versionInfo": "1.0.9",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\@types\\estree\\package.json"
+    },
+    {
+      "name": "@types/lodash",
+      "SPDXID": "SPDXRef-Npm--types-lodash",
+      "versionInfo": "4.17.26",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\@types\\lodash\\package.json"
+    },
+    {
+      "name": "@types/lodash-es",
+      "SPDXID": "SPDXRef-Npm--types-lodash-es",
+      "versionInfo": "4.17.12",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\@types\\lodash-es\\package.json"
+    },
+    {
+      "name": "@types/web-bluetooth",
+      "SPDXID": "SPDXRef-Npm--types-web-bluetooth",
+      "versionInfo": "0.0.16",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\@types\\web-bluetooth\\package.json"
+    },
+    {
+      "name": "@vitejs/plugin-vue",
+      "SPDXID": "SPDXRef-Npm--vitejs-plugin-vue",
+      "versionInfo": "5.2.4",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\@vitejs\\plugin-vue\\package.json"
+    },
+    {
+      "name": "@volar/language-core",
+      "SPDXID": "SPDXRef-Npm--volar-language-core",
+      "versionInfo": "2.4.15",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\@volar\\language-core\\package.json"
+    },
+    {
+      "name": "@volar/source-map",
+      "SPDXID": "SPDXRef-Npm--volar-source-map",
+      "versionInfo": "2.4.15",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\@volar\\source-map\\package.json"
+    },
+    {
+      "name": "@volar/typescript",
+      "SPDXID": "SPDXRef-Npm--volar-typescript",
+      "versionInfo": "2.4.15",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\@volar\\typescript\\package.json"
+    },
+    {
+      "name": "@vue/compiler-core",
+      "SPDXID": "SPDXRef-Npm--vue-compiler-core",
+      "versionInfo": "3.5.18",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\@vue\\compiler-core\\package.json"
+    },
+    {
+      "name": "@vue/compiler-dom",
+      "SPDXID": "SPDXRef-Npm--vue-compiler-dom",
+      "versionInfo": "3.5.18",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\@vue\\compiler-dom\\package.json"
+    },
+    {
+      "name": "@vue/compiler-sfc",
+      "SPDXID": "SPDXRef-Npm--vue-compiler-sfc",
+      "versionInfo": "3.5.18",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\@vue\\compiler-sfc\\package.json"
+    },
+    {
+      "name": "@vue/compiler-ssr",
+      "SPDXID": "SPDXRef-Npm--vue-compiler-ssr",
+      "versionInfo": "3.5.18",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\@vue\\compiler-ssr\\package.json"
+    },
+    {
+      "name": "@vue/compiler-vue2",
+      "SPDXID": "SPDXRef-Npm--vue-compiler-vue2",
+      "versionInfo": "2.7.16",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\@vue\\compiler-vue2\\package.json"
+    },
+    {
+      "name": "@vue/devtools-api",
+      "SPDXID": "SPDXRef-Npm--vue-devtools-api",
+      "versionInfo": "7.7.10",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\@vue\\devtools-api\\package.json"
+    },
+    {
+      "name": "@vue/devtools-kit",
+      "SPDXID": "SPDXRef-Npm--vue-devtools-kit",
+      "versionInfo": "7.7.10",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\@vue\\devtools-kit\\package.json"
+    },
+    {
+      "name": "@vue/devtools-shared",
+      "SPDXID": "SPDXRef-Npm--vue-devtools-shared",
+      "versionInfo": "7.7.10",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\@vue\\devtools-shared\\package.json"
+    },
+    {
+      "name": "@vue/language-core",
+      "SPDXID": "SPDXRef-Npm--vue-language-core",
+      "versionInfo": "2.2.12",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\@vue\\language-core\\package.json"
+    },
+    {
+      "name": "@vue/reactivity",
+      "SPDXID": "SPDXRef-Npm--vue-reactivity",
+      "versionInfo": "3.5.18",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\@vue\\reactivity\\package.json"
+    },
+    {
+      "name": "@vue/runtime-core",
+      "SPDXID": "SPDXRef-Npm--vue-runtime-core",
+      "versionInfo": "3.5.18",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\@vue\\runtime-core\\package.json"
+    },
+    {
+      "name": "@vue/runtime-dom",
+      "SPDXID": "SPDXRef-Npm--vue-runtime-dom",
+      "versionInfo": "3.5.18",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\@vue\\runtime-dom\\package.json"
+    },
+    {
+      "name": "@vue/server-renderer",
+      "SPDXID": "SPDXRef-Npm--vue-server-renderer",
+      "versionInfo": "3.5.18",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\@vue\\server-renderer\\package.json"
+    },
+    {
+      "name": "@vue/shared",
+      "SPDXID": "SPDXRef-Npm--vue-shared",
+      "versionInfo": "3.5.18",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\@vue\\shared\\package.json"
+    },
+    {
+      "name": "@vueuse/core",
+      "SPDXID": "SPDXRef-Npm--vueuse-core",
+      "versionInfo": "9.13.0",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\@vueuse\\core\\package.json"
+    },
+    {
+      "name": "@vueuse/core/node_modules/vue-demi",
+      "SPDXID": "SPDXRef-Npm--vueuse-core-node-modules-vue-demi",
+      "versionInfo": "0.14.10",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\@vueuse\\core\\node_modules\\vue-demi\\package.json"
+    },
+    {
+      "name": "@vueuse/metadata",
+      "SPDXID": "SPDXRef-Npm--vueuse-metadata",
+      "versionInfo": "9.13.0",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\@vueuse\\metadata\\package.json"
+    },
+    {
+      "name": "@vueuse/shared",
+      "SPDXID": "SPDXRef-Npm--vueuse-shared",
+      "versionInfo": "9.13.0",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\@vueuse\\shared\\package.json"
+    },
+    {
+      "name": "@vueuse/shared/node_modules/vue-demi",
+      "SPDXID": "SPDXRef-Npm--vueuse-shared-node-modules-vue-demi",
+      "versionInfo": "0.14.10",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\@vueuse\\shared\\node_modules\\vue-demi\\package.json"
+    },
+    {
+      "name": "alien-signals",
+      "SPDXID": "SPDXRef-Npm-alien-signals",
+      "versionInfo": "1.0.13",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\alien-signals\\package.json"
+    },
+    {
+      "name": "async-validator",
+      "SPDXID": "SPDXRef-Npm-async-validator",
+      "versionInfo": "4.2.5",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\async-validator\\package.json"
+    },
+    {
+      "name": "balanced-match",
+      "SPDXID": "SPDXRef-Npm-balanced-match",
+      "versionInfo": "1.0.2",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\balanced-match\\package.json"
+    },
+    {
+      "name": "birpc",
+      "SPDXID": "SPDXRef-Npm-birpc",
+      "versionInfo": "2.9.0",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\birpc\\package.json"
+    },
+    {
+      "name": "brace-expansion",
+      "SPDXID": "SPDXRef-Npm-brace-expansion",
+      "versionInfo": "2.1.7",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\brace-expansion\\package.json"
+    },
+    {
+      "name": "copy-anything",
+      "SPDXID": "SPDXRef-Npm-copy-anything",
+      "versionInfo": "4.1.5",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\copy-anything\\package.json"
+    },
+    {
+      "name": "csstype",
+      "SPDXID": "SPDXRef-Npm-csstype",
+      "versionInfo": "3.2.3",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\csstype\\package.json"
+    },
+    {
+      "name": "dayjs",
+      "SPDXID": "SPDXRef-Npm-dayjs",
+      "versionInfo": "1.11.23",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\dayjs\\package.json"
+    },
+    {
+      "name": "de-indent",
+      "SPDXID": "SPDXRef-Npm-de-indent",
+      "versionInfo": "1.0.2",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\de-indent\\package.json"
+    },
+    {
+      "name": "element-plus",
+      "SPDXID": "SPDXRef-Npm-element-plus",
+      "versionInfo": "2.10.4",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\element-plus\\package.json"
+    },
+    {
+      "name": "entities",
+      "SPDXID": "SPDXRef-Npm-entities",
+      "versionInfo": "4.5.0",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "BSD-2-Clause",
+      "licenseDeclared": "BSD-2-Clause",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\entities\\package.json"
+    },
+    {
+      "name": "esbuild",
+      "SPDXID": "SPDXRef-Npm-esbuild",
+      "versionInfo": "0.25.12",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\esbuild\\package.json"
+    },
+    {
+      "name": "escape-html",
+      "SPDXID": "SPDXRef-Npm-escape-html",
+      "versionInfo": "1.0.3",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\escape-html\\package.json"
+    },
+    {
+      "name": "estree-walker",
+      "SPDXID": "SPDXRef-Npm-estree-walker",
+      "versionInfo": "2.0.2",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\estree-walker\\package.json"
+    },
+    {
+      "name": "fdir",
+      "SPDXID": "SPDXRef-Npm-fdir",
+      "versionInfo": "6.5.0",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\fdir\\package.json"
+    },
+    {
+      "name": "he",
+      "SPDXID": "SPDXRef-Npm-he",
+      "versionInfo": "1.2.0",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\he\\package.json"
+    },
+    {
+      "name": "hookable",
+      "SPDXID": "SPDXRef-Npm-hookable",
+      "versionInfo": "5.5.3",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\hookable\\package.json"
+    },
+    {
+      "name": "lodash",
+      "SPDXID": "SPDXRef-Npm-lodash",
+      "versionInfo": "4.18.1",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\lodash\\package.json"
+    },
+    {
+      "name": "lodash-es",
+      "SPDXID": "SPDXRef-Npm-lodash-es",
+      "versionInfo": "4.18.1",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\lodash-es\\package.json"
+    },
+    {
+      "name": "lodash-unified",
+      "SPDXID": "SPDXRef-Npm-lodash-unified",
+      "versionInfo": "1.0.3",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\lodash-unified\\package.json"
+    },
+    {
+      "name": "magic-string",
+      "SPDXID": "SPDXRef-Npm-magic-string",
+      "versionInfo": "0.30.21",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\magic-string\\package.json"
+    },
+    {
+      "name": "memoize-one",
+      "SPDXID": "SPDXRef-Npm-memoize-one",
+      "versionInfo": "6.0.0",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\memoize-one\\package.json"
+    },
+    {
+      "name": "minimatch",
+      "SPDXID": "SPDXRef-Npm-minimatch",
+      "versionInfo": "9.0.9",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "ISC",
+      "licenseDeclared": "ISC",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\minimatch\\package.json"
+    },
+    {
+      "name": "mitt",
+      "SPDXID": "SPDXRef-Npm-mitt",
+      "versionInfo": "3.0.1",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\mitt\\package.json"
+    },
+    {
+      "name": "muggle-string",
+      "SPDXID": "SPDXRef-Npm-muggle-string",
+      "versionInfo": "0.4.1",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\muggle-string\\package.json"
+    },
+    {
+      "name": "nanoid",
+      "SPDXID": "SPDXRef-Npm-nanoid",
+      "versionInfo": "3.3.20",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\nanoid\\package.json"
+    },
+    {
+      "name": "normalize-wheel-es",
+      "SPDXID": "SPDXRef-Npm-normalize-wheel-es",
+      "versionInfo": "1.2.0",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "BSD-3-Clause",
+      "licenseDeclared": "BSD-3-Clause",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\normalize-wheel-es\\package.json"
+    },
+    {
+      "name": "path-browserify",
+      "SPDXID": "SPDXRef-Npm-path-browserify",
+      "versionInfo": "1.0.1",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\path-browserify\\package.json"
+    },
+    {
+      "name": "perfect-debounce",
+      "SPDXID": "SPDXRef-Npm-perfect-debounce",
+      "versionInfo": "1.0.0",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\perfect-debounce\\package.json"
+    },
+    {
+      "name": "picocolors",
+      "SPDXID": "SPDXRef-Npm-picocolors",
+      "versionInfo": "1.1.1",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "ISC",
+      "licenseDeclared": "ISC",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\picocolors\\package.json"
+    },
+    {
+      "name": "picomatch",
+      "SPDXID": "SPDXRef-Npm-picomatch",
+      "versionInfo": "4.0.7",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\picomatch\\package.json"
+    },
+    {
+      "name": "pinia",
+      "SPDXID": "SPDXRef-Npm-pinia",
+      "versionInfo": "3.0.3",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\pinia\\package.json"
+    },
+    {
+      "name": "postcss",
+      "SPDXID": "SPDXRef-Npm-postcss",
+      "versionInfo": "8.5.29",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\postcss\\package.json"
+    },
+    {
+      "name": "rfdc",
+      "SPDXID": "SPDXRef-Npm-rfdc",
+      "versionInfo": "1.4.1",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\rfdc\\package.json"
+    },
+    {
+      "name": "rollup",
+      "SPDXID": "SPDXRef-Npm-rollup",
+      "versionInfo": "4.64.4",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\rollup\\package.json"
+    },
+    {
+      "name": "source-map-js",
+      "SPDXID": "SPDXRef-Npm-source-map-js",
+      "versionInfo": "1.2.2",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "BSD-3-Clause",
+      "licenseDeclared": "BSD-3-Clause",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\source-map-js\\package.json"
+    },
+    {
+      "name": "speakingurl",
+      "SPDXID": "SPDXRef-Npm-speakingurl",
+      "versionInfo": "14.0.1",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "BSD-3-Clause",
+      "licenseDeclared": "BSD-3-Clause",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\speakingurl\\package.json"
+    },
+    {
+      "name": "superjson",
+      "SPDXID": "SPDXRef-Npm-superjson",
+      "versionInfo": "2.2.6",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\superjson\\package.json"
+    },
+    {
+      "name": "tinyglobby",
+      "SPDXID": "SPDXRef-Npm-tinyglobby",
+      "versionInfo": "0.2.17",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\tinyglobby\\package.json"
+    },
+    {
+      "name": "typescript",
+      "SPDXID": "SPDXRef-Npm-typescript",
+      "versionInfo": "5.8.3",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "Apache-2.0",
+      "licenseDeclared": "Apache-2.0",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\typescript\\package.json"
+    },
+    {
+      "name": "vite",
+      "SPDXID": "SPDXRef-Npm-vite",
+      "versionInfo": "6.3.5",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\vite\\package.json"
+    },
+    {
+      "name": "vscode-uri",
+      "SPDXID": "SPDXRef-Npm-vscode-uri",
+      "versionInfo": "3.2.0",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\vscode-uri\\package.json"
+    },
+    {
+      "name": "vue",
+      "SPDXID": "SPDXRef-Npm-vue",
+      "versionInfo": "3.5.18",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\vue\\package.json"
+    },
+    {
+      "name": "vue-router",
+      "SPDXID": "SPDXRef-Npm-vue-router",
+      "versionInfo": "4.5.1",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\vue-router\\package.json"
+    },
+    {
+      "name": "vue-router/node_modules/@vue/devtools-api",
+      "SPDXID": "SPDXRef-Npm-vue-router-node-modules--vue-devtools-api",
+      "versionInfo": "6.6.4",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\vue-router\\node_modules\\@vue\\devtools-api\\package.json"
+    },
+    {
+      "name": "vue-tsc",
+      "SPDXID": "SPDXRef-Npm-vue-tsc",
+      "versionInfo": "2.2.12",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "comment": "declared in F:\\workspace\\HyAgent\\.wt-142\\runtime\\hyagentd\\workbench\\frontend\\node_modules\\vue-tsc\\package.json"
+    }
+  ],
+  "relationships": [
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Workbench"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Go-git.sr.ht--jackmordaunt-go-toast-v2"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Go-github.com-bep-debounce"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Go-github.com-dustin-go-humanize"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Go-github.com-go-ole-go-ole"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Go-github.com-google-uuid"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Go-github.com-leaanthony-go-ansi-parser"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Go-github.com-leaanthony-slicer"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Go-github.com-leaanthony-u"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Go-github.com-mattn-go-isatty"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Go-github.com-ncruces-go-strftime"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Go-github.com-openai-openai-go"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Go-github.com-pkg-browser"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Go-github.com-pkg-errors"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Go-github.com-remyoudompheng-bigfft"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Go-github.com-rivo-uniseg"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Go-github.com-samber-lo"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Go-github.com-tidwall-gjson"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Go-github.com-tidwall-match"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Go-github.com-tidwall-pretty"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Go-github.com-tidwall-sjson"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Go-github.com-tkrajina-go-reflector"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Go-github.com-wailsapp-go-webview2"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Go-github.com-wailsapp-mimetype"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Go-github.com-wailsapp-wails-v2"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Go-golang.org-x-net"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Go-golang.org-x-sys"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Go-golang.org-x-text"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Go-google.golang.org-genproto-googleapis-rpc"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Go-google.golang.org-grpc"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Go-google.golang.org-protobuf"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Go-modernc.org-libc"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Go-modernc.org-mathutil"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Go-modernc.org-memory"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Go-modernc.org-sqlite"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm--babel-helper-string-parser"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm--babel-helper-validator-identifier"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm--babel-parser"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm--babel-types"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm--ctrl-tinycolor"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm--element-plus-icons-vue"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm--esbuild-win32-x64"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm--floating-ui-core"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm--floating-ui-dom"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm--floating-ui-utils"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm--jridgewell-sourcemap-codec"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm--popperjs-core"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm--rollup-rollup-win32-x64-gnu"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm--rollup-rollup-win32-x64-msvc"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm--types-estree"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm--types-lodash"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm--types-lodash-es"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm--types-web-bluetooth"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm--vitejs-plugin-vue"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm--volar-language-core"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm--volar-source-map"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm--volar-typescript"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm--vue-compiler-core"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm--vue-compiler-dom"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm--vue-compiler-sfc"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm--vue-compiler-ssr"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm--vue-compiler-vue2"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm--vue-devtools-api"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm--vue-devtools-kit"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm--vue-devtools-shared"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm--vue-language-core"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm--vue-reactivity"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm--vue-runtime-core"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm--vue-runtime-dom"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm--vue-server-renderer"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm--vue-shared"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm--vueuse-core"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm--vueuse-core-node-modules-vue-demi"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm--vueuse-metadata"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm--vueuse-shared"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm--vueuse-shared-node-modules-vue-demi"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-alien-signals"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-async-validator"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-balanced-match"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-birpc"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-brace-expansion"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-copy-anything"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-csstype"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-dayjs"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-de-indent"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-element-plus"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-entities"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-esbuild"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-escape-html"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-estree-walker"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-fdir"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-he"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-hookable"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-lodash"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-lodash-es"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-lodash-unified"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-magic-string"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-memoize-one"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-minimatch"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-mitt"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-muggle-string"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-nanoid"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-normalize-wheel-es"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-path-browserify"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-perfect-debounce"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-picocolors"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-picomatch"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-pinia"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-postcss"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-rfdc"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-rollup"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-source-map-js"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-speakingurl"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-superjson"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-tinyglobby"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-typescript"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-vite"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-vscode-uri"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-vue"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-vue-router"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-vue-router-node-modules--vue-devtools-api"
+    },
+    {
+      "spdxElementId": "SPDXRef-Workbench",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Npm-vue-tsc"
+    }
+  ]
+}

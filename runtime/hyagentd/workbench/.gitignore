@@ -11,3 +11,6 @@ build/darwin/
 build/linux/
 *.exe
 *.log
+# Wails downloads the official Microsoft WebView2 bootstrapper here at build time; it is embedded into the
+# installer rather than committed.
+build/windows/installer/tmp/
