@@ -5,6 +5,15 @@ Source of the module list: `go version -m "HyAgent Workbench.exe"` and `go versi
 Source of licence values: each component's own LICENSE / package.json file (path recorded per row in `third_party_licenses.csv`).
 Components whose licence could not be read from a real file are listed under UNKNOWN and were NOT guessed.
 
+Provenance locators in `third_party_licenses.csv` and `sbom.spdx.json` are
+portable: `%GOMODCACHE%\\...` is relative to the Go module cache and
+`%FRONTEND_NODE_MODULES%\\...` to the workbench's resolved frontend
+node_modules directory. They identify source files previously examined in the
+Windows build environment without disclosing developer-specific file-system
+locations. These locators do NOT mean licence text has been shipped with the
+installer; required release notices, copies and redistribution terms remain
+subject to Issue #92 review.
+
 ## Apache-2.0
 
 - github.com/openai/openai-go v1.12.0
