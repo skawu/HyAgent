@@ -25,6 +25,7 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/skawu/HyAgent/runtime/hyagentd/internal/agentloop"
 	"github.com/skawu/HyAgent/runtime/hyagentd/internal/desktopipc/gen/hyagentv1"
@@ -352,6 +353,14 @@ func supportedControls() []string { return []string{"grace_stop"} }
 func trimForTransport(value string, limit int) string {
 	if len(value) <= limit {
 		return value
+	}
+	if limit <= 0 {
+		return "…"
+	}
+	// Projection limits are byte budgets, but protobuf requires valid UTF-8.
+	// Never truncate in the middle of a multi-byte Chinese character or emoji.
+	for limit > 0 && !utf8.RuneStart(value[limit]) {
+		limit--
 	}
 	return value[:limit] + "…"
 }
