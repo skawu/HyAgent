@@ -8,10 +8,10 @@ import (
 
 func TestTrimForTransportKeepsUTF8AtByteBoundaries(t *testing.T) {
 	cases := []struct {
-		name string
+		name  string
 		value string
 		limit int
-		want string
+		want  string
 	}{
 		{"ascii", "abcdef", 4, "abcd…"},
 		{"chinese split", "中文目标", 4, "中…"},
