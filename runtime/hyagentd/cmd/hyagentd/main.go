@@ -64,6 +64,17 @@ func run() error {
 		return err
 	}
 
+	// The workspace is owned exclusively for the whole lifetime of this process, taken before any accepted fact
+	// is read, before an endpoint is judged stale and before anything is published. Deciding "the previous pid
+	// is dead, so I may remove its record and create mine" is a check-then-act sequence that two starting
+	// runtimes can interleave, which lets the loser delete the winner's endpoint. The OS releases this lock when
+	// the process ends, including a crash or a kill, so recovery never has to trust a pid from a file.
+	ownership, err := desktopipc.AcquireWorkspaceLock(absolute)
+	if err != nil {
+		return fmt.Errorf("this workspace already has a live runtime: %w", err)
+	}
+	defer func() { _ = ownership.Release() }()
+
 	guard, err := goalguard.Open(context.Background(), absolute)
 	if err != nil {
 		return fmt.Errorf("opening the accepted goal guard failed: %w", err)
@@ -158,10 +169,57 @@ func run() error {
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- grpcServer.Serve(listener) }()
 
+	// The accepted signal set is exactly os.Interrupt and SIGTERM, and it is already sufficient for the real
+	// Windows console events: the Go runtime maps CTRL_C_EVENT and CTRL_BREAK_EVENT both onto os.Interrupt and
+	// CTRL_CLOSE_EVENT/CTRL_LOGOFF_EVENT/CTRL_SHUTDOWN_EVENT onto SIGTERM (runtime/os_windows.go ctrlHandler).
+	// There is no separate SIGBREAK signal on Windows in this toolchain, so nothing had to be added here; the
+	// behaviour is pinned by TestConsoleBreakIsHandledAsARequestedShutdown instead.
 	signals := make(chan os.Signal, 1)
 	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
 
+	// Bounded idle reclamation for the lifetime of the runtime. It is wired here because the accepted
+	// --idle-timeout only reached the governor's options: without a caller, an idle owned process was never
+	// reclaimed. The sweeper is stopped deterministically when supervision returns, so no timer or process
+	// handle outlives the runtime.
+	lifecycleCtx, cancelLifecycle := context.WithCancel(context.Background())
+	reclamationStopped := make(chan struct{})
+	go func() {
+		defer close(reclamationStopped)
+		superviseIdleReclamation(lifecycleCtx, governor, *idleTimeout)
+	}()
+	defer func() {
+		cancelLifecycle()
+		<-reclamationStopped
+	}()
+
 	return superviseShutdown(governor, grpcServer, signals, stopRequested, serveErr)
+}
+
+// superviseIdleReclamation runs the bounded idle sweeper for as long as the runtime lives. With reclamation
+// disabled it returns immediately and schedules nothing, so a runtime started without an idle timeout gains no
+// extra polling. Each sweep only asks the governor to re-sample real CPU usage: a resource whose CPU advanced,
+// a resource with an uncertain work effect and a retained resource are all left alone by the governor itself.
+func superviseIdleReclamation(ctx context.Context, governor *resourcegov.Registry, idleTimeout time.Duration) {
+	if governor == nil || idleTimeout <= 0 {
+		return
+	}
+	interval := idleTimeout / 4
+	if interval < time.Second {
+		interval = time.Second
+	}
+	if interval > 30*time.Second {
+		interval = 30 * time.Second
+	}
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			_ = governor.ApplyIdlePolicy(ctx)
+		}
+	}
 }
 
 // superviseShutdown is the single shutdown coordinator for both a local RPC grace stop

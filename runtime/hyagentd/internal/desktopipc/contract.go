@@ -122,6 +122,10 @@ func WriteEndpoint(workspaceRoot string, endpoint Endpoint) (string, error) {
 	if err := secureEndpointPath(filepath.Dir(path), true); err != nil {
 		return "", fmt.Errorf("desktopipc: private endpoint directory is required: %w", err)
 	}
+	// The caller must already hold the workspace ownership lock (AcquireWorkspaceLock). With the lock held, no
+	// other runtime can be starting, serving or taking over this workspace, which is exactly what makes the
+	// stale-record takeover below safe: the read, the judgement and the removal can no longer interleave with a
+	// competing start. The pid check remains as defence in depth, and a live record is never displaced.
 	if existing, err := ReadEndpoint(workspaceRoot); err == nil {
 		if ProcessAlive(existing.PID) {
 			return "", fmt.Errorf("%w: pid %d already serves %s", ErrAlreadyRunning, existing.PID,
