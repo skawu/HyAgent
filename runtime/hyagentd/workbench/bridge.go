@@ -56,26 +56,34 @@ func (b *Bridge) ChooseWorkspace() Snapshot {
     b.mu.RLock()
     ctx := b.window
     b.mu.RUnlock()
+    stage("choose_workspace.entered", fmt.Sprintf("window_context_initialized=%t", ctx != nil))
     if ctx == nil {
+        stage("choose_workspace.refused", "the desktop window context is not initialized")
         return Snapshot{Connection: "UNAVAILABLE", Detail: "桌面窗口未初始化"}
     }
+    stage("choose_workspace.dialog_opening", "calling runtime.OpenDirectoryDialog")
     root, err := runtime.OpenDirectoryDialog(ctx, runtime.OpenDialogOptions{
         Title: "选择 HyAgent 工作区",
     })
     if err != nil {
+        stage("choose_workspace.dialog_error", err.Error())
         return Snapshot{Connection: "ERROR", Detail: fmt.Sprintf("选择工作区失败：%v", err)}
     }
+    stage("choose_workspace.dialog_returned", fmt.Sprintf("cancelled_or_empty=%t chosen=%s", root == "",
+        root))
     if root == "" {
         return b.Snapshot() // native cancel is not a state mutation
     }
     absolute, err := desktopipc.AbsoluteWorkspace(root)
     if err != nil {
+        stage("choose_workspace.path_rejected", fmt.Sprintf("chosen=%s error=%v", root, err))
         return Snapshot{Connection: "ERROR", Detail: fmt.Sprintf("工作区路径无效：%v", err)}
     }
     b.mu.Lock()
     b.root = absolute
     b.focus = "" // Work focus is scoped to a single accepted workspace.
     b.mu.Unlock()
+    stage("choose_workspace.accepted", fmt.Sprintf("workspace=%s", absolute))
     return b.Snapshot()
 }
 
