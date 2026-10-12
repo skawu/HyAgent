@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -270,6 +271,133 @@ func TestBridgeStartRuntimeConnectsProjectsAcceptedTruthAndStopsIdleRuntime(t *t
 		_, err := desktopipc.DialWorkspace(context.Background(), workspace)
 		return errors.Is(err, desktopipc.ErrNoEndpoint)
 	}, "the idle runtime must exit and remove its endpoint after the window closed")
+}
+
+// processAlive reports whether a pid is a live process on this host, and is deliberately strict: an unreadable
+// probe answer is reported as alive rather than silently turning into a PASS.
+func processAlive(t *testing.T, pid int) bool {
+	t.Helper()
+	output, err := exec.Command("tasklist", "/FI", fmt.Sprintf("PID eq %d", pid), "/FO", "CSV", "/NH").CombinedOutput()
+	if err != nil {
+		t.Logf("the process probe could not be answered for pid %d: %v", pid, err)
+		return true
+	}
+	line := strings.TrimSpace(string(output))
+	if !strings.HasPrefix(line, "\"") {
+		return false // the "no tasks match" answer is not a CSV row
+	}
+	fields := strings.Split(line, ",")
+	if len(fields) < 2 {
+		return false
+	}
+	return strings.Trim(fields[0], "\"") == "hyagentd.exe" && strings.Trim(fields[1], "\"") == fmt.Sprintf("%d", pid)
+}
+
+// TestTwoWindowsShareOneRuntimeAndCoordinateWindowClose is the multi-window case the R3 report left NOT_RUN: two
+// Workbench windows on one workspace must share a single runtime instead of racing to spawn a second one; closing
+// the window that started that runtime must not displace the other window's observation beyond the runtime's own
+// accepted fact-based stop decision; and the remaining window must recover the same accepted truth afterwards.
+//
+// Two Bridge values model two windows exactly as two installed Workbench instances do, because the window close
+// hook (main.go OnShutdown -> Bridge.shutdown) and the join decision (StartRuntime refusing to displace a live
+// endpoint) are the whole of the coordination logic, and both are exercised here against a real daemon process.
+func TestTwoWindowsShareOneRuntimeAndCoordinateWindowClose(t *testing.T) {
+	if goruntime.GOOS != "windows" {
+		t.Skip("the packaged sibling daemon layout is a Windows layout")
+	}
+	const workID = "work.desktop.two.windows"
+	workspace := seedAcceptedWorkspace(t, workID)
+	installDaemonBesideTestBinary(t, buildDaemon(t))
+
+	// The window that starts the runtime, and a second window opened on the same workspace.
+	starter := &Bridge{root: workspace}
+	second := &Bridge{root: workspace}
+
+	first := starter.StartRuntime()
+	if first.Connection != "CONNECTED" {
+		t.Fatalf("the first window must really connect to the packaged daemon: %+v", first)
+	}
+	owned, err := desktopipc.ReadEndpoint(workspace)
+	if err != nil {
+		t.Fatalf("reading the endpoint the first window created: %v", err)
+	}
+	if !processAlive(t, owned.PID) {
+		t.Fatalf("the runtime the first window started must be a live process: pid %d", owned.PID)
+	}
+
+	// The second window must join that runtime, not spawn a competing daemon for the same workspace.
+	joined := second.StartRuntime()
+	if joined.Connection != "CONNECTED" {
+		t.Fatalf("the second window must join the running runtime: %+v", joined)
+	}
+	shared, err := desktopipc.ReadEndpoint(workspace)
+	if err != nil {
+		t.Fatalf("reading the endpoint after the second window connected: %v", err)
+	}
+	if shared.PID != owned.PID || shared.RuntimeInstanceID != owned.RuntimeInstanceID {
+		t.Fatalf("two windows on one workspace must share one runtime: owned=%d/%s shared=%d/%s",
+			owned.PID, owned.RuntimeInstanceID, shared.PID, shared.RuntimeInstanceID)
+	}
+	if joined.Goal.ID != first.Goal.ID || len(joined.AllowedWork) != len(first.AllowedWork) {
+		t.Fatalf("both windows must observe the same accepted truth: %+v vs %+v", first.Goal, joined.Goal)
+	}
+
+	// Closing the window that started the runtime: the runtime answers from accepted facts, and the window never
+	// kills the process itself.
+	starter.shutdown(context.Background())
+	waitUntil(t, 20*time.Second, func() bool {
+		_, err := desktopipc.DialWorkspace(context.Background(), workspace)
+		return errors.Is(err, desktopipc.ErrNoEndpoint)
+	}, "an idle runtime must be allowed to exit when a window closes")
+	if processAlive(t, owned.PID) {
+		t.Fatalf("the idle runtime must really have exited after the window closed: pid %d", owned.PID)
+	}
+
+	// The second window must now tell the truth rather than project stale state.
+	detached := second.Snapshot()
+	if detached.Connection != "DISCONNECTED" || !strings.Contains(detached.Detail, "尚未连接到真实 hyagentd") {
+		t.Fatalf("the remaining window must honestly report the gone runtime: %+v", detached)
+	}
+
+	// And it must recover the same accepted truth from durable facts, not from anything held in memory.
+	recovered := second.StartRuntime()
+	if recovered.Connection != "CONNECTED" {
+		t.Fatalf("the remaining window must be able to restart and reconnect: %+v", recovered)
+	}
+	restarted, err := desktopipc.ReadEndpoint(workspace)
+	if err != nil {
+		t.Fatalf("reading the endpoint the second window created: %v", err)
+	}
+	if restarted.PID == owned.PID || restarted.RuntimeInstanceID == owned.RuntimeInstanceID {
+		t.Fatalf("the recovery must be a new runtime instance, not a stale record: %d/%s vs %d/%s",
+			owned.PID, owned.RuntimeInstanceID, restarted.PID, restarted.RuntimeInstanceID)
+	}
+	if recovered.Goal.ID != first.Goal.ID || recovered.Goal.Outcome != first.Goal.Outcome {
+		t.Fatalf("the recovered projection must be the same accepted goal: %+v vs %+v", first.Goal,
+			recovered.Goal)
+	}
+	found := false
+	for _, candidate := range recovered.AllowedWork {
+		if candidate == workID {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("the recovered projection must still carry the accepted allowed work: %v", recovered.AllowedWork)
+	}
+
+	// The last window closing stops the idle runtime it restarted, and leaves nothing behind on the host.
+	second.shutdown(context.Background())
+	waitUntil(t, 20*time.Second, func() bool {
+		_, err := desktopipc.DialWorkspace(context.Background(), workspace)
+		return errors.Is(err, desktopipc.ErrNoEndpoint)
+	}, "the restarted runtime must exit when the last window closes")
+	if processAlive(t, restarted.PID) {
+		t.Fatalf("no runtime may outlive the last window: pid %d", restarted.PID)
+	}
+	if processAlive(t, owned.PID) {
+		t.Fatalf("the first runtime must not have been resurrected: pid %d", owned.PID)
+	}
 }
 
 func waitUntil(t *testing.T, timeout time.Duration, condition func() bool, message string) {
