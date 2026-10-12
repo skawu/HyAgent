@@ -41,12 +41,34 @@ type daemonProcess struct {
 	exitErr  error
 }
 
+// killOnCleanup guarantees that no runtime this test started outlives it. Without it an early failure (a failed
+// assertion, or the race detector aborting the test) leaves a live hyagentd holding the workspace and the lock:
+// that is exactly what happened while this test was being brought up, and a leaked runtime is a real defect.
+func killOnCleanup(t *testing.T, process *daemonProcess) {
+	t.Helper()
+	t.Cleanup(func() {
+		if exited, _ := process.exited(); exited {
+			return
+		}
+		_ = process.command.Process.Kill()
+		settle := time.Now().Add(15 * time.Second)
+		for time.Now().Before(settle) {
+			if exited, _ := process.exited(); exited {
+				return
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		t.Logf("the runtime started by this test did not exit after a kill: %q", process.stderr.String())
+	})
+}
+
 func launchDaemon(t *testing.T, binary, workspace string) *daemonProcess {
 	t.Helper()
 	process, err := startDaemonProcess(binary, workspace, nil)
 	if err != nil {
 		t.Fatalf("starting a runtime: %v", err)
 	}
+	killOnCleanup(t, process)
 	return process
 }
 
@@ -146,6 +168,9 @@ func TestWorkspaceOwnershipIsExclusiveAcrossProcesses(t *testing.T) {
 	}
 	first := <-started
 	second := <-started
+	// registered on the test goroutine, which owns the exit observations
+	killOnCleanup(t, first)
+	killOnCleanup(t, second)
 
 	deadline := time.Now().Add(25 * time.Second)
 	for time.Now().Before(deadline) {

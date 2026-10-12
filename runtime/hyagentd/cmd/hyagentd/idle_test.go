@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"os"
 	"os/exec"
 	"runtime"
 	"testing"
@@ -119,16 +120,33 @@ func TestIdleReclamationUsesRealManagedProcesses(t *testing.T) {
 	for _, spec := range []resourcegov.Spec{idleSpec, busySpec, uncertainSpec} {
 		seedManagedOwnership(t, facts, spec)
 	}
+	// These children are the test's own fixtures. If an assertion fails early the governor may legitimately refuse
+	// to stop one of them (an uncertain work must never be blind-killed), so the test reaps its own pids instead of
+	// leaving real processes behind on the host.
+	fixturePIDs := []int{}
+	t.Cleanup(func() {
+		for _, pid := range fixturePIDs {
+			if process, err := os.FindProcess(pid); err == nil {
+				_ = process.Kill()
+			}
+		}
+	})
 	ctx := context.Background()
-	if _, err := governor.Start(ctx, idleSpec); err != nil {
+	startedIdle, err := governor.Start(ctx, idleSpec)
+	if err != nil {
 		t.Fatalf("starting the idle child: %v", err)
 	}
-	if _, err := governor.Start(ctx, busySpec); err != nil {
+	fixturePIDs = append(fixturePIDs, startedIdle.PID)
+	startedBusy, err := governor.Start(ctx, busySpec)
+	if err != nil {
 		t.Fatalf("starting the busy child: %v", err)
 	}
-	if _, err := governor.Start(ctx, uncertainSpec); err != nil {
+	fixturePIDs = append(fixturePIDs, startedBusy.PID)
+	startedUncertain, err := governor.Start(ctx, uncertainSpec)
+	if err != nil {
 		t.Fatalf("starting the uncertain child: %v", err)
 	}
+	fixturePIDs = append(fixturePIDs, startedUncertain.PID)
 
 	// Disabled reclamation must return immediately and schedule nothing.
 	disabledStart := time.Now()
