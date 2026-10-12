@@ -333,7 +333,7 @@ func TestBudgetsQueueAndReject(t *testing.T) {
 			if outcome.resource.PID <= 0 || outcome.resource.State != StateRunning {
 				t.Fatalf("the queued request must become a running managed process: %+v", outcome.resource)
 			}
-		case <-time.After(5 * time.Second):
+		case <-time.After(managedProcessLatencyBound):
 			t.Fatal("the queued request never started after a slot was freed")
 		}
 		if registry.Budget().ThrottleEvents == 0 {
@@ -452,7 +452,7 @@ func TestDuplicateQueueIDCannotStealAdmission(t *testing.T) {
 		if !errors.Is(err, ErrNotRunning) {
 			t.Fatalf("canceled waiter cannot start after losing reservation: %v", err)
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(managedProcessLatencyBound):
 		t.Fatal("canceling a queued resource did not release its waiting goroutine")
 	}
 	if _, err := registry.Cancel(ctx(), first.ResourceID); err != nil {
@@ -549,7 +549,7 @@ func TestQueuedContendersNeverShareOneSlot(t *testing.T) {
 		var admitted outcome
 		select {
 		case admitted = <-results:
-		case <-time.After(5 * time.Second):
+		case <-time.After(managedProcessLatencyBound):
 			t.Fatal("queued candidate did not start after a slot became available")
 		}
 		if admitted.err != nil || admitted.resource.PID <= 0 || admitted.resource.State != StateRunning {
@@ -604,7 +604,7 @@ func TestQueuedLaunchRevokedResponsibilityCannotStart(t *testing.T) {
 		if !errors.Is(err, ErrOwnershipNotGrounded) {
 			t.Fatalf("withdrawn responsibility must refuse the queued spawn: %v", err)
 		}
-	case <-time.After(5 * time.Second):
+	case <-time.After(managedProcessLatencyBound):
 		t.Fatal("queued request did not revalidate the revoked responsibility")
 	}
 	waitFor(t, 3*time.Second, func() bool {
@@ -739,14 +739,32 @@ func processRunning(pid int) bool {
 	return processAliveForTest(process)
 }
 
+// managedProcessLatencyBound is the tolerance for every assertion that waits on real managed-process progress.
+//
+// Each of those waits observes a real step: accepted #93 ownership verification over SQLite, a real OS process
+// spawn, or a real command.Wait reaping. The governor contract promises none of them a latency, and the race
+// detector on a saturated machine stretches them far beyond an idle one: TestBudgetsQueueAndReject's queueing
+// subtest takes ~3.6 s on an idle machine but took 12.2 s during a full `go test -race ./...` run, which is how it
+// lost its 2 s window and flaked once.
+//
+// These windows therefore exist only to turn a hang into a failure; they must not turn machine load into a
+// failure. Negative assertions ("this must NOT have happened yet") use time.After directly and stay tight.
+const managedProcessLatencyBound = 30 * time.Second
+
+// waitFor polls until the condition holds. The caller's timeout is treated as a MINIMUM tolerance for real
+// managed-process work, so idle-machine intuition at a call site can never become a load-dependent failure.
 func waitFor(t *testing.T, timeout time.Duration, condition func() bool, message string) {
 	t.Helper()
+	if timeout < managedProcessLatencyBound {
+		timeout = managedProcessLatencyBound
+	}
 	deadline := time.Now().Add(timeout)
+	started := time.Now()
 	for time.Now().Before(deadline) {
 		if condition() {
 			return
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	t.Fatal(message)
+	t.Fatalf("%s (still false after %s)", message, time.Since(started).Round(time.Millisecond))
 }
