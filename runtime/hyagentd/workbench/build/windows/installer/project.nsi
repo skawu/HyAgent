@@ -33,6 +33,10 @@ Unicode true
 ## Include the wails tools
 ####
 !include "wails_tools.nsh"
+## P0A-08 R3-C: the packaged WebView2 runtime installer. The Wails macro (wails.webview2runtime) bundles the
+## online bootstrapper; this project ships the Microsoft Evergreen Standalone installer instead so the installer
+## completes without a network. See offline_webview2.nsh.
+!include "offline_webview2.nsh"
 
 # The version information for this two must consist of 4 parts
 VIProductVersion "${INFO_PRODUCTVERSION}.0"
@@ -90,7 +94,8 @@ FunctionEnd
 Section
     !insertmacro wails.setShellContext
 
-    !insertmacro wails.webview2runtime
+    # Offline: installs WebView2 from the bundled Evergreen Standalone package, never from the network.
+    !insertmacro hyagent.webview2offline
 
     SetOutPath $INSTDIR
 

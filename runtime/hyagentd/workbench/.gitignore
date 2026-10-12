@@ -7,6 +7,10 @@ frontend/.vite/
 frontend/wailsjs/
 frontend/package.json.md5
 build/bin/
+# The offline WebView2 payload is Microsoft's Evergreen Standalone installer, ~204 MB. It is fetched and verified
+# by build/windows/installer/fetch_webview2_offline.ps1 (pinned size, SHA-256 and signature) and must never be
+# committed; the installer source that consumes it is committed.
+build/windows/installer/webview2/
 build/darwin/
 build/linux/
 *.exe
