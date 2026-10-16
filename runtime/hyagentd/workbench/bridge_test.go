@@ -177,7 +177,9 @@ func TestBridgeWithoutWorkspaceRefusesEveryOperation(t *testing.T) {
 // foreign-workspace endpoint and an incompatible protocol version, and that no such endpoint is displaced.
 func TestBridgeReportsViolatedEndpointsHonestly(t *testing.T) {
 	absent := seedAcceptedWorkspace(t, "work.desktop.absent")
-	snapshot := (&Bridge{root: absent}).Snapshot()
+	absentBridge := &Bridge{root: absent}
+	defer absentBridge.shutdown(context.Background())
+	snapshot := absentBridge.Snapshot()
 	if snapshot.Connection != "DISCONNECTED" || !strings.Contains(snapshot.Detail, "尚未连接到真实 hyagentd") {
 		t.Fatalf("an absent runtime must be reported as disconnected: %+v", snapshot)
 	}
@@ -196,7 +198,9 @@ func TestBridgeReportsViolatedEndpointsHonestly(t *testing.T) {
 			if err != nil {
 				t.Fatalf("writing the endpoint record: %v", err)
 			}
-			result := (&Bridge{root: workspace}).Snapshot()
+			bridge := &Bridge{root: workspace}
+			t.Cleanup(func() { bridge.shutdown(context.Background()) })
+			result := bridge.Snapshot()
 			if result.Connection != "DISCONNECTED" {
 				t.Fatalf("%s must be refused, not projected: %+v", name, result)
 			}
@@ -219,6 +223,7 @@ func TestBridgeStartRuntimeConnectsProjectsAcceptedTruthAndStopsIdleRuntime(t *t
 	installDaemonBesideTestBinary(t, buildDaemon(t))
 
 	bridge := &Bridge{root: workspace}
+	t.Cleanup(func() { bridge.shutdown(context.Background()) })
 	snapshot := bridge.StartRuntime()
 	if snapshot.Connection != "CONNECTED" {
 		t.Fatalf("the packaged daemon must really connect: %+v", snapshot)
@@ -312,6 +317,7 @@ func TestTwoWindowsShareOneRuntimeAndCoordinateWindowClose(t *testing.T) {
 	// The window that starts the runtime, and a second window opened on the same workspace.
 	starter := &Bridge{root: workspace}
 	second := &Bridge{root: workspace}
+	t.Cleanup(func() { second.shutdown(context.Background()); starter.shutdown(context.Background()) })
 
 	first := starter.StartRuntime()
 	if first.Connection != "CONNECTED" {
