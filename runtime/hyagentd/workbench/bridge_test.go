@@ -252,6 +252,9 @@ func TestBridgeStartRuntimeConnectsProjectsAcceptedTruthAndStopsIdleRuntime(t *t
 	if endpoint.SessionToken == "" {
 		t.Fatal("this end-to-end proof needs a real session token to look for")
 	}
+	if endpoint.LaunchMode != desktopipc.LaunchModeWorkbench {
+		t.Fatalf("the sibling daemon must attest its explicit Workbench lifecycle policy: %q", endpoint.LaunchMode)
+	}
 	encoded, err := json.Marshal(snapshot)
 	if err != nil {
 		t.Fatalf("encoding the renderer snapshot: %v", err)
@@ -450,4 +453,52 @@ func TestShutdownWaitsForInflightLaunchAndRejectsLateStart(t *testing.T) {
 		t.Fatalf("shutdown left its OS viewer lease held: %v", err)
 	}
 	defer func() { _ = again.Close() }()
+}
+
+// TestAnExternalRuntimeSurvivesTheLastWorkbenchViewer enforces the
+// responsibility boundary: access to a valid workspace, accepted Goal, and
+// session-authenticated IPC does NOT mean Workbench owns the daemon process.
+func TestAnExternalRuntimeSurvivesTheLastWorkbenchViewer(t *testing.T) {
+	if goruntime.GOOS != "windows" {
+		t.Skip("the actual packaged Windows daemon lifecycle is the target")
+	}
+	workspace := seedAcceptedWorkspace(t, "work.desktop.external.daemon")
+	daemon := buildDaemon(t)
+	command := exec.Command(daemon, "--workspace", workspace)
+	command.Dir = workspace
+	if err := command.Start(); err != nil {
+		t.Fatalf("launching an independent CLI daemon: %v", err)
+	}
+	t.Cleanup(func() {
+		_ = command.Process.Kill()
+		_ = command.Wait()
+	})
+	waitUntil(t, 20*time.Second, func() bool {
+		endpoint, err := desktopipc.ReadEndpoint(workspace)
+		return err == nil && endpoint.PID == command.Process.Pid
+	}, "the independently started daemon never published an endpoint")
+	original, err := desktopipc.ReadEndpoint(workspace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if original.LaunchMode != "" {
+		t.Fatalf("external CLI runtimes must not silently opt into Workbench shutdown: %q", original.LaunchMode)
+	}
+	bridge := &Bridge{root: workspace}
+	view := bridge.Snapshot()
+	if view.Connection != "CONNECTED" {
+		t.Fatalf("an independent daemon must remain viewable over authentic IPC: %+v", view)
+	}
+	bridge.shutdown(context.Background())
+	if !processAlive(t, original.PID) {
+		t.Fatalf("closing the final viewer killed an independently started daemon: pid %d", original.PID)
+	}
+	still, err := desktopipc.DialWorkspace(context.Background(), workspace)
+	if err != nil {
+		t.Fatalf("external Runtime must retain its own lifecycle after the last viewer closes: %v", err)
+	}
+	defer func() { _ = still.Close() }()
+	if still.Endpoint().RuntimeInstanceID != original.RuntimeInstanceID {
+		t.Fatal("closing a viewer must never replace an independently owned Runtime instance")
+	}
 }

@@ -93,7 +93,14 @@ func stopWhenLastViewer(root string, lease *desktopipc.ViewerLease) {
 		return // absent/incompatible endpoints are never displaced
 	}
 	defer func() { _ = client.Close() }()
-	_, _ = client.GraceStop(ctx, "last workbench viewer closed")
+	// The daemon's explicit launch policy is authoritative for its lifecycle.
+	// Observing an independently started Runtime is not ownership, even when
+	// this is the final desktop viewer and the session handshake succeeds.
+	if client.Endpoint().LaunchMode != desktopipc.LaunchModeWorkbench {
+		stage("viewer.external_runtime_retained", "runtime did not opt into Workbench lifecycle")
+		return
+	}
+	_, _ = client.GraceStop(ctx, "last managed workbench viewer closed")
 }
 
 func (b *Bridge) shutdown(context.Context) {
@@ -155,6 +162,14 @@ func (b *Bridge) ChooseWorkspace() Snapshot {
 		b.mu.Unlock()
 		_ = viewer.Close()
 		return Snapshot{Connection: "UNAVAILABLE", Detail: "桌面窗口已关闭"}
+	}
+	// Switching the Workspace during an in-flight daemon launch can orphan
+	// that daemon: the old last-viewer stop could happen before its endpoint
+	// existed. Refuse the switch without touching the current viewer lease.
+	if b.launching {
+		b.mu.Unlock()
+		_ = viewer.Close()
+		return Snapshot{Connection: "STARTING", Detail: "Runtime 正在启动，暂不能切换工作区"}
 	}
 	oldRoot, oldViewer := b.root, b.viewer
 	b.root, b.viewer = absolute, viewer
@@ -313,7 +328,7 @@ func (b *Bridge) StartRuntime() Snapshot {
 		return Snapshot{Workspace: root, Connection: "ERROR",
 			Detail: "安装目录缺少 hyagentd，不能启动未验证的替代程序"}
 	}
-	command := exec.Command(daemon, "--workspace", root)
+	command := exec.Command(daemon, "--workspace", root, "--workbench-managed")
 	command.Dir = root
 	command.Stderr = os.Stderr
 	if err := command.Start(); err != nil {
