@@ -771,3 +771,35 @@ func waitForCondition(t *testing.T, timeout time.Duration, condition func() bool
 	}
 	t.Fatal(message)
 }
+
+
+// TestDialWorkspaceRejectsAnEndpointWithTheWrongRuntimeInstance prevents
+// a stale or incorrectly edited launch policy from being paired with an
+// authenticated but different live runtime. Workspace, port, token and
+// protocol are all still valid: only the instance identifier is false.
+func TestDialWorkspaceRejectsAnEndpointWithTheWrongRuntimeInstance(t *testing.T) {
+	h := newHarness(t)
+	if err := RemoveEndpoint(h.workspace, h.endpoint.RuntimeInstanceID); err != nil {
+		t.Fatal(err)
+	}
+	wrong := h.endpoint
+	wrong.RuntimeInstanceID = "rt-endpoint-from-another-instance"
+	wrong.LaunchMode = LaunchModeWorkbench
+	if _, err := WriteEndpoint(h.workspace, wrong); err != nil {
+		t.Fatal(err)
+	}
+	client, err := DialWorkspace(context.Background(), h.workspace)
+	if client != nil {
+		_ = client.Close()
+		t.Fatal("an endpoint with a false live runtime identity must not connect")
+	}
+	if !errors.Is(err, ErrWorkspaceMismatch) {
+		t.Fatalf("an endpoint with a false runtime identity must fail closed: %v", err)
+	}
+	if err := RemoveEndpoint(h.workspace, wrong.RuntimeInstanceID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := WriteEndpoint(h.workspace, h.endpoint); err != nil {
+		t.Fatal(err)
+	}
+}

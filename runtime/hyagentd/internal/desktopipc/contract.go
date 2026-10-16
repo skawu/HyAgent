@@ -47,6 +47,9 @@ const (
 	EndpointRelativePath = ".hyagent/runtime/endpoint.json"
 	// ApplicationVersion is the runtime application version reported in the handshake.
 	ApplicationVersion = "0.1.0-p0a08"
+	// An explicit daemon launch policy, not proof inferred from localhost,
+	// a matching workspace, renderer presence, or a session credential.
+	LaunchModeWorkbench = "WORKBENCH_MANAGED"
 )
 
 // Errors.
@@ -68,6 +71,9 @@ type Endpoint struct {
 	ProtocolVersion    uint32 `json:"protocol_version"`
 	AppVersion         string `json:"app_version"`
 	RuntimeInstanceID  string `json:"runtime_instance_id"`
+	// Only a daemon started with the explicit Workbench lifecycle option
+	// advertises managed shutdown; the default is externally controlled.
+	LaunchMode        string `json:"launch_mode,omitempty"`
 	PID                int    `json:"pid"`
 	Port               int    `json:"port"`
 	WorkspaceID        string `json:"workspace_id"`
