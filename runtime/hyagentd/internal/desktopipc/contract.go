@@ -68,12 +68,12 @@ var (
 
 // Endpoint is the workspace-scoped record a desktop uses to find and authenticate its runtime.
 type Endpoint struct {
-	ProtocolVersion    uint32 `json:"protocol_version"`
-	AppVersion         string `json:"app_version"`
-	RuntimeInstanceID  string `json:"runtime_instance_id"`
+	ProtocolVersion   uint32 `json:"protocol_version"`
+	AppVersion        string `json:"app_version"`
+	RuntimeInstanceID string `json:"runtime_instance_id"`
 	// Only a daemon started with the explicit Workbench lifecycle option
 	// advertises managed shutdown; the default is externally controlled.
-	LaunchMode        string `json:"launch_mode,omitempty"`
+	LaunchMode         string `json:"launch_mode,omitempty"`
 	PID                int    `json:"pid"`
 	Port               int    `json:"port"`
 	WorkspaceID        string `json:"workspace_id"`
