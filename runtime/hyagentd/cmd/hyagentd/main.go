@@ -50,6 +50,7 @@ func run() error {
 		queueLimit    = flag.Uint("queue-limit", 4, "bounded admission queue before requests are refused")
 		stopGrace     = flag.Duration("stop-grace", 5*time.Second, "grace period before an owned process is terminated")
 		idleTimeout   = flag.Duration("idle-timeout", 0, "cancel a managed process that stays idle this long (0 disables)")
+		workbenchManaged = flag.Bool("workbench-managed", false, "opt in to Workbench-managed last-viewer idle shutdown")
 		printEndpoint = flag.Bool("print-endpoint", false, "print public endpoint metadata without bearer credentials")
 		reportPath    = flag.String("report", "", "write a machine-readable runtime report to this path")
 	)
@@ -139,8 +140,15 @@ func run() error {
 		return err
 	}
 
+	// Lifecycle responsibility is declared by the launched daemon itself.
+	// Without this explicit opt-in, a Workbench may view the Runtime but may
+	// not treat a viewer relationship as permission to stop a CLI daemon.
+	launchMode := ""
+	if *workbenchManaged {
+		launchMode = desktopipc.LaunchModeWorkbench
+	}
 	endpoint := desktopipc.Endpoint{ProtocolVersion: desktopipc.ProtocolVersion,
-		AppVersion: desktopipc.ApplicationVersion, RuntimeInstanceID: instanceID, PID: os.Getpid(),
+		AppVersion: desktopipc.ApplicationVersion, RuntimeInstanceID: instanceID, LaunchMode: launchMode, PID: os.Getpid(),
 		Port: boundPort, WorkspaceID: workspaceID, SessionToken: token,
 		FactsSchemaVersion: uint64(schemaVersion), StartedUnixMS: time.Now().UTC().UnixMilli()}
 	path, err := desktopipc.WriteEndpoint(absolute, endpoint)

@@ -104,6 +104,14 @@ func DialWorkspace(ctx context.Context, workspaceRoot string, options ...grpc.Di
 			return nil, fmt.Errorf("%w: %s", ErrProtocolVersion, handshake.GetErrorDetail())
 		}
 	}
+	// A matching workspace alone does not prove this is the same process
+	// which published the endpoint. Fail closed on an instance mismatch,
+	// including when an endpoint carries lifecycle policy metadata.
+	if handshake.GetRuntimeInstanceId() != endpoint.RuntimeInstanceID {
+		_ = client.Close()
+		return nil, fmt.Errorf("%w: endpoint runtime instance %q differs from the live runtime %q",
+			ErrWorkspaceMismatch, endpoint.RuntimeInstanceID, handshake.GetRuntimeInstanceId())
+	}
 	return client, nil
 }
 
