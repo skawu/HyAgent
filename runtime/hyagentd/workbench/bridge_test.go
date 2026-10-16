@@ -387,3 +387,67 @@ func waitUntil(t *testing.T, timeout time.Duration, condition func() bool, messa
 	}
 	t.Fatal(message)
 }
+
+func TestShutdownWaitsForInflightLaunchAndRejectsLateStart(t *testing.T) {
+	workspace := t.TempDir()
+	viewer, err := desktopipc.AcquireViewerLease(workspace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	launchDone := make(chan struct{})
+	bridge := &Bridge{root: workspace, viewer: viewer, launching: true, launchDone: launchDone}
+	shutdownDone := make(chan struct{})
+	go func() {
+		bridge.shutdown(context.Background())
+		close(shutdownDone)
+	}()
+	t.Cleanup(func() {
+		bridge.mu.Lock()
+		if bridge.launchDone != nil {
+			close(bridge.launchDone)
+			bridge.launchDone = nil
+		}
+		bridge.mu.Unlock()
+		select {
+		case <-shutdownDone:
+		case <-time.After(5 * time.Second):
+			t.Error("simulated window shutdown did not complete")
+		}
+	})
+	// Closing a window must fence new starts immediately and wait for a
+	// launch already in flight before releasing the last viewer lease.
+	waitUntil(t, 5*time.Second, func() bool {
+		bridge.mu.RLock()
+		defer bridge.mu.RUnlock()
+		return bridge.closing
+	}, "shutdown never marked the window as closing")
+	select {
+	case <-shutdownDone:
+		t.Fatal("shutdown detached the viewer before the pending launch settled")
+	default:
+	}
+	if result := bridge.StartRuntime(); result.Connection != "UNAVAILABLE" {
+		t.Fatalf("a closing window must not start another daemon: %+v", result)
+	}
+	bridge.mu.Lock()
+	bridge.launching = false
+	bridge.launchDone = nil
+	close(launchDone) // simulate the deferred completion of StartRuntime
+	bridge.mu.Unlock()
+	select {
+	case <-shutdownDone:
+	case <-time.After(5 * time.Second):
+		t.Fatal("shutdown did not finish after the launch settled")
+	}
+	bridge.mu.RLock()
+	root, attached := bridge.root, bridge.viewer
+	bridge.mu.RUnlock()
+	if root != "" || attached != nil {
+		t.Fatal("shutdown retained workspace state or a viewer lease")
+	}
+	again, err := desktopipc.AcquireViewerLease(workspace)
+	if err != nil {
+		t.Fatalf("shutdown left its OS viewer lease held: %v", err)
+	}
+	defer func() { _ = again.Close() }()
+}
