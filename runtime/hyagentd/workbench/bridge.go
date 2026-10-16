@@ -232,18 +232,21 @@ func (b *Bridge) Snapshot() Snapshot {
 			Detail: fmt.Sprintf("Runtime 已连接，但事实投影无法读取：%v", err)}
 	}
 	snapshot, allowed := projectAuthorizedSnapshot(root, focus, status)
+	return b.acceptCurrentProjection(root, focus, snapshot, allowed)
+}
+
+// acceptCurrentProjection is the final post-RPC check. The network response
+// is valid for the view that requested it, but it must not be published after
+// a workspace switch, focus revocation, or native-window close.
+func (b *Bridge) acceptCurrentProjection(root, focus string, snapshot Snapshot, allowed bool) Snapshot {
 	b.mu.Lock()
-	// The RPC can finish after the window closed, Workspace switched, or
-	// Work focus changed. A response for that old view must never replace
-	// the renderer's current accepted truth.
+	defer b.mu.Unlock()
 	if b.closing || b.root != root || b.focus != focus {
-		b.mu.Unlock()
 		return Snapshot{Connection: "UNAVAILABLE", Detail: "查看范围已变化，请刷新当前工作区"}
 	}
 	if !allowed {
 		b.focus = ""
 	}
-	b.mu.Unlock()
 	return snapshot
 }
 

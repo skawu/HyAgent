@@ -539,3 +539,65 @@ func TestWorkspaceSwitchIsFencedDuringRuntimeLaunch(t *testing.T) {
 	}
 	bridge.shutdown(context.Background())
 }
+
+
+// TestClosingWorkbenchRejectsLateViewerAndRuntimeTruth ensures no network
+// status poll can recreate a viewer after native shutdown started, nor
+// publish a stale CONNECTED/allowed-Work projection from an earlier RPC.
+func TestClosingWorkbenchRejectsLateViewerAndRuntimeTruth(t *testing.T) {
+	root := t.TempDir()
+	bridge := &Bridge{root: root, closing: true}
+	if err := bridge.ensureViewerLease(root); err == nil {
+		t.Fatal("a closing window acquired a new OS viewer lease")
+	}
+	if snapshot := bridge.Snapshot(); snapshot.Connection != "UNAVAILABLE" {
+		t.Fatalf("closed window projected Runtime facts: %+v", snapshot)
+	}
+	if snapshot := bridge.FocusWork("work.secret"); snapshot.Connection != "UNAVAILABLE" {
+		t.Fatalf("closed window focused accepted Work: %+v", snapshot)
+	}
+	late := Snapshot{Connection: "CONNECTED", Workspace: root, AllowedWork: []string{"work.secret"},
+		Goal: GoalView{ID: "goal.outdated"}, Work: WorkView{Present: true, ID: "work.secret"}}
+	result := bridge.acceptCurrentProjection(root, "", late, true)
+	if result.Connection != "UNAVAILABLE" || len(result.AllowedWork) != 0 ||
+		result.Work.Present || result.Goal.ID != "" {
+		t.Fatalf("late successful RPC leaked accepted truth into a closed window: %+v", result)
+	}
+	// The verifier must be able to claim LAST immediately: closing state
+	// must not have leaked a shared viewer lease.
+	viewer, err := desktopipc.AcquireViewerLease(root)
+	if err != nil { t.Fatal(err) }
+	defer func() { _ = viewer.Close() }()
+	last, err := viewer.ReleaseAndClaimLast()
+	if err != nil || !last {
+		t.Fatalf("closing window retained a phantom viewer: last=%v err=%v", last, err)
+	}
+}
+
+// TestWorkbenchRejectsOutdatedWorkspaceAndFocusProjections pins the actual
+// post-RPC guard without requiring a mock gRPC transport or a Wails window.
+func TestWorkbenchRejectsOutdatedWorkspaceAndFocusProjections(t *testing.T) {
+	root, other := t.TempDir(), t.TempDir()
+	stale := Snapshot{Connection: "CONNECTED", Workspace: root, Goal: GoalView{ID: "goal.old"},
+		AllowedWork: []string{"work.old"}}
+	bridge := &Bridge{root: other}
+	if result := bridge.acceptCurrentProjection(root, "", stale, true); result.Connection != "UNAVAILABLE" ||
+		result.Goal.ID != "" || len(result.AllowedWork) != 0 {
+		t.Fatalf("switched workspace displayed a late old goal: %+v", result)
+	}
+	bridge = &Bridge{root: root, focus: "work.new"}
+	if result := bridge.acceptCurrentProjection(root, "work.old", stale, true); result.Connection != "UNAVAILABLE" ||
+		result.Goal.ID != "" || len(result.AllowedWork) != 0 {
+		t.Fatalf("changed Work focus displayed a previous allowed work: %+v", result)
+	}
+	fresh := Snapshot{Connection: "CONNECTED", Workspace: root, AllowedWork: []string{"work.new"}}
+	if result := bridge.acceptCurrentProjection(root, "work.new", fresh, false); result.Connection != "CONNECTED" {
+		t.Fatalf("current authorized response should remain viewable: %+v", result)
+	}
+	bridge.mu.RLock()
+	focus := bridge.focus
+	bridge.mu.RUnlock()
+	if focus != "" {
+		t.Fatalf("revoked Work focus was retained after Goal Guard revoked permission: %q", focus)
+	}
+}
