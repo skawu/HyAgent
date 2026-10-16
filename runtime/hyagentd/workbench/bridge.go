@@ -24,6 +24,8 @@ type Bridge struct {
 	root      string
 	focus     string
 	launching bool
+	launchDone chan struct{}
+	closing   bool
 	viewer    *desktopipc.ViewerLease
 }
 
@@ -96,8 +98,20 @@ func stopWhenLastViewer(root string, lease *desktopipc.ViewerLease) {
 
 func (b *Bridge) shutdown(context.Context) {
 	b.mu.Lock()
+	b.closing = true
+	b.window = nil // reject a chooser finishing while shutdown is in progress
+	launchDone := b.launchDone
+	b.mu.Unlock()
+	// A daemon launch may be in flight when the window closes. Do not release
+	// the last viewer before the launching bridge has completed its bounded
+	// identity handshake, or the runtime could start AFTER the stop attempt
+	// and remain orphaned without a viewer.
+	if launchDone != nil {
+		<-launchDone
+	}
+	b.mu.Lock()
 	root, viewer := b.root, b.viewer
-	b.root, b.viewer, b.focus, b.window = "", nil, "", nil
+	b.root, b.viewer, b.focus = "", nil, ""
 	b.mu.Unlock()
 	stopWhenLastViewer(root, viewer)
 }
@@ -137,6 +151,11 @@ func (b *Bridge) ChooseWorkspace() Snapshot {
 		return Snapshot{Connection: "ERROR", Detail: fmt.Sprintf("工作区正在切换或无法安全加入：%v", err)}
 	}
 	b.mu.Lock()
+	if b.closing {
+		b.mu.Unlock()
+		_ = viewer.Close()
+		return Snapshot{Connection: "UNAVAILABLE", Detail: "桌面窗口已关闭"}
+	}
 	oldRoot, oldViewer := b.root, b.viewer
 	b.root, b.viewer = absolute, viewer
 	b.focus = "" // Work focus is scoped to a single accepted workspace.
@@ -242,14 +261,26 @@ func (b *Bridge) FocusWork(workID string) Snapshot {
 // insecure endpoint is never replaced automatically.
 func (b *Bridge) StartRuntime() Snapshot {
 	b.mu.Lock()
+	if b.closing {
+		b.mu.Unlock()
+		return Snapshot{Connection: "UNAVAILABLE", Detail: "桌面窗口已关闭"}
+	}
 	if b.launching {
 		b.mu.Unlock()
 		return Snapshot{Connection: "STARTING", Detail: "Runtime 已在启动"}
 	}
 	b.launching = true
+	b.launchDone = make(chan struct{})
+	completed := b.launchDone
 	root := b.root
 	b.mu.Unlock()
-	defer func() { b.mu.Lock(); b.launching = false; b.mu.Unlock() }()
+	defer func() {
+		b.mu.Lock()
+		b.launching = false
+		b.launchDone = nil
+		close(completed)
+		b.mu.Unlock()
+	}()
 	if root == "" {
 		return Snapshot{Connection: "NO_WORKSPACE", Detail: "请先选择本地工作区"}
 	}
