@@ -38,6 +38,13 @@ func (b *Bridge) startup(ctx context.Context) {
 // workspace directly instead of driving the native directory dialog.
 func (b *Bridge) ensureViewerLease(root string) error {
 	b.mu.RLock()
+	// A closing window cannot renew a viewer lease. Without this fence,
+	// a stale Snapshot or FocusWork RPC can attach a viewer after shutdown
+	// has taken its last-viewer decision.
+	if b.closing {
+		b.mu.RUnlock()
+		return errors.New("workbench window is closing")
+	}
 	if b.root != root {
 		b.mu.RUnlock()
 		return errors.New("workspace changed while joining its viewer lease")
@@ -53,6 +60,13 @@ func (b *Bridge) ensureViewerLease(root string) error {
 		return err
 	}
 	b.mu.Lock()
+	// Closing or switching the workspace can complete while the OS lease
+	// acquisition is in progress. Refuse without retaining the new handle.
+	if b.closing {
+		b.mu.Unlock()
+		_ = lease.Close()
+		return errors.New("workbench window is closing")
+	}
 	if b.root != root {
 		b.mu.Unlock()
 		_ = lease.Close()
@@ -192,7 +206,11 @@ func (b *Bridge) Snapshot() Snapshot {
 	b.mu.RLock()
 	root := b.root
 	focus := b.focus
+	closing := b.closing
 	b.mu.RUnlock()
+	if closing {
+		return Snapshot{Connection: "UNAVAILABLE", Detail: "桌面窗口已关闭"}
+	}
 	if root == "" {
 		return Snapshot{Connection: "NO_WORKSPACE", Detail: "请先选择本地工作区"}
 	}
@@ -214,13 +232,18 @@ func (b *Bridge) Snapshot() Snapshot {
 			Detail: fmt.Sprintf("Runtime 已连接，但事实投影无法读取：%v", err)}
 	}
 	snapshot, allowed := projectAuthorizedSnapshot(root, focus, status)
-	if !allowed {
-		b.mu.Lock()
-		if b.root == root && b.focus == focus {
-			b.focus = ""
-		}
+	b.mu.Lock()
+	// The RPC can finish after the window closed, Workspace switched, or
+	// Work focus changed. A response for that old view must never replace
+	// the renderer's current accepted truth.
+	if b.closing || b.root != root || b.focus != focus {
 		b.mu.Unlock()
+		return Snapshot{Connection: "UNAVAILABLE", Detail: "查看范围已变化，请刷新当前工作区"}
 	}
+	if !allowed {
+		b.focus = ""
+	}
+	b.mu.Unlock()
 	return snapshot
 }
 
@@ -230,7 +253,11 @@ func (b *Bridge) Snapshot() Snapshot {
 func (b *Bridge) FocusWork(workID string) Snapshot {
 	b.mu.RLock()
 	root := b.root
+	closing := b.closing
 	b.mu.RUnlock()
+	if closing {
+		return Snapshot{Connection: "UNAVAILABLE", Detail: "桌面窗口已关闭"}
+	}
 	if root == "" {
 		return Snapshot{Connection: "NO_WORKSPACE", Detail: "请先选择工作区"}
 	}
