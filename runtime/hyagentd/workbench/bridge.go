@@ -24,6 +24,7 @@ type Bridge struct {
 	root      string
 	focus     string
 	launching bool
+	viewer    *desktopipc.ViewerLease
 }
 
 func (b *Bridge) startup(ctx context.Context) {
@@ -31,17 +32,58 @@ func (b *Bridge) startup(ctx context.Context) {
 	b.window = ctx
 	b.mu.Unlock()
 }
-func (b *Bridge) shutdown(context.Context) {
-	// Closing the last UI does not own or kill running Work. Ask the Runtime
-	// to make its own fact-based stop decision; uncertain Work must remain
-	// supervised if the daemon refuses an idle shutdown.
+// ensureViewerLease is also used by bridge-level tests which provide a
+// workspace directly instead of driving the native directory dialog.
+func (b *Bridge) ensureViewerLease(root string) error {
+	b.mu.RLock()
+	if b.root != root {
+		b.mu.RUnlock()
+		return errors.New("workspace changed while joining its viewer lease")
+	}
+	if b.viewer != nil {
+		b.mu.RUnlock()
+		return nil
+	}
+	b.mu.RUnlock()
+
+	lease, err := desktopipc.AcquireViewerLease(root)
+	if err != nil {
+		return err
+	}
 	b.mu.Lock()
-	root := b.root
-	b.window = nil
+	if b.root != root {
+		b.mu.Unlock()
+		_ = lease.Close()
+		return errors.New("workspace changed while joining its viewer lease")
+	}
+	if b.viewer != nil {
+		b.mu.Unlock()
+		_ = lease.Close()
+		return nil
+	}
+	b.viewer = lease
 	b.mu.Unlock()
-	if root == "" {
+	return nil
+}
+
+// stopWhenLastViewer never interprets window ownership as Work ownership.
+// The OS lease only establishes whether another UI remains attached. When
+// the final viewer leaves, Runtime still decides whether an idle shutdown is
+// safe; running/uncertain Work remains under the daemon's supervision.
+func stopWhenLastViewer(root string, lease *desktopipc.ViewerLease) {
+	if root == "" || lease == nil {
+		return // without a proven viewer lease, shutdown must fail closed
+	}
+	last, err := lease.ReleaseAndClaimLast()
+	if err != nil {
+		stage("viewer.release_error", err.Error())
 		return
 	}
+	if !last {
+		stage("viewer.other_window_remains", "not asking Runtime to stop")
+		return
+	}
+	defer func() { _ = lease.Close() }() // hold exclusive lease through the stop decision
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	client, err := desktopipc.DialWorkspace(ctx, root)
@@ -49,7 +91,15 @@ func (b *Bridge) shutdown(context.Context) {
 		return // absent/incompatible endpoints are never displaced
 	}
 	defer func() { _ = client.Close() }()
-	_, _ = client.GraceStop(ctx, "workbench window closed")
+	_, _ = client.GraceStop(ctx, "last workbench viewer closed")
+}
+
+func (b *Bridge) shutdown(context.Context) {
+	b.mu.Lock()
+	root, viewer := b.root, b.viewer
+	b.root, b.viewer, b.focus, b.window = "", nil, "", nil
+	b.mu.Unlock()
+	stopWhenLastViewer(root, viewer)
 }
 
 func (b *Bridge) ChooseWorkspace() Snapshot {
@@ -79,10 +129,21 @@ func (b *Bridge) ChooseWorkspace() Snapshot {
 		stage("choose_workspace.path_rejected", fmt.Sprintf("chosen=%s error=%v", root, err))
 		return Snapshot{Connection: "ERROR", Detail: fmt.Sprintf("工作区路径无效：%v", err)}
 	}
+	// Register this window as a viewer BEFORE leaving its previous workspace.
+	// Shared locks permit multiple windows but refuse a last-viewer stop handoff.
+	viewer, err := desktopipc.AcquireViewerLease(absolute)
+	if err != nil {
+		stage("choose_workspace.viewer_error", err.Error())
+		return Snapshot{Connection: "ERROR", Detail: fmt.Sprintf("工作区正在切换或无法安全加入：%v", err)}
+	}
 	b.mu.Lock()
-	b.root = absolute
+	oldRoot, oldViewer := b.root, b.viewer
+	b.root, b.viewer = absolute, viewer
 	b.focus = "" // Work focus is scoped to a single accepted workspace.
 	b.mu.Unlock()
+	// The new view is active before the old one can be stopped. If it was the
+	// final viewer of the old root, Runtime may stop it after its own guard.
+	stopWhenLastViewer(oldRoot, oldViewer)
 	stage("choose_workspace.accepted", fmt.Sprintf("workspace=%s", absolute))
 	return b.Snapshot()
 }
@@ -94,6 +155,10 @@ func (b *Bridge) Snapshot() Snapshot {
 	b.mu.RUnlock()
 	if root == "" {
 		return Snapshot{Connection: "NO_WORKSPACE", Detail: "请先选择本地工作区"}
+	}
+	if err := b.ensureViewerLease(root); err != nil {
+		return Snapshot{Workspace: root, Connection: "ERROR",
+			Detail: fmt.Sprintf("工作区查看权限无法安全建立：%v", err)}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
@@ -128,6 +193,9 @@ func (b *Bridge) FocusWork(workID string) Snapshot {
 	b.mu.RUnlock()
 	if root == "" {
 		return Snapshot{Connection: "NO_WORKSPACE", Detail: "请先选择工作区"}
+	}
+	if err := b.ensureViewerLease(root); err != nil {
+		return Snapshot{Workspace: root, Connection: "ERROR", Detail: fmt.Sprintf("无法加入工作区查看者：%v", err)}
 	}
 	if workID == "" {
 		b.mu.Lock()
@@ -184,6 +252,9 @@ func (b *Bridge) StartRuntime() Snapshot {
 	defer func() { b.mu.Lock(); b.launching = false; b.mu.Unlock() }()
 	if root == "" {
 		return Snapshot{Connection: "NO_WORKSPACE", Detail: "请先选择本地工作区"}
+	}
+	if err := b.ensureViewerLease(root); err != nil {
+		return Snapshot{Workspace: root, Connection: "ERROR", Detail: fmt.Sprintf("无法加入工作区查看者：%v", err)}
 	}
 	// Never spawn an additional daemon on an insecure/mismatched endpoint.
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)

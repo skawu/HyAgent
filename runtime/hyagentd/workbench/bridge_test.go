@@ -342,61 +342,31 @@ func TestTwoWindowsShareOneRuntimeAndCoordinateWindowClose(t *testing.T) {
 		t.Fatalf("both windows must observe the same accepted truth: %+v vs %+v", first.Goal, joined.Goal)
 	}
 
-	// Closing the window that started the runtime: the runtime answers from accepted facts, and the window never
-	// kills the process itself.
+	// Closing the starter must NOT stop a daemon while another window is
+	// actively viewing the same workspace. This is an OS viewer lease rule,
+	// separate from the Runtime's fact-based Work shutdown decision.
 	starter.shutdown(context.Background())
-	waitUntil(t, 20*time.Second, func() bool {
-		_, err := desktopipc.DialWorkspace(context.Background(), workspace)
-		return errors.Is(err, desktopipc.ErrNoEndpoint)
-	}, "an idle runtime must be allowed to exit when a window closes")
-	if processAlive(t, owned.PID) {
-		t.Fatalf("the idle runtime must really have exited after the window closed: pid %d", owned.PID)
+	stillConnected := second.Snapshot()
+	if stillConnected.Connection != "CONNECTED" || stillConnected.Goal.ID != first.Goal.ID {
+		t.Fatalf("closing one of two workspace viewers must not disconnect the survivor: %+v", stillConnected)
+	}
+	if !processAlive(t, owned.PID) {
+		t.Fatalf("the runtime must remain alive for its second viewer: pid %d", owned.PID)
+	}
+	unchanged, err := desktopipc.ReadEndpoint(workspace)
+	if err != nil || unchanged.PID != owned.PID || unchanged.RuntimeInstanceID != owned.RuntimeInstanceID {
+		t.Fatalf("the surviving window must observe the same runtime instance: %+v %v", unchanged, err)
 	}
 
-	// The second window must now tell the truth rather than project stale state.
-	detached := second.Snapshot()
-	if detached.Connection != "DISCONNECTED" || !strings.Contains(detached.Detail, "尚未连接到真实 hyagentd") {
-		t.Fatalf("the remaining window must honestly report the gone runtime: %+v", detached)
-	}
-
-	// And it must recover the same accepted truth from durable facts, not from anything held in memory.
-	recovered := second.StartRuntime()
-	if recovered.Connection != "CONNECTED" {
-		t.Fatalf("the remaining window must be able to restart and reconnect: %+v", recovered)
-	}
-	restarted, err := desktopipc.ReadEndpoint(workspace)
-	if err != nil {
-		t.Fatalf("reading the endpoint the second window created: %v", err)
-	}
-	if restarted.PID == owned.PID || restarted.RuntimeInstanceID == owned.RuntimeInstanceID {
-		t.Fatalf("the recovery must be a new runtime instance, not a stale record: %d/%s vs %d/%s",
-			owned.PID, owned.RuntimeInstanceID, restarted.PID, restarted.RuntimeInstanceID)
-	}
-	if recovered.Goal.ID != first.Goal.ID || recovered.Goal.Outcome != first.Goal.Outcome {
-		t.Fatalf("the recovered projection must be the same accepted goal: %+v vs %+v", first.Goal,
-			recovered.Goal)
-	}
-	found := false
-	for _, candidate := range recovered.AllowedWork {
-		if candidate == workID {
-			found = true
-		}
-	}
-	if !found {
-		t.Fatalf("the recovered projection must still carry the accepted allowed work: %v", recovered.AllowedWork)
-	}
-
-	// The last window closing stops the idle runtime it restarted, and leaves nothing behind on the host.
+	// Only the final window may request graceful shutdown. The daemon itself
+	// still owns the decision whether its accepted Work can be stopped.
 	second.shutdown(context.Background())
 	waitUntil(t, 20*time.Second, func() bool {
 		_, err := desktopipc.DialWorkspace(context.Background(), workspace)
 		return errors.Is(err, desktopipc.ErrNoEndpoint)
-	}, "the restarted runtime must exit when the last window closes")
-	if processAlive(t, restarted.PID) {
-		t.Fatalf("no runtime may outlive the last window: pid %d", restarted.PID)
-	}
+	}, "the idle runtime must exit after its last window closes")
 	if processAlive(t, owned.PID) {
-		t.Fatalf("the first runtime must not have been resurrected: pid %d", owned.PID)
+		t.Fatalf("the idle runtime must exit after the last viewer: pid %d", owned.PID)
 	}
 }
 
