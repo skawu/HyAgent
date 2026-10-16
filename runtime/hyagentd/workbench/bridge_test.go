@@ -502,3 +502,40 @@ func TestAnExternalRuntimeSurvivesTheLastWorkbenchViewer(t *testing.T) {
 		t.Fatal("closing a viewer must never replace an independently owned Runtime instance")
 	}
 }
+
+// TestWorkspaceSwitchIsFencedDuringRuntimeLaunch covers the in-flight
+// StartRuntime / directory-picker interleaving without pretending an actual
+// native Windows chooser appeared. A refused switch must keep the old root
+// and must NOT leak a viewer lease into the rejected workspace.
+func TestWorkspaceSwitchIsFencedDuringRuntimeLaunch(t *testing.T) {
+	from, to := t.TempDir(), t.TempDir()
+	bridge := &Bridge{root: from, launching: true}
+	result := bridge.attachWorkspace(to)
+	if result.Connection != "STARTING" {
+		t.Fatalf("an in-flight daemon launch must refuse workspace replacement: %+v", result)
+	}
+	bridge.mu.RLock()
+	actual := bridge.root
+	bridge.mu.RUnlock()
+	if actual != from {
+		t.Fatalf("switch changed the active launch workspace: got %q want %q", actual, from)
+	}
+	// Rejected selection must have closed its provisional lease.
+	lease, err := desktopipc.AcquireViewerLease(to)
+	if err != nil { t.Fatalf("a refused switch leaked a viewer lease: %v", err) }
+	last, err := lease.ReleaseAndClaimLast()
+	if err != nil || !last {
+		t.Fatalf("a rejected switch must not leave a viewer on the new workspace: last=%v err=%v", last, err)
+	}
+	if err := lease.Close(); err != nil { t.Fatal(err) }
+	bridge.mu.Lock()
+	bridge.launching = false
+	bridge.mu.Unlock()
+	// Once launch is settled, an actual selection may safely enter the
+	// workspace; without a Runtime it honestly reports disconnected.
+	accepted := bridge.attachWorkspace(to)
+	if accepted.Workspace != to || accepted.Connection != "DISCONNECTED" {
+		t.Fatalf("completed launch must allow selecting the new workspace: %+v", accepted)
+	}
+	bridge.shutdown(context.Background())
+}

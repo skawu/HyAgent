@@ -150,6 +150,12 @@ func (b *Bridge) ChooseWorkspace() Snapshot {
 		stage("choose_workspace.path_rejected", fmt.Sprintf("chosen=%s error=%v", root, err))
 		return Snapshot{Connection: "ERROR", Detail: fmt.Sprintf("工作区路径无效：%v", err)}
 	}
+	return b.attachWorkspace(absolute)
+}
+
+// attachWorkspace is the single ownership transition for a native picker
+// selection. It can be verified without a mocked DOM or window picker.
+func (b *Bridge) attachWorkspace(absolute string) Snapshot {
 	// Register this window as a viewer BEFORE leaving its previous workspace.
 	// Shared locks permit multiple windows but refuse a last-viewer stop handoff.
 	viewer, err := desktopipc.AcquireViewerLease(absolute)
