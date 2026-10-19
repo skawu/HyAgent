@@ -418,7 +418,14 @@ func (b *Bridge) StartRuntime() Snapshot {
 		// unconfirmed rather than as a successful cleanup.
 		select {
 		case <-exited:
-			stage("runtime.launch_reaped", "no endpoint was ever published")
+			// A child can publish its endpoint in the narrow window between the
+			// probe and the kill. Remove that now-dead record, but only when it is
+			// provably this child's, so a live replacement is never touched.
+			if endpoint, readErr := desktopipc.ReadEndpoint(root); readErr == nil &&
+				endpoint.PID == command.Process.Pid {
+				_ = desktopipc.RemoveEndpoint(root, endpoint.RuntimeInstanceID)
+			}
+			stage("runtime.launch_reaped", "no reachable endpoint remains")
 			return Snapshot{Workspace: root, Connection: "ERROR",
 				Detail: "Runtime 未在限定时间内发布端点，已回收为它启动的进程"}
 		case <-time.After(2 * time.Second):
