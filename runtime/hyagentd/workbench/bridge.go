@@ -19,14 +19,14 @@ import (
 // select workspace, read or focus accepted Runtime projections, start packaged daemon.
 // It never exposes bearer credentials, arbitrary paths, shell, or write APIs.
 type Bridge struct {
-	mu        sync.RWMutex
-	window    context.Context
-	root      string
-	focus     string
-	launching bool
+	mu         sync.RWMutex
+	window     context.Context
+	root       string
+	focus      string
+	launching  bool
 	launchDone chan struct{}
-	closing   bool
-	viewer    *desktopipc.ViewerLease
+	closing    bool
+	viewer     *desktopipc.ViewerLease
 }
 
 func (b *Bridge) startup(ctx context.Context) {
@@ -34,6 +34,7 @@ func (b *Bridge) startup(ctx context.Context) {
 	b.window = ctx
 	b.mu.Unlock()
 }
+
 // ensureViewerLease is also used by bridge-level tests which provide a
 // workspace directly instead of driving the native directory dialog.
 func (b *Bridge) ensureViewerLease(root string) error {

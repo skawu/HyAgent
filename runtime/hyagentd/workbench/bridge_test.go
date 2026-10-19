@@ -522,12 +522,16 @@ func TestWorkspaceSwitchIsFencedDuringRuntimeLaunch(t *testing.T) {
 	}
 	// Rejected selection must have closed its provisional lease.
 	lease, err := desktopipc.AcquireViewerLease(to)
-	if err != nil { t.Fatalf("a refused switch leaked a viewer lease: %v", err) }
+	if err != nil {
+		t.Fatalf("a refused switch leaked a viewer lease: %v", err)
+	}
 	last, err := lease.ReleaseAndClaimLast()
 	if err != nil || !last {
 		t.Fatalf("a rejected switch must not leave a viewer on the new workspace: last=%v err=%v", last, err)
 	}
-	if err := lease.Close(); err != nil { t.Fatal(err) }
+	if err := lease.Close(); err != nil {
+		t.Fatal(err)
+	}
 	bridge.mu.Lock()
 	bridge.launching = false
 	bridge.mu.Unlock()
@@ -539,7 +543,6 @@ func TestWorkspaceSwitchIsFencedDuringRuntimeLaunch(t *testing.T) {
 	}
 	bridge.shutdown(context.Background())
 }
-
 
 // TestClosingWorkbenchRejectsLateViewerAndRuntimeTruth ensures no network
 // status poll can recreate a viewer after native shutdown started, nor
@@ -566,7 +569,9 @@ func TestClosingWorkbenchRejectsLateViewerAndRuntimeTruth(t *testing.T) {
 	// The verifier must be able to claim LAST immediately: closing state
 	// must not have leaked a shared viewer lease.
 	viewer, err := desktopipc.AcquireViewerLease(root)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	defer func() { _ = viewer.Close() }()
 	last, err := viewer.ReleaseAndClaimLast()
 	if err != nil || !last {
