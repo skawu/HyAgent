@@ -772,7 +772,6 @@ func waitForCondition(t *testing.T, timeout time.Duration, condition func() bool
 	t.Fatal(message)
 }
 
-
 // TestDialWorkspaceRejectsAnEndpointWithTheWrongRuntimeInstance prevents
 // a stale or incorrectly edited launch policy from being paired with an
 // authenticated but different live runtime. Workspace, port, token and
