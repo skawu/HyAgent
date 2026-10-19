@@ -49,7 +49,7 @@
 - OCI/ORAS + Sigstore/Cosign；
 - Temporal threshold-based optional adoption。
 
-Qt Desktop licensing/maintenance route 已由 Human 选择 **Commercial Qt**（`HRE-20260928-026`）。
+Qt Desktop 的 Commercial 路线（`HRE-20260928-026`）已被 2026-10-09 的 Human 决策取代：**禁止 Commercial Qt**，改走 OSS LGPLv3 合规（`HRE-20261009-001` / `HYDEC-20261009-001`）；V1 Workbench 本身采用 Vue 3 + Wails v2（`HYDEC-20261010-002`）。
 
 V3 新增强制技术责任：
 
@@ -68,7 +68,7 @@ V3 新增强制技术责任：
 
 2026-09-28 freshness check 未推翻主干：
 
-- Qt 6.8 LTS 仍有效；Commercial Qt 为当前已接受许可路线；
+- Qt 6.8 LTS 仍有效；当时记录的 Commercial Qt 路线已由 2026-10-09 的 Human 决策否决（禁止 Commercial Qt，改走 OSS LGPLv3）；
 - Go 1.27 line 当前有效；
 - Provider official Go SDK 路线继续成立；
 - MCP official Go SDK 已支持 2026-07-28，V3 Proof 必须覆盖新 lifecycle/negotiation，并避免依赖 deprecated roots/sampling/logging；

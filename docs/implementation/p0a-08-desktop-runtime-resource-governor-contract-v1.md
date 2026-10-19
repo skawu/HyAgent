@@ -23,8 +23,8 @@ license decision `#92`/TP-20. This document is a projection; the accepted artifa
 | Accepted-state projection | DELIVERED | Goal, guard state, allowed work, blockers, recovery, deferred work, human attention from the accepted Goal Guard; Work/Execution/Result from accepted durable records |
 | Resource governor | DELIVERED | `internal/resourcegov`: grounded #93 ownership, budgets (global/per-project/queue), control by process handle, uncertain-work retention, idle policy, real CPU/RSS sampling |
 | Two-process lifecycle | DELIVERED | `TestTwoCoreProcessLifecycle`: real executable started, typed handshake, second runtime refused, admitted grace stop, restart re-reads accepted facts |
-| Qt Desktop | **NOT DELIVERED — BLOCKED** | see §6 |
-| Packaging PoC | **NOT DELIVERED — BLOCKED** | see §6 |
+| Qt Desktop | **SUPERSEDED — NOT DELIVERED (historical)** | the 2026-10-10 Human decision replaced it with a Vue 3 + Wails v2 Workbench (PR #142); §6 keeps the Qt evidence as history |
+| Packaging PoC | **DELIVERED (user scope)** | 2026-10-19: 236,663,477 B installer embedding Microsoft WebView2 Evergreen Standalone (214,090,448 B, signature Valid); silent install/launch/uninstall/reinstall all exit 0; installed binaries byte-identical to the build. WebView2-absent branch and 8 h evidence remain NOT_RUN |
 
 ## 2. Contract and its boundaries
 
@@ -94,7 +94,9 @@ as attention-required rather than as healthy. Projected strings are bounded befo
 
 ## 6. Blocked items (exact evidence, no fake PASS)
 
-**BLOCKED — Qt Desktop and packaging PoC.**
+**HISTORICAL — the Qt Desktop path; packaging is no longer blocked.** This section records why the Qt desktop
+could not be delivered. The Workbench that replaced it and the user-scope installer are covered by §1; these
+statements are kept as evidence of the abandoned route, not as the current state.
 
 1. **Commercial Qt entitlement is not verifiable on this host.** Measured: `C:\Qt\6.8.3` with the
    `msvc2022_64` kit (`qmake -query QT_VERSION` → `6.8.3`, exit 0), QtGrpc/QtProtobuf modules and the
