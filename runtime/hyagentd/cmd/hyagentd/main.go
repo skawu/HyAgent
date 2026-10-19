@@ -43,16 +43,16 @@ func main() {
 
 func run() error {
 	var (
-		workspace     = flag.String("workspace", ".", "workspace root this runtime owns")
-		port          = flag.Int("port", 0, "loopback port to bind (0 selects an ephemeral port)")
-		globalLimit   = flag.Uint("global-limit", 4, "maximum concurrently running managed processes")
-		projectLimit  = flag.Uint("project-limit", 2, "maximum concurrently running managed processes per project")
-		queueLimit    = flag.Uint("queue-limit", 4, "bounded admission queue before requests are refused")
-		stopGrace     = flag.Duration("stop-grace", 5*time.Second, "grace period before an owned process is terminated")
+		workspace        = flag.String("workspace", ".", "workspace root this runtime owns")
+		port             = flag.Int("port", 0, "loopback port to bind (0 selects an ephemeral port)")
+		globalLimit      = flag.Uint("global-limit", 4, "maximum concurrently running managed processes")
+		projectLimit     = flag.Uint("project-limit", 2, "maximum concurrently running managed processes per project")
+		queueLimit       = flag.Uint("queue-limit", 4, "bounded admission queue before requests are refused")
+		stopGrace        = flag.Duration("stop-grace", 5*time.Second, "grace period before an owned process is terminated")
 		idleTimeout      = flag.Duration("idle-timeout", 0, "cancel a managed process that stays idle this long (0 disables)")
 		workbenchManaged = flag.Bool("workbench-managed", false, "opt in to Workbench-managed last-viewer idle shutdown")
 		printEndpoint    = flag.Bool("print-endpoint", false, "print public endpoint metadata without bearer credentials")
-		reportPath    = flag.String("report", "", "write a machine-readable runtime report to this path")
+		reportPath       = flag.String("report", "", "write a machine-readable runtime report to this path")
 	)
 	flag.Parse()
 
