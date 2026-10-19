@@ -157,13 +157,13 @@ Issue：#90。
 
 必须覆盖 official Go SDK、2026-07-28 negotiation/stateless path、stdio/Streamable HTTP；deprecated roots/sampling/logging 不作为 core dependency。
 
-### P0A-08 Desktop ↔ Runtime + Resource Governor
+### P0A-08 Independent Workbench ↔ Runtime + Resource Governor (V1)
 
 Issue：#91。
 
 对应：TP-02 / TP-24 部分。
 
-除 IPC/packaging 外，增加 managed resource registry、resource attribution、background execution visibility、concurrency/resource governor。
+**Current Human V1 product form:** independent AI workbench, **no embedded human source editor/IDE**. Human reads/edits/debugs source in a separate user-selected application, while Executors continue authorized file/Git/build/test mutations. Retain existing Go Runtime/proto IPC and owned-resource responsibilities. Besides IPC/packaging, implement managed resource registry, resource attribution, background execution visibility, concurrency/resource governor. **Qt-specific Client/QtGrpc implementation is superseded and not authorized for new work.** Human `HYDEC-20261010-002` now ACCEPTS **Vue 3/TypeScript/Vite/Router/Pinia/Element Plus + Wails v2 stable Go host + separately supervised Go hyagentd over restricted gRPC**; first deliver a real, small Windows end-to-end business+perf vertical slice of this stack, then incrementally implement V1 without another routine technology election. All actual dependencies need commercially compatible OSS audit. IDE plugin, integrated code view/editor, Fork and embedded debugging are NOT V1 acceptance tasks. The V1 slice must also prove that external-IDE Human edits in the shared workspace are detected as changes, not misattributed as Agent effects or silently overwritten by Agent activity; use existing #88 Goal Guard/drift/worktree contracts.
 
 ### P0A-09 Qt License / LTS / Supply Chain
 
@@ -171,13 +171,13 @@ Issue：#92。
 
 对应：TP-20。
 
-Human 已选择 **1 / Commercial Qt**。Qt Commercial 为 HyAgent Desktop 正式开发/发布许可主线；后续继续归档 developer/build entitlement、真实 packaging、SBOM、notices、patch intake 与 next-LTS migration Evidence。
+Human 2026-10-09 已明确 **禁止 Qt Commercial；若交付物包含 Qt，则只能采用可合规商业使用的 Qt OSS LGPLv3 路线**（`HRE-20261009-001` / `HYDEC-20261009-001` supersedes 2026-09-28 Commercial choice）。TP-20 需真实 Qt 开源 Kit 来源、Qt 模块及插件许可证、动态替换/relink、Qt 对应源代码/修改、SBOM/notice、社区 patch intake 和公司合规审核；Qt GRPC 为 GPLv3-only，闭源 Desktop 禁用并改 upstream gRPC C++/Protobuf。旧许可选择仅保留为历史 Evidence。
 
 ## 3. Phase 0B — Product Workbench / IDE / MCP Governance
 
 保留 WBS V1 的：
 
-- Product Workbench ↔ IDE Bridge — TP-01；
+- Product Workbench → external IDE basic handoff — TP-01 applies only to optional launch/open-project identity; full embedded editor/VS Code extension/deep IDE Bridge DEFERRED pending real user demand and new Human decision (`HYDEC-20261010-001`)；
 - MCP Governance Wrapper — TP-07；
 - HyAgent as MCP Server — TP-09；
 - Git / worktree / LSP / DAP reuse — TP-13。
@@ -262,9 +262,9 @@ P0A-00 是"执行就绪前置 + ADS 拥有的执行/Evidence 契约"，**不是*
 - P0A-05 #88 Native Agent Loop: **WBS V2 TP-11 / TP-12 planned minimum ENGINEERING ACCEPTED / INTEGRATED**, PR #125 merge `6e09f9c3775fd8b679560709199ab2f314e82db7`. Confirmed: proposal != authorization, Goal Guard admission/allowed-work/drift/replan, durable Result/Evidence, crash/restart and fail-closed non-repeat. **Not claimed**: positive Work no-op or action-specific UNCERTAIN recovery/retry authorization. These are unsupported and remain safely fenced.
 - **DEFERRED, not hard blocker**: #130 positive Work No-op and uncertain effect reconciliation is a distinct authority-analysis candidate. No accepted P0A-05 / TP-11 / TP-12 scope or dependency graph makes it a prerequisite for #89. Reassess only when a real admitted scenario proves a need and authority exists.
 - **P0A-06 #89 Provider Capability Router + Runtime Binding — ENGINEERING ACCEPTED / INTEGRATED / CLOSED** (TP-04/25; PR #133 merged at `9eae4a21027305bc2643b5b6cc9ca9da4d98c31c`). Three provider classes with bounded verified capabilities, explicit ownership and LOCAL_ONLY HTTPS/egress proofs. Other SDK adapters and production secret store are NOT claimed.
-- **P0A-07 #90 MCP Interop + Protocol Refresh — ENGINEERING ACCEPTED / INTEGRATED / CLOSED**: TP-06, official MCP Go SDK v1.8.0 stdio/Streamable HTTP 2026-07-28 + legacy, bounded admission/ownership/network/args digest evidence. PR #135 merged `ed8a9829fbca045f59dca6bf18eacc54ba16b302` after Owner source review. **CURRENT PRODUCT WORK P0A-08 #91 Desktop ↔ Runtime + Resource Governor — OWNER ADMITTED / LOCAL EXECUTOR NOT DISPATCHED**, TP-02/24; bounded packet #91 comment 6074989084, Qt 6.8 Commercial + Go hyagentd/gRPC two-process and managed-resource/packaging PoC. Technical dependency cleared does not equal local dispatch. #102 is later Phase 0C; #92 commercial release Evidence separate.
+- **P0A-07 #90 MCP Interop + Protocol Refresh — ENGINEERING ACCEPTED / INTEGRATED / CLOSED**: TP-06, official MCP Go SDK v1.8.0 stdio/Streamable HTTP 2026-07-28 + legacy, bounded admission/ownership/network/args digest evidence. PR #135 merged `ed8a9829fbca045f59dca6bf18eacc54ba16b302` after Owner source review. **CURRENT PRODUCT WORK P0A-08 #91 Independent Workbench ↔ Runtime + Resource Governor — GO R1 REWORK REQUIRED / VUE+WAILS2 TECH APPROVED / UI NOT BUILT**, TP-02/24; bounded packet #91 comment 6074989084, independently installable Workbench + accepted Go hyagentd / typed IPC / managed-resource / packaging PoC, with manual source work in external IDE and no V1 editor. Vue/Wails v2 technology is already Human approved and needs a small real first-slice engineering validation; Qt-only client build no longer authorized. Go Runtime PR #137 has been submitted but Owner R1 faults remain; existing Qt Desktop not delivered and **out of V1 scope as previously specified**; Qt OSS provenance is only relevant if that dependency actually ships. #102 is later Phase 0C; #92 LGPLv3 commercial-use release compliance Evidence separate.
 - **PARALLEL ADS SELF-HOSTING GOVERNANCE**: #126 (Human HRE-20261008-001/002/003) owns AI-development scratch directory / lifecycle / safe cleanup. D0 design accepted as design-only; D1 enforcement and D2 physical cleanup are NOT implemented or locally proven. ADS scratch currently NOT CLEAN. It must not mutate WBS product dependency arrows, introduce a generic file manager/toolchain subsystem, or race with an active local execution.
-- Local build/test remains the default; CI/workflow require Human opt-in. Machine PASS != Owner Acceptance. No artificial static-review work may replace real Qt+Go Desktop/Runtime IPC, process/packaging, resource-governor TP-02/24 evidence.
+- Local build/test remains the default; CI/workflow require Human opt-in. Machine PASS != Owner Acceptance. No artificial static-review work may replace real independent Workbench+Go Runtime IPC, process/packaging, resource-governor TP-02/24 evidence.
 
 **Plan-conformance correction**: #86 Owner audit https://github.com/skawu/HyAgent/issues/86#issuecomment-6057360101. No change to WBS technical sequence, current Product / Architecture authority, Human Stage Gate A, or acceptance semantics; only outdated current-state projection and erroneously added cross-item blocker were corrected.
 
@@ -281,9 +281,9 @@ P0A-00 是"执行就绪前置 + ADS 拥有的执行/Evidence 契约"，**不是*
 
 当 Evidence 缺失且没有新的 allowed action 时停止；当真实 Evidence 暴露缺陷时才扩大修复范围。
 
-## 10. Current Entry (as-of 2026-10-09)
+## 10. Current Entry (as-of 2026-10-10)
 
-**Primary Product Runtime entry**: P0A-08 **#91 Desktop ↔ Runtime + Resource Governor**. #90 P0A-07 TP-06 is ENGINEERING ACCEPTED / INTEGRATED (PR #135); #91 has a separately Owner-admitted TP-02/24 task packet on Issue #91 but the Windows local Executor is **NOT DISPATCHED** by a GitHub comment. Local Executor shall implement and prove actual Qt 6.8 Commercial+C++20 Desktop, Go hyagentd, local typed gRPC/Protobuf IPC, lifecycle/reconnect, admitted managed-resource attribution/governor and Windows packaging/process/resource observations. No TP-07/TP-09 governance wrapper, generic model-runtime manager or CI scope expansion.
+**Primary Product Runtime entry**: P0A-08 **#91 Independent Workbench ↔ Runtime + Resource Governor**. Human Technology `HYDEC-20261010-002` accepted Vue 3 / Wails v2 / separate hyagentd with function-first continuous performance measurement; no extra platform-selection Human decision. #90 P0A-07 TP-06 is ENGINEERING ACCEPTED / INTEGRATED (PR #135); #91 was actually dispatched to the local Windows Executor and delivered incomplete Go Runtime PR #137; Owner R1 fixes and the Human-approved **Vue 3 / Wails v2 non-editor** workbench with measurable real host/IPC/packaging **and correct functional projections** are still required before TP-02/24 can PASS. Local Executor shall complete the existing four independent Go Runtime R1 safety defects on PR #137 and then implement the **already accepted Vue 3 / Wails v2** standalone Workbench with typed local IPC, lifecycle/reconnect, real Resource Governor and Windows packaging/process/resource observations. Human source reading/editing stays in a separate IDE, and no embedded code editor/IDE plugin/Fork is permitted within V1. **Gate:** real Product/Goal/Agent/Attention/Evidence operation and safety PASS first; Phase-0 goals 5-min idle CPU <1%, entire Wails+WebView2+hyagentd <=512MB, cold-interactive <=3s on documented 4c/8GB Windows, 8-hour memory stability and 1/2/4 managed concurrency with real measurements. Failures are FUNCTIONAL_FAIL or PERF_REWORK, not fabricated PASS; do not shrink functionality, drop security, or hide sub-processes. No TP-07/TP-09 governance wrapper, generic model-runtime manager or CI scope expansion.
 
 **Governance entry, separately bounded**: #126 ADS-owned scratch discipline may be implemented in a non-conflicting local execution window under its Human requirement; do not conflate source-control Git state with AI temporary asset hygiene. Keep scope minimal and deterministic; no second schema if existing execution contract can be safely extended.
 

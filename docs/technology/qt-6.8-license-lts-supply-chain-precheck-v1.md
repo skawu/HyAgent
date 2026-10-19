@@ -1,8 +1,10 @@
 # HyAgent Qt 6.8 License / LTS / Supply Chain Precheck V1
 
 > 对应：#92 / TP-20  
-> 状态：**PRECHECK COMPLETE / HUMAN LICENSE POLICY DECISION STILL REQUIRED BEFORE FINAL PASS**  
+> 状态：**HISTORICAL PRECHECK / HUMAN OSS POLICY ACCEPTED 2026-10-09 / TP-20 NOT PASSED**  
 > 日期：2026-09-28
+
+**Current binding override:** Human 2026-10-09 explicitly prohibits Qt Commercial and adopts Qt open-source LGPLv3-compatible commercial-use route (`HRE-20261009-001`, `HYDEC-20261009-001`). Historical Owner recommendation below does **not** authorize Qt Commercial. Qt GRPC is GPLv3-only under Qt 6.8 OSS, so proprietary HyAgent Desktop must instead use upstream gRPC C++/Protobuf with Qt Quick/QML bridge. Open-source Qt DLL replacement, source availability, notices and audited packaging remain release gates. See `docs/implementation/qt-license-decision-gate-v1.md`.
 
 ## 1. 当前事实
 

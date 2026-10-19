@@ -22,12 +22,13 @@
 ## 2. Current Accepted Stack
 
 ```text
-HyAgent Desktop
-Qt 6.8 LTS + C++20 + Qt Quick/QML
-        │
-        │ Protobuf + gRPC local typed contract
+HyAgent Independent Workbench (V1)
+Vue 3 + TypeScript + Vite + Vue Router / Pinia + Element Plus
+Wails v2 stable Go host / Windows WebView2
+        │ privileged Go Host Bridge (no renderer bearer token)
+        │ typed local gRPC / Protobuf
         ▼
-hyagentd — Go 1.27.x
+separate hyagentd — Go 1.27.x
         │
         ├─ Semantic Fact Repository
         │  SQLite + WAL + FTS5 + content-addressed objects
@@ -63,16 +64,18 @@ Capability Distribution
 OCI / ORAS + Sigstore / Cosign
 ```
 
-## 3. Desktop
+## 3. Independent Workbench V1 — CLIENT TECHNOLOGY ACCEPTED 2026-10-10
 
-保留 Qt 6.8 LTS + C++20 + Qt Quick/QML。
+**Human 产品形态与技术路线均已确认：** `HRE-20261010-001` / `HYDEC-20261010-001` 定义独立可安装且不内嵌人工代码编辑器的 AI 工作台；`HRE-20261010-002` / `HYDEC-20261010-002` 进一步批准 **Vue 3 + TypeScript strict + Vite + Vue Router + Pinia(UI local state) + Element Plus / owned design tokens + Wails v2 stable Go desktop host + independently supervised `hyagentd` through restricted native Go gRPC/Protobuf bridge**。Windows 10/11 是先验验证平台，桌面层仅负责窗口、受限 API 与展示，不得持有 canonical Goal/Factstore 或 Agent 执行 Authority；WebView2 renderer 不可获得 bearer token、原生文件/任意命令执行能力。Go runtime 仍是独立可执行程序。实际依赖版本经官方稳定发行与本地构建验证后锁定，Wails v3 Beta 不作为 V1 基线。旧 Qt/QML V1 客户端绑定历史可追溯但不再准入。IDE/编辑器仍为 Human 外部应用。
+
+**性能与功能双门槛：** 业务页面/事实/授权/异常恢复/安装正常可用是功能 PASS 前提；空闲 5 分钟平均 CPU <1%、Wails+WebView2 完整进程树+hyagentd 合计内存 <=512MB、基准机冷启动到交互 <=3s 作为初始预算，8 小时真实场景观察内存增长、并发 1/2/4 路资源曲线。必须同时记录基准硬件、进程树、Working Set/Private Bytes、性能采集方法；不能因性能牺牲事实准确性和安全性。预算未达标时分类为 PERF_REWORK 并分析，不能伪报 PASS/静默提升最低配置。详见 `desktop-install-runtime-resource-budget-v1.md` 和 `HYDEC-20261010-002`。以下 Desktop 职责保持。
 
 Desktop 负责：
 
 - Product / Goal / progress / decision / delivery 工作台；
 - Human Attention；
 - 当前事实和 explainability projection；
-- 工程下钻和 IDE bridge；
+- 工程结果/变更摘要/测试与日志的只读投影；可打开用户选择的外部 IDE，但内置人工代码编辑/查看和 IDE 插件均不作为 V1 交付前置条件；
 - managed runtime 状态展示。
 
 Desktop 不负责：
@@ -334,6 +337,6 @@ Human Technology Gate 已 PASS，但不直接“恢复旧 WBS”。
 
 **PASS / CURRENT ACCEPTED TECHNOLOGY BASELINE。**
 
-Human 已选择 1 / PASS。Technology Selection V3 没有发现需要降低 Product/Architecture/Detailed Design 语义才能实现的冲突；核心栈保持稳定，新增责任均可在现有 Qt/Go/SQLite/gRPC/SDK/semantic-sync 架构中显式实现。
+Human 已选择 1 / PASS 的历史完整技术基线仍可追溯。**其 V1 Desktop Qt 绑定已由 `HYDEC-20261010-001` 产品形态与 `HYDEC-20261010-002` 技术基线正式 supersede；Vue/Wails v2/独立 Go Runtime 已获准按 #91 的功能与性能双门槛开发。** Go/SQLite/gRPC/SDK/semantic-sync 的权限与运行时约束保持已接受状态，完整工作台 Engineering Acceptance 仍必须由 TP-02/24 的真实 Windows 业务与性能验证、Owner 代码审查及 #137 Go R1 修复证明；已选技术并不等于已跑通 PoC。
 
 Implementation 已获准进入 WBS delta replan；任何已有代码仍需按新 baseline 重新计算 execution authorization 与 Evidence Gate。
