@@ -188,6 +188,16 @@ func responsibilityChecks() []agentloop.ResponsibilityCheck {
 	}
 }
 
+// producedEvidence reports the evidence identities this invocation produced. The identity is named by the
+// caller (the confirmed plan), never invented by the tool: a tool attests that it produced the artifact,
+// it does not get to decide what the artifact proves.
+func producedEvidence(req agentloop.ToolRequest) []string {
+	if id := strings.TrimSpace(req.Args["evidence_id"]); id != "" {
+		return []string{id}
+	}
+	return nil
+}
+
 // --- fs.read ------------------------------------------------------------------------------------------
 
 type readTool struct{ set *Set }
@@ -239,6 +249,7 @@ func (t readTool) Invoke(ctx context.Context, req agentloop.ToolRequest) agentlo
 		// The assertion is semantic, not "the call returned": the bytes read must match the stated size.
 		AssertionSatisfied: int64(len(content)) == info.Size(),
 		SideEffect:         agentloop.SideEffectNotStarted,
+		ProducedEvidence:   producedEvidence(req),
 		Summary:            fmt.Sprintf("read %d bytes from %s", len(content), path),
 	}
 }
@@ -316,6 +327,7 @@ func (t writeTool) Invoke(ctx context.Context, req agentloop.ToolRequest) agentl
 		Assertion:          assertion,
 		AssertionSatisfied: satisfied,
 		SideEffect:         agentloop.SideEffectApplied,
+		ProducedEvidence:   producedEvidence(req),
 		Summary:            fmt.Sprintf("wrote %d bytes to %s", len(written), path),
 	}
 }
@@ -402,6 +414,7 @@ func (t runTool) Invoke(ctx context.Context, req agentloop.ToolRequest) agentloo
 		Assertion:          assertion,
 		AssertionSatisfied: satisfied,
 		SideEffect:         sideEffect,
+		ProducedEvidence:   producedEvidence(req),
 		Err:                result.Err,
 		Summary:            fmt.Sprintf("ran %s %s (exit %d)", result.Executable, strings.Join(args, " "), result.ExitStatus),
 	}
