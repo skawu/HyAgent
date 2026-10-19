@@ -248,93 +248,9 @@ func (p Plan) Validate() error {
 }
 
 // Execute runs one confirmed plan against one workspace and returns the outcome of every step in order.
+// The execution itself lives in runner.go: Execute is the one-shot, single-concurrency entry point, and
+// OpenSession is the resumable one.
 //
 // Ownership is registered before any step runs. When ownership is nil the plan still executes, and every
 // resource-acting step is refused by the accepted responsibility gate — which is the correct fail-closed
 // behaviour, not an error this package repairs.
-//
-// A step that fails does not abort the plan by default: the caller decides what a non-successful step
-// means, exactly as a Human would.
-func Execute(ctx context.Context, workspaceRoot string, plan Plan, ownership *Ownership,
-	tools []agentloop.Tool) ([]StepResult, error) {
-	if err := plan.Validate(); err != nil {
-		return nil, err
-	}
-	registry, err := agentloop.NewToolRegistry(tools...)
-	if err != nil {
-		return nil, fmt.Errorf("trialrun: registering tools: %w", err)
-	}
-	byStep := map[string]Step{}
-	for _, step := range plan.Steps {
-		if !registry.Declares(step.ToolID) {
-			return nil, fmt.Errorf("trialrun: step %q uses undeclared tool %q", step.WorkID, step.ToolID)
-		}
-		// The evidence identity the step declares is handed to the tool as an argument. The tool attests
-		// that it produced the artifact; the plan decides what the artifact proves.
-		if step.ProducesEvidence != "" {
-			args := make(map[string]string, len(step.Args)+1)
-			for k, v := range step.Args {
-				args[k] = v
-			}
-			args["evidence_id"] = step.ProducesEvidence
-			step.Args = args
-		}
-		byStep[step.WorkID] = step
-	}
-	responsibilityRegistry, err := responsibility.Open(ctx, workspaceRoot)
-	if err != nil {
-		return nil, fmt.Errorf("trialrun: opening responsibility: %w", err)
-	}
-	defer func() { _ = responsibilityRegistry.Close() }()
-
-	if ownership != nil {
-		if err := RegisterOwnership(ctx, responsibilityRegistry, *ownership, RequiredDimensions(tools)...); err != nil {
-			return nil, err
-		}
-	}
-
-	// The goal is bootstrapped on the same workspace the loop will open, so both observe one factstore.
-	guard, err := goalguard.Open(ctx, workspaceRoot)
-	if err != nil {
-		return nil, fmt.Errorf("trialrun: opening goal guard: %w", err)
-	}
-	if _, err := guard.BootstrapGoal(ctx, plan.GoalID, plan.Contract); err != nil {
-		_ = guard.Close()
-		return nil, fmt.Errorf("trialrun: bootstrapping the goal: %w", err)
-	}
-	if err := guard.Close(); err != nil {
-		return nil, fmt.Errorf("trialrun: closing the bootstrap guard: %w", err)
-	}
-
-	loop, err := agentloop.Open(ctx, workspaceRoot, agentloop.Options{
-		Provider:       PlanProvider{steps: byStep},
-		Tools:          registry,
-		Responsibility: responsibilityRegistry,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("trialrun: opening the loop: %w", err)
-	}
-	defer func() { _ = loop.Close() }()
-
-	results := make([]StepResult, 0, len(plan.Steps))
-	for _, step := range plan.Steps {
-		work := agentloop.Work{
-			WorkID:           step.WorkID,
-			GoalID:           plan.GoalID,
-			Title:            step.Title,
-			WorkClass:        step.ActionClass,
-			ActionClass:      step.ActionClass,
-			ServesOutcome:    plan.Contract.ExpectedOutcome,
-			AdvancesEvidence: plan.Contract.RequiredEvidence,
-			MutatesWorkspace: step.MutatesWorkspace,
-		}
-		registered, err := loop.RegisterWork(ctx, work)
-		if err != nil {
-			results = append(results, StepResult{Step: step, Err: fmt.Errorf("registering work: %w", err)})
-			continue
-		}
-		outcome, runErr := loop.RunWork(ctx, registered.WorkID, agentloop.Budget{})
-		results = append(results, StepResult{Step: step, Outcome: outcome, Err: runErr})
-	}
-	return results, nil
-}
