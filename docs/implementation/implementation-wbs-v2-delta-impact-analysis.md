@@ -1,6 +1,6 @@
 # HyAgent Implementation WBS V2 — Delta Impact Analysis
 
-> 状态：**OWNER COMPLETE / AMENDED 2026-09-28**  
+> 状态：**OWNER COMPLETE / AMENDED 2026-09-28 — HISTORICAL PLANNING SNAPSHOT**（当前执行状态以 `docs/implementation/README.md` 与 `.agents/decisions/` 为准；文中 #92 的 Commercial Qt 路线已被 2026-10-09 决策取代）  
 > 上游：Product V5 / Architecture V3 / Detailed Design V2 / Technology Selection V3 — ALL PASS  
 > 历史 WBS：`implementation-wbs-v1.md` — historical execution plan  
 > 原则：**历史实现是 Evidence，不是 current authorization；先分类，再恢复执行。**  
