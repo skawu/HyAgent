@@ -384,8 +384,11 @@ func (b *Bridge) StartRuntime() Snapshot {
 		return Snapshot{Workspace: root, Connection: "ERROR",
 			Detail: fmt.Sprintf("启动受控 Runtime 失败：%v", err)}
 	}
-	// Reap this child without converting closing the UI into a forced stop.
-	go func() { _ = command.Wait() }()
+	// Reap this child without converting closing the UI into a forced stop. The
+	// closed channel is what lets the failure path prove the reap, instead of
+	// reporting "reaped" because a Kill call did not return an error.
+	exited := make(chan struct{})
+	go func() { _ = command.Wait(); close(exited) }()
 	deadline := time.Now().Add(6 * time.Second)
 	for time.Now().Before(deadline) {
 		result := b.Snapshot()
@@ -407,9 +410,22 @@ func (b *Bridge) StartRuntime() Snapshot {
 		return b.Snapshot()
 	}
 	if errors.Is(probeErr, desktopipc.ErrNoEndpoint) {
-		_ = command.Process.Kill()
-		return Snapshot{Workspace: root, Connection: "ERROR",
-			Detail: "Runtime 未在限定时间内发布端点，已回收为它启动的进程"}
+		if killErr := command.Process.Kill(); killErr != nil {
+			stage("runtime.launch_reap_kill", killErr.Error())
+		}
+		// "Kill returned no error" is not proof that the child is gone. Only the
+		// reaper's closed channel is, so a failed or slow reap is reported as
+		// unconfirmed rather than as a successful cleanup.
+		select {
+		case <-exited:
+			stage("runtime.launch_reaped", "no endpoint was ever published")
+			return Snapshot{Workspace: root, Connection: "ERROR",
+				Detail: "Runtime 未在限定时间内发布端点，已回收为它启动的进程"}
+		case <-time.After(2 * time.Second):
+			stage("runtime.launch_reap_unconfirmed", "the child has not exited after the kill request")
+			return Snapshot{Workspace: root, Connection: "ERROR",
+				Detail: "Runtime 未发布端点；回收已请求但未能确认退出"}
+		}
 	}
 	return Snapshot{Workspace: root, Connection: "DISCONNECTED",
 		Detail: fmt.Sprintf("Runtime 启动后未通过身份握手：%v", probeErr)}
