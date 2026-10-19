@@ -287,9 +287,31 @@ func superviseShutdown(governor *resourcegov.Registry, grpcServer *grpc.Server,
 			continue
 		}
 		if serverFailure == nil {
-			grpcServer.GracefulStop()
+			stopServing(grpcServer, 5*time.Second)
 		}
 		return serverFailure
+	}
+}
+
+// stopServing gives in-flight calls a bounded chance to finish. A client that
+// holds a streaming WatchStatus call must not keep the runtime alive forever:
+// after the grace period the transport is closed hard. Returns true when the
+// graceful stop completed on its own.
+func stopServing(server interface {
+	GracefulStop()
+	Stop()
+}, grace time.Duration) bool {
+	done := make(chan struct{})
+	go func() {
+		server.GracefulStop()
+		close(done)
+	}()
+	select {
+	case <-done:
+		return true
+	case <-time.After(grace):
+		server.Stop()
+		return false
 	}
 }
 
