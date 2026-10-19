@@ -606,3 +606,30 @@ func TestWorkbenchRejectsOutdatedWorkspaceAndFocusProjections(t *testing.T) {
 		t.Fatalf("revoked Work focus was retained after Goal Guard revoked permission: %q", focus)
 	}
 }
+
+// TestAFailedLaunchReapsTheDaemonItStarted covers the other half of the launch
+// lifecycle: when the sibling daemon starts but never publishes an endpoint
+// inside the bounded window, the window must reap the child it created instead
+// of leaving an unowned Runtime behind. A foreign endpoint is never killed, so
+// this uses a stand-in that simply never publishes.
+func TestAFailedLaunchReapsTheDaemonItStarted(t *testing.T) {
+	if goruntime.GOOS != "windows" {
+		t.Skip("the packaged sibling layout is a Windows layout")
+	}
+	output := filepath.Join(t.TempDir(), "hyagentd.exe")
+	build := exec.Command("go", "build", "-o", output, "./testdata/sleeper")
+	if combined, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("building the non-publishing daemon stand-in: %v: %s", err, combined)
+	}
+	installDaemonBesideTestBinary(t, output)
+
+	bridge := &Bridge{root: t.TempDir()}
+	started := time.Now()
+	result := bridge.StartRuntime()
+	if result.Connection != "ERROR" || !strings.Contains(result.Detail, "已回收") {
+		t.Fatalf("a launch that never publishes an endpoint must be reaped and reported: %+v", result)
+	}
+	if elapsed := time.Since(started); elapsed < 5*time.Second {
+		t.Fatalf("the bounded launch window must elapse before reaping, took %s", elapsed)
+	}
+}

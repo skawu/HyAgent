@@ -108,14 +108,26 @@ func stopWhenLastViewer(root string, lease *desktopipc.ViewerLease) {
 		return // absent/incompatible endpoints are never displaced
 	}
 	defer func() { _ = client.Close() }()
-	// The daemon's explicit launch policy is authoritative for its lifecycle.
-	// Observing an independently started Runtime is not ownership, even when
-	// this is the final desktop viewer and the session handshake succeeds.
+	// The daemon's declared launch policy is authoritative for its lifecycle.
+	// It is read from the authenticated endpoint record (the same file that
+	// carries the session token), not inferred from localhost or from this
+	// window's intent. Observing an independently started Runtime is not
+	// ownership, even when this is the final viewer and the handshake succeeds.
 	if client.Endpoint().LaunchMode != desktopipc.LaunchModeWorkbench {
 		stage("viewer.external_runtime_retained", "runtime did not opt into Workbench lifecycle")
 		return
 	}
-	_, _ = client.GraceStop(ctx, "last managed workbench viewer closed")
+	response, err := client.GraceStop(ctx, "last managed workbench viewer closed")
+	if err != nil {
+		stage("viewer.grace_stop_error", err.Error())
+		return
+	}
+	// A refusal is not a failure of this window: it means the Runtime still has
+	// work it must supervise and will exit when that work is settled. Record the
+	// answer instead of discarding it, so a refused stop is visible in the
+	// diagnostic evidence rather than disappearing with the closed window.
+	stage("viewer.grace_stop", fmt.Sprintf("accepted=%t state=%s detail=%s",
+		response.GetAccepted(), response.GetState(), response.GetErrorDetail()))
 }
 
 func (b *Bridge) shutdown(context.Context) {
@@ -382,6 +394,23 @@ func (b *Bridge) StartRuntime() Snapshot {
 		}
 		time.Sleep(150 * time.Millisecond)
 	}
+	// A daemon this window started must not be left behind without an endpoint
+	// or a viewer. Re-check once (a slow start may have just published); if it
+	// still has no endpoint, reap the child we created - nothing is lost, since
+	// it never served a caller. An endpoint that exists but fails identity is
+	// deliberately NOT killed: that is a foreign or insecure instance to report.
+	probeCtx, probeCancel := context.WithTimeout(context.Background(), 2*time.Second)
+	probe, probeErr := desktopipc.DialWorkspace(probeCtx, root)
+	probeCancel()
+	if probeErr == nil {
+		_ = probe.Close()
+		return b.Snapshot()
+	}
+	if errors.Is(probeErr, desktopipc.ErrNoEndpoint) {
+		_ = command.Process.Kill()
+		return Snapshot{Workspace: root, Connection: "ERROR",
+			Detail: "Runtime 未在限定时间内发布端点，已回收为它启动的进程"}
+	}
 	return Snapshot{Workspace: root, Connection: "DISCONNECTED",
-		Detail: "Runtime 启动后未通过身份握手；请查看本地 Runtime 日志"}
+		Detail: fmt.Sprintf("Runtime 启动后未通过身份握手：%v", probeErr)}
 }
