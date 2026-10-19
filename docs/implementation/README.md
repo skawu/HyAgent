@@ -1,6 +1,6 @@
 # HyAgent Implementation
 
-> 当前阶段：**Human Stage Gate A 已授权 Product Runtime implementation；#90 P0A-07 TP-06 已集成；下一主线 #91 OWNER ADMITTED / NOT DISPATCHED**（历史阶段见下文）
+> 当前阶段：**Human Stage Gate A 已授权 Product Runtime implementation；#90 P0A-07 TP-06 已集成；#91 Go Runtime 与 V1 Vue 3 + Wails v2 Workbench 已在本地 Windows 完成 R3 机器验证，但工程验收未通过（性能、#92、8 h 等门未达）**（历史阶段见下文）
 
 ## 当前基线
 
@@ -30,9 +30,9 @@ Human Stage Gate A 已由 #86 明确授权 **HyAgent Product Runtime implementat
 | P0A-05 enhancement | #130 Work No-op / UNCERTAIN reconciliation | **DEFERRED_WORK_CANDIDATE / NON-GATING**; fail-closed until accepted authority |
 | P0A-06 | #89 Provider Capability Router + Runtime Binding | **ENGINEERING ACCEPTED / INTEGRATED / CLOSED** — PR #133 merge `9eae4a21`, TP-04/25; bounded cloud/gateway/local routing and responsibility/egress proofs; broader vendor SDKs not claimed |
 | P0A-07 | #90 MCP Interop + Protocol Refresh | **ENGINEERING ACCEPTED / INTEGRATED / CLOSED** — PR #135 merge `ed8a9829`, official Go SDK v1.8.0 stdio/Streamable HTTP 2026-07-28 + legacy, scoped Guard/Args proof TP-06 |
-| P0A-08 | #91 Desktop ↔ Runtime + Resource Governor | **CURRENT / OWNER ADMITTED — LOCAL EXECUTOR NOT DISPATCHED**; TP-02/24, two-core-process Qt Desktop ↔ Go hyagentd typed gRPC, lifecycle/resource/packaging real PoC; #91 comment 6074989084 |
+| P0A-08 | #91 Independent Workbench ↔ Runtime + Resource Governor | **CURRENT / R3 MACHINE-VERIFIED ON THE NEWEST HEADS / NOT ENGINEERING ACCEPTED**; V1 Vue 3 + Wails v2 Workbench (PR #142, DRAFT) over Go `hyagentd` (PR #137, OPEN); real two-window OS viewer lease, packaged offline installer and per-PID profile measured locally on 2026-10-19; open gates: #92 licence text, 512 MB budget decision, 8 h soak, 4C/8GB profile, WebView2-absent install |
 | P0C-06 | #102 | BLOCKED |
-| P0A-09 | #92 Qt Commercial readiness | Nonblocking Evidence collection |
+| P0A-09 | #92 Qt OSS LGPLv3 commercial-use compliance | OPEN — source/module/installer/relink legal Evidence; Qt Commercial forbidden |
 
 ## 并行 ADS 自治理改进
 
@@ -46,7 +46,8 @@ Human Stage Gate A 已由 #86 明确授权 **HyAgent Product Runtime implementat
 - 按根 `AGENTS.md` 的 `resolved → started → accepted exit → semantic assertion` 记录机器命令结果，保持 `TOOL_NOT_FOUND`、`COMMAND_FAILED`、`ASSERTION_FAILED`、`PASS` 独立；`empty output != PASS`。
 - `technical blocker cleared != work admitted != execution authorized`；已通过的依赖不自动构成下一 Issue 的执行许可。
 - 机器 `PASS` / PR mergeable 不构成 `Engineering Acceptance`。Reviewer 需复核 authority、scope、负向反例、Evidence 与风险。
-- PR #125/#133/#135 已分别覆盖 **#88 P0A-05、#89 P0A-06 与 #90 P0A-07 的 WBS 最小 Engineering Acceptance**，**不表示 #130 两项正向能力可用**。#91 的独立 Owner Packet 已准入但尚未真实本地派发；不得因为依赖完成就宣称 #91 已执行。执行前必须 fresh-read #86/#90/#91/#92/#126 与根 AGENTS.md。
+- PR #125/#133/#135 已分别覆盖 **#88 P0A-05、#89 P0A-06 与 #90 P0A-07 的 WBS 最小 Engineering Acceptance**，**不表示 #130 两项正向能力可用**。#91 的 Go Runtime 与 Vue/Wails2 Workbench 两侧均已在本机完成 R3 机器验证（构建、测试、race、双窗口生命周期、用户级离线安装、每 PID 性能），但性能预算、#92 许可、8 h 与 4C/8GB 机型仍未通过；不得把 machine PASS 当作 #91 Engineering Acceptance。执行前必须 fresh-read #86/#90/#91/#92/#126 与根 AGENTS.md。
+- **格式门口径**：本机 `core.autocrlf=true`，工作树为 CRLF，直接 `gofmt -l` 会把上百个文件误判为脏。权威检查必须先用 `git -c core.autocrlf=false archive` 导出 LF 索引内容再执行 `gofmt -l`；本轮 #137/#142 的格式返工即基于该口径。
 
 ## 历史投影（截至 2026-09-28 / 阶段授权前，仅作审计）
 
@@ -64,7 +65,7 @@ Human Stage Gate A 已由 #86 明确授权 **HyAgent Product Runtime implementat
 - #89 — Provider Router + Runtime Binding：REUSE + EXTEND；BLOCKED
 - #90 — MCP 2026-07-28 interop：REUSE + EXTEND；BLOCKED
 - #91 — Desktop ↔ Runtime + Resource Governor：REUSE + EXTEND；BLOCKED
-- #92 — Qt Commercial / LTS / Supply Chain：Human 已选 Commercial Qt；release-readiness Evidence 可并行
+- #92 — Qt OSS LGPLv3 / Supply Chain：Human 2026-10-09 禁止 Qt Commercial；Qt GRPC GPL-only 禁用，OSS compliance/relink/source/packaging Evidence 与 #91 并行。
 - #96 — Continuous Execution Dogfood：ACTIVE，产品化到 Goal Guard / Allowed Work Set / validation transport boundary
 
 ### Historical Validation Boundary

@@ -95,6 +95,8 @@ V3 保留 V2 九责任域：
 - 责任归属未知时显示未知，不自动补全；
 - Desktop 资源页区分 HyAgent 自身与外部 Provider / Tool 消耗。
 
+**V1 Human client boundary (`HYDEC-20261010-001`)：** A1 是独立 AI 工程工作台的 Product/Goal/Agent/Attention/Evidence/Acceptance 投影，**不承载人工源代码编辑器/IDE**。通过安全宿主适配器向用户选择的外部 IDE 交接本地工程或文件位置；不默认创建 IDE ownership / lifecycle / resource responsibility，外部应用的活动也不赋予 HyAgent Work/Goal Authority。运行时继续由 Go 核心持有事实和权限。Web 框架和桌面宿主待技术验证。
+
 Projection 不拥有产品事实 Authority。
 
 ---
@@ -580,7 +582,7 @@ HyAgent Desktop
 └─ Collaboration Sync Client（可选）
 ```
 
-这是逻辑边界，不等于进程列表。
+这是逻辑边界，不等于进程列表。**V1 的 Human 可视客户端是独立工作台，没有嵌入式代码编辑器、通用 IDE 或 IDE Fork；人工读写代码在独立应用中完成，Agent 工具读写代码仍受原有守护和资源责任约束。**
 
 ---
 

@@ -3,6 +3,7 @@
 package resourcegov
 
 import (
+	"os"
 	"os/exec"
 	"time"
 )
@@ -10,7 +11,7 @@ import (
 // processSample on a non-Windows host keeps the same control model (control by handle, never by pid) but does
 // not claim CPU/working-set sampling: an unsampled resource is reported as Sampled=false rather than estimated.
 type processSample struct {
-	process *exec.Process
+	process *os.Process
 	pid     int
 }
 
