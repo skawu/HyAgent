@@ -253,7 +253,12 @@ func (s *Server) RequestGraceStop(ctx context.Context, req *hyagentv1.GraceStopR
 		return &hyagentv1.GraceStopResponse{Accepted: false, State: "UNSUPPORTED",
 			ErrorDetail: fmt.Sprintf("%v: this runtime has no stop handler", errUnsupportedOperation)}, nil
 	}
-	decision := s.sources.RequestStop(context.Background(), req.GetReason())
+	// A stop decision must be recorded even if the caller's RPC is cancelled: the
+	// deferred-stop path depends on it. Bound the decision instead of using an
+	// unbounded background context, and keep the caller's cancellation out of it.
+	decisionCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	decision := s.sources.RequestStop(decisionCtx, req.GetReason())
 	if decision.Accepted {
 		s.stopped.Store(true)
 	}

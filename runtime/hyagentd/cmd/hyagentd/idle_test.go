@@ -195,13 +195,20 @@ func TestIdleReclamationUsesRealManagedProcesses(t *testing.T) {
 		t.Fatalf("the busy child must show real sampled CPU use: %+v", busy)
 	}
 
-	// The uncertain child must still be running: the sweeper is not allowed to blind-kill it.
+	// The uncertain child must not be blind-killed. Two supervised outcomes are
+	// legitimate: RUNNING (the sweep has not sampled it as idle yet) and
+	// RETAINED (the sweep attempted a cancel and the fact-based gate refused,
+	// which is exactly the contract's "retain, do not kill"). CANCELLED or
+	// EXITED would mean an unverified kill, and that is the failure this test
+	// exists to catch. Asserting RUNNING only made the test depend on map
+	// iteration order inside ApplyIdlePolicy, not on the behaviour.
 	uncertain, err := governor.Get("resource.r3.uncertain")
 	if err != nil {
 		t.Fatalf("reading the uncertain resource: %v", err)
 	}
-	if uncertain.State != resourcegov.StateRunning {
-		t.Fatalf("a resource with an uncertain work effect must stay supervised: %+v", uncertain)
+	if uncertain.State != resourcegov.StateRunning && uncertain.State != resourcegov.StateRetained {
+		t.Fatalf("a resource with an uncertain work effect must stay supervised (RUNNING or RETAINED): %+v",
+			uncertain)
 	}
 
 	// Shutting the sweeper down must be deterministic: no timer or goroutine outlives the runtime.

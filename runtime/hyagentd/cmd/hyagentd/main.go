@@ -127,14 +127,14 @@ func run() error {
 		WorkspaceRoot: absolute, WorkspaceID: workspaceID, InstanceID: instanceID, SessionToken: token,
 		AppVersion: desktopipc.ApplicationVersion, Guard: guard, Facts: facts, Governor: governor,
 		SchemaVersion: uint64(schemaVersion),
-		RequestStop: func(ctx context.Context, reason string) desktopipc.StopDecision {
+		RequestStop: requestStop(func(ctx context.Context, reason string) desktopipc.StopDecision {
 			return decideStop(ctx, governor, facts, reason, func() {
 				select {
 				case stopRequested <- struct{}{}:
 				default:
 				}
 			})
-		},
+		}, stopRequested),
 	})
 	if err != nil {
 		return err
@@ -290,6 +290,25 @@ func superviseShutdown(governor *resourcegov.Registry, grpcServer *grpc.Server,
 			grpcServer.GracefulStop()
 		}
 		return serverFailure
+	}
+}
+
+// requestStop answers a grace stop and guarantees that a refused decision is not
+// forgotten with its caller. The answer stays truthful (Accepted=false for
+// BACKGROUND_CONTINUATION), but the supervisor receives a retry signal, so the
+// runtime exits as soon as the blocking condition clears instead of outliving
+// the last viewer that asked it to stop.
+func requestStop(decide func(context.Context, string) desktopipc.StopDecision,
+	stopRequested chan<- struct{}) func(context.Context, string) desktopipc.StopDecision {
+	return func(ctx context.Context, reason string) desktopipc.StopDecision {
+		decision := decide(ctx, reason)
+		if !decision.Accepted {
+			select {
+			case stopRequested <- struct{}{}:
+			default:
+			}
+		}
+		return decision
 	}
 }
 
