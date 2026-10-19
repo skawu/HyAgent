@@ -13,6 +13,15 @@ license decision `#92`/TP-20. This document is a projection; the accepted artifa
 > for the Qt route: they are superseded, not retracted. The runtime additionally carries OS viewer leases and an
 > explicit daemon launch policy (`--workbench-managed`), which §3/§5 describe below.
 
+## 0. 当前验收状态（2026-10-19）
+
+**`PERF FAIL / REWORK REQUIRED — NOT ENGINEERING ACCEPTED`**（Human `HRE-20261019-001` → `HYDEC-20261019-001`）。
+
+- 性能预算维持硬指标：combined memory **<=512 MB**、HyAgent Core CPU **<1 % mean over 5 minutes**（4C/8GB 参考机，WebView2 子进程计入）。
+- 连接态实测 **583.6 MB / 2.19 % 单核**（5 分钟窗口均值；末分钟 1.22 %），两项均未达标；Human 明确不拆分、不上调预算。
+- `#137 4bea7d1` 与 `#142 c62d518` 的 build/vet/test/race/LF-gofmt 于 2026-10-19 全部 PASS，功能与安全证据有效，但**不能替代性能门**；PR 不得以已验收名义合并。
+- 后续路径：先给出可复现的性能剖析（进程树、WebView2 子进程、共享内存口径、采样窗口），再决定真实降低占用或提交技术选型变更；技术栈替换必须另行取得 Human Technology Authority。
+
 ## 1. Delivered in this dispatch
 
 | Area | State | Evidence |

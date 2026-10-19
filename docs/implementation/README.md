@@ -1,6 +1,6 @@
 # HyAgent Implementation
 
-> 当前阶段：**Human Stage Gate A 已授权 Product Runtime implementation；#90 P0A-07 TP-06 已集成；#91 Go Runtime 与 V1 Vue 3 + Wails v2 Workbench 已在本地 Windows 完成 R3 机器验证，但工程验收未通过（性能、#92、8 h 等门未达）**（历史阶段见下文）
+> 当前阶段：**Human Stage Gate A 已授权 Product Runtime implementation；#90 P0A-07 TP-06 已集成；#91 P0A-08 由 Human `HRE-20261019-001` 裁定性能预算维持硬指标（<=512 MB、Core CPU <1 %），实测 583.6 MB / 2.19 % 单核，判 `PERF FAIL` 并转 `REWORK / 重新技术选型`，不进入 Engineering Acceptance**（历史阶段见下文）
 
 ## 当前基线
 
@@ -30,7 +30,7 @@ Human Stage Gate A 已由 #86 明确授权 **HyAgent Product Runtime implementat
 | P0A-05 enhancement | #130 Work No-op / UNCERTAIN reconciliation | **DEFERRED_WORK_CANDIDATE / NON-GATING**; fail-closed until accepted authority |
 | P0A-06 | #89 Provider Capability Router + Runtime Binding | **ENGINEERING ACCEPTED / INTEGRATED / CLOSED** — PR #133 merge `9eae4a21`, TP-04/25; bounded cloud/gateway/local routing and responsibility/egress proofs; broader vendor SDKs not claimed |
 | P0A-07 | #90 MCP Interop + Protocol Refresh | **ENGINEERING ACCEPTED / INTEGRATED / CLOSED** — PR #135 merge `ed8a9829`, official Go SDK v1.8.0 stdio/Streamable HTTP 2026-07-28 + legacy, scoped Guard/Args proof TP-06 |
-| P0A-08 | #91 Independent Workbench ↔ Runtime + Resource Governor | **CURRENT / R3 MACHINE-VERIFIED ON THE NEWEST HEADS / NOT ENGINEERING ACCEPTED**; V1 Vue 3 + Wails v2 Workbench (PR #142, DRAFT) over Go `hyagentd` (PR #137, OPEN); real two-window OS viewer lease, packaged offline installer and per-PID profile measured locally on 2026-10-19; open gates: #92 licence text, 512 MB budget decision, 8 h soak, 4C/8GB profile, WebView2-absent install |
+| P0A-08 | #91 Independent Workbench ↔ Runtime + Resource Governor | **PERF FAIL / REWORK REQUIRED — NOT ENGINEERING ACCEPTED**（`HYDEC-20261019-001`）；V1 Vue 3 + Wails v2 Workbench (PR #142, DRAFT) over Go `hyagentd` (PR #137, OPEN)；2026-10-19 复核：`#137 4bea7d1` 与 `#142 c62d518` 的 build/vet/test/race/LF-gofmt 全部 PASS，双窗口 OS viewer lease 与用户级离线安装已验证；但连接态实测 583.6 MB / 2.19 % 单核，未达 <=512 MB / <1 %，Human 裁定维持硬指标；开放门仍有 #92 许可、8 h soak、4C/8GB 机型、WebView2 缺失安装 |
 | P0C-06 | #102 | BLOCKED |
 | P0A-09 | #92 Qt OSS LGPLv3 commercial-use compliance | OPEN — source/module/installer/relink legal Evidence; Qt Commercial forbidden |
 
@@ -46,7 +46,7 @@ Human Stage Gate A 已由 #86 明确授权 **HyAgent Product Runtime implementat
 - 按根 `AGENTS.md` 的 `resolved → started → accepted exit → semantic assertion` 记录机器命令结果，保持 `TOOL_NOT_FOUND`、`COMMAND_FAILED`、`ASSERTION_FAILED`、`PASS` 独立；`empty output != PASS`。
 - `technical blocker cleared != work admitted != execution authorized`；已通过的依赖不自动构成下一 Issue 的执行许可。
 - 机器 `PASS` / PR mergeable 不构成 `Engineering Acceptance`。Reviewer 需复核 authority、scope、负向反例、Evidence 与风险。
-- PR #125/#133/#135 已分别覆盖 **#88 P0A-05、#89 P0A-06 与 #90 P0A-07 的 WBS 最小 Engineering Acceptance**，**不表示 #130 两项正向能力可用**。#91 的 Go Runtime 与 Vue/Wails2 Workbench 两侧均已在本机完成 R3 机器验证（构建、测试、race、双窗口生命周期、用户级离线安装、每 PID 性能），但性能预算、#92 许可、8 h 与 4C/8GB 机型仍未通过；不得把 machine PASS 当作 #91 Engineering Acceptance。执行前必须 fresh-read #86/#90/#91/#92/#126 与根 AGENTS.md。
+- PR #125/#133/#135 已分别覆盖 **#88 P0A-05、#89 P0A-06 与 #90 P0A-07 的 WBS 最小 Engineering Acceptance**，**不表示 #130 两项正向能力可用**。#91 已于 2026-10-19 复核：`#137 4bea7d1` 与 `#142 c62d518` 的 build/vet/test/race/LF-gofmt 全部 PASS；但性能门由 Human `HRE-20261019-001` 裁定**维持硬指标**，实测 583.6 MB / 2.19 % 单核未达 <=512 MB / <1 %，故判 `PERF FAIL`（`HYDEC-20261019-001`），#91 不进入 Engineering Acceptance，转 REWORK / 重新技术选型。#92 许可、8 h、4C/8GB 与 WebView2 缺失分支仍未通过。执行前必须 fresh-read #86/#90/#91/#92/#126 与根 AGENTS.md。
 - **格式门口径**：本机 `core.autocrlf=true`，工作树为 CRLF，直接 `gofmt -l` 会把上百个文件误判为脏。权威检查必须先用 `git -c core.autocrlf=false archive` 导出 LF 索引内容再执行 `gofmt -l`；本轮 #137/#142 的格式返工即基于该口径。
 
 ## 历史投影（截至 2026-09-28 / 阶段授权前，仅作审计）

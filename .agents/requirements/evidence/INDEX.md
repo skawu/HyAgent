@@ -61,6 +61,14 @@
 | HRE-20260928-026 | Human 选择 Qt Commercial 许可与维护路线 | `HRE-20260928-026-human-qt-commercial-policy-decision.md` | ACTIVE |
 | HRE-20260928-027 | 默认本地构建测试；workflow 仅 Human 明确要求后启用 | `HRE-20260928-027-local-build-test-default-workflow-opt-in.md` | ACTIVE |
 | HRE-20260928-028 | 无法直接跨 Agent 调用时必须给出明确 Human 转发包；转发确认后进入等待执行者证据 | `HRE-20260928-028-explicit-human-forwarding-packet-when-cross-agent-unavailable.md` | ACTIVE |
+| HRE-20261008-001 | 本地 Workspace 临时工件卫生 | `HRE-20261008-001-local-workspace-temporary-artifact-hygiene.md` | ACTIVE |
+| HRE-20261008-002 | ADS 拥有 AI 开发临时工件治理 | `HRE-20261008-002-ads-owns-ai-development-temporary-artifacts.md` | ACTIVE |
+| HRE-20261008-003 | 远程 Agent 必须遵守 ADS 治理 | `HRE-20261008-003-remote-agent-must-follow-ads-governance.md` | ACTIVE |
+| HRE-20261009-001 | Human 对 Qt 开源商业使用风险的决定 | `HRE-20261009-001-human-qt-open-source-commercial-use-risk.md` | ACTIVE |
+| HRE-20261009-002 | Human 对 HyAgent UI/IDE 路线重新评估 | `HRE-20261009-002-human-hyagent-ui-ide-route-reassessment.md` | ACTIVE |
+| HRE-20261010-001 | V1 独立工作台 + 外部 IDE 边界 | `HRE-20261010-001-human-v1-independent-workbench-external-ide.md` | ACTIVE |
+| HRE-20261010-002 | 确认 V1 客户端技术栈与功能优先的性能纪律 | `HRE-20261010-002-human-wails2-vue-workbench-performance.md` | ACTIVE |
+| HRE-20261019-001 | Human 裁定 P0A-08 性能预算不拆分、判 PERF FAIL；并授权本地动作 | `HRE-20261019-001-human-p0a-08-perf-budget-and-local-owner-actions.md` | ACTIVE |
 
 ## 当前 dogfooding 发现
 
