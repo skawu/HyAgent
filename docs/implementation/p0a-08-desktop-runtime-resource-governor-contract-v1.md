@@ -7,6 +7,12 @@ Design V2, Architecture V3, Technology Selection V3, Technology Validation V3 (T
 Native Agent Loop, `#93` Responsibility, `#100` Goal Guard, `#89`/`#90` provider + MCP boundaries) and the Qt
 license decision `#92`/TP-20. This document is a projection; the accepted artifacts win on conflict.
 
+> **Status update 2026-10-19.** The desktop half is no longer the blocked Qt path described in §1/§6. The accepted
+> decision (`HYDEC-20261010-002` / `HRE-20261010-002`) is a Vue 3 + Wails v2 Workbench in
+> `runtime/hyagentd/workbench`, delivered as PR #142 on top of this runtime. §1/§6 are kept as historical evidence
+> for the Qt route: they are superseded, not retracted. The runtime additionally carries OS viewer leases and an
+> explicit daemon launch policy (`--workbench-managed`), which §3/§5 describe below.
+
 ## 1. Delivered in this dispatch
 
 | Area | State | Evidence |
@@ -75,6 +81,10 @@ as attention-required rather than as healthy. Projected strings are bounded befo
 - **Budgets are enforced and accounted**: global limit, per-project limit, bounded queue with throttle
   accounting, and rejection (`ErrBudgetRejected`) when the queue is full — exercised at limits 1, 2 and
   per-project 1 with real processes.
+- **A refused stop is a deferred stop, never a forgotten one.** When the last viewer asks the runtime to stop and
+  the governor holds retained/uncertain resources, the answer is `BACKGROUND_CONTINUATION` and the supervisor keeps
+  retrying; the runtime exits as soon as stopping is provably safe. The request is not discarded because its caller
+  (the closed window) is gone.
 - **Uncertain work is retained, not killed.** `Cancel`/`StopAll` ask the runtime, which answers from accepted
   durable records (`ActiveWorkReportsUncertain`): a running execution, or an invocation whose side effect is
   `UNCERTAIN`/`RECONCILED_APPLIED`, makes the resource `RETAINED` and reported, and the grace stop returns
