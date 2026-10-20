@@ -21,11 +21,11 @@ type Runner struct{}
 // Session is one open execution context: the loop and the responsibility registry stay open across steps
 // so a run can be resumed.
 type Session struct {
-	loop         *agentloop.Loop
+	loop           *agentloop.Loop
 	responsibility *responsibility.Registry
-	plan         Plan
-	steps        []Step
-	closed       bool
+	plan           Plan
+	steps          []Step
+	closed         bool
 }
 
 // OpenSession validates the plan, bootstraps the goal, registers ownership and opens the loop. Registering

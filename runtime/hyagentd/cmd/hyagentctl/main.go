@@ -12,6 +12,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -20,7 +21,9 @@ import (
 	"strings"
 
 	"github.com/skawu/HyAgent/runtime/hyagentd/internal/agentloop"
+	"github.com/skawu/HyAgent/runtime/hyagentd/internal/goalguard"
 	"github.com/skawu/HyAgent/runtime/hyagentd/internal/trialaccept"
+	"github.com/skawu/HyAgent/runtime/hyagentd/internal/trialdecompose"
 	"github.com/skawu/HyAgent/runtime/hyagentd/internal/trialrun"
 	"github.com/skawu/HyAgent/runtime/hyagentd/internal/trialtools"
 )
@@ -42,6 +45,7 @@ func usage() {
   plan   --workspace <root> --plan <file.json> [--ownership <file.json>]
   run    --workspace <root> --plan <file.json> [--ownership <file.json>] [--allow a,b,c]
   status --workspace <root> --plan <file.json>
+  draft  --workspace <root> --goal <id> --statement <text> --proposals <file.json> --out <file.json>
   accept --workspace <root> --goal <id> --actor <name> --note <text>
 `)
 }
@@ -54,6 +58,8 @@ func run(ctx context.Context, command string, args []string) error {
 		return cmdRun(ctx, args)
 	case "status":
 		return cmdStatus(args)
+	case "draft":
+		return cmdDraft(args)
 	case "accept":
 		return cmdAccept(ctx, args)
 	default:
@@ -85,13 +91,20 @@ func requireFlag(args []string, name string) (string, error) {
 	return value, nil
 }
 
-func loadPlan(path string) (trialrun.Plan, error) {
-	var plan trialrun.Plan
+// readJSONFile reads one JSON document. A UTF-8 BOM is stripped: Windows PowerShell's Set-Content writes
+// one by default, and a plan a Human produced with it must not be rejected as unparseable.
+func readJSONFile(path string, out any) error {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return plan, fmt.Errorf("reading the plan: %w", err)
+		return err
 	}
-	if err := json.Unmarshal(data, &plan); err != nil {
+	data = bytes.TrimPrefix(data, []byte{0xEF, 0xBB, 0xBF})
+	return json.Unmarshal(data, out)
+}
+
+func loadPlan(path string) (trialrun.Plan, error) {
+	var plan trialrun.Plan
+	if err := readJSONFile(path, &plan); err != nil {
 		return plan, fmt.Errorf("parsing the plan: %w", err)
 	}
 	return plan, nil
@@ -105,11 +118,7 @@ func loadOwnership(args []string) (*trialrun.Ownership, error) {
 		return nil, nil
 	}
 	var ownership trialrun.Ownership
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, fmt.Errorf("reading the ownership declaration: %w", err)
-	}
-	if err := json.Unmarshal(data, &ownership); err != nil {
+	if err := readJSONFile(path, &ownership); err != nil {
 		return nil, fmt.Errorf("parsing the ownership declaration: %w", err)
 	}
 	if err := ownership.Validate(); err != nil {
@@ -251,6 +260,75 @@ func cmdStatus(args []string) error {
 		}
 		fmt.Println(line)
 	}
+	return nil
+}
+
+// cmdDraft maps proposals into a candidate plan. It never executes anything: the output is a file a Human
+// reviews, edits and confirms before `run` will touch it.
+func cmdDraft(args []string) error {
+	workspace, err := requireFlag(args, "workspace")
+	if err != nil {
+		return err
+	}
+	goalID, err := requireFlag(args, "goal")
+	if err != nil {
+		return err
+	}
+	statement, err := requireFlag(args, "statement")
+	if err != nil {
+		return err
+	}
+	proposalsPath, err := requireFlag(args, "proposals")
+	if err != nil {
+		return err
+	}
+	outPath, err := requireFlag(args, "out")
+	if err != nil {
+		return err
+	}
+	var proposals []agentloop.ToolProposal
+	if err := readJSONFile(proposalsPath, &proposals); err != nil {
+		return fmt.Errorf("parsing the proposals: %w", err)
+	}
+	tools, err := toolsFor(workspace, nil)
+	if err != nil {
+		return err
+	}
+	specs := make([]agentloop.ToolSpec, 0, len(tools))
+	for _, tool := range tools {
+		specs = append(specs, tool.Spec())
+	}
+	// The trial goal contract is minimal on purpose: the Human owns the contract, and this draft path
+	// only maps proposals inside it.
+	contract := goalguard.GoalContract{
+		Why:              statement,
+		StateChange:      statement,
+		ExpectedOutcome:  statement,
+		Scope:            []string{"work.trial"},
+		RequiredEvidence: []string{"ev.trial"},
+	}
+	candidate, err := trialdecompose.ProviderDecomposer{
+		Turn: func(_ context.Context, _ trialdecompose.Prompt) ([]agentloop.ToolProposal, error) {
+			return proposals, nil
+		},
+	}.Decompose(context.Background(), trialdecompose.Request{
+		GoalID: goalID, Statement: statement, Contract: contract, Tools: specs,
+	})
+	if err != nil {
+		return err
+	}
+	encoded, err := json.MarshalIndent(candidate, "", "  ")
+	if err != nil {
+		return fmt.Errorf("encoding the candidate: %w", err)
+	}
+	if err := os.WriteFile(outPath, encoded, 0o600); err != nil {
+		return fmt.Errorf("writing the candidate: %w", err)
+	}
+	fmt.Printf("candidate %s — %s\n", outPath, candidate.Rationale)
+	for _, dropped := range candidate.Dropped {
+		fmt.Printf("  dropped: %s\n", dropped)
+	}
+	fmt.Println("this is a candidate: review it, then confirm it as a plan before running")
 	return nil
 }
 

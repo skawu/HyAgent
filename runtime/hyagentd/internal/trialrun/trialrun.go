@@ -42,9 +42,9 @@ type Step struct {
 
 // Plan is the Human-confirmed work list for one goal.
 type Plan struct {
-	GoalID   string                `json:"goal_id"`
+	GoalID   string                 `json:"goal_id"`
 	Contract goalguard.GoalContract `json:"contract"`
-	Steps    []Step                `json:"steps"`
+	Steps    []Step                 `json:"steps"`
 }
 
 // Ownership declares who is responsible for the resource a plan acts on, and the Human evidence that

@@ -4,7 +4,10 @@
 > Authority: root `AGENTS.md`、`.agents/README.md`、已接受 Product Requirements V4 / Product Design V5 / Architecture V3 / Detailed Design V2 / Technology Selection V3、`HYDEC-20261019-001`
 > 本文是计划投影，不改变任何已接受基线；与已接受事实冲突时以已接受事实为准。
 >
-> **仍未解决（不因 M4 达成而关闭）**：目标分解器（计划目前由 Human 编写）、`#130` 正向出口（设计与实现均 HOLD）、并发执行（实测 `SQLITE_BUSY`）、运行时事实库落点（`.agents/state/` 与 workspace 契约冲突）、客户端载体与 `#92`。
+> **仍未解决（不因 M4 达成而关闭）**：`#130` 正向出口（设计与实现均 HOLD）、并发执行（实测 `SQLITE_BUSY`）、运行时事实库落点（`.agents/state/` 与 workspace 契约冲突）、客户端载体与 `#92`。
+> **M5 已交付（2026-10-20）**：`hyagentctl draft` 把提案映射成候选计划（`internal/trialdecompose`）。它丢弃未声明的工具、按工具自身声明的能力推导变异、把契约声明的必需证据归属到步骤、拒绝在多个必需证据之间猜测；候选计划**永不执行**，必须经 Human 确认为计划文件后才可 `run`。
+>
+> M5 冒烟中发现并修复的真问题：草稿步骤若未声明 `produces_evidence`，而目标契约声明了 `required_evidence`，则步骤在纸面可跑、实际不可完成——已接受的 loop 会以「没有可审计完成依据」拒绝完成。分解器现在负责归属证据，并在无法归属时拒绝，而不是把问题留给 Human 在运行时发现。
 
 ## 1. 「可试用」的定义
 
@@ -83,7 +86,7 @@
 
 ## 8. M3 CLI 冒烟证据（2026-10-20，真实执行）
 
-`hyagentctl`（`runtime/hyagentd/cmd/hyagentctl`）四个子命令，全部在本机真实跑过：
+`hyagentctl`（`runtime/hyagentd/cmd/hyagentctl`）子命令，全部在本机真实跑过：
 
 ```text
 hyagentctl plan   --workspace <ws> --plan plan.json --ownership ownership.json
