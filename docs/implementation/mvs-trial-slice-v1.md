@@ -1,8 +1,10 @@
 # MVS-Trial 切片契约 V1 — 第一个可试用版本
 
-> Status: **OWNER PLAN / 执行中**（Human 已指示「朝着第一个可试用版本为目标进行开发」）
+> Status: **M0–M4 已达成（2026-10-20）**——按 §1 定义的第一个可试用版本已存在：一个 Human 确认的计划能通过 CLI 在真实工作区被执行、恢复、查看状态并被 Human 验收，证据见 `mvs-trial-m4-evidence-2026-10-20.md`
 > Authority: root `AGENTS.md`、`.agents/README.md`、已接受 Product Requirements V4 / Product Design V5 / Architecture V3 / Detailed Design V2 / Technology Selection V3、`HYDEC-20261019-001`
 > 本文是计划投影，不改变任何已接受基线；与已接受事实冲突时以已接受事实为准。
+>
+> **仍未解决（不因 M4 达成而关闭）**：目标分解器（计划目前由 Human 编写）、`#130` 正向出口（设计与实现均 HOLD）、并发执行（实测 `SQLITE_BUSY`）、运行时事实库落点（`.agents/state/` 与 workspace 契约冲突）、客户端载体与 `#92`。
 
 ## 1. 「可试用」的定义
 
@@ -63,7 +65,7 @@
 | M1 | 目标录入 + 工作清单确认 + 证据落盘 | 一个静态清单能跑：读文件 → 改文件 → 跑 `go test` → 证据可查 |
 | M2 | 循环驱动 + `#130` 三态 | 中断后恢复不重复副作用；不确定不宣称完成。驱动已实现（`internal/trialrun/runner.go`：按计划顺序执行、成功步骤不重跑、取消即停、目标/工作登记幂等）；`#130` 正向出口仍 HOLD，设计候选见 `p0a-05-noop-uncertain-reconciliation-design-v1.md`；并发执行**不可用**——实测同一工作区第二次准入写事实库报 `SQLITE_BUSY`，在 accepted runtime 证明并发准入前不宣称该能力 |
 | M3 | 验收路径 + CLI | Human 在 CLI 完成一次验收，状态可查（**已达成**，见 §8 冒烟证据） |
-| M4 | 真实目标端到端 | 选一个真实目标跑通并留存证据 |
+| M4 | 真实目标端到端 | 选一个真实目标跑通并留存证据（**已达成**：`mvs-trial-m4-evidence-2026-10-20.md`） |
 
 ## 6. 「跑通」的判定
 
