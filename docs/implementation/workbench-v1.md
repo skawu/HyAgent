@@ -29,6 +29,11 @@ changes. Plan execution and acceptance remain in `hyagentctl` / the daemon loop.
 ## Honesty / limits
 
 - Build PASS (`go build`, `npm run build`, `wails build`) is Machine Evidence only.
+- The desktop backend SDK (`runtime/hyagentd/pkg/runtimeclient`) is **additionally proven end-to-end** by an
+  integration test (`pkg/runtimeclient/integration_test.go`) that boots a real hyagentd-equivalent runtime
+  (accepted Goal Guard + Factstore projection + #93 responsibility reader + resource governor, over loopback
+  gRPC + workspace endpoint) and drives `Status` / `Resources` / `Watch` / `GraceStop` over the wire. So the
+  "front ↔ back" projection/control contract genuinely works, not merely that the structs map.
 - The Windows **WebView2 runtime** is a hard system prerequisite to *launch* the window; it was absent on
   the build machine on 2026-10-20, so the desktop window has not been launched. This blocks #92's
   "real Windows installer/offline start" acceptance, not the code.

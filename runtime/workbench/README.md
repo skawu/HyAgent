@@ -60,7 +60,10 @@ bundle, then compiles and links the Go host. Output: `build/bin/workbench.exe`.
 
 Scaffolded and verified to **compile and link** end-to-end (`go build`, `npm run build`, `wails build`
 all pass). The vertical slice (connect → status/resources/budget → graceful stop → live watch) is
-implemented against the real `hyagentd` gRPC contract. It is **not yet Engineering Accepted**: the
-desktop performance gate (#91) is on `PERF_HOLD`/`REWORK`, the WebView2 runtime is not installed on the
-build machine (so the window has not been launched), and #92 (NSIS installer / WebView2 redistribution /
-license SBOM) is `NOT_RUN`. Treat the build PASS as Machine Evidence only.
+implemented against the real `hyagentd` gRPC contract. The desktop backend SDK
+(`runtime/hyagentd/pkg/runtimeclient`) is **additionally proven end-to-end** by an integration test that
+boots a real runtime and drives `Status`/`Resources`/`Watch`/`GraceStop` over real gRPC. It is **not yet
+Engineering Accepted**: the desktop performance gate (#91) is on `PERF_HOLD`/`REWORK`, the WebView2
+runtime is not installed on the build machine (so the window has not been launched), and #92 (NSIS
+installer / WebView2 redistribution / license SBOM) is `NOT_RUN`. Treat the build PASS and the contract
+integration test as Machine Evidence only — not Engineering Acceptance.
