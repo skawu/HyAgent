@@ -24,27 +24,27 @@ import (
 // Step is one Human-confirmed action. It names a declared tool and the exact arguments; nothing here is
 // inferred from a title or a tool name.
 type Step struct {
-	WorkID           string
-	Title            string
-	ToolID           string
-	ActionID         string
-	TargetResourceID string
-	Args             map[string]string
+	WorkID           string            `json:"work_id"`
+	Title            string            `json:"title"`
+	ToolID           string            `json:"tool_id"`
+	ActionID         string            `json:"action_id"`
+	TargetResourceID string            `json:"target_resource_id,omitempty"`
+	Args             map[string]string `json:"args,omitempty"`
 	// MutatesWorkspace declares that this step changes workspace state. It is a declaration by the plan
 	// author, never an inference: the loop and Goal Guard decide what it means.
-	MutatesWorkspace bool
+	MutatesWorkspace bool `json:"mutates_workspace"`
 	// ActionClass must be inside the goal contract's scope, or admission refuses the step.
-	ActionClass string
+	ActionClass string `json:"action_class"`
 	// ProducesEvidence names the evidence this step produces, when the goal declares required evidence.
 	// The identity is declared by the plan; the tool only attests that it produced the artifact.
-	ProducesEvidence string
+	ProducesEvidence string `json:"produces_evidence,omitempty"`
 }
 
 // Plan is the Human-confirmed work list for one goal.
 type Plan struct {
-	GoalID   string
-	Contract goalguard.GoalContract
-	Steps    []Step
+	GoalID   string                `json:"goal_id"`
+	Contract goalguard.GoalContract `json:"contract"`
+	Steps    []Step                `json:"steps"`
 }
 
 // Ownership declares who is responsible for the resource a plan acts on, and the Human evidence that
@@ -52,24 +52,24 @@ type Plan struct {
 // never inferred from the fact that the file happens to sit in a workspace.
 type Ownership struct {
 	// ResourceID names the managed resource the plan's tools act on.
-	ResourceID string
+	ResourceID string `json:"resource_id"`
 	// ResourceKind is the accepted resource kind, for example "workspace".
-	ResourceKind string
+	ResourceKind string `json:"resource_kind"`
 	// DisplayName is the Human-readable resource name.
-	DisplayName string
+	DisplayName string `json:"display_name"`
 	// EvidenceID identifies the registered responsibility evidence.
-	EvidenceID string
+	EvidenceID string `json:"evidence_id"`
 	// HumanEvidenceID names the Human evidence the decision rests on. It is required by the accepted
 	// responsibility contract for a Human-decision claim and must match the locator's content.
-	HumanEvidenceID string
+	HumanEvidenceID string `json:"human_evidence_id"`
 	// HumanEvidenceRef is the locator of the Human evidence the claim rests on, for example a file under
 	// .agents/requirements/evidence/. It must exist: an unverifiable locator cannot carry responsibility.
-	HumanEvidenceRef string
+	HumanEvidenceRef string `json:"human_evidence_ref"`
 	// Basis states why this party is responsible.
-	Basis string
+	Basis string `json:"basis"`
 	// Party is the responsible party, and PartyRef identifies it concretely.
-	Party    responsibility.ResponsibleParty
-	PartyRef string
+	Party    responsibility.ResponsibleParty `json:"party"`
+	PartyRef string                          `json:"party_ref"`
 }
 
 // Validate checks an ownership declaration before anything is registered.

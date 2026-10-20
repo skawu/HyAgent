@@ -2,6 +2,7 @@ package trialrun
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -198,5 +199,49 @@ func TestExecuteReportsAFailingStepWithoutCallingItSuccess(t *testing.T) {
 	}
 	if results[0].Completed() {
 		t.Fatalf("a step whose tool refused must never be reported as completed: %+v", results[0].Outcome)
+	}
+}
+
+// TestPlanFileRoundTrip pins the file format the CLI reads: a plan written the way hyagentctl expects must
+// parse back into the same declared steps, so a Human editing the JSON sees exactly what will run.
+func TestPlanFileRoundTrip(t *testing.T) {
+	document := `{
+	  "goal_id": "goal.file",
+	  "contract": {
+	    "why": "round trip",
+	    "state_change": "the file parses",
+	    "expected_outcome": "the declared steps survive",
+	    "scope": ["work.trial"],
+	    "required_evidence": ["ev.trial"]
+	  },
+	  "steps": [
+	    {"work_id": "w.write", "title": "write", "tool_id": "trial.fs.write", "action_id": "a",
+	     "action_class": "work.trial", "target_resource_id": "res.workspace",
+	     "mutates_workspace": true, "produces_evidence": "ev.trial",
+	     "args": {"path": "out.txt", "content": "x"}}
+	  ]
+	}`
+	var plan Plan
+	if err := json.Unmarshal([]byte(document), &plan); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if err := plan.Validate(); err != nil {
+		t.Fatalf("a plan file the CLI accepts must validate: %v", err)
+	}
+	if len(plan.Steps) != 1 {
+		t.Fatalf("expected one step, got %d", len(plan.Steps))
+	}
+	step := plan.Steps[0]
+	if step.WorkID != "w.write" || step.ToolID != trialtools.ToolWriteFile || !step.MutatesWorkspace {
+		t.Fatalf("the declared step did not survive the round trip: %+v", step)
+	}
+	if step.Args["path"] != "out.txt" || step.Args["content"] != "x" {
+		t.Fatalf("the declared arguments did not survive: %+v", step.Args)
+	}
+	if step.ProducesEvidence != "ev.trial" {
+		t.Fatalf("the declared evidence did not survive: %q", step.ProducesEvidence)
+	}
+	if plan.Contract.ExpectedOutcome != "the declared steps survive" {
+		t.Fatalf("the contract did not survive: %+v", plan.Contract)
 	}
 }

@@ -62,7 +62,7 @@
 | M0 | 工具集 + 边界证明 | 13 项测试绿，`gofmt`/`vet` 净（**已达**） |
 | M1 | 目标录入 + 工作清单确认 + 证据落盘 | 一个静态清单能跑：读文件 → 改文件 → 跑 `go test` → 证据可查 |
 | M2 | 循环驱动 + `#130` 三态 | 中断后恢复不重复副作用；不确定不宣称完成。驱动已实现（`internal/trialrun/runner.go`：按计划顺序执行、成功步骤不重跑、取消即停、目标/工作登记幂等）；`#130` 正向出口仍 HOLD，设计候选见 `p0a-05-noop-uncertain-reconciliation-design-v1.md`；并发执行**不可用**——实测同一工作区第二次准入写事实库报 `SQLITE_BUSY`，在 accepted runtime 证明并发准入前不宣称该能力 |
-| M3 | 验收路径 + CLI | Human 在 CLI 完成一次验收，状态可查 |
+| M3 | 验收路径 + CLI | Human 在 CLI 完成一次验收，状态可查（**已达成**，见 §8 冒烟证据） |
 | M4 | 真实目标端到端 | 选一个真实目标跑通并留存证据 |
 
 ## 6. 「跑通」的判定
@@ -78,3 +78,40 @@
 2. 命令执行的安全面 → allow-list + 责任检查 + 有界超时；任何绕过都必须先有设计决策。
 3. 目标选得太大 → M4 的目标必须是可在数小时内完成的小目标。
 4. 治理开销挤占执行 → 每个治理动作以「是否让 Agent 更可靠」为验收标准。
+
+## 8. M3 CLI 冒烟证据（2026-10-20，真实执行）
+
+`hyagentctl`（`runtime/hyagentd/cmd/hyagentctl`）四个子命令，全部在本机真实跑过：
+
+```text
+hyagentctl plan   --workspace <ws> --plan plan.json --ownership ownership.json
+hyagentctl run    --workspace <ws> --plan plan.json --ownership ownership.json
+hyagentctl status --workspace <ws> --plan plan.json
+hyagentctl accept --workspace <ws> --goal goal.mvs-trial-smoke --actor human:local-owner --note "..."
+```
+
+实际输出（节选）：
+
+```text
+goal goal.mvs-trial-smoke — one real goal carried to acceptance through the CLI
+scope [work.trial] · required evidence [ev.trial]
+ownership res.workspace (USER, human:local-owner) resting on .../HRE-20261019-001-....md
+steps 2
+  1. w.write [work.trial] trial.fs.write (mutates)
+  2. w.read [work.trial] trial.fs.read
+
+w.write   SUCCEEDED  WORK_COMPLETED  ok
+    reason: work completed: declared step finished [ACTION_BACKED]
+w.read    SUCCEEDED  WORK_COMPLETED  ok
+    reason: work completed: declared step finished [ACTION_BACKED]
+all 2 steps completed
+
+w.write  SUCCEEDED  executions=1  last=w.write#1  stop=WORK_COMPLETED  reason=work completed: ... [ACTION_BACKED]
+w.read   SUCCEEDED  executions=1  last=w.read#1   stop=WORK_COMPLETED  reason=work completed: ... [ACTION_BACKED]
+
+recorded accept:goal.mvs-trial-smoke:1792455451316799900 for goal goal.mvs-trial-smoke by human:local-owner
+```
+
+对应事实：两次 `run` 后 `executions=1` 未变（恢复没有重跑变异）；`output.txt` 内容为计划声明的 `written by hyagentctl`；验收被记成 `trial.human_acceptance` 事实，且**不是** Goal Guard / Requirement Realization / Engineering Acceptance——这三者在试用目标上尚不存在，本条只记录「谁在何时基于什么备注接受了这个结果」。
+
+`accept` 的定位写在 `internal/trialaccept` 的包注释里：下游可以把它读作 Human 验收的证据，不得把它读作被授予的权威。

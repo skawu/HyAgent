@@ -167,6 +167,29 @@ func (s *Session) runOne(ctx context.Context, step Step) StepResult {
 	return StepResult{Step: step, Outcome: outcome, Err: runErr}
 }
 
+// Status reports the durable state of one step without executing anything. It is what a Human reads to
+// decide whether to resume, to accept, or to stop: the state and the reason come from the loop, never
+// from this package's opinion.
+func (s *Session) Status(ctx context.Context, workID string) (string, error) {
+	work, err := s.loop.CurrentWork(ctx, workID)
+	if err != nil {
+		return "", fmt.Errorf("trialrun: reading work %q: %w", workID, err)
+	}
+	lastStop := "-"
+	lastExecution := "-"
+	if history, err := s.loop.ExecutionHistory(ctx, workID); err == nil && len(history) > 0 {
+		last := history[len(history)-1]
+		lastStop = string(last.StopReason)
+		lastExecution = last.ExecutionID
+	}
+	reason := work.StateReason
+	if reason == "" {
+		reason = "-"
+	}
+	return fmt.Sprintf("%-28s %-14s executions=%-3d last=%s stop=%s reason=%s",
+		work.WorkID, work.State, len(work.ExecutionIDs), lastExecution, lastStop, reason), nil
+}
+
 // Execute keeps the one-shot behaviour of M1 for callers that do not need resumability.
 func Execute(ctx context.Context, workspaceRoot string, plan Plan, ownership *Ownership,
 	tools []agentloop.Tool) ([]StepResult, error) {
