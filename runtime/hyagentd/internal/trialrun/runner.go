@@ -3,6 +3,7 @@ package trialrun
 import (
 	"context"
 	"fmt"
+	"sync"
 
 	"github.com/skawu/HyAgent/runtime/hyagentd/internal/agentloop"
 	"github.com/skawu/HyAgent/runtime/hyagentd/internal/goalguard"
@@ -11,11 +12,14 @@ import (
 
 // Runner executes a confirmed plan with restart resumability.
 //
-// Concurrency is deliberately fixed at one step at a time. The accepted loop admits every action against
-// one goal revision and records it in one factstore transaction, and a parallel second step was measured
-// to fail with SQLITE_BUSY on the same workspace rather than to wait. Advertising a bound we cannot keep
-// would be exactly the kind of unbacked capability claim this project refuses, so the runner runs steps
-// in plan order until the accepted runtime proves concurrent admission.
+// Concurrency is deliberately fixed at one step at a time, and this is a measured boundary rather than a
+// preference. The accepted factstore is a single writer by design (SetMaxOpenConns(1), so history version
+// allocation stays deterministic) with a 5 s busy timeout, and the loop holds its write transaction while
+// it invokes a tool. Two concurrent admissions were measured twice: once failing with SQLITE_BUSY, and once
+// with both works ending WORK_FAILED while RunWork returned a nil error. So the error return is not a
+// completion signal — only the RunOutcome is — and the schedule is timing-dependent rather than safe. Real
+// parallelism needs an explicit concurrency strategy in the accepted store, a design decision this runner
+// may not grant itself.
 type Runner struct{}
 
 // Session is one open execution context: the loop and the responsibility registry stay open across steps
@@ -26,6 +30,9 @@ type Session struct {
 	plan           Plan
 	steps          []Step
 	closed         bool
+	// run serialises step execution inside one session, so a caller that starts two Runs concurrently
+	// cannot create the concurrent-admission situation the accepted store refuses.
+	run sync.Mutex
 }
 
 // OpenSession validates the plan, bootstraps the goal, registers ownership and opens the loop. Registering
@@ -146,7 +153,12 @@ func (s *Session) Close() error {
 // Run executes every step of the plan in plan order and returns one result per step. A step whose work
 // already succeeded is skipped, never re-run: re-running a mutating step is exactly the double side effect
 // the loop exists to prevent.
+//
+// Two concurrent Run calls on one session are serialised, so a caller cannot accidentally create the
+// concurrent-admission situation the accepted factstore refuses.
 func (s *Session) Run(ctx context.Context) []StepResult {
+	s.run.Lock()
+	defer s.run.Unlock()
 	results := make([]StepResult, len(s.steps))
 	for i, step := range s.steps {
 		results[i] = s.runOne(ctx, step)

@@ -4,7 +4,8 @@
 > Authority: root `AGENTS.md`、`.agents/README.md`、已接受 Product Requirements V4 / Product Design V5 / Architecture V3 / Detailed Design V2 / Technology Selection V3、`HYDEC-20261019-001`
 > 本文是计划投影，不改变任何已接受基线；与已接受事实冲突时以已接受事实为准。
 >
-> **仍未解决（不因 M4 达成而关闭）**：`#130` 正向出口（设计与实现均 HOLD）、并发执行（实测 `SQLITE_BUSY`）、运行时事实库落点（`.agents/state/` 与 workspace 契约冲突）、客户端载体与 `#92`。
+> **仍未解决（不因 M4 达成而关闭）**：`#130` 正向出口（设计与实现均 HOLD）、并发执行、运行时事实库落点（`.agents/state/` 与 workspace 契约冲突）、客户端载体与 `#92`。
+> **并发已定性（2026-10-20）**：`internal/trialrun` 用一个测试两次实测——并发准入一次以 `SQLITE_BUSY` 失败，一次两个工作都以 `WORK_FAILED` 收场**而 `RunWork` 返回的 error 为 nil**。结论：①`RunWork` 的 error 不是完成信号，只有 `RunOutcome`（WorkState/StopReason）是；②并发 schedule 依赖工具耗时，不是安全 schedule。因此 runner 固定逐步执行，并在 `Session` 加锁防止调用方意外制造并发准入。真正的并行需要已接受 factstore 的显式并发策略——属设计决策。
 > **M5 已交付（2026-10-20）**：`hyagentctl draft` 把提案映射成候选计划（`internal/trialdecompose`）。它丢弃未声明的工具、按工具自身声明的能力推导变异、把契约声明的必需证据归属到步骤、拒绝在多个必需证据之间猜测；候选计划**永不执行**，必须经 Human 确认为计划文件后才可 `run`。
 >
 > M5 冒烟中发现并修复的真问题：草稿步骤若未声明 `produces_evidence`，而目标契约声明了 `required_evidence`，则步骤在纸面可跑、实际不可完成——已接受的 loop 会以「没有可审计完成依据」拒绝完成。分解器现在负责归属证据，并在无法归属时拒绝，而不是把问题留给 Human 在运行时发现。
