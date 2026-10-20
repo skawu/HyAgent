@@ -70,6 +70,7 @@
 | HRE-20261010-002 | 确认 V1 客户端技术栈与功能优先的性能纪律 | `HRE-20261010-002-human-wails2-vue-workbench-performance.md` | ACTIVE |
 | HRE-20261019-001 | Human 裁定 P0A-08 性能预算不拆分、判 PERF FAIL；并授权本地动作 | `HRE-20261019-001-human-p0a-08-perf-budget-and-local-owner-actions.md` | ACTIVE |
 | HRE-20261019-002 | Human 质询 Human 决策必要性，并认可决定必要性判据 | `HRE-20261019-002-human-decision-necessity-criterion.md` | ACTIVE |
+| HRE-20261020-001 | Human 批准 #126 D2 历史 ADS-scratch 资产安全清理（只读盘点 + 删除范围确认 + 零残留结果） | `HRE-20261020-001-human-d2-scratch-historical-cleanup.md` | ACTIVE |
 
 ## 当前 dogfooding 发现
 
