@@ -254,6 +254,18 @@ onUnmounted(() => {
           <el-descriptions-item label="scope">
             <el-tag v-for="s in status.goal.scope" :key="s" size="small" type="info" class="tag">{{ s }}</el-tag>
           </el-descriptions-item>
+          <el-descriptions-item label="acceptance">
+            <el-tag v-for="a in status.goal.acceptance" :key="a" size="small" type="success" class="tag">{{ a }}</el-tag>
+          </el-descriptions-item>
+          <el-descriptions-item label="invariants">
+            <el-tag v-for="i in status.goal.invariants" :key="i" size="small" type="warning" class="tag">{{ i }}</el-tag>
+          </el-descriptions-item>
+          <el-descriptions-item label="stop_conditions">
+            <el-tag v-for="s in status.goal.stop_conditions" :key="s" size="small" class="tag">{{ s }}</el-tag>
+          </el-descriptions-item>
+          <el-descriptions-item label="human_decisions">
+            <el-tag v-for="h in status.goal.human_decisions" :key="h" size="small" type="info" class="tag">{{ h }}</el-tag>
+          </el-descriptions-item>
         </el-descriptions>
         <el-empty v-else description="no goal projection" :image-size="60" />
       </el-card>
@@ -274,6 +286,11 @@ onUnmounted(() => {
           <el-descriptions-item label="mutates_workspace">{{ status.work.mutates_workspace }}</el-descriptions-item>
           <el-descriptions-item label="requires_human">{{ status.work.requires_human }}</el-descriptions-item>
           <el-descriptions-item label="completion_basis">{{ status.work.completion_basis }}</el-descriptions-item>
+          <el-descriptions-item label="serves_outcome">{{ status.work.serves_outcome }}</el-descriptions-item>
+          <el-descriptions-item label="side_effect">{{ status.work.side_effect }}</el-descriptions-item>
+          <el-descriptions-item label="produced_evidence_ids">
+            <el-tag v-for="e in status.work.produced_evidence_ids" :key="e" size="small" type="success" class="tag">{{ e }}</el-tag>
+          </el-descriptions-item>
         </el-descriptions>
         <el-empty v-else description="no work projection" :image-size="60" />
       </el-card>
@@ -299,6 +316,10 @@ onUnmounted(() => {
           <div class="blockers" v-if="status.attention.reasons?.length">
             <div>reasons:</div>
             <el-tag v-for="r in status.attention.reasons" :key="r" size="small" class="tag">{{ r }}</el-tag>
+          </div>
+          <div class="blockers" v-if="status.attention.deferred_work?.length">
+            <div>deferred_work:</div>
+            <el-tag v-for="d in status.attention.deferred_work" :key="d" size="small" type="info" class="tag">{{ d }}</el-tag>
           </div>
         </template>
         <el-empty v-else description="no attention projection" :image-size="60" />
@@ -332,6 +353,10 @@ onUnmounted(() => {
         <el-alert v-if="graceMsg" :title="graceMsg" type="info" :closable="false" show-icon class="grace" />
         <p class="note">
           runtime instance: {{ status?.runtime_instance_id || '—' }} · sequence {{ status?.sequence || 0 }}
+        </p>
+        <p class="note" v-if="status?.allowed_work?.length">
+          allowed_work:
+          <el-tag v-for="w in status.allowed_work" :key="w" size="small" type="success" class="tag">{{ w }}</el-tag>
         </p>
       </el-card>
     </el-main>
