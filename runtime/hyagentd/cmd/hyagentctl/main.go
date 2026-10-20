@@ -3,7 +3,7 @@
 // It exists so a Human can carry one real goal to acceptance without a desktop client:
 //
 //	hyagentctl plan   --workspace <root> --plan plan.json [--ownership ownership.json]
-//	hyagentctl run    --workspace <root> --plan plan.json [--ownership ownership.json] [--allow a,b,c]
+//	hyagentctl run    --workspace <root> --plan plan.json [--ownership ownership.json] [--allow a,b,c] [--scratch <execution-id>]
 //	hyagentctl status --workspace <root> --plan plan.json
 //	hyagentctl accept --workspace <root> --goal <id> --actor <name> --note <text>
 //
@@ -45,7 +45,7 @@ func usage() {
 	fmt.Fprint(os.Stderr, `hyagentctl — minimal surface for the first trial-able version
 
   plan    --workspace <root> --plan <file.json> [--ownership <file.json>]
-  run     --workspace <root> --plan <file.json> [--ownership <file.json>] [--allow a,b,c]
+  run     --workspace <root> --plan <file.json> [--ownership <file.json>] [--allow a,b,c] [--scratch <execution-id>]
   status  --workspace <root> --plan <file.json>
   draft   --workspace <root> --goal <id> --statement <text> --proposals <file.json> --out <file.json> [--scratch <execution-id>]
   scratch --workspace <root> [--execution <id>]
@@ -196,15 +196,51 @@ func cmdRun(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	// Bind the ADS scratch directory before any execution artifact is produced. With --scratch absent the
+	// gate is simply not in play and the behaviour is exactly as before.
+	binding, err := bindScratch(args, workspace)
+	if err != nil {
+		return err
+	}
 	tools, err := toolsFor(workspace, allowList(flagValue(args, "allow")))
 	if err != nil {
 		return err
 	}
-	results, err := trialrun.Execute(ctx, workspace, plan, ownership, tools)
+	results, execErr := trialrun.Execute(ctx, workspace, plan, ownership, tools)
+	reportErr := report(results)
+	// Postflight always runs so the Human sees the scratch status of this execution, regardless of whether
+	// the steps themselves completed.
+	if binding != nil {
+		if werr := writeRunRecord(binding, results); werr != nil {
+			fmt.Fprintf(os.Stderr, "scratch run record: %v\n", werr)
+		}
+	}
+	reportScratch(binding)
+	if execErr != nil {
+		return execErr
+	}
+	return reportErr
+}
+
+// writeRunRecord stores a scratch copy of this run's step results inside the binding and registers it as
+// owned, so postflight can attribute the execution's own output instead of leaving it unexplained.
+func writeRunRecord(binding *adsscratch.Binding, results []trialrun.StepResult) error {
+	rel := "run-record.json"
+	path, err := binding.Path(rel)
 	if err != nil {
 		return err
 	}
-	return report(results)
+	encoded, err := json.MarshalIndent(results, "", "  ")
+	if err != nil {
+		return fmt.Errorf("encoding the run record: %w", err)
+	}
+	if err := os.WriteFile(path, encoded, 0o600); err != nil {
+		return fmt.Errorf("writing the run record: %w", err)
+	}
+	if _, err := binding.Register(rel, "execution record: scratch copy of this run's step results", "hyagentctl"); err != nil {
+		return err
+	}
+	return nil
 }
 
 func report(results []trialrun.StepResult) error {

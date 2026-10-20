@@ -139,8 +139,8 @@ Review Gate：命令真实执行、启动/退出/断言证明齐全；本地 Mac
 > **D1 状态（2026-10-20）：已实现并本地验证，未做 Engineering Acceptance。**
 > 落地物：`runtime/hyagentd/internal/adsscratch`（绑定/路径边界/登记/保留/清理/postflight/orphan 分类，10 项测试）、
 > `docs/implementation/execution-contract-v2-ads-scratch.md` + schema `known_versions:[1,2]` 的 `ads_scratch_binding`/`ads_scratch_report`
-> （v1 历史实例继续有效且不得携带 v2 字段）、validator 的 6 条语义规则与 5 个 conformance 用例、`hyagentctl draft --scratch` 与
-> `hyagentctl scratch` 的真实接入。机器 PASS 只是 Evidence；Owner Review、Requirement Realization 与 Human Authority 未给出。
+> （v1 历史实例继续有效且不得携带 v2 字段）、validator 的 6 条语义规则与 5 个 conformance 用例、`hyagentctl draft --scratch`、
+> `run --scratch`（执行前 bind、执行后自动 postflight、并写入已登记的 run-record.json）与 `hyagentctl scratch` 的真实接入。机器 PASS 只是 Evidence；Owner Review、Requirement Realization 与 Human Authority 未给出。
 >
 > 注（与 D0 §2 的差异）：实际绑定根取 `<workspace>/.ads/scratch/`（`workspace` 即 Git 仓库根，非仓库父目录），并通过 `.git/info/exclude` 本地排除，不与 D0 草图的 `PhysicalWorkspaceRoot/.ads/` 冲突；D0 仅为设计候选，未获 Authority。
 >
