@@ -37,6 +37,12 @@ Human Stage Gate A 已由 #86 明确授权 **HyAgent Product Runtime implementat
 ## 并行 ADS 自治理改进
 
 - #126：AI 开发过程的 ADS-owned 临时资产目录、保留、清理与复用评价。HRE-20261008-001/002/003 已随 PR #127 合并；分析/设计 D0 已随 PR #128 合并。**D1 已于 2026-10-20 实现并本地验证**（`internal/adsscratch` + 执行合同 v2 的 scratch 绑定/报告 + validator 语义规则 + `hyagentctl` 的 `draft --scratch`/`run --scratch`/`scratch` 接入，含 `run` 主执行路径集成测试），但未做 Engineering Acceptance；**D2 历史资产安全清理已于 2026-10-20 经 Human `HRE-20261020-001` 执行**，工作空间内 scratch 资产零残留，不得据此宣称整洁（仅 scratch 维度 clean，#126 整体仍待收口）。
+
+## 前端 / 桌面 Workbench（Wails + Vue）
+
+- 按 `HYDEC-20261010-002`（V1 客户端栈：Vue 3 + TS + Vite + Element Plus + Wails v2 + 独立 `hyagentd` over 本地 gRPC）已在 `runtime/workbench/` 落地**首个受界垂直切片**：连 `hyagentd` 的 `Runtime` 投影契约，渲染 Goal/Work/Human-Attention 投影与资源预算、请求优雅停止、实时 watch。**2026-10-20 已验证 `go build` / `npm run build` / `wails build` 全链路编译链接通过**；但仅编译链接通过，**未 Engineering Accept**：WebView2 runtime 未在构建机安装（窗口未实际启动），#91 性能门仍 PERF_HOLD/REWORK、#92 分发/许可门 NOT_RUN。详见 `docs/implementation/workbench-v1.md` 与 `runtime/workbench/README.md`。
+- 该 Workbench 是**只读投影 + 控制控制台**（契约明确不暴露 plan 执行 / accept）；plan 执行与验收仍在 `hyagentctl` / 守护进程自身循环。
+- 新增 `runtime/hyagentd/pkg/runtimeclient`：**公开客户端 SDK**，封装 `internal/desktopipc` 并暴露投影视图模型，供桌面端（独立 Go 模块）在不触碰 `internal` 包的前提下使用契约。
 - Git 管项目正式代码与资产；ADS 管 Agent 生成的开发临时资产。Owner（包括远程）和 Executor（包括本地）均受 ADS 约束。Git worktree clean 不等于 ADS scratch clean。
 - #88/#89/#90 的 WBS V2 计划最小基线已完成；#130 的正向恢复与 No-op 授权仍未实现且明确延后，不阻断 #91。#126 Scratch 治理独立，D1/D2 未完成；Issue packet 不是本地执行，不得并发修改活动工作树。
 

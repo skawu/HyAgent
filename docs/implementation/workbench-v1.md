@@ -1,0 +1,35 @@
+# HyAgent Workbench V1 (Wails + Vue) — Design Note
+
+- Status: scaffolded 2026-10-20; compiles and links end-to-end. Not Engineering Accepted.
+- Authority: `HYDEC-20261010-002` (V1 client stack: Vue 3 + TypeScript + Vite + Element Plus + Wails v2 +
+  separate `hyagentd` over guarded local gRPC). This note records the *implementation* of that stack's
+  first bounded vertical slice (`HYDEC-20261010-002` execution step 2).
+
+## Scope of the slice
+
+The workbench is a **Human workbench**, not an execution console. It is bound to the `Runtime` gRPC
+service (`runtime.proto`), which is a **projection / control** surface only:
+
+- `Handshake` / `GetStatus` / `WatchStatus(stream)` / `ListOwnedResources` / `RequestGraceStop`.
+- The contract explicitly exposes **NO** goal or acceptance write, no arbitrary shell, no workspace
+  mutation, no authority minting.
+
+Therefore the V1 slice implements: connect to a workspace runtime, render the Goal / Work /
+Human-Attention projection and the owned-resource budget, request a graceful stop, and watch for live
+changes. Plan execution and acceptance remain in `hyagentctl` / the daemon loop.
+
+## Module layout
+
+- `runtime/workbench/` — separate Go module (Wails host + Vue frontend). The host is a thin bridge; it
+  holds no business logic.
+- `runtime/hyagentd/pkg/runtimeclient/` — **public client SDK** exposing the projection view models and a
+  typed `Client` over `internal/desktopipc`. Added so the desktop (and any other local consumer) can use
+  the contract without reaching into `hyagentd`'s `internal` packages.
+
+## Honesty / limits
+
+- Build PASS (`go build`, `npm run build`, `wails build`) is Machine Evidence only.
+- The Windows **WebView2 runtime** is a hard system prerequisite to *launch* the window; it was absent on
+  the build machine on 2026-10-20, so the desktop window has not been launched. This blocks #92's
+  "real Windows installer/offline start" acceptance, not the code.
+- The desktop performance gate (#91) and the distribution/license gate (#92) are still open; see WBS V2.
