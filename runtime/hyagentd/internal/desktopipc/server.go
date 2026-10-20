@@ -45,6 +45,10 @@ type Sources struct {
 	SchemaVersion uint64
 	// RequestStop decides whether the runtime may stop now. It answers from accepted durable state.
 	RequestStop func(ctx context.Context, reason string) StopDecision
+	// ExecuteWork dispatches an admitted Work to the runtime's owned execution path. It is only ever called
+	// after the Goal Guard has admitted the request, so the desktop never reaches execution authority. A nil
+	// executor means this runtime does not expose managed Work execution (the call is refused closed).
+	ExecuteWork func(ctx context.Context, workID, actionID string) (executionID string, err error)
 	// PollFloor bounds the watch interval, so a client cannot turn watching into a busy loop.
 	PollFloor time.Duration
 }
@@ -264,6 +268,79 @@ func (s *Server) RequestGraceStop(ctx context.Context, req *hyagentv1.GraceStopR
 	}
 	return &hyagentv1.GraceStopResponse{Accepted: decision.Accepted, State: decision.State,
 		RuntimeWillExit: decision.WillExit, ErrorDetail: decision.Detail}, nil
+}
+
+// RequestWork is the single admitted mutation of this contract: a Goal-Guard-gated request to execute a Work.
+// The runtime decides admission; the desktop never mints authority. A non-admitted request is refused closed
+// with the decision and its reasons, and is never dispatched. An admitted request is handed to the runtime's
+// owned executor, which remains the only place that may mutate the workspace.
+func (s *Server) RequestWork(ctx context.Context, req *hyagentv1.WorkRequest) (*hyagentv1.WorkResponse, error) {
+	_ = ctx
+	if s.sources.ExecuteWork == nil {
+		return &hyagentv1.WorkResponse{ErrorCategory: hyagentv1.ErrorCategory_ERROR_CATEGORY_UNSUPPORTED_OPERATION,
+			ErrorDetail: fmt.Sprintf("%v: this runtime does not expose managed Work execution",
+				errUnsupportedOperation)}, nil
+	}
+	goal, err := s.sources.Guard.CurrentGoal(ctx)
+	if err != nil {
+		return nil, status.Error(codes.FailedPrecondition, fmt.Sprintf("desktopipc: the accepted goal cannot be "+
+			"read: %v", err))
+	}
+	// Admission is decided entirely by the Goal Guard. A refused admission is a legitimate decision, not a server
+	// fault; only an invalid request is an error. The desktop never reaches execution authority.
+	decision, err := s.sources.Guard.Admit(ctx, goalguard.AdmissionRequest{
+		ActionID:         req.GetActionId(),
+		GoalID:           goal.GoalID,
+		ExpectedRevision: req.GetExpectedRevision(),
+		ActionClass:      req.GetActionClass(),
+		ServesOutcome:    req.GetServesOutcome(),
+		AdvancesEvidence: req.GetAdvancesEvidence(),
+		MutationClass:    req.GetMutationClass(),
+		RequiresHuman:    req.GetRequiresHuman(),
+		ReadOnly:         req.GetReadOnly(),
+		MutatesWorkspace: !req.GetReadOnly(),
+	})
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, fmt.Sprintf("desktopipc: the work request is invalid: %v", err))
+	}
+	response := &hyagentv1.WorkResponse{
+		Admitted:       decision.Allowed,
+		Outcome:        mapWorkOutcome(decision.Outcome),
+		DecisionFactId: decision.FactID,
+		Reasons:        decision.Reasons,
+	}
+	if decision.Grant != nil {
+		response.Grant = decision.Grant.Token()
+	}
+	if decision.Allowed {
+		executionID, execErr := s.sources.ExecuteWork(ctx, req.GetWorkId(), req.GetActionId())
+		response.Executed = execErr == nil
+		response.ExecutionId = executionID
+		if execErr != nil {
+			response.ErrorDetail = execErr.Error()
+		}
+	}
+	return response, nil
+}
+
+// mapWorkOutcome projects the Goal Guard admission outcome onto the contract's stable taxonomy.
+func mapWorkOutcome(outcome goalguard.AdmissionOutcome) hyagentv1.WorkOutcome {
+	switch outcome {
+	case goalguard.Allow:
+		return hyagentv1.WorkOutcome_WORK_OUTCOME_ALLOW
+	case goalguard.Block:
+		return hyagentv1.WorkOutcome_WORK_OUTCOME_BLOCK
+	case goalguard.Defer:
+		return hyagentv1.WorkOutcome_WORK_OUTCOME_DEFER
+	case goalguard.HumanAuthorityRequired:
+		return hyagentv1.WorkOutcome_WORK_OUTCOME_HUMAN_AUTHORITY_REQUIRED
+	case goalguard.RequireReplan:
+		return hyagentv1.WorkOutcome_WORK_OUTCOME_REQUIRE_REPLAN
+	case goalguard.RequireFactRefresh:
+		return hyagentv1.WorkOutcome_WORK_OUTCOME_REQUIRE_FACT_REFRESH
+	default:
+		return hyagentv1.WorkOutcome_WORK_OUTCOME_UNSPECIFIED
+	}
 }
 
 // --- projection -----------------------------------------------------------------------------------------

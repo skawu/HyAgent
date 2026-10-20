@@ -10,13 +10,16 @@
 The workbench is a **Human workbench**, not an execution console. It is bound to the `Runtime` gRPC
 service (`runtime.proto`), which is a **projection / control** surface only:
 
-- `Handshake` / `GetStatus` / `WatchStatus(stream)` / `ListOwnedResources` / `RequestGraceStop`.
-- The contract explicitly exposes **NO** goal or acceptance write, no arbitrary shell, no workspace
-  mutation, no authority minting.
+- `Handshake` / `GetStatus` / `WatchStatus(stream)` / `ListOwnedResources` / `RequestGraceStop` /
+  `RequestWork`.
+- The contract exposes **NO** goal or acceptance write, no arbitrary shell, no authority minting. The only
+  admitted mutation is `RequestWork`: a Goal-Guard-gated request to execute one governed Work. The runtime's
+  Goal Guard decides admission; the workbench/extension never mints authority, and a non-admitted request is
+  refused closed and never dispatched.
 
 Therefore the V1 slice implements: connect to a workspace runtime, render the Goal / Work /
-Human-Attention projection and the owned-resource budget, request a graceful stop, and watch for live
-changes. Plan execution and acceptance remain in `hyagentctl` / the daemon loop.
+Human-Attention projection and the owned-resource budget, request a graceful stop, request a governed Work
+execution, and watch for live changes. Plan execution and acceptance remain in `hyagentctl` / the daemon loop.
 
 ## Module layout
 
@@ -32,8 +35,12 @@ changes. Plan execution and acceptance remain in `hyagentctl` / the daemon loop.
 - The desktop backend SDK (`runtime/hyagentd/pkg/runtimeclient`) is **additionally proven end-to-end** by an
   integration test (`pkg/runtimeclient/integration_test.go`) that boots a real hyagentd-equivalent runtime
   (accepted Goal Guard + Factstore projection + #93 responsibility reader + resource governor, over loopback
-  gRPC + workspace endpoint) and drives `Status` / `Resources` / `Watch` / `GraceStop` over the wire. So the
-  "front ↔ back" projection/control contract genuinely works, not merely that the structs map.
+  gRPC + workspace endpoint) and drives `Status` / `Resources` / `Watch` / `GraceStop` / `RequestWork` over
+  the wire. `TestRequestWorkAdmissionGate` and `TestRuntimeClientRequestWork` in particular prove the new
+  managed-Work-execution surface is governed by the real Goal Guard: an in-scope request is admitted and
+  dispatched, an out-of-scope-but-valuable one is deferred, an undeclared one is treated as drift
+  (require replan), and a human-authority-required one is refused — and a refused request is never dispatched.
+  So the "front ↔ back" projection/control contract genuinely works, not merely that the structs map.
 - The Windows **WebView2 runtime** is a hard system prerequisite to *launch* the window; it was absent on
   the build machine on 2026-10-20, so the desktop window has not been launched. This blocks #92's
   "real Windows installer/offline start" acceptance, not the code.

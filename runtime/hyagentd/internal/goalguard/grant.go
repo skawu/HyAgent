@@ -114,6 +114,11 @@ func (g *Grant) Outcome() AdmissionOutcome { return g.outcome }
 // DecisionFactID is the persisted admission decision that backs this authority.
 func (g *Grant) DecisionFactID() string { return g.decisionFact }
 
+// Token is the single-use authority nonce. It is deliberately NOT a secret (see Grant): it exists to make
+// bypassing the correct call path structurally impossible, not to defend a process the caller already owns.
+// The admitted-Work contract reports it only so a caller can correlate an execution with its authority.
+func (g *Grant) Token() string { return g.nonce }
+
 // Consumed reports whether the authority has already been used.
 func (g *Grant) Consumed() bool { return g.consumed }
 

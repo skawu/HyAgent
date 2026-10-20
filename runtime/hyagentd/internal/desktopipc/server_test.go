@@ -96,6 +96,11 @@ func newHarness(t *testing.T) *harness {
 			default:
 			}
 			return StopDecision{Accepted: true, State: "STOPPING", WillExit: true, Detail: reason}
+		},
+		// The harness binds a real executor so RequestWork can be exercised end-to-end; it only runs after the
+		// Goal Guard has admitted the request, so the desktop never reaches execution authority.
+		ExecuteWork: func(_ context.Context, workID, actionID string) (string, error) {
+			return "exec-" + actionID, nil
 		}})
 	if err != nil {
 		t.Fatalf("creating the ipc server: %v", err)
@@ -347,8 +352,8 @@ func TestProjectionReflectsAcceptedFacts(t *testing.T) {
 	if !handshake.GetCompatible() || handshake.GetProtocolVersion() != ProtocolVersion {
 		t.Fatalf("the handshake must negotiate this contract: %+v", handshake)
 	}
-	if got := handshake.GetAllowedControls(); len(got) != 1 || got[0] != "grace_stop" {
-		t.Fatalf("the admitted control surface must be exactly the graceful stop: %v", got)
+	if got := handshake.GetAllowedControls(); len(got) != 2 || got[0] != "grace_stop" || got[1] != "request_work" {
+		t.Fatalf("the admitted control surface must be the graceful stop and the guarded work request: %v", got)
 	}
 
 	status, err := h.client.Status(ctx, "")
@@ -800,5 +805,65 @@ func TestDialWorkspaceRejectsAnEndpointWithTheWrongRuntimeInstance(t *testing.T)
 	}
 	if _, err := WriteEndpoint(h.workspace, h.endpoint); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// TestRequestWorkAdmissionGate proves the new managed-Work-execution surface is governed by the real Goal
+// Guard, not by the caller: an in-scope request is admitted and dispatched, an out-of-scope but valuable one
+// is deferred, an undeclared one is treated as drift (require replan), and a human-authority-required one is
+// refused — in every non-admitted case the work is never dispatched, so the desktop never reaches execution
+// authority. Each case uses its own runtime so a guard freeze (drift) cannot contaminate the others.
+func TestRequestWorkAdmissionGate(t *testing.T) {
+	ctx := context.Background()
+	cases := []struct {
+		name        string
+		req         *hyagentv1.WorkRequest
+		wantAllow   bool
+		wantOutcome hyagentv1.WorkOutcome
+	}{
+		{name: "in-scope admitted",
+			req: &hyagentv1.WorkRequest{ActionId: "act.allow", ActionClass: "work.desktop",
+				ServesOutcome: testContract().ExpectedOutcome, AdvancesEvidence: []string{"ev.desktop"}},
+			wantAllow: true, wantOutcome: hyagentv1.WorkOutcome_WORK_OUTCOME_ALLOW},
+		{name: "out-of-scope but valuable deferred",
+			req: &hyagentv1.WorkRequest{ActionId: "act.defer", ActionClass: "work.outside",
+				ServesOutcome: "a valuable but out-of-goal outcome"},
+			wantAllow: false, wantOutcome: hyagentv1.WorkOutcome_WORK_OUTCOME_DEFER},
+		{name: "undeclared drift requires replan",
+			req:       &hyagentv1.WorkRequest{ActionId: "act.drift", ActionClass: "work.random"},
+			wantAllow: false, wantOutcome: hyagentv1.WorkOutcome_WORK_OUTCOME_REQUIRE_REPLAN},
+		{name: "human authority required",
+			req: &hyagentv1.WorkRequest{ActionId: "act.human", ActionClass: "work.desktop",
+				ServesOutcome: testContract().ExpectedOutcome, AdvancesEvidence: []string{"ev.desktop"},
+				RequiresHuman: true},
+			wantAllow: false, wantOutcome: hyagentv1.WorkOutcome_WORK_OUTCOME_HUMAN_AUTHORITY_REQUIRED},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHarness(t)
+			goal, err := h.guard.CurrentGoal(ctx)
+			if err != nil {
+				t.Fatalf("reading the accepted goal: %v", err)
+			}
+			tc.req.ExpectedRevision = goal.Revision
+			resp, err := h.client.RequestWork(ctx, tc.req)
+			if err != nil {
+				t.Fatalf("RequestWork: %v", err)
+			}
+			if resp.GetAdmitted() != tc.wantAllow {
+				t.Fatalf("admitted=%v want %v (outcome=%s reasons=%v)", resp.GetAdmitted(), tc.wantAllow,
+					resp.GetOutcome(), resp.GetReasons())
+			}
+			if resp.GetOutcome() != tc.wantOutcome {
+				t.Fatalf("outcome=%s want %s (reasons=%v)", resp.GetOutcome(), tc.wantOutcome, resp.GetReasons())
+			}
+			if tc.wantAllow {
+				if !resp.GetExecuted() || resp.GetExecutionId() == "" {
+					t.Fatalf("an admitted work must be dispatched: %+v", resp)
+				}
+			} else if resp.GetExecuted() {
+				t.Fatalf("a refused work must never be dispatched: %+v", resp)
+			}
+		})
 	}
 }

@@ -145,6 +145,11 @@ func (c *Client) GraceStop(ctx context.Context, reason string) (*hyagentv1.Grace
 	return c.runtime.RequestGraceStop(ctx, &hyagentv1.GraceStopRequest{Reason: reason})
 }
 
+// RequestWork asks the runtime to execute one governed Work (admitted by the Goal Guard).
+func (c *Client) RequestWork(ctx context.Context, request *hyagentv1.WorkRequest) (*hyagentv1.WorkResponse, error) {
+	return c.runtime.RequestWork(ctx, request)
+}
+
 // Close releases the connection.
 func (c *Client) Close() error {
 	if c == nil || c.conn == nil {

@@ -78,6 +78,9 @@ func startRuntime(t *testing.T) (workspace string, stop func()) {
 		SchemaVersion: uint64(schemaVersion),
 		RequestStop: func(_ context.Context, _ string) desktopipc.StopDecision {
 			return desktopipc.StopDecision{Accepted: true, State: "STOPPING", WillExit: true}
+		},
+		ExecuteWork: func(_ context.Context, workID, actionID string) (string, error) {
+			return "exec-" + actionID, nil
 		}})
 	if err != nil {
 		t.Fatalf("creating the ipc server: %v", err)
@@ -162,5 +165,47 @@ func TestRuntimeClientRoundTrip(t *testing.T) {
 	}
 	if grace.State != "STOPPING" {
 		t.Fatalf("the stop decision state must be reported: %+v", grace)
+	}
+}
+
+// TestRuntimeClientRequestWork proves the Workbench's public SDK drives the new managed-Work-execution surface
+// through the real Goal Guard over gRPC: an in-scope request is admitted and dispatched, and an undeclared one
+// is refused closed and never dispatched.
+func TestRuntimeClientRequestWork(t *testing.T) {
+	ws, stop := startRuntime(t)
+	defer stop()
+	ctx := context.Background()
+	client, err := DialWorkspace(ctx, ws)
+	if err != nil {
+		t.Fatalf("DialWorkspace: %v", err)
+	}
+	defer client.Close()
+
+	goal, err := client.Status(ctx, "")
+	if err != nil {
+		t.Fatalf("Status: %v", err)
+	}
+	if goal.Goal == nil {
+		t.Fatal("the projection must carry the accepted goal")
+	}
+	rev := goal.Goal.Revision
+
+	allowed, err := client.RequestWork(ctx, &WorkRequestView{WorkID: "work.desktop.req", ActionID: "act.allow",
+		ActionClass: "work.desktop", ServesOutcome: "the desktop workbench reflects accepted runtime truth",
+		AdvancesEvidence: []string{"ev.desktop"}, ExpectedRevision: rev})
+	if err != nil {
+		t.Fatalf("RequestWork (allowed): %v", err)
+	}
+	if !allowed.Admitted || allowed.Outcome != "WORK_OUTCOME_ALLOW" || !allowed.Executed || allowed.ExecutionID == "" {
+		t.Fatalf("an in-scope request must be admitted and dispatched: %+v", allowed)
+	}
+
+	refused, err := client.RequestWork(ctx, &WorkRequestView{WorkID: "work.desktop.req2", ActionID: "act.drift",
+		ActionClass: "work.random", ExpectedRevision: rev})
+	if err != nil {
+		t.Fatalf("RequestWork (refused): %v", err)
+	}
+	if refused.Admitted || refused.Executed {
+		t.Fatalf("an undeclared request must be refused closed and never dispatched: %+v", refused)
 	}
 }

@@ -9,8 +9,9 @@
 //     per-launch session identity that the runtime publishes in the workspace endpoint file. A foreign caller, a
 //     wrong workspace identity or an incompatible protocol revision is refused categorically, without mutating
 //     any fact;
-//   - there is no arbitrary shell, no workspace mutation, no Acceptance write and no authority minting in this
-//     contract at all. The only control operation is an admitted graceful stop of the runtime's *own* work.
+//   - there is no arbitrary shell, no Acceptance write and no authority minting in this
+//     contract at all. The admitted control operations are a graceful stop of the runtime's *own* work and a
+//     Goal-Guard-gated request to execute a Work (RequestWork); the desktop never mints authority.
 package desktopipc
 
 import (
@@ -353,7 +354,7 @@ func errorCategoryOf(err error) hyagentv1.ErrorCategory {
 var errUnsupportedOperation = errors.New("desktopipc: operation is not part of this contract")
 
 // supportedControls is the complete admitted control surface of this contract. Anything else is refused.
-func supportedControls() []string { return []string{"grace_stop"} }
+func supportedControls() []string { return []string{"grace_stop", "request_work"} }
 
 // trimForTransport keeps a projected string bounded, so a hostile or runaway record cannot inflate a response.
 func trimForTransport(value string, limit int) string {

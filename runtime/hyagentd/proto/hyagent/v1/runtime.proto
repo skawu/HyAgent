@@ -5,9 +5,13 @@
 //
 //   - it exposes the accepted Goal Guard / Native Agent Loop truth (Goal, current Work, allowed work, blockers,
 //     execution + human attention) and the HyAgent-owned resource registry;
-//   - it exposes NO arbitrary shell, NO workspace mutation, NO Goal or Acceptance write and NO authority
-//     minting. The desktop is a human workbench, never the canonical fact store and never the source of Goal
-//     truth: every field below is derived from accepted durable facts;
+//   - it exposes NO arbitrary shell, NO Goal or Acceptance write and NO authority minting. The desktop is a
+//     human workbench, never the canonical fact store and never the source of Goal truth: every field below
+//     is derived from accepted durable facts;
+//   - the ONLY admitted mutation is RequestWork: a Goal-Guard-gated request to execute a Work. The decision is
+//     made entirely by the runtime's Goal Guard (Admit/Execute); the desktop never mints authority and is
+//     refused closed when no executor is bound to the runtime. This is the "managed Work execution" surface
+//     that lets a companion (desktop or IDE extension) ask the runtime to run a governed action;
 //   - unknown or unsupported operations are refused categorically (see ErrorCategory) rather than emulated.
 //
 // The transport is local only: the runtime binds the loopback interface and every call must carry the
@@ -32,6 +36,10 @@ service Runtime {
   rpc ListOwnedResources(ListOwnedResourcesRequest) returns (ListOwnedResourcesResponse);
   // RequestGraceStop asks the runtime for a controlled stop; it never force-kills an uncertain mutation.
   rpc RequestGraceStop(GraceStopRequest) returns (GraceStopResponse);
+  // RequestWork asks the runtime to execute one governed Work. The runtime decides through the Goal Guard; the
+  // desktop/extension never mints authority. A non-admitted request is refused closed with the decision and its
+  // reasons; an admitted request is dispatched to the runtime's owned executor and reports the execution id.
+  rpc RequestWork(WorkRequest) returns (WorkResponse);
 }
 
 // ErrorCategory is the categorical refusal taxonomy of this contract.
@@ -208,4 +216,46 @@ message GraceStopResponse {
   string state = 2;
   bool runtime_will_exit = 3;
   string error_detail = 4;
+}
+
+// WorkRequest is a Goal-Guard-gated request to execute one governed Work. It carries the admission material the
+// Guard evaluates; it never carries authority. expected_revision must match the current accepted goal revision
+// or the Guard answers REQUIRE_FACT_REFRESH (fail-closed against a stale caller).
+message WorkRequest {
+  string work_id = 1;
+  string action_id = 2;
+  string action_class = 3;
+  string serves_outcome = 4;
+  repeated string advances_evidence = 5;
+  string mutation_class = 6;
+  bool requires_human = 7;
+  bool read_only = 8;
+  int64 expected_revision = 9;
+  string reason = 10;
+}
+
+// WorkOutcome mirrors the Goal Guard admission outcome so the caller sees a stable class, not a message.
+enum WorkOutcome {
+  WORK_OUTCOME_UNSPECIFIED = 0;
+  WORK_OUTCOME_ALLOW = 1;
+  WORK_OUTCOME_BLOCK = 2;
+  WORK_OUTCOME_DEFER = 3;
+  WORK_OUTCOME_HUMAN_AUTHORITY_REQUIRED = 4;
+  WORK_OUTCOME_REQUIRE_REPLAN = 5;
+  WORK_OUTCOME_REQUIRE_FACT_REFRESH = 6;
+}
+
+// WorkResponse reports the Goal-Guard decision and, when admitted, the dispatched execution.
+message WorkResponse {
+  bool admitted = 1;
+  WorkOutcome outcome = 2;
+  string decision_fact_id = 3;
+  repeated string reasons = 4;
+  // grant is the single-use authority artifact the runtime mints only on an ALLOW outcome; it never leaves
+  // the runtime and is reported only so the caller can correlate, never to authorize further calls.
+  string grant = 5;
+  bool executed = 6;
+  string execution_id = 7;
+  string error_detail = 8;
+  ErrorCategory error_category = 9;
 }

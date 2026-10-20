@@ -12,8 +12,8 @@ import (
 // App is the Wails application struct. It is a thin, typed bridge between the Vue frontend and the
 // hyagentd runtime's local gRPC projection contract, exposed via the public runtimeclient SDK. It
 // intentionally exposes only what the contract allows: connect, read status/resources, request a graceful
-// stop and watch for changes. It does NOT execute plans or accept goals — those are outside this
-// projection contract.
+// stop, watch for changes, and request a Goal-Guard-gated Work execution (RequestWork). It does NOT accept
+// goals or mint authority — Work execution is admitted entirely by the runtime's Goal Guard.
 type App struct {
 	ctx context.Context
 
@@ -112,6 +112,18 @@ func (a *App) GraceStop(reason string) (*runtimeclient.GraceStopView, error) {
 		return nil, fmt.Errorf("not connected: call Connect first")
 	}
 	return a.client.GraceStop(a.ctx, reason)
+}
+
+// RequestWork asks the hyagentd runtime to execute one governed Work. The runtime decides admission through
+// the Goal Guard; this bridge never mints authority. A non-admitted request returns Admitted=false with the
+// decision and reasons; an admitted request reports the execution id from the runtime's owned executor.
+func (a *App) RequestWork(req *runtimeclient.WorkRequestView) (*runtimeclient.WorkResponseView, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.client == nil {
+		return nil, fmt.Errorf("not connected: call Connect first")
+	}
+	return a.client.RequestWork(a.ctx, req)
 }
 
 // StartWatch opens the change stream and forwards each projection to the frontend as a "hyagent:status"

@@ -80,6 +80,66 @@ func (c *Client) GraceStop(ctx context.Context, reason string) (*GraceStopView, 
 	}, nil
 }
 
+// WorkRequestView is the Goal-Guard-gated request to execute one governed Work, projected for any consumer.
+type WorkRequestView struct {
+	WorkID           string   `json:"work_id"`
+	ActionID         string   `json:"action_id"`
+	ActionClass      string   `json:"action_class"`
+	ServesOutcome    string   `json:"serves_outcome"`
+	AdvancesEvidence []string `json:"advances_evidence,omitempty"`
+	MutationClass    string   `json:"mutation_class"`
+	RequiresHuman    bool     `json:"requires_human"`
+	ReadOnly         bool     `json:"read_only"`
+	ExpectedRevision int64    `json:"expected_revision"`
+	Reason           string   `json:"reason,omitempty"`
+}
+
+// WorkResponseView reports the Goal Guard admission decision and, when admitted, the dispatched execution.
+type WorkResponseView struct {
+	Admitted       bool     `json:"admitted"`
+	Outcome        string   `json:"outcome"`
+	DecisionFactID string   `json:"decision_fact_id,omitempty"`
+	Reasons        []string `json:"reasons,omitempty"`
+	Grant          string   `json:"grant,omitempty"`
+	Executed       bool     `json:"executed"`
+	ExecutionID    string   `json:"execution_id,omitempty"`
+	ErrorDetail    string   `json:"error_detail,omitempty"`
+}
+
+// RequestWork asks the runtime to execute one governed Work. The runtime decides admission through the Goal
+// Guard; this client never mints authority. A non-admitted request returns Admitted=false with the decision
+// and reasons; an admitted request reports the execution id from the runtime's owned executor.
+func (c *Client) RequestWork(ctx context.Context, req *WorkRequestView) (*WorkResponseView, error) {
+	if req == nil {
+		return nil, fmt.Errorf("requesting work execution: nil request")
+	}
+	resp, err := c.inner.RequestWork(ctx, &hyagentv1.WorkRequest{
+		WorkId:           req.WorkID,
+		ActionId:         req.ActionID,
+		ActionClass:      req.ActionClass,
+		ServesOutcome:    req.ServesOutcome,
+		AdvancesEvidence: req.AdvancesEvidence,
+		MutationClass:    req.MutationClass,
+		RequiresHuman:    req.RequiresHuman,
+		ReadOnly:         req.ReadOnly,
+		ExpectedRevision: req.ExpectedRevision,
+		Reason:           req.Reason,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("requesting work execution: %w", err)
+	}
+	return &WorkResponseView{
+		Admitted:       resp.GetAdmitted(),
+		Outcome:        resp.GetOutcome().String(),
+		DecisionFactID: resp.GetDecisionFactId(),
+		Reasons:        resp.GetReasons(),
+		Grant:          resp.GetGrant(),
+		Executed:       resp.GetExecuted(),
+		ExecutionID:    resp.GetExecutionId(),
+		ErrorDetail:    resp.GetErrorDetail(),
+	}, nil
+}
+
 // Close releases the connection.
 func (c *Client) Close() error {
 	if c == nil || c.inner == nil {
@@ -128,6 +188,7 @@ type StatusView struct {
 
 type GoalView struct {
 	GoalID           string   `json:"goal_id"`
+	Revision         int64    `json:"revision"`
 	GuardState       string   `json:"guard_state"`
 	Why              string   `json:"why"`
 	StateChange      string   `json:"state_change"`
@@ -235,6 +296,7 @@ func statusView(resp *hyagentv1.StatusResponse) *StatusView {
 	if g := resp.GetGoal(); g != nil {
 		view.Goal = &GoalView{
 			GoalID:           g.GetGoalId(),
+			Revision:         g.GetRevision(),
 			GuardState:       g.GetGuardState(),
 			Why:              g.GetWhy(),
 			StateChange:      g.GetStateChange(),
