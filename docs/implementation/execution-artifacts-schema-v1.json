@@ -1,7 +1,7 @@
 {
   "schema": "ads-execution-artifacts",
-  "current_version": 1,
-  "known_versions": [1],
+  "current_version": 2,
+  "known_versions": [1, 2],
   "authority": {
     "canonical": "AGENTS.md",
     "policy_sections": [
@@ -10,9 +10,10 @@
     ],
     "human_readable": [
       "docs/implementation/execution-contract-v1.md",
-      "docs/implementation/result-evidence-contract-v1.md"
+      "docs/implementation/result-evidence-contract-v1.md",
+      "docs/implementation/execution-contract-v2-ads-scratch.md"
     ],
-    "note": "Versioned projection of AGENTS.md. AGENTS.md wins on conflict. This file adds no new governance semantics."
+    "note": "Versioned projection of AGENTS.md. AGENTS.md wins on conflict. This file adds no new governance semantics. v2 adds the #126 ADS-scratch binding/report fields (Gate D1); v1 instances stay valid and must not carry them."
   },
   "artifact_kinds": {
     "execution_contract": {
@@ -33,7 +34,18 @@
         "result_format": { "required_keys": ["required"] }
       },
       "optional_objects": {
-        "amendment": { "required_keys": ["supersedes"] }
+        "amendment": { "required_keys": ["supersedes"] },
+        "ads_scratch_binding": {
+          "required_keys": [
+            "execution_id",
+            "workspace_root",
+            "scratch_root",
+            "execution_dir",
+            "owner",
+            "allowed_writes",
+            "cleanup_policy"
+          ]
+        }
       },
       "optional_bools": ["owner_review_required"]
     },
@@ -56,8 +68,37 @@
             ["not_applicable"]
           ]
         }
+      },
+      "optional_objects": {
+        "ads_scratch_report": {
+          "required_keys": [
+            "postflight_status",
+            "manifest_evidence_ref",
+            "owned_count",
+            "cleaned_count",
+            "unknown",
+            "cleanup_failures"
+          ]
+        }
       }
     }
+  },
+  "ads_scratch": {
+    "binding_artifact_kind": "execution_contract",
+    "report_artifact_kind": "execution_result",
+    "binding_field": "ads_scratch_binding",
+    "report_field": "ads_scratch_report",
+    "v1_must_not_declare": true,
+    "cleanup_policies": ["CLEANUP_ELIGIBLE", "RETAINED", "NOT_APPLICABLE"],
+    "postflight_statuses": [
+      "CLEAN",
+      "RETAINED_WITH_REASON",
+      "REUSABLE_CANDIDATE",
+      "IN_USE",
+      "UNKNOWN_OWNER",
+      "CLEANUP_FAILED"
+    ],
+    "retained_entry_required_keys": ["artifact_id", "reason", "release_condition"]
   },
   "validation_record": {
     "required_non_empty_strings": ["command", "state", "assertion", "evidence_ref"],

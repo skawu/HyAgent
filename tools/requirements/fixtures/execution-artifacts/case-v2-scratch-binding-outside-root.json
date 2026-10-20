@@ -1,0 +1,28 @@
+{
+  "artifact_kind": "execution_contract",
+  "contract_version": 2,
+  "execution_id": "ADS-EXEC-SCRATCH-BAD-001",
+  "goal": "Negative case: the bound execution directory is outside the declared scratch root.",
+  "allowed_scope": ["read canonical repository facts"],
+  "forbidden_scope": ["HyAgent product runtime", "history rewrite"],
+  "baseline": {
+    "repository": "skawu/HyAgent",
+    "branch": "impl/p0a-08-desktop-runtime-resource-governor",
+    "head": "c46caf5e8f230c337a4d1f5fedc2c937413ad0d"
+  },
+  "authority": { "dispatch_source": "Owner Execution Packet (#126 Gate D1)" },
+  "allowed_mutation": ["nothing"],
+  "validation": { "entrypoint": "python tools/requirements/validate_execution_artifacts.py --root . --conformance", "required": ["validator gate == REWORK"] },
+  "evidence": { "required": ["validator JSON report"] },
+  "stop_conditions": ["A: refusal proven", "C: authority conflict"],
+  "result_format": { "required": ["Status", "Recommendation"] },
+  "ads_scratch_binding": {
+    "execution_id": "ADS-EXEC-SCRATCH-BAD-001",
+    "workspace_root": "f:/workspace/HyAgent/HyAgent",
+    "scratch_root": "f:/workspace/HyAgent/HyAgent/.ads/scratch",
+    "execution_dir": "f:/workspace/HyAgent/HyAgent/docs",
+    "owner": "executor:local",
+    "allowed_writes": ["logs/"],
+    "cleanup_policy": "CLEANUP_ELIGIBLE"
+  }
+}

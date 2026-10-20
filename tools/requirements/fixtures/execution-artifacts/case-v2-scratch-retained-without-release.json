@@ -1,0 +1,49 @@
+{
+  "artifact_kind": "execution_result",
+  "contract_version": 2,
+  "execution_id": "ADS-EXEC-SCRATCH-BAD-004",
+  "contract_ref": "docs/implementation/execution-contract-v1.md",
+  "verification_claim": "REWORK",
+  "terminal_status": "COMPLETED",
+  "recommendation": "Negative case: a retained entry without a release condition.",
+  "baseline": {
+    "repository": "skawu/HyAgent",
+    "branch": "impl/p0a-08-desktop-runtime-resource-governor",
+    "head": "c46caf5e8f230c337a4d1f5fedc2c937413ad0d"
+  },
+  "final": {
+    "repository": "skawu/HyAgent",
+    "branch": "impl/p0a-08-desktop-runtime-resource-governor",
+    "head": "c46caf5e8f230c337a4d1f5fedc2c937413ad0d"
+  },
+  "actions": [],
+  "changed_paths": [],
+  "evidence_refs": [],
+  "deviations": [],
+  "blockers": [],
+  "human_decisions": [],
+  "validation": [
+    {
+      "command": "python tools/requirements/validate_execution_artifacts.py --root . --conformance",
+      "state": "ASSERTION_FAILED",
+      "assertion": "a retained entry must declare a reason and a release condition",
+      "evidence_ref": "validator JSON report",
+      "exit_code": 1,
+      "pass_claim": false
+    }
+  ],
+  "ads_scratch_report": {
+    "postflight_status": "RETAINED_WITH_REASON",
+    "manifest_evidence_ref": "scratch-manifest.json",
+    "owned_count": 0,
+    "cleaned_count": 0,
+    "retained": [
+      {
+        "artifact_id": "art.deadbeef",
+        "reason": "audit trail for the run"
+      }
+    ],
+    "unknown": 0,
+    "cleanup_failures": 0
+  }
+}

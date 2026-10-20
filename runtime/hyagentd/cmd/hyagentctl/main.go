@@ -17,9 +17,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 
+	"github.com/skawu/HyAgent/runtime/hyagentd/internal/adsscratch"
 	"github.com/skawu/HyAgent/runtime/hyagentd/internal/agentloop"
 	"github.com/skawu/HyAgent/runtime/hyagentd/internal/goalguard"
 	"github.com/skawu/HyAgent/runtime/hyagentd/internal/trialaccept"
@@ -42,11 +44,12 @@ func main() {
 func usage() {
 	fmt.Fprint(os.Stderr, `hyagentctl — minimal surface for the first trial-able version
 
-  plan   --workspace <root> --plan <file.json> [--ownership <file.json>]
-  run    --workspace <root> --plan <file.json> [--ownership <file.json>] [--allow a,b,c]
-  status --workspace <root> --plan <file.json>
-  draft  --workspace <root> --goal <id> --statement <text> --proposals <file.json> --out <file.json>
-  accept --workspace <root> --goal <id> --actor <name> --note <text>
+  plan    --workspace <root> --plan <file.json> [--ownership <file.json>]
+  run     --workspace <root> --plan <file.json> [--ownership <file.json>] [--allow a,b,c]
+  status  --workspace <root> --plan <file.json>
+  draft   --workspace <root> --goal <id> --statement <text> --proposals <file.json> --out <file.json> [--scratch <execution-id>]
+  scratch --workspace <root> [--execution <id>]
+  accept  --workspace <root> --goal <id> --actor <name> --note <text>
 `)
 }
 
@@ -60,6 +63,8 @@ func run(ctx context.Context, command string, args []string) error {
 		return cmdStatus(args)
 	case "draft":
 		return cmdDraft(args)
+	case "scratch":
+		return cmdScratch(args)
 	case "accept":
 		return cmdAccept(ctx, args)
 	default:
@@ -321,14 +326,127 @@ func cmdDraft(args []string) error {
 	if err != nil {
 		return fmt.Errorf("encoding the candidate: %w", err)
 	}
-	if err := os.WriteFile(outPath, encoded, 0o600); err != nil {
+	binding, err := bindScratch(args, workspace)
+	if err != nil {
+		return err
+	}
+	target, rel, err := scratchPath(binding, outPath)
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(target, encoded, 0o600); err != nil {
 		return fmt.Errorf("writing the candidate: %w", err)
 	}
-	fmt.Printf("candidate %s — %s\n", outPath, candidate.Rationale)
+	if err := registerArtifact(binding, rel, "candidate plan awaiting Human confirmation"); err != nil {
+		return err
+	}
+	fmt.Printf("candidate %s — %s\n", target, candidate.Rationale)
 	for _, dropped := range candidate.Dropped {
 		fmt.Printf("  dropped: %s\n", dropped)
 	}
 	fmt.Println("this is a candidate: review it, then confirm it as a plan before running")
+	reportScratch(binding)
+	return nil
+}
+
+// bindScratch binds the ADS scratch directory for one execution when the caller asked for it. Returning
+// (nil, nil) means the caller did not ask, which is a legitimate mode: the CLI then writes where it was
+// told, exactly as before, and the #126 gate is simply not in play for that invocation.
+func bindScratch(args []string, workspace string) (*adsscratch.Binding, error) {
+	executionID, ok := flagValue(args, "scratch")
+	if !ok || strings.TrimSpace(executionID) == "" {
+		return nil, nil
+	}
+	binding, err := adsscratch.Bind(executionID, workspace)
+	if err != nil {
+		return nil, err
+	}
+	return &binding, nil
+}
+
+// scratchPath resolves an output path inside the binding when one is bound, or returns the requested path
+// unchanged when it is not. A caller can therefore never accidentally write outside a binding it asked for.
+func scratchPath(binding *adsscratch.Binding, requested string) (string, string, error) {
+	if binding == nil {
+		return requested, requested, nil
+	}
+	rel := filepath.Base(requested)
+	path, err := binding.Path(rel)
+	if err != nil {
+		return "", "", err
+	}
+	return path, rel, nil
+}
+
+// registerArtifact records one written file as owned by this execution, so postflight can attribute it.
+func registerArtifact(binding *adsscratch.Binding, rel, purpose string) error {
+	if binding == nil {
+		return nil
+	}
+	_, err := binding.Register(rel, purpose, "hyagentctl")
+	return err
+}
+
+// reportScratch prints the postflight status of one binding. It never repairs a status.
+func reportScratch(binding *adsscratch.Binding) {
+	if binding == nil {
+		return
+	}
+	report, err := binding.Postflight()
+	if err != nil {
+		fmt.Printf("scratch postflight unreadable: %v\n", err)
+		return
+	}
+	fmt.Printf("scratch %s — %s (owned=%d cleaned=%d retained=%d unknown=%d)\n",
+		binding.ExecutionID, report.Status, report.Owned, report.Cleaned, report.Retained, report.Unknown)
+	for _, path := range report.Unexplained {
+		fmt.Printf("  unexplained: %s\n", path)
+	}
+	for _, path := range report.Missing {
+		fmt.Printf("  missing: %s\n", path)
+	}
+}
+
+func cmdScratch(args []string) error {
+	workspace, err := requireFlag(args, "workspace")
+	if err != nil {
+		return err
+	}
+	executionID, ok := flagValue(args, "execution")
+	if !ok || strings.TrimSpace(executionID) == "" {
+		binding, err := adsscratch.Bind("postflight-scan", workspace)
+		if err != nil {
+			return err
+		}
+		orphans, err := adsscratch.RecoverOrphanedScratch(binding.ScratchRoot)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("scratch root %s — %d orphan directory(ies)\n", binding.ScratchRoot, len(orphans))
+		for _, orphan := range orphans {
+			fmt.Printf("  %s (%s)\n", orphan.ExecutionDir, orphan.Reason)
+		}
+		return nil
+	}
+	binding, err := adsscratch.Bind(executionID, workspace)
+	if err != nil {
+		return err
+	}
+	report, err := binding.Postflight()
+	if err != nil {
+		return err
+	}
+	fmt.Printf("scratch %s — %s (owned=%d cleaned=%d retained=%d in_use=%d unknown=%d)\n",
+		binding.ExecutionID, report.Status, report.Owned, report.Cleaned, report.Retained, report.InUse, report.Unknown)
+	for _, path := range report.Unexplained {
+		fmt.Printf("  unexplained: %s\n", path)
+	}
+	for _, path := range report.Missing {
+		fmt.Printf("  missing: %s\n", path)
+	}
+	for _, failure := range report.Failures {
+		fmt.Printf("  failure: %s\n", failure)
+	}
 	return nil
 }
 

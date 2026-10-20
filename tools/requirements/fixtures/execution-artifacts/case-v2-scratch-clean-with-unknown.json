@@ -1,0 +1,45 @@
+{
+  "artifact_kind": "execution_result",
+  "contract_version": 2,
+  "execution_id": "ADS-EXEC-SCRATCH-BAD-003",
+  "contract_ref": "docs/implementation/execution-contract-v1.md",
+  "verification_claim": "REWORK",
+  "terminal_status": "COMPLETED",
+  "recommendation": "Negative case: a postflight CLEAN claim while unexplained files remain.",
+  "baseline": {
+    "repository": "skawu/HyAgent",
+    "branch": "impl/p0a-08-desktop-runtime-resource-governor",
+    "head": "c46caf5e8f230c337a4d1f5fedc2c937413ad0d"
+  },
+  "final": {
+    "repository": "skawu/HyAgent",
+    "branch": "impl/p0a-08-desktop-runtime-resource-governor",
+    "head": "c46caf5e8f230c337a4d1f5fedc2c937413ad0d"
+  },
+  "actions": [],
+  "changed_paths": [],
+  "evidence_refs": [],
+  "deviations": [],
+  "blockers": [],
+  "human_decisions": [],
+  "validation": [
+    {
+      "command": "python tools/requirements/validate_execution_artifacts.py --root . --conformance",
+      "state": "ASSERTION_FAILED",
+      "assertion": "a CLEAN postflight must not coexist with unknown artifacts",
+      "evidence_ref": "validator JSON report",
+      "exit_code": 1,
+      "pass_claim": false
+    }
+  ],
+  "ads_scratch_report": {
+    "postflight_status": "CLEAN",
+    "manifest_evidence_ref": "scratch-manifest.json",
+    "owned_count": 1,
+    "cleaned_count": 0,
+    "retained": [],
+    "unknown": 2,
+    "cleanup_failures": 0,
+    "unexplained": ["logs/unregistered.txt"]
+  }
+}

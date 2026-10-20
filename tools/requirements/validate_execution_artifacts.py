@@ -152,6 +152,103 @@ def validate_instance(inst, schema: dict):
     if kind == "execution_result":
         errors.extend(validate_results(inst, schema))
 
+    errors.extend(validate_ads_scratch(inst, schema))
+
+    return errors
+
+
+def validate_ads_scratch(inst: dict, schema: dict):
+    """#126 Gate D1 rules (v2 projection). Structure is checked by the generic rules above; these are the
+    semantic ones that a self-report could otherwise satisfy on paper:
+
+    - a v1 instance must not carry the v2 fields (v1 is not an escape hatch from the binding);
+    - the bound execution directory must be inside the declared scratch root;
+    - the binding's execution id must be the artifact's execution id;
+    - a postflight status must be a known status, and CLEAN is only honest when nothing is unknown,
+      missing or failed;
+    - a retained entry must carry a reason and a release condition.
+    """
+    errors = []
+
+    def add(code, msg):
+        errors.append((code, msg))
+
+    spec = schema.get("ads_scratch", {})
+    binding_field = spec.get("binding_field", "ads_scratch_binding")
+    report_field = spec.get("report_field", "ads_scratch_report")
+    version = inst.get("contract_version")
+    is_v1 = version == 1
+    has_binding = binding_field in inst
+    has_report = report_field in inst
+
+    if is_v1 and spec.get("v1_must_not_declare", True) and (has_binding or has_report):
+        add("V1_WITH_V2_FIELD",
+            f"contract_version=1 must not declare {binding_field}/{report_field}: "
+            "v1 is not an escape hatch from the ADS-scratch binding")
+
+    if has_binding:
+        binding = inst.get(binding_field)
+        if not isinstance(binding, dict):
+            add("INVALID_FIELD_TYPE", f"{binding_field} must be an object")
+        else:
+            scratch_root = str(binding.get("scratch_root", "")).replace("\\", "/").rstrip("/")
+            execution_dir = str(binding.get("execution_dir", "")).replace("\\", "/").rstrip("/")
+            if scratch_root and execution_dir and not execution_dir.startswith(scratch_root + "/"):
+                add("SCRATCH_BINDING_OUTSIDE_ROOT",
+                    f"execution_dir {execution_dir!r} is not inside scratch_root {scratch_root!r}")
+            if binding.get("execution_id") and binding.get("execution_id") != inst.get("execution_id"):
+                add("SCRATCH_BINDING_ID_MISMATCH",
+                    f"binding execution_id {binding.get('execution_id')!r} != artifact "
+                    f"{inst.get('execution_id')!r}")
+            policy = binding.get("cleanup_policy")
+            allowed_policies = spec.get("cleanup_policies", [])
+            if policy not in allowed_policies:
+                if policy == "NOT_APPLICABLE" and not str(binding.get("cleanup_not_applicable_reason", "")).strip():
+                    add("NOT_APPLICABLE_NOT_DECLARED",
+                        "cleanup_policy=NOT_APPLICABLE requires a non-empty reason")
+                else:
+                    add("INVALID_FIELD_TYPE",
+                        f"cleanup_policy must be one of {allowed_policies} (got {policy!r})")
+
+    if has_report:
+        report = inst.get(report_field)
+        if not isinstance(report, dict):
+            add("INVALID_FIELD_TYPE", f"{report_field} must be an object")
+        else:
+            statuses = spec.get("postflight_statuses", [])
+            status = report.get("postflight_status")
+            if status not in statuses:
+                add("INVALID_FIELD_TYPE",
+                    f"postflight_status must be one of {statuses} (got {status!r})")
+            for key in ("owned_count", "cleaned_count", "unknown", "cleanup_failures"):
+                if key in report and not is_int(report[key]):
+                    add("INVALID_FIELD_TYPE", f"{report_field}.{key} must be an integer")
+                elif key in report and report[key] < 0:
+                    add("INVALID_FIELD_TYPE", f"{report_field}.{key} must not be negative")
+            if status == "CLEAN":
+                blocking = []
+                for key in ("unknown", "cleanup_failures"):
+                    if report.get(key):
+                        blocking.append(f"{key}={report.get(key)}")
+                if report.get("missing"):
+                    blocking.append(f"missing={report.get('missing')}")
+                if blocking:
+                    add("FALSE_PASS",
+                        f"postflight CLEAN is claimed while {', '.join(blocking)}")
+            retained = report.get("retained")
+            if retained is not None:
+                if not isinstance(retained, list):
+                    add("INVALID_FIELD_TYPE", f"{report_field}.retained must be a list")
+                else:
+                    required = spec.get("retained_entry_required_keys", [])
+                    for entry in retained:
+                        if not isinstance(entry, dict):
+                            add("INVALID_FIELD_TYPE", "a retained entry must be an object")
+                            continue
+                        for key in required:
+                            if not non_empty(entry.get(key)):
+                                add("EMPTY_FIELD", f"retained entry missing {key}")
+
     return errors
 
 
@@ -246,6 +343,7 @@ def main():
         "missing_field", "empty_field", "invalid_field_type", "not_applicable_not_declared",
         "invalid_state", "false_pass", "not_run_as_pass", "pass_with_non_pass_record",
         "invalid_verification_claim", "self_report_acceptance", "exit_code_invalid_for_state",
+        "v1_with_v2_field", "scratch_binding_outside_root", "scratch_binding_id_mismatch",
         "cases_total", "cases_failed",
     ]}
     code_to_counter = {
@@ -260,6 +358,9 @@ def main():
         "INVALID_VERIFICATION_CLAIM": "invalid_verification_claim",
         "SELF_REPORT_ACCEPTANCE": "self_report_acceptance",
         "EXIT_CODE_INVALID_FOR_STATE": "exit_code_invalid_for_state",
+        "V1_WITH_V2_FIELD": "v1_with_v2_field",
+        "SCRATCH_BINDING_OUTSIDE_ROOT": "scratch_binding_outside_root",
+        "SCRATCH_BINDING_ID_MISMATCH": "scratch_binding_id_mismatch",
     }
 
     errors: list[str] = []

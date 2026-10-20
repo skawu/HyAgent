@@ -136,6 +136,12 @@ Review Gate：命令真实执行、启动/退出/断言证明齐全；本地 Mac
 
 **Gate D1 — ADS contract / deterministic enforcement**：独立 #126 implementation branch，在复核权威和兼容性后最小扩展 canonical 规范、versioned contract、Result/schema/validator 与本地拦截/cleaner，严格 scope + tests；不可只添加建议而缺硬约束。
 
+> **D1 状态（2026-10-20）：已实现并本地验证，未做 Engineering Acceptance。**
+> 落地物：`runtime/hyagentd/internal/adsscratch`（绑定/路径边界/登记/保留/清理/postflight/orphan 分类，10 项测试）、
+> `docs/implementation/execution-contract-v2-ads-scratch.md` + schema `known_versions:[1,2]` 的 `ads_scratch_binding`/`ads_scratch_report`
+> （v1 历史实例继续有效且不得携带 v2 字段）、validator 的 6 条语义规则与 5 个 conformance 用例、`hyagentctl draft --scratch` 与
+> `hyagentctl scratch` 的真实接入。机器 PASS 只是 Evidence；Owner Review、Requirement Realization 与 Human Authority 未给出。
+
 **Gate D2 — 历史 assets 盘点与安全清理**：在 `#88` 当前本地工作结束或不再占用时，只读扫描、所有权清单、必要的可逆归档或明确已授权删除、保留 in-use 和 unknown。不得以本治理指令要求覆盖/删除活动工作。
 
 **Stop**：无法证明某文件是 ADS-owned，或可能抹掉唯一 Evidence，或权威冲突：不删，记录 blocker。只有需要不可逆操作未知 Human 资产或真实 accepted-authority 冲突时才请求 Human 决策。

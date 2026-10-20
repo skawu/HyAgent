@@ -198,5 +198,46 @@
     "must_mention": [
       "acceptance"
     ]
+  },
+  "case-valid-v2-scratch-contract.json": {
+    "gate": "PASS",
+    "must_include": [],
+    "must_mention": []
+  },
+  "case-v2-scratch-binding-outside-root.json": {
+    "gate": "REWORK",
+    "must_include": [
+      "SCRATCH_BINDING_OUTSIDE_ROOT"
+    ],
+    "must_mention": [
+      "execution_dir"
+    ]
+  },
+  "case-v1-with-scratch-binding.json": {
+    "gate": "REWORK",
+    "must_include": [
+      "V1_WITH_V2_FIELD"
+    ],
+    "must_mention": [
+      "ads_scratch_binding"
+    ]
+  },
+  "case-v2-scratch-clean-with-unknown.json": {
+    "gate": "REWORK",
+    "must_include": [
+      "FALSE_PASS"
+    ],
+    "must_mention": [
+      "unknown=2"
+    ]
+  },
+  "case-v2-scratch-retained-without-release.json": {
+    "gate": "REWORK",
+    "must_include": [
+      "EMPTY_FIELD"
+    ],
+    "must_mention": [
+      "release_condition"
+    ]
   }
 }

@@ -1,0 +1,72 @@
+{
+  "artifact_kind": "execution_contract",
+  "contract_version": 2,
+  "execution_id": "ADS-EXEC-SCRATCH-001",
+  "goal": "Example v2 instance: an execution that binds its ADS scratch directory (#126 Gate D1).",
+  "allowed_scope": [
+    "read canonical repository facts",
+    "author the ADS-scratch enforcement and its validator extension"
+  ],
+  "forbidden_scope": [
+    "HyAgent product runtime",
+    "CI/workflow mutation",
+    "history rewrite",
+    "deleting an unattributable scratch directory"
+  ],
+  "baseline": {
+    "repository": "skawu/HyAgent",
+    "branch": "impl/p0a-08-desktop-runtime-resource-governor",
+    "head": "c46caf5e8f230c337a4d1f5fedc2c937413ad0d"
+  },
+  "authority": {
+    "dispatch_source": "Owner Execution Packet (#126 Gate D1)"
+  },
+  "allowed_mutation": [
+    "add internal/adsscratch and its tests",
+    "extend the execution contract to v2 with the scratch binding/report fields"
+  ],
+  "validation": {
+    "entrypoint": "python tools/requirements/validate_execution_artifacts.py --root . --conformance",
+    "required": [
+      "validator gate == PASS for committed artifacts",
+      "go test ./internal/adsscratch/... -count=1"
+    ]
+  },
+  "evidence": {
+    "required": [
+      "validator JSON report",
+      "go test output",
+      "changed path list"
+    ]
+  },
+  "stop_conditions": [
+    "A: enforcement implemented, tested and validated",
+    "C: authority conflict"
+  ],
+  "result_format": {
+    "required": [
+      "Status",
+      "HEAD-before",
+      "HEAD-after",
+      "Files changed",
+      "Validation",
+      "Commit",
+      "Push",
+      "Recommendation"
+    ]
+  },
+  "ads_scratch_binding": {
+    "execution_id": "ADS-EXEC-SCRATCH-001",
+    "workspace_root": "f:/workspace/HyAgent/HyAgent",
+    "scratch_root": "f:/workspace/HyAgent/HyAgent/.ads/scratch",
+    "execution_dir": "f:/workspace/HyAgent/HyAgent/.ads/scratch/ADS-EXEC-SCRATCH-001",
+    "owner": "executor:local",
+    "allowed_writes": [
+      "scratch-manifest.json",
+      "logs/",
+      "outputs/"
+    ],
+    "cleanup_policy": "CLEANUP_ELIGIBLE"
+  },
+  "owner_review_required": true
+}
