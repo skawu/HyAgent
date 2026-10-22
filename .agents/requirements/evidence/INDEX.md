@@ -62,6 +62,8 @@
 | HRE-20260928-027 | 默认本地构建测试；workflow 仅 Human 明确要求后启用 | `HRE-20260928-027-local-build-test-default-workflow-opt-in.md` | ACTIVE |
 | HRE-20260928-028 | 无法直接跨 Agent 调用时必须给出明确 Human 转发包；转发确认后进入等待执行者证据 | `HRE-20260928-028-explicit-human-forwarding-packet-when-cross-agent-unavailable.md` | ACTIVE |
 
+| HRE-20261022-001 | 云端 Owner 完成核心整改治理，本地 Owner 负责开发测试 | `HRE-20261022-001-human-cloud-owner-local-owner-remediation-split.md` | ACTIVE |
+
 ## 当前 dogfooding 发现
 
 1. Evidence 必须具备稳定唯一身份，工具重试不得制造新的 Human 事实。
