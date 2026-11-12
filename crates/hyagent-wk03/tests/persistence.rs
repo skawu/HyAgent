@@ -237,3 +237,40 @@ fn goal_revision_conflict_does_not_advance_work_or_discard_rejected_proposal() {
     assert_eq!(store.goal(goal.id).unwrap().revision, 2);
     assert!(store.events(project).unwrap().iter().any(|e|e.event_kind=="REJECTED_PROPOSAL"));
 }
+
+#[test]
+fn t13_stale_work_item_cannot_create_a_new_attempt_or_effect_intent() {
+    let (_temp, _path, mut store, project, goal) = setup();
+    let item = store.create_work_item(project, goal.id, goal.revision, "bounded").unwrap();
+    let previous = store.create_attempt(project, item.id, None).unwrap();
+
+    store.revise_goal_draft(project, goal.id, 1,
+        "changed goal draft", "source:new-revision").unwrap();
+    assert!(matches!(
+        store.create_attempt(project, item.id, Some(previous.id)),
+        Err(Error::RevisionConflict{expected:1,current:2})
+    ));
+    assert!(matches!(
+        store.record_effect_intent(project, goal.id, previous.id,
+            "stale-effect", "sha256:stale-scope"),
+        Err(Error::RevisionConflict{expected:1,current:2})
+    ));
+    assert_eq!(store.rejection_count(project).unwrap(), 2);
+    assert_eq!(store.attempt(previous.id).unwrap().state, "CREATED_NOT_DISPATCHED");
+    assert_eq!(store.verify_event_chain(project).unwrap(), store.events(project).unwrap().len());
+}
+
+#[test]
+fn t14_intent_captures_the_exact_goal_revision_and_is_not_acknowledgment() {
+    let (_temp, _path, mut store, project, goal) = setup();
+    let work = store.create_work_item(project, goal.id, 1, "operation").unwrap();
+    let attempt = store.create_attempt(project, work.id, None).unwrap();
+    let intent = store.record_effect_intent(project, goal.id, attempt.id,
+        "intent", "sha256:the-precise-effect-scope").unwrap();
+    assert_eq!(intent.goal_revision, 1);
+    let readback = store.effect_intent(intent.id).unwrap();
+    assert_eq!(readback.goal_revision, goal.revision);
+    assert_eq!(readback.state, "INTENT_RECORDED");
+    assert!(store.events(project).unwrap().iter().any(|e|
+        e.event_kind == "EFFECT_INTENT_RECORDED_NOT_SENT"));
+}
