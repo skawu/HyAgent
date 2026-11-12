@@ -390,3 +390,85 @@ fn t20_reopening_a_delete_journal_database_restores_verified_wal_mode() {
     let journal:String=raw.query_row("PRAGMA journal_mode",[],|r|r.get(0)).unwrap();
     assert!(journal.eq_ignore_ascii_case("wal"));
 }
+
+
+#[test]
+fn t21_foreign_key_valid_but_cross_project_work_is_rejected_on_reopen() {
+    let (_temp, path, mut store, project, goal) = setup();
+    let other = store.create_project("not its parent").unwrap();
+    let work = store.create_work_item(
+        project, goal.id, goal.revision, "private work", "t21-work",
+    ).unwrap();
+    drop(store);
+
+    let conn = Connection::open(&path).unwrap();
+    conn.execute_batch("PRAGMA foreign_keys=ON").unwrap();
+    conn.execute(
+        "UPDATE work_items SET project_id=?1 WHERE id=?2",
+        params![other.id.to_string(), work.id.to_string()],
+    ).unwrap();
+    let violations: i64 = conn.query_row(
+        "SELECT count(*) FROM pragma_foreign_key_check", [], |r|r.get(0)
+    ).unwrap();
+    assert_eq!(violations,0); // Plain FK checks are insufficient.
+    drop(conn);
+
+    assert!(matches!(
+        Store::open(&path),
+        Err(Error::IntegrityFailure("cross-object authority relationship invalid"))
+    ));
+}
+
+#[test]
+fn t22_corrupt_idempotency_target_is_rejected_even_if_trigger_restored() {
+    let (_temp, path, store, _project, _goal) = setup();
+    drop(store);
+    let conn = Connection::open(&path).unwrap();
+    conn.execute_batch(
+        "DROP TRIGGER protect_idempotency_update;
+         UPDATE idempotency SET object_id='nonexistent-target'
+           WHERE operation='REGISTER_GOAL';
+         CREATE TRIGGER protect_idempotency_update BEFORE UPDATE ON idempotency
+           BEGIN SELECT RAISE(ABORT,'append-only'); END;"
+    ).unwrap();
+    drop(conn);
+
+    assert!(matches!(
+        Store::open(&path),
+        Err(Error::IntegrityFailure("cross-object authority relationship invalid"))
+    ));
+}
+
+#[test]
+fn t23_evidence_cannot_be_restored_against_an_unrelated_goal() {
+    let (_temp, path, mut store, project, goal) = setup();
+    let unrelated=store.register_goal(project, "unrelated", "source:second",
+        "owner:team", "t23-second").unwrap();
+    let work=store.create_work_item(project, goal.id, 1, "first goal's work", "t23-work").unwrap();
+    let attempt=store.create_attempt(project,work.id,None,"t23-attempt").unwrap();
+    let evidence=store.record_evidence(project,goal.id,Some(attempt.id),
+        "TOOL_LOG","source:readback","sha256:evidence").unwrap();
+    drop(store);
+
+    let conn=Connection::open(&path).unwrap();
+    conn.execute_batch("PRAGMA foreign_keys=ON").unwrap();
+    conn.execute("DROP TRIGGER protect_evidence_update",[]).unwrap();
+    conn.execute(
+        "UPDATE evidence SET goal_id=?1 WHERE id=?2",
+        params![unrelated.id.to_string(),evidence.to_string()],
+    ).unwrap();
+    conn.execute_batch(
+        "CREATE TRIGGER protect_evidence_update BEFORE UPDATE ON evidence
+           BEGIN SELECT RAISE(ABORT,'append-only'); END;"
+    ).unwrap();
+    let violations:i64=conn.query_row(
+        "SELECT count(*) FROM pragma_foreign_key_check", [], |r|r.get(0)
+    ).unwrap();
+    assert_eq!(violations,0);
+    drop(conn);
+
+    assert!(matches!(
+        Store::open(&path),
+        Err(Error::IntegrityFailure("cross-object authority relationship invalid"))
+    ));
+}
