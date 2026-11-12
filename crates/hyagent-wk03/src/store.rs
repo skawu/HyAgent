@@ -232,7 +232,7 @@ impl Store {
             Ok(Some(existing)) => {
                 let id:GoalId=existing.parse()?;
                 drop(tx);
-                return self.goal(id);
+                return self.goal(project, id);
             }
             Err(Error::IdempotencyConflict) => {
                 log_rejection(&tx,project,"Goal",idempotency_key,
@@ -268,10 +268,10 @@ impl Store {
         Ok(goal)
     }
 
-    pub fn goal(&self, id: GoalId) -> Result<Goal> {
+    pub fn goal(&self, project: ProjectId, id: GoalId) -> Result<Goal> {
         let row: Option<(String, i64, String, String, String, String)> = self.conn.query_row(
-            "SELECT project_id,revision,title,source_ref,owner_ref,state FROM goals WHERE id=?1",
-            params![id.to_string()],
+            "SELECT project_id,revision,title,source_ref,owner_ref,state FROM goals WHERE id=?1 AND project_id=?2",
+            params![id.to_string(),project.to_string()],
             |r| Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?,r.get(5)?)),
         ).optional()?;
         let (project_id, revision, title, source_ref, owner_ref, state) =
@@ -319,7 +319,7 @@ impl Store {
         append_event(&tx, project, "Goal", &id.to_string(), "GOAL_DRAFT_REVISED",
             &json!({"previous_revision":current,"revision":next,"source_ref":new_source_ref}).to_string())?;
         tx.commit()?;
-        self.goal(id)
+        self.goal(project, id)
     }
 
     pub fn create_work_item(
@@ -344,7 +344,7 @@ impl Store {
             Ok(Some(existing)) => {
                 let id:WorkItemId=existing.parse()?;
                 drop(tx);
-                return self.work_item(id);
+                return self.work_item(project, id);
             }
             Err(Error::IdempotencyConflict) => {
                 log_rejection(&tx,project,"WorkItem",&goal.to_string(),
@@ -375,10 +375,10 @@ impl Store {
         Ok(item)
     }
 
-    pub fn work_item(&self, id: WorkItemId) -> Result<WorkItem> {
+    pub fn work_item(&self, project: ProjectId, id: WorkItemId) -> Result<WorkItem> {
         let row: Option<(String,String,i64,i64,String,String)> = self.conn.query_row(
-            "SELECT project_id,goal_id,goal_revision,revision,title,state FROM work_items WHERE id=?1",
-            params![id.to_string()],
+            "SELECT project_id,goal_id,goal_revision,revision,title,state FROM work_items WHERE id=?1 AND project_id=?2",
+            params![id.to_string(),project.to_string()],
             |r| Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?,r.get(5)?)),
         ).optional()?;
         let (project_id,goal_id,goal_revision,revision,title,state) =
@@ -430,7 +430,7 @@ impl Store {
             Ok(Some(existing)) => {
                 let id:AttemptId=existing.parse()?;
                 drop(tx);
-                return self.attempt(id);
+                return self.attempt(project, id);
             }
             Err(Error::IdempotencyConflict) => {
                 log_rejection(&tx,project,"Attempt",&item_id.to_string(),
@@ -463,10 +463,10 @@ impl Store {
         Ok(attempt)
     }
 
-    pub fn attempt(&self, id: AttemptId) -> Result<Attempt> {
+    pub fn attempt(&self, project: ProjectId, id: AttemptId) -> Result<Attempt> {
         let row: Option<(String,String,i64,Option<String>,String)> = self.conn.query_row(
-            "SELECT project_id,work_item_id,work_item_revision,predecessor_id,state FROM attempts WHERE id=?1",
-            params![id.to_string()],
+            "SELECT project_id,work_item_id,work_item_revision,predecessor_id,state FROM attempts WHERE id=?1 AND project_id=?2",
+            params![id.to_string(),project.to_string()],
             |r| Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?)),
         ).optional()?;
         let (p,w,rev,prev,state) = row.ok_or(Error::NotFound("Attempt"))?;
@@ -592,7 +592,7 @@ impl Store {
             Ok(Some(existing)) => {
                 let id:EffectIntentId=existing.parse()?;
                 drop(tx);
-                return self.effect_intent(id);
+                return self.effect_intent(project, id);
             }
             Err(Error::IdempotencyConflict) => {
                 log_rejection(&tx,project,"EffectIntent",&attempt.to_string(),
@@ -626,11 +626,11 @@ impl Store {
         Ok(intent)
     }
 
-    pub fn effect_intent(&self,id:EffectIntentId)->Result<EffectIntent> {
+    pub fn effect_intent(&self,project:ProjectId,id:EffectIntentId)->Result<EffectIntent> {
         let row:Option<(String,String,i64,String,String,String,String)>=self.conn.query_row(
             "SELECT project_id,goal_id,goal_revision,attempt_id,idempotency_key,scope_digest,state
-             FROM effect_intents WHERE id=?1",
-            params![id.to_string()],
+             FROM effect_intents WHERE id=?1 AND project_id=?2",
+            params![id.to_string(),project.to_string()],
             |r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?,r.get(5)?,r.get(6)?)),
         ).optional()?;
         let (p,g,goal_revision,a,key,scope,state)=row.ok_or(Error::NotFound("EffectIntent"))?;
