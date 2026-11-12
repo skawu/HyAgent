@@ -30,8 +30,8 @@ fn t01_identical_names_never_share_goal_identity_or_decisions() {
     let decision = store.record_decision_source(project, first.id,
         "PROPOSED_APPROVAL", "human:original").unwrap();
     assert!(store.record_grant_reference(project, second.id, decision, "scope-a").is_err());
-    assert_eq!(store.goal(first.id).unwrap().state, "DRAFT");
-    assert_eq!(store.goal(second.id).unwrap().state, "DRAFT");
+    assert_eq!(store.goal(project,first.id).unwrap().state, "DRAFT");
+    assert_eq!(store.goal(project,second.id).unwrap().state, "DRAFT");
 }
 
 #[test]
@@ -42,7 +42,7 @@ fn t02_retries_are_independent_attempts_and_predecessor_is_scoped() {
     let retry = store.create_attempt(project, work.id, Some(first.id), "attempt-key-2").unwrap();
     assert_ne!(first.id, retry.id);
     assert_eq!(retry.predecessor, Some(first.id));
-    assert_eq!(store.attempt(first.id).unwrap().state, "CREATED_NOT_DISPATCHED");
+    assert_eq!(store.attempt(project,first.id).unwrap().state, "CREATED_NOT_DISPATCHED");
 
     let other = store.create_work_item(project, goal.id, goal.revision, "testing", "work-key-2").unwrap();
     assert!(matches!(
@@ -72,7 +72,7 @@ fn t03_cas_revision_race_has_one_winner_and_a_durable_rejection() {
     assert_eq!(outcomes.iter().filter(|r|r.is_ok()).count(), 1);
     assert_eq!(outcomes.iter().filter(|r|matches!(r,Err(Error::RevisionConflict{..}))).count(), 1);
     let db = Store::open(&path).unwrap();
-    assert_eq!(db.goal(goal.id).unwrap().revision, 2);
+    assert_eq!(db.goal(project,goal.id).unwrap().revision, 2);
     assert_eq!(db.rejection_count(project).unwrap(), 1);
     db.verify_event_chain(project).unwrap();
 }
@@ -101,8 +101,8 @@ fn t06_intent_is_durable_but_is_never_a_dispatched_effect() {
     let intent = store.record_effect_intent(project, goal.id, attempt.id,
         "intent-key-1", "sha256:exact-effects").unwrap();
     assert_eq!(intent.state, "INTENT_RECORDED");
-    assert_eq!(store.effect_intent(intent.id).unwrap().state, "INTENT_RECORDED");
-    assert_eq!(store.attempt(attempt.id).unwrap().state, "CREATED_NOT_DISPATCHED");
+    assert_eq!(store.effect_intent(project,intent.id).unwrap().state, "INTENT_RECORDED");
+    assert_eq!(store.attempt(project,attempt.id).unwrap().state, "CREATED_NOT_DISPATCHED");
 }
 
 #[test]
@@ -167,8 +167,8 @@ fn t09_backup_is_a_consistent_restorable_point_in_time() {
     store.backup_into(&backup).unwrap();
     assert!(store.backup_into(&backup).is_err());
     let restored = Store::open(backup).unwrap();
-    assert_eq!(restored.goal(goal.id).unwrap(), goal);
-    assert_eq!(restored.work_item(work.id).unwrap(), work);
+    assert_eq!(restored.goal(project,goal.id).unwrap(), goal);
+    assert_eq!(restored.work_item(project,work.id).unwrap(), work);
     assert_eq!(restored.verify_event_chain(project).unwrap(), event_count_before);
 }
 
@@ -178,7 +178,7 @@ fn t10_schema_migration_is_reentrant_and_refuses_future_version() {
     let count = store.verify_event_chain(project).unwrap();
     drop(store);
     let reopened = Store::open(&path).unwrap();
-    assert_eq!(reopened.goal(goal.id).unwrap(), goal);
+    assert_eq!(reopened.goal(project,goal.id).unwrap(), goal);
     assert_eq!(reopened.verify_event_chain(project).unwrap(), count);
     drop(reopened);
 
@@ -238,7 +238,7 @@ fn goal_revision_conflict_does_not_advance_work_or_discard_rejected_proposal() {
         Err(Error::RevisionConflict{expected:1,current:2})
     ));
     assert_eq!(store.rejection_count(project).unwrap(), 1);
-    assert_eq!(store.goal(goal.id).unwrap().revision, 2);
+    assert_eq!(store.goal(project,goal.id).unwrap().revision, 2);
     assert!(store.events(project).unwrap().iter().any(|e|e.event_kind=="REJECTED_PROPOSAL"));
 }
 
@@ -260,7 +260,7 @@ fn t13_stale_work_item_cannot_create_a_new_attempt_or_effect_intent() {
         Err(Error::RevisionConflict{expected:1,current:2})
     ));
     assert_eq!(store.rejection_count(project).unwrap(), 2);
-    assert_eq!(store.attempt(previous.id).unwrap().state, "CREATED_NOT_DISPATCHED");
+    assert_eq!(store.attempt(project,previous.id).unwrap().state, "CREATED_NOT_DISPATCHED");
     assert_eq!(store.verify_event_chain(project).unwrap(), store.events(project).unwrap().len());
 }
 
@@ -272,7 +272,7 @@ fn t14_intent_captures_the_exact_goal_revision_and_is_not_acknowledgment() {
     let intent = store.record_effect_intent(project, goal.id, attempt.id,
         "intent", "sha256:the-precise-effect-scope").unwrap();
     assert_eq!(intent.goal_revision, 1);
-    let readback = store.effect_intent(intent.id).unwrap();
+    let readback = store.effect_intent(project,intent.id).unwrap();
     assert_eq!(readback.goal_revision, goal.revision);
     assert_eq!(readback.state, "INTENT_RECORDED");
     assert!(store.events(project).unwrap().iter().any(|e|
@@ -300,4 +300,30 @@ fn t15_work_item_and_attempt_replay_are_idempotent_and_conflicts_audited() {
     ));
     assert_eq!(store.rejection_count(project).unwrap(), 2);
     assert_eq!(store.verify_event_chain(project).unwrap(), store.events(project).unwrap().len());
+}
+
+#[test]
+fn t16_foreign_project_read_is_not_a_public_identity_oracle() {
+    let (_temp, _path, mut store, project, goal) = setup();
+    let stranger = store.create_project("stranger").unwrap();
+    let work = store.create_work_item(project,goal.id,1,
+        "work with private scope","scope-work").unwrap();
+    let attempt = store.create_attempt(project,work.id,None,"scope-attempt").unwrap();
+    let intent = store.record_effect_intent(project,goal.id,attempt.id,
+        "scope-intent","sha256:scope").unwrap();
+
+    // All public getters require a ProjectId and query with BOTH keys,
+    // so a foreign caller cannot distinguish a guessed ID from nonexistent.
+    assert!(matches!(store.goal(stranger.id,goal.id),Err(Error::NotFound("Goal"))));
+    assert!(matches!(store.work_item(stranger.id,work.id),
+        Err(Error::NotFound("WorkItem"))));
+    assert!(matches!(store.attempt(stranger.id,attempt.id),
+        Err(Error::NotFound("Attempt"))));
+    assert!(matches!(store.effect_intent(stranger.id,intent.id),
+        Err(Error::NotFound("EffectIntent"))));
+
+    assert_eq!(store.goal(project,goal.id).unwrap().id,goal.id);
+    assert_eq!(store.work_item(project,work.id).unwrap().id,work.id);
+    assert_eq!(store.attempt(project,attempt.id).unwrap().id,attempt.id);
+    assert_eq!(store.effect_intent(project,intent.id).unwrap().id,intent.id);
 }
