@@ -360,13 +360,23 @@ impl Store {
         predecessor: Option<AttemptId>,
     ) -> Result<Attempt> {
         let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let item: Option<(String,i64)> = tx.query_row(
-            "SELECT project_id,revision FROM work_items WHERE id=?1",
+        let item: Option<(String,String,i64,i64)> = tx.query_row(
+            "SELECT project_id,goal_id,goal_revision,revision FROM work_items WHERE id=?1",
             params![item_id.to_string()],
-            |r| Ok((r.get(0)?,r.get(1)?)),
+            |r| Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?)),
         ).optional()?;
-        let (actual_project, item_revision) = item.ok_or(Error::NotFound("WorkItem"))?;
+        let (actual_project, parent_goal, bound_goal_revision, item_revision) =
+            item.ok_or(Error::NotFound("WorkItem"))?;
         if actual_project != project.to_string() { return Err(Error::ScopeMismatch); }
+        let current = current_goal_revision(&tx,project,parent_goal.parse()?)?;
+        if current != bound_goal_revision {
+            let detail = json!({"goal_id":parent_goal,"bound_revision":bound_goal_revision,
+                "current_revision":current}).to_string();
+            log_rejection(&tx,project,"Attempt",&item_id.to_string(),
+                "GOAL_REVISION_STALE",&detail)?;
+            tx.commit()?;
+            return Err(Error::RevisionConflict{expected:bound_goal_revision,current});
+        }
         if let Some(previous) = predecessor {
             let prior: Option<(String,String)> = tx.query_row(
                 "SELECT project_id,work_item_id FROM attempts WHERE id=?1",
@@ -498,53 +508,65 @@ impl Store {
     ) -> Result<EffectIntent> {
         required(idempotency_key,"EffectIntent idempotency key is required")?;
         required(exact_scope_digest,"Exact effect scope digest is required")?;
-        let fingerprint=digest_fields(&[
-            &project.to_string(),&goal.to_string(),&attempt.to_string(),exact_scope_digest,
-        ]);
         let tx=self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        current_goal_revision(&tx,project,goal)?;
-        let attempt_goal: Option<String> = tx.query_row(
-            "SELECT w.goal_id FROM attempts a JOIN work_items w ON a.work_item_id=w.id
+        let goal_revision=current_goal_revision(&tx,project,goal)?;
+        let bound: Option<(String,i64)> = tx.query_row(
+            "SELECT w.goal_id,w.goal_revision FROM attempts a
+             JOIN work_items w ON a.work_item_id=w.id
              WHERE a.id=?1 AND a.project_id=?2 AND w.project_id=?2",
-            params![attempt.to_string(),project.to_string()],|r|r.get(0),
+            params![attempt.to_string(),project.to_string()],
+            |r|Ok((r.get(0)?,r.get(1)?)),
         ).optional()?;
-        if attempt_goal.as_deref() != Some(goal.to_string().as_str()) {
-            return Err(Error::ScopeMismatch);
+        let (attempt_goal, bound_revision)=bound.ok_or(Error::ScopeMismatch)?;
+        if attempt_goal != goal.to_string() {return Err(Error::ScopeMismatch);}
+        if bound_revision != goal_revision {
+            let detail=json!({"attempt_id":attempt.to_string(),"bound_goal_revision":bound_revision,
+                "current_goal_revision":goal_revision,"scope_digest":exact_scope_digest}).to_string();
+            log_rejection(&tx,project,"EffectIntent",&attempt.to_string(),
+                "GOAL_REVISION_STALE",&detail)?;
+            tx.commit()?;
+            return Err(Error::RevisionConflict{expected:bound_revision,current:goal_revision});
         }
+        let fingerprint=digest_fields(&[
+            &project.to_string(),&goal.to_string(),&goal_revision.to_string(),
+            &attempt.to_string(),exact_scope_digest,
+        ]);
         if let Some(existing)=idempotent_lookup(&tx,project,"EFFECT_INTENT",idempotency_key,&fingerprint)? {
             let id: EffectIntentId=existing.parse()?;
             drop(tx);
             return self.effect_intent(id);
         }
         let intent=EffectIntent {
-            id:EffectIntentId::new(),project_id:project,goal_id:goal,attempt_id:attempt,
+            id:EffectIntentId::new(),project_id:project,goal_id:goal,
+            goal_revision,attempt_id:attempt,
             idempotency_key:idempotency_key.to_owned(),effect_scope_digest:exact_scope_digest.to_owned(),
             state:"INTENT_RECORDED".to_owned(),
         };
         tx.execute(
-            "INSERT INTO effect_intents (id,project_id,goal_id,attempt_id,idempotency_key,scope_digest,state,created_at_ms)
-             VALUES (?1,?2,?3,?4,?5,?6,'INTENT_RECORDED',?7)",
+            "INSERT INTO effect_intents (id,project_id,goal_id,goal_revision,attempt_id,idempotency_key,scope_digest,state,created_at_ms)
+             VALUES (?1,?2,?3,?4,?5,?6,?7,'INTENT_RECORDED',?8)",
             params![intent.id.to_string(),project.to_string(),goal.to_string(),
-                attempt.to_string(),idempotency_key,exact_scope_digest,now_ms()],
+                goal_revision,attempt.to_string(),idempotency_key,exact_scope_digest,now_ms()],
         )?;
         idempotent_insert(&tx,project,"EFFECT_INTENT",idempotency_key,&fingerprint,
             &intent.id.to_string())?;
         append_event(&tx,project,"EffectIntent",&intent.id.to_string(),"EFFECT_INTENT_RECORDED_NOT_SENT",
-            &json!({"attempt_id":attempt.to_string(),"scope_digest":exact_scope_digest}).to_string())?;
+            &json!({"attempt_id":attempt.to_string(),"goal_revision":goal_revision,
+                "scope_digest":exact_scope_digest}).to_string())?;
         tx.commit()?;
         Ok(intent)
     }
 
     pub fn effect_intent(&self,id:EffectIntentId)->Result<EffectIntent> {
-        let row:Option<(String,String,String,String,String,String)>=self.conn.query_row(
-            "SELECT project_id,goal_id,attempt_id,idempotency_key,scope_digest,state
+        let row:Option<(String,String,i64,String,String,String,String)>=self.conn.query_row(
+            "SELECT project_id,goal_id,goal_revision,attempt_id,idempotency_key,scope_digest,state
              FROM effect_intents WHERE id=?1",
             params![id.to_string()],
-            |r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?,r.get(5)?)),
+            |r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?,r.get(5)?,r.get(6)?)),
         ).optional()?;
-        let (p,g,a,key,scope,state)=row.ok_or(Error::NotFound("EffectIntent"))?;
-        Ok(EffectIntent{id,project_id:p.parse()?,goal_id:g.parse()?,attempt_id:a.parse()?,
-            idempotency_key:key,effect_scope_digest:scope,state})
+        let (p,g,goal_revision,a,key,scope,state)=row.ok_or(Error::NotFound("EffectIntent"))?;
+        Ok(EffectIntent{id,project_id:p.parse()?,goal_id:g.parse()?,goal_revision,
+            attempt_id:a.parse()?,idempotency_key:key,effect_scope_digest:scope,state})
     }
 
     /// Event history is append-only inside the WK-03 API and protected against
@@ -655,7 +677,8 @@ CREATE TABLE evidence(
 );
 CREATE TABLE effect_intents(
   id TEXT PRIMARY KEY,project_id TEXT NOT NULL REFERENCES projects(id),
-  goal_id TEXT NOT NULL REFERENCES goals(id),attempt_id TEXT NOT NULL REFERENCES attempts(id),
+  goal_id TEXT NOT NULL REFERENCES goals(id),goal_revision INTEGER NOT NULL CHECK(goal_revision>=1),
+  attempt_id TEXT NOT NULL REFERENCES attempts(id),
   idempotency_key TEXT NOT NULL,scope_digest TEXT NOT NULL,
   state TEXT NOT NULL CHECK(state='INTENT_RECORDED'),
   created_at_ms INTEGER NOT NULL
