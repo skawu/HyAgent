@@ -1,0 +1,697 @@
+use std::path::Path;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
+use serde_json::json;
+use sha2::{Digest, Sha256};
+use thiserror::Error;
+
+use crate::types::{
+    Attempt, AttemptId, DecisionId, EffectIntent, EffectIntentId, Event, EvidenceId,
+    Goal, GoalId, GrantRecordId, Project, ProjectId, WorkItem, WorkItemId,
+};
+
+#[derive(Debug, Error)]
+pub enum Error {
+    #[error("SQLite operation failed: {0}")]
+    Sql(#[from] rusqlite::Error),
+    #[error("I/O operation failed: {0}")]
+    Io(#[from] std::io::Error),
+    #[error("stored object identity is invalid: {0}")]
+    Uuid(#[from] uuid::Error),
+    #[error("invalid input: {0}")]
+    InvalidInput(&'static str),
+    #[error("object not found: {0}")]
+    NotFound(&'static str),
+    #[error("object is outside the requested project or parent identity")]
+    ScopeMismatch,
+    #[error("revision conflict: expected {expected}, current {current}")]
+    RevisionConflict { expected: i64, current: i64 },
+    #[error("idempotency key reused for a different request")]
+    IdempotencyConflict,
+    #[error("database schema version {0} is newer than this binary")]
+    NewerSchema(i64),
+    #[error("append-only audit digest mismatch at event {0}")]
+    AuditMismatch(i64),
+}
+pub type Result<T> = std::result::Result<T, Error>;
+
+/// Single local SQLite authority for WK-03 data. External side effects and ALLOW
+/// decisions are expressly absent. Open one Store per actor/process; SQLite
+/// serializes writes using an IMMEDIATE transaction with a finite busy timeout.
+pub struct Store {
+    conn: Connection,
+}
+
+fn now_ms() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis()
+        .min(i64::MAX as u128) as i64
+}
+
+fn required(value: &str, message: &'static str) -> Result<()> {
+    if value.trim().is_empty() {
+        Err(Error::InvalidInput(message))
+    } else {
+        Ok(())
+    }
+}
+
+fn digest_fields(fields: &[&str]) -> String {
+    let mut h = Sha256::new();
+    for field in fields {
+        h.update((field.len() as u64).to_be_bytes());
+        h.update(field.as_bytes());
+    }
+    format!("{:x}", h.finalize())
+}
+
+fn append_event(
+    tx: &Transaction<'_>,
+    project: ProjectId,
+    object_kind: &str,
+    object_id: &str,
+    event_kind: &str,
+    payload: &str,
+) -> Result<()> {
+    let project_key = project.to_string();
+    let previous: Option<String> = tx.query_row(
+        "SELECT digest FROM events WHERE project_id=?1 ORDER BY seq DESC LIMIT 1",
+        params![project_key],
+        |row| row.get(0),
+    ).optional()?;
+    let prev = previous.unwrap_or_else(|| "GENESIS".to_string());
+    let digest = digest_fields(&[
+        &prev, &project_key, object_kind, object_id, event_kind, payload,
+    ]);
+    tx.execute(
+        "INSERT INTO events (id,project_id,object_kind,object_id,event_kind,payload_json,previous_digest,digest,created_at_ms)
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
+        params![
+            uuid::Uuid::new_v4().to_string(), project_key,
+            object_kind, object_id, event_kind, payload, prev, digest, now_ms(),
+        ],
+    )?;
+    Ok(())
+}
+
+fn log_rejection(
+    tx: &Transaction<'_>,
+    project: ProjectId,
+    object_kind: &str,
+    object_id: &str,
+    reason: &str,
+    payload: &str,
+) -> Result<()> {
+    tx.execute(
+        "INSERT INTO rejected_proposals (id,project_id,object_kind,object_id,reason,payload_json,created_at_ms)
+         VALUES (?1,?2,?3,?4,?5,?6,?7)",
+        params![
+            uuid::Uuid::new_v4().to_string(), project.to_string(), object_kind,
+            object_id, reason, payload, now_ms(),
+        ],
+    )?;
+    append_event(tx, project, object_kind, object_id, "REJECTED_PROPOSAL", payload)
+}
+
+fn current_goal_revision(tx: &Transaction<'_>, project: ProjectId, goal: GoalId) -> Result<i64> {
+    let row: Option<(String, i64)> = tx.query_row(
+        "SELECT project_id,revision FROM goals WHERE id=?1",
+        params![goal.to_string()],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    ).optional()?;
+    match row {
+        None => Err(Error::NotFound("Goal")),
+        Some((actual_project, _)) if actual_project != project.to_string() => Err(Error::ScopeMismatch),
+        Some((_, revision)) => Ok(revision),
+    }
+}
+
+fn check_project(tx: &Transaction<'_>, project: ProjectId) -> Result<()> {
+    let found: Option<i64> = tx.query_row(
+        "SELECT 1 FROM projects WHERE id=?1",
+        params![project.to_string()],
+        |r| r.get(0),
+    ).optional()?;
+    if found.is_none() { Err(Error::NotFound("Project")) } else { Ok(()) }
+}
+
+fn idempotent_lookup(
+    tx: &Transaction<'_>,
+    project: ProjectId,
+    operation: &str,
+    key: &str,
+    fingerprint: &str,
+) -> Result<Option<String>> {
+    let prior: Option<(String, String)> = tx.query_row(
+        "SELECT fingerprint,object_id FROM idempotency WHERE project_id=?1 AND operation=?2 AND key=?3",
+        params![project.to_string(), operation, key],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    ).optional()?;
+    match prior {
+        None => Ok(None),
+        Some((old_hash, object_id)) if old_hash == fingerprint => Ok(Some(object_id)),
+        Some(_) => Err(Error::IdempotencyConflict),
+    }
+}
+
+fn idempotent_insert(
+    tx: &Transaction<'_>, project: ProjectId, operation: &str, key: &str,
+    fingerprint: &str, object_id: &str,
+) -> Result<()> {
+    tx.execute(
+        "INSERT INTO idempotency (project_id,operation,key,fingerprint,object_id) VALUES (?1,?2,?3,?4,?5)",
+        params![project.to_string(), operation, key, fingerprint, object_id],
+    )?;
+    Ok(())
+}
+
+impl Store {
+    pub fn open(path: impl AsRef<Path>) -> Result<Self> {
+        let mut conn = Connection::open(path)?;
+        conn.busy_timeout(Duration::from_secs(5))?;
+        conn.pragma_update(None, "foreign_keys", "ON")?;
+        conn.pragma_update(None, "journal_mode", "WAL")?;
+        conn.pragma_update(None, "synchronous", "FULL")?;
+        {
+            let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+            let version: i64 = tx.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+            if version > 1 { return Err(Error::NewerSchema(version)); }
+            if version == 0 {
+                tx.execute_batch(SCHEMA_V1)?;
+                tx.execute_batch("PRAGMA user_version = 1;")?;
+            }
+            tx.commit()?;
+        }
+        Ok(Self { conn })
+    }
+
+    pub fn create_project(&mut self, name: &str) -> Result<Project> {
+        required(name, "Project name is required")?;
+        let project = Project { id: ProjectId::new(), name: name.to_owned() };
+        let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        tx.execute(
+            "INSERT INTO projects (id,name,created_at_ms) VALUES (?1,?2,?3)",
+            params![project.id.to_string(), project.name, now_ms()],
+        )?;
+        append_event(&tx, project.id, "Project", &project.id.to_string(), "PROJECT_CREATED",
+            &json!({"name":project.name}).to_string())?;
+        tx.commit()?;
+        Ok(project)
+    }
+
+    pub fn project(&self, project_id: ProjectId) -> Result<Project> {
+        let name: Option<String> = self.conn.query_row(
+            "SELECT name FROM projects WHERE id=?1",
+            params![project_id.to_string()], |r| r.get(0),
+        ).optional()?;
+        name.map(|name| Project { id: project_id, name })
+            .ok_or(Error::NotFound("Project"))
+    }
+
+    /// A newly registered Goal is DRAFT, never Human-approved by this call.
+    /// The same project+operation+key+payload returns the original GoalId.
+    pub fn register_goal(
+        &mut self, project: ProjectId, title: &str, source_ref: &str,
+        owner_ref: &str, idempotency_key: &str,
+    ) -> Result<Goal> {
+        for (v, label) in [
+            (title, "Goal title is required"),
+            (source_ref, "Verifiable source reference is required"),
+            (owner_ref, "Owner reference is required"),
+            (idempotency_key, "Idempotency key is required"),
+        ] { required(v, label)?; }
+        let fingerprint = digest_fields(&[
+            &project.to_string(), "REGISTER_GOAL", title, source_ref, owner_ref,
+        ]);
+        let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        check_project(&tx, project)?;
+        if let Some(existing) = idempotent_lookup(
+            &tx, project, "REGISTER_GOAL", idempotency_key, &fingerprint,
+        )? {
+            let id: GoalId = existing.parse()?;
+            drop(tx);
+            return self.goal(id);
+        }
+        let goal = Goal {
+            id: GoalId::new(), project_id: project, revision: 1,
+            title: title.to_owned(), source_ref: source_ref.to_owned(),
+            owner_ref: owner_ref.to_owned(), state: "DRAFT".to_string(),
+        };
+        tx.execute(
+            "INSERT INTO goals (id,project_id,revision,title,source_ref,owner_ref,state,created_at_ms)
+             VALUES (?1,?2,1,?3,?4,?5,'DRAFT',?6)",
+            params![goal.id.to_string(), project.to_string(), title, source_ref, owner_ref, now_ms()],
+        )?;
+        tx.execute(
+            "INSERT INTO goal_revisions (goal_id,revision,title,source_ref,owner_ref,created_at_ms)
+             VALUES (?1,1,?2,?3,?4,?5)",
+            params![goal.id.to_string(), title, source_ref, owner_ref, now_ms()],
+        )?;
+        idempotent_insert(&tx, project, "REGISTER_GOAL", idempotency_key,
+            &fingerprint, &goal.id.to_string())?;
+        append_event(&tx, project, "Goal", &goal.id.to_string(), "GOAL_DRAFT_REGISTERED",
+            &json!({"revision":1,"source_ref":source_ref,"owner_ref":owner_ref}).to_string())?;
+        tx.commit()?;
+        Ok(goal)
+    }
+
+    pub fn goal(&self, id: GoalId) -> Result<Goal> {
+        let row: Option<(String, i64, String, String, String, String)> = self.conn.query_row(
+            "SELECT project_id,revision,title,source_ref,owner_ref,state FROM goals WHERE id=?1",
+            params![id.to_string()],
+            |r| Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?,r.get(5)?)),
+        ).optional()?;
+        let (project_id, revision, title, source_ref, owner_ref, state) =
+            row.ok_or(Error::NotFound("Goal"))?;
+        Ok(Goal { id, project_id: project_id.parse()?, revision, title,
+            source_ref, owner_ref, state })
+    }
+
+    /// CAS updates only a DRAFT record. An authoritatively approved baseline
+    /// cannot be created or changed by WK-03.
+    pub fn revise_goal_draft(
+        &mut self, project: ProjectId, id: GoalId, expected_revision: i64,
+        new_title: &str, new_source_ref: &str,
+    ) -> Result<Goal> {
+        required(new_title, "Draft title is required")?;
+        required(new_source_ref, "Source reference is required")?;
+        if expected_revision < 1 { return Err(Error::InvalidInput("Expected revision must be positive")); }
+        let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let current = current_goal_revision(&tx, project, id)?;
+        if current != expected_revision {
+            let evidence = json!({
+                "expected_revision":expected_revision,"current_revision":current,
+                "proposed_title":new_title,"proposed_source_ref":new_source_ref
+            }).to_string();
+            log_rejection(&tx, project, "Goal", &id.to_string(), "STALE_REVISION", &evidence)?;
+            tx.commit()?;
+            return Err(Error::RevisionConflict { expected: expected_revision, current });
+        }
+        let next = current.checked_add(1)
+            .ok_or(Error::InvalidInput("Goal revision overflow"))?;
+        let updated = tx.execute(
+            "UPDATE goals SET revision=?1,title=?2,source_ref=?3 WHERE id=?4 AND project_id=?5 AND revision=?6 AND state='DRAFT'",
+            params![next, new_title, new_source_ref, id.to_string(), project.to_string(), current],
+        )?;
+        if updated != 1 { return Err(Error::InvalidInput("Only DRAFT goals may be revised")); }
+        let owner: String = tx.query_row(
+            "SELECT owner_ref FROM goals WHERE id=?1",
+            params![id.to_string()], |r| r.get(0),
+        )?;
+        tx.execute(
+            "INSERT INTO goal_revisions (goal_id,revision,title,source_ref,owner_ref,created_at_ms)
+             VALUES (?1,?2,?3,?4,?5,?6)",
+            params![id.to_string(), next, new_title, new_source_ref, owner, now_ms()],
+        )?;
+        append_event(&tx, project, "Goal", &id.to_string(), "GOAL_DRAFT_REVISED",
+            &json!({"previous_revision":current,"revision":next,"source_ref":new_source_ref}).to_string())?;
+        tx.commit()?;
+        self.goal(id)
+    }
+
+    pub fn create_work_item(
+        &mut self, project: ProjectId, goal: GoalId, expected_goal_revision: i64,
+        title: &str,
+    ) -> Result<WorkItem> {
+        required(title, "WorkItem title is required")?;
+        let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let current = current_goal_revision(&tx, project, goal)?;
+        if expected_goal_revision != current {
+            let payload = json!({"expected_revision":expected_goal_revision,"current_revision":current,
+                "title":title}).to_string();
+            log_rejection(&tx, project, "WorkItem", &goal.to_string(), "GOAL_REVISION_STALE", &payload)?;
+            tx.commit()?;
+            return Err(Error::RevisionConflict { expected: expected_goal_revision, current });
+        }
+        let item = WorkItem {
+            id: WorkItemId::new(), project_id: project, goal_id: goal,
+            goal_revision: current, revision: 1, title: title.to_owned(),
+            state: "DRAFT".to_string(),
+        };
+        tx.execute(
+            "INSERT INTO work_items (id,project_id,goal_id,goal_revision,revision,title,state,created_at_ms)
+             VALUES (?1,?2,?3,?4,1,?5,'DRAFT',?6)",
+            params![item.id.to_string(),project.to_string(),goal.to_string(),current,title,now_ms()],
+        )?;
+        append_event(&tx, project, "WorkItem", &item.id.to_string(), "WORK_ITEM_DRAFT_CREATED",
+            &json!({"goal_id":goal.to_string(),"goal_revision":current}).to_string())?;
+        tx.commit()?;
+        Ok(item)
+    }
+
+    pub fn work_item(&self, id: WorkItemId) -> Result<WorkItem> {
+        let row: Option<(String,String,i64,i64,String,String)> = self.conn.query_row(
+            "SELECT project_id,goal_id,goal_revision,revision,title,state FROM work_items WHERE id=?1",
+            params![id.to_string()],
+            |r| Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?,r.get(5)?)),
+        ).optional()?;
+        let (project_id,goal_id,goal_revision,revision,title,state) =
+            row.ok_or(Error::NotFound("WorkItem"))?;
+        Ok(WorkItem { id, project_id:project_id.parse()?,goal_id:goal_id.parse()?,
+            goal_revision,revision,title,state })
+    }
+
+    /// Attempt creation is never a dispatch. A retry is a new AttemptId.
+    pub fn create_attempt(
+        &mut self, project: ProjectId, item_id: WorkItemId,
+        predecessor: Option<AttemptId>,
+    ) -> Result<Attempt> {
+        let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let item: Option<(String,i64)> = tx.query_row(
+            "SELECT project_id,revision FROM work_items WHERE id=?1",
+            params![item_id.to_string()],
+            |r| Ok((r.get(0)?,r.get(1)?)),
+        ).optional()?;
+        let (actual_project, item_revision) = item.ok_or(Error::NotFound("WorkItem"))?;
+        if actual_project != project.to_string() { return Err(Error::ScopeMismatch); }
+        if let Some(previous) = predecessor {
+            let prior: Option<(String,String)> = tx.query_row(
+                "SELECT project_id,work_item_id FROM attempts WHERE id=?1",
+                params![previous.to_string()],
+                |r| Ok((r.get(0)?,r.get(1)?)),
+            ).optional()?;
+            match prior {
+                Some((p,w)) if p == project.to_string() && w == item_id.to_string() => {}
+                _ => return Err(Error::ScopeMismatch),
+            }
+        }
+        let attempt = Attempt {
+            id: AttemptId::new(),project_id:project,work_item_id:item_id,
+            work_item_revision:item_revision,predecessor,
+            state:"CREATED_NOT_DISPATCHED".to_string(),
+        };
+        tx.execute(
+            "INSERT INTO attempts (id,project_id,work_item_id,work_item_revision,predecessor_id,state,created_at_ms)
+             VALUES (?1,?2,?3,?4,?5,'CREATED_NOT_DISPATCHED',?6)",
+            params![attempt.id.to_string(),project.to_string(),item_id.to_string(),
+                item_revision,predecessor.map(|x|x.to_string()),now_ms()],
+        )?;
+        append_event(&tx, project, "Attempt", &attempt.id.to_string(), "ATTEMPT_CREATED_NOT_DISPATCHED",
+            &json!({"work_item_id":item_id.to_string(),
+                "work_item_revision":item_revision,"predecessor":predecessor.map(|x|x.to_string())}).to_string())?;
+        tx.commit()?;
+        Ok(attempt)
+    }
+
+    pub fn attempt(&self, id: AttemptId) -> Result<Attempt> {
+        let row: Option<(String,String,i64,Option<String>,String)> = self.conn.query_row(
+            "SELECT project_id,work_item_id,work_item_revision,predecessor_id,state FROM attempts WHERE id=?1",
+            params![id.to_string()],
+            |r| Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?)),
+        ).optional()?;
+        let (p,w,rev,prev,state) = row.ok_or(Error::NotFound("Attempt"))?;
+        Ok(Attempt { id,project_id:p.parse()?,work_item_id:w.parse()?,
+            work_item_revision:rev,predecessor:prev.map(|s|s.parse()).transpose()?,state })
+    }
+
+    /// Persist a source of a decision as UNVERIFIED. WK-03 never turns it into
+    /// Human approval or a live authorizing decision.
+    pub fn record_decision_source(
+        &mut self, project: ProjectId, goal: GoalId, kind: &str, source_ref: &str,
+    ) -> Result<DecisionId> {
+        required(kind, "Decision kind is required")?;
+        required(source_ref, "Decision source is required")?;
+        let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        current_goal_revision(&tx, project, goal)?;
+        let id = DecisionId::new();
+        tx.execute(
+            "INSERT INTO decisions (id,project_id,goal_id,kind,source_ref,verification_state,created_at_ms)
+             VALUES (?1,?2,?3,?4,?5,'UNVERIFIED',?6)",
+            params![id.to_string(),project.to_string(),goal.to_string(),kind,source_ref,now_ms()],
+        )?;
+        append_event(&tx,project,"Decision",&id.to_string(),"DECISION_SOURCE_UNVERIFIED",
+            &json!({"goal_id":goal.to_string(),"source_ref":source_ref}).to_string())?;
+        tx.commit()?;
+        Ok(id)
+    }
+
+    /// Passive provenance record only; not a permit and no ALLOW gate exists here.
+    pub fn record_grant_reference(
+        &mut self, project: ProjectId, goal: GoalId, decision: DecisionId,
+        scope_digest: &str,
+    ) -> Result<GrantRecordId> {
+        required(scope_digest, "Exact scope digest is required")?;
+        let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        current_goal_revision(&tx, project, goal)?;
+        let decision_goal: Option<String> = tx.query_row(
+            "SELECT goal_id FROM decisions WHERE id=?1 AND project_id=?2",
+            params![decision.to_string(),project.to_string()],|r|r.get(0),
+        ).optional()?;
+        if decision_goal.as_deref() != Some(goal.to_string().as_str()) {
+            return Err(Error::ScopeMismatch);
+        }
+        let id=GrantRecordId::new();
+        tx.execute(
+            "INSERT INTO grant_records (id,project_id,goal_id,decision_id,scope_digest,state,created_at_ms)
+             VALUES (?1,?2,?3,?4,?5,'RECORDED_UNVERIFIED',?6)",
+            params![id.to_string(),project.to_string(),goal.to_string(),decision.to_string(),
+                scope_digest,now_ms()],
+        )?;
+        append_event(&tx,project,"GrantRecord",&id.to_string(),"GRANT_REFERENCE_UNVERIFIED",
+            &json!({"decision_id":decision.to_string(),"scope_digest":scope_digest}).to_string())?;
+        tx.commit()?;
+        Ok(id)
+    }
+
+    /// Evidence remains UNVERIFIED even when its source_kind is TOOL_LOG or
+    /// HUMAN_DECISION_SOURCE. Verification/acceptance is a different authority.
+    pub fn record_evidence(
+        &mut self, project: ProjectId, goal: GoalId, attempt: Option<AttemptId>,
+        source_kind: &str, source_ref: &str, claimed_digest: &str,
+    ) -> Result<EvidenceId> {
+        for (v,label) in [(source_kind,"Evidence source kind is required"),
+            (source_ref,"Evidence source reference is required"),
+            (claimed_digest,"Evidence digest is required")] { required(v,label)?; }
+        let tx=self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        current_goal_revision(&tx,project,goal)?;
+        if let Some(attempt_id)=attempt {
+            let attempt_goal: Option<String> = tx.query_row(
+                "SELECT w.goal_id FROM attempts a JOIN work_items w ON a.work_item_id=w.id
+                 WHERE a.id=?1 AND a.project_id=?2 AND w.project_id=?2",
+                params![attempt_id.to_string(),project.to_string()],|r|r.get(0),
+            ).optional()?;
+            if attempt_goal.as_deref() != Some(goal.to_string().as_str()) {
+                return Err(Error::ScopeMismatch);
+            }
+        }
+        let id=EvidenceId::new();
+        tx.execute(
+            "INSERT INTO evidence (id,project_id,goal_id,attempt_id,source_kind,source_ref,claimed_digest,verification_state,created_at_ms)
+             VALUES (?1,?2,?3,?4,?5,?6,?7,'UNVERIFIED',?8)",
+            params![id.to_string(),project.to_string(),goal.to_string(),
+                attempt.map(|a|a.to_string()),source_kind,source_ref,claimed_digest,now_ms()],
+        )?;
+        append_event(&tx,project,"Evidence",&id.to_string(),"EVIDENCE_UNVERIFIED",
+            &json!({"source_kind":source_kind,"source_ref":source_ref}).to_string())?;
+        tx.commit()?;
+        Ok(id)
+    }
+
+    /// Write-before-effect metadata ONLY. No process launch, network call,
+    /// Git write or external action is reachable from this method.
+    pub fn record_effect_intent(
+        &mut self, project: ProjectId, goal: GoalId, attempt: AttemptId,
+        idempotency_key: &str, exact_scope_digest: &str,
+    ) -> Result<EffectIntent> {
+        required(idempotency_key,"EffectIntent idempotency key is required")?;
+        required(exact_scope_digest,"Exact effect scope digest is required")?;
+        let fingerprint=digest_fields(&[
+            &project.to_string(),&goal.to_string(),&attempt.to_string(),exact_scope_digest,
+        ]);
+        let tx=self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        current_goal_revision(&tx,project,goal)?;
+        let attempt_goal: Option<String> = tx.query_row(
+            "SELECT w.goal_id FROM attempts a JOIN work_items w ON a.work_item_id=w.id
+             WHERE a.id=?1 AND a.project_id=?2 AND w.project_id=?2",
+            params![attempt.to_string(),project.to_string()],|r|r.get(0),
+        ).optional()?;
+        if attempt_goal.as_deref() != Some(goal.to_string().as_str()) {
+            return Err(Error::ScopeMismatch);
+        }
+        if let Some(existing)=idempotent_lookup(&tx,project,"EFFECT_INTENT",idempotency_key,&fingerprint)? {
+            let id: EffectIntentId=existing.parse()?;
+            drop(tx);
+            return self.effect_intent(id);
+        }
+        let intent=EffectIntent {
+            id:EffectIntentId::new(),project_id:project,goal_id:goal,attempt_id:attempt,
+            idempotency_key:idempotency_key.to_owned(),effect_scope_digest:exact_scope_digest.to_owned(),
+            state:"INTENT_RECORDED".to_owned(),
+        };
+        tx.execute(
+            "INSERT INTO effect_intents (id,project_id,goal_id,attempt_id,idempotency_key,scope_digest,state,created_at_ms)
+             VALUES (?1,?2,?3,?4,?5,?6,'INTENT_RECORDED',?7)",
+            params![intent.id.to_string(),project.to_string(),goal.to_string(),
+                attempt.to_string(),idempotency_key,exact_scope_digest,now_ms()],
+        )?;
+        idempotent_insert(&tx,project,"EFFECT_INTENT",idempotency_key,&fingerprint,
+            &intent.id.to_string())?;
+        append_event(&tx,project,"EffectIntent",&intent.id.to_string(),"EFFECT_INTENT_RECORDED_NOT_SENT",
+            &json!({"attempt_id":attempt.to_string(),"scope_digest":exact_scope_digest}).to_string())?;
+        tx.commit()?;
+        Ok(intent)
+    }
+
+    pub fn effect_intent(&self,id:EffectIntentId)->Result<EffectIntent> {
+        let row:Option<(String,String,String,String,String,String)>=self.conn.query_row(
+            "SELECT project_id,goal_id,attempt_id,idempotency_key,scope_digest,state
+             FROM effect_intents WHERE id=?1",
+            params![id.to_string()],
+            |r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?,r.get(5)?)),
+        ).optional()?;
+        let (p,g,a,key,scope,state)=row.ok_or(Error::NotFound("EffectIntent"))?;
+        Ok(EffectIntent{id,project_id:p.parse()?,goal_id:g.parse()?,attempt_id:a.parse()?,
+            idempotency_key:key,effect_scope_digest:scope,state})
+    }
+
+    /// Event history is append-only inside the WK-03 API and protected against
+    /// ordinary SQLite UPDATE/DELETE by triggers. Digest is integrity, not an
+    /// externally signed authority or protection against DB-administrator tampering.
+    pub fn events(&self,project:ProjectId)->Result<Vec<Event>> {
+        self.project(project)?;
+        let mut stmt=self.conn.prepare(
+            "SELECT seq,project_id,object_kind,object_id,event_kind,payload_json,previous_digest,digest
+             FROM events WHERE project_id=?1 ORDER BY seq ASC")?;
+        let rows=stmt.query_map(params![project.to_string()],|r|{
+            Ok((r.get::<_,i64>(0)?,r.get::<_,String>(1)?,
+                r.get::<_,String>(2)?,r.get::<_,String>(3)?,r.get::<_,String>(4)?,
+                r.get::<_,String>(5)?,r.get::<_,String>(6)?,r.get::<_,String>(7)?))
+        })?;
+        let mut out=Vec::new();
+        for row in rows {
+            let (seq,p,kind,id,event_kind,payload,previous_digest,digest)=row?;
+            out.push(Event{seq,project_id:p.parse()?,object_kind:kind,object_id:id,
+                event_kind,payload_json:payload,previous_digest,digest});
+        }
+        Ok(out)
+    }
+
+    pub fn verify_event_chain(&self,project:ProjectId)->Result<usize> {
+        let mut prev="GENESIS".to_string();
+        let events=self.events(project)?;
+        for e in &events {
+            let expected=digest_fields(&[
+                &prev,&project.to_string(),&e.object_kind,&e.object_id,
+                &e.event_kind,&e.payload_json,
+            ]);
+            if e.previous_digest!=prev || e.digest!=expected {
+                return Err(Error::AuditMismatch(e.seq));
+            }
+            prev=e.digest.clone();
+        }
+        Ok(events.len())
+    }
+
+    pub fn rejection_count(&self,project:ProjectId)->Result<i64> {
+        self.project(project)?;
+        Ok(self.conn.query_row(
+            "SELECT COUNT(*) FROM rejected_proposals WHERE project_id=?1",
+            params![project.to_string()],|r|r.get(0),
+        )?)
+    }
+
+    /// Creates a consistent SQLite point-in-time snapshot; does not replace an
+    /// existing destination or make a claim about other distributed services.
+    pub fn backup_into(&self,destination:impl AsRef<Path>)->Result<()> {
+        let path=destination.as_ref();
+        if path.exists() {return Err(Error::InvalidInput("Backup destination already exists"));}
+        let path_str=path.to_str().ok_or(Error::InvalidInput("Backup path must be UTF-8"))?;
+        self.conn.execute("VACUUM INTO ?1",params![path_str])?;
+        let verify=Connection::open(path)?;
+        let quick_check:String=verify.query_row("PRAGMA quick_check",[],|r|r.get(0))?;
+        if quick_check!="ok" {return Err(Error::InvalidInput("Backup integrity check failed"));}
+        Ok(())
+    }
+}
+
+const SCHEMA_V1: &str = r#"
+CREATE TABLE projects(
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at_ms INTEGER NOT NULL
+);
+CREATE TABLE goals(
+  id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id),
+  revision INTEGER NOT NULL CHECK(revision>=1),title TEXT NOT NULL,
+  source_ref TEXT NOT NULL,owner_ref TEXT NOT NULL,
+  state TEXT NOT NULL CHECK(state='DRAFT'),created_at_ms INTEGER NOT NULL
+);
+CREATE TABLE goal_revisions(
+  goal_id TEXT NOT NULL REFERENCES goals(id),revision INTEGER NOT NULL CHECK(revision>=1),
+  title TEXT NOT NULL,source_ref TEXT NOT NULL,owner_ref TEXT NOT NULL,
+  created_at_ms INTEGER NOT NULL,PRIMARY KEY(goal_id,revision)
+);
+CREATE TABLE work_items(
+  id TEXT PRIMARY KEY,project_id TEXT NOT NULL REFERENCES projects(id),
+  goal_id TEXT NOT NULL REFERENCES goals(id),goal_revision INTEGER NOT NULL,
+  revision INTEGER NOT NULL CHECK(revision>=1),title TEXT NOT NULL,
+  state TEXT NOT NULL CHECK(state='DRAFT'),created_at_ms INTEGER NOT NULL
+);
+CREATE TABLE attempts(
+  id TEXT PRIMARY KEY,project_id TEXT NOT NULL REFERENCES projects(id),
+  work_item_id TEXT NOT NULL REFERENCES work_items(id),work_item_revision INTEGER NOT NULL,
+  predecessor_id TEXT REFERENCES attempts(id),
+  state TEXT NOT NULL CHECK(state='CREATED_NOT_DISPATCHED'),created_at_ms INTEGER NOT NULL
+);
+CREATE TABLE decisions(
+  id TEXT PRIMARY KEY,project_id TEXT NOT NULL REFERENCES projects(id),
+  goal_id TEXT NOT NULL REFERENCES goals(id),kind TEXT NOT NULL,source_ref TEXT NOT NULL,
+  verification_state TEXT NOT NULL CHECK(verification_state='UNVERIFIED'),
+  created_at_ms INTEGER NOT NULL
+);
+CREATE TABLE grant_records(
+  id TEXT PRIMARY KEY,project_id TEXT NOT NULL REFERENCES projects(id),
+  goal_id TEXT NOT NULL REFERENCES goals(id),decision_id TEXT NOT NULL REFERENCES decisions(id),
+  scope_digest TEXT NOT NULL,state TEXT NOT NULL CHECK(state='RECORDED_UNVERIFIED'),
+  created_at_ms INTEGER NOT NULL
+);
+CREATE TABLE evidence(
+  id TEXT PRIMARY KEY,project_id TEXT NOT NULL REFERENCES projects(id),
+  goal_id TEXT NOT NULL REFERENCES goals(id),attempt_id TEXT REFERENCES attempts(id),
+  source_kind TEXT NOT NULL,source_ref TEXT NOT NULL,claimed_digest TEXT NOT NULL,
+  verification_state TEXT NOT NULL CHECK(verification_state='UNVERIFIED'),
+  created_at_ms INTEGER NOT NULL
+);
+CREATE TABLE effect_intents(
+  id TEXT PRIMARY KEY,project_id TEXT NOT NULL REFERENCES projects(id),
+  goal_id TEXT NOT NULL REFERENCES goals(id),attempt_id TEXT NOT NULL REFERENCES attempts(id),
+  idempotency_key TEXT NOT NULL,scope_digest TEXT NOT NULL,
+  state TEXT NOT NULL CHECK(state='INTENT_RECORDED'),
+  created_at_ms INTEGER NOT NULL
+);
+CREATE TABLE idempotency(
+  project_id TEXT NOT NULL REFERENCES projects(id),operation TEXT NOT NULL,
+  key TEXT NOT NULL,fingerprint TEXT NOT NULL,object_id TEXT NOT NULL,
+  PRIMARY KEY(project_id,operation,key)
+);
+CREATE TABLE events(
+  seq INTEGER PRIMARY KEY AUTOINCREMENT,id TEXT NOT NULL UNIQUE,
+  project_id TEXT NOT NULL REFERENCES projects(id),
+  object_kind TEXT NOT NULL,object_id TEXT NOT NULL,event_kind TEXT NOT NULL,
+  payload_json TEXT NOT NULL,previous_digest TEXT NOT NULL,
+  digest TEXT NOT NULL,created_at_ms INTEGER NOT NULL
+);
+CREATE INDEX events_project_seq ON events(project_id,seq);
+CREATE TABLE rejected_proposals(
+  id TEXT PRIMARY KEY,project_id TEXT NOT NULL REFERENCES projects(id),
+  object_kind TEXT NOT NULL,object_id TEXT NOT NULL,
+  reason TEXT NOT NULL,payload_json TEXT NOT NULL,created_at_ms INTEGER NOT NULL
+);
+CREATE TRIGGER protect_goal_revision_update BEFORE UPDATE ON goal_revisions BEGIN SELECT RAISE(ABORT,'append-only'); END;
+CREATE TRIGGER protect_goal_revision_delete BEFORE DELETE ON goal_revisions BEGIN SELECT RAISE(ABORT,'append-only'); END;
+CREATE TRIGGER protect_attempt_update BEFORE UPDATE ON attempts BEGIN SELECT RAISE(ABORT,'append-only'); END;
+CREATE TRIGGER protect_attempt_delete BEFORE DELETE ON attempts BEGIN SELECT RAISE(ABORT,'append-only'); END;
+CREATE TRIGGER protect_decision_update BEFORE UPDATE ON decisions BEGIN SELECT RAISE(ABORT,'append-only'); END;
+CREATE TRIGGER protect_decision_delete BEFORE DELETE ON decisions BEGIN SELECT RAISE(ABORT,'append-only'); END;
+CREATE TRIGGER protect_grant_update BEFORE UPDATE ON grant_records BEGIN SELECT RAISE(ABORT,'append-only'); END;
+CREATE TRIGGER protect_grant_delete BEFORE DELETE ON grant_records BEGIN SELECT RAISE(ABORT,'append-only'); END;
+CREATE TRIGGER protect_evidence_update BEFORE UPDATE ON evidence BEGIN SELECT RAISE(ABORT,'append-only'); END;
+CREATE TRIGGER protect_evidence_delete BEFORE DELETE ON evidence BEGIN SELECT RAISE(ABORT,'append-only'); END;
+CREATE TRIGGER protect_intent_update BEFORE UPDATE ON effect_intents BEGIN SELECT RAISE(ABORT,'append-only'); END;
+CREATE TRIGGER protect_intent_delete BEFORE DELETE ON effect_intents BEGIN SELECT RAISE(ABORT,'append-only'); END;
+CREATE TRIGGER protect_event_update BEFORE UPDATE ON events BEGIN SELECT RAISE(ABORT,'append-only'); END;
+CREATE TRIGGER protect_event_delete BEFORE DELETE ON events BEGIN SELECT RAISE(ABORT,'append-only'); END;
+CREATE TRIGGER protect_rejection_update BEFORE UPDATE ON rejected_proposals BEGIN SELECT RAISE(ABORT,'append-only'); END;
+CREATE TRIGGER protect_rejection_delete BEFORE DELETE ON rejected_proposals BEGIN SELECT RAISE(ABORT,'append-only'); END;
+"#;
