@@ -324,9 +324,10 @@ impl Store {
 
     pub fn create_work_item(
         &mut self, project: ProjectId, goal: GoalId, expected_goal_revision: i64,
-        title: &str,
+        title: &str, idempotency_key: &str,
     ) -> Result<WorkItem> {
         required(title, "WorkItem title is required")?;
+        required(idempotency_key, "WorkItem idempotency key is required")?;
         let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let current = current_goal_revision(&tx, project, goal)?;
         if expected_goal_revision != current {
@@ -335,6 +336,26 @@ impl Store {
             log_rejection(&tx, project, "WorkItem", &goal.to_string(), "GOAL_REVISION_STALE", &payload)?;
             tx.commit()?;
             return Err(Error::RevisionConflict { expected: expected_goal_revision, current });
+        }
+        let fingerprint=digest_fields(&[
+            &project.to_string(),&goal.to_string(),&current.to_string(),title,
+        ]);
+        match idempotent_lookup(&tx,project,"WORK_ITEM",idempotency_key,&fingerprint) {
+            Ok(Some(existing)) => {
+                let id:WorkItemId=existing.parse()?;
+                drop(tx);
+                return self.work_item(id);
+            }
+            Err(Error::IdempotencyConflict) => {
+                log_rejection(&tx,project,"WorkItem",&goal.to_string(),
+                    "IDEMPOTENCY_KEY_REUSE",
+                    &json!({"key":idempotency_key,"goal_revision":current,
+                        "title":title,"fingerprint":fingerprint}).to_string())?;
+                tx.commit()?;
+                return Err(Error::IdempotencyConflict);
+            }
+            Err(e) => return Err(e),
+            Ok(None) => {}
         }
         let item = WorkItem {
             id: WorkItemId::new(), project_id: project, goal_id: goal,
@@ -346,6 +367,8 @@ impl Store {
              VALUES (?1,?2,?3,?4,1,?5,'DRAFT',?6)",
             params![item.id.to_string(),project.to_string(),goal.to_string(),current,title,now_ms()],
         )?;
+        idempotent_insert(&tx,project,"WORK_ITEM",idempotency_key,
+            &fingerprint,&item.id.to_string())?;
         append_event(&tx, project, "WorkItem", &item.id.to_string(), "WORK_ITEM_DRAFT_CREATED",
             &json!({"goal_id":goal.to_string(),"goal_revision":current}).to_string())?;
         tx.commit()?;
@@ -367,8 +390,9 @@ impl Store {
     /// Attempt creation is never a dispatch. A retry is a new AttemptId.
     pub fn create_attempt(
         &mut self, project: ProjectId, item_id: WorkItemId,
-        predecessor: Option<AttemptId>,
+        predecessor: Option<AttemptId>, idempotency_key: &str,
     ) -> Result<Attempt> {
+        required(idempotency_key, "Attempt idempotency key is required")?;
         let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let item: Option<(String,String,i64,i64)> = tx.query_row(
             "SELECT project_id,goal_id,goal_revision,revision FROM work_items WHERE id=?1",
@@ -398,6 +422,27 @@ impl Store {
                 _ => return Err(Error::ScopeMismatch),
             }
         }
+        let predecessor_key=predecessor.map(|x|x.to_string()).unwrap_or_default();
+        let fingerprint=digest_fields(&[
+            &project.to_string(),&item_id.to_string(),&item_revision.to_string(),&predecessor_key,
+        ]);
+        match idempotent_lookup(&tx,project,"ATTEMPT",idempotency_key,&fingerprint) {
+            Ok(Some(existing)) => {
+                let id:AttemptId=existing.parse()?;
+                drop(tx);
+                return self.attempt(id);
+            }
+            Err(Error::IdempotencyConflict) => {
+                log_rejection(&tx,project,"Attempt",&item_id.to_string(),
+                    "IDEMPOTENCY_KEY_REUSE",
+                    &json!({"key":idempotency_key,"work_item_revision":item_revision,
+                        "predecessor":predecessor_key,"fingerprint":fingerprint}).to_string())?;
+                tx.commit()?;
+                return Err(Error::IdempotencyConflict);
+            }
+            Err(e) => return Err(e),
+            Ok(None) => {}
+        }
         let attempt = Attempt {
             id: AttemptId::new(),project_id:project,work_item_id:item_id,
             work_item_revision:item_revision,predecessor,
@@ -409,6 +454,8 @@ impl Store {
             params![attempt.id.to_string(),project.to_string(),item_id.to_string(),
                 item_revision,predecessor.map(|x|x.to_string()),now_ms()],
         )?;
+        idempotent_insert(&tx,project,"ATTEMPT",idempotency_key,
+            &fingerprint,&attempt.id.to_string())?;
         append_event(&tx, project, "Attempt", &attempt.id.to_string(), "ATTEMPT_CREATED_NOT_DISPATCHED",
             &json!({"work_item_id":item_id.to_string(),
                 "work_item_revision":item_revision,"predecessor":predecessor.map(|x|x.to_string())}).to_string())?;
