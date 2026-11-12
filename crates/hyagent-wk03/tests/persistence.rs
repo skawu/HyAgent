@@ -126,6 +126,10 @@ fn t07_idempotent_replay_does_not_duplicate_records_or_accept_changed_payload() 
         store.record_effect_intent(project, goal.id, attempt.id, "same-key", "sha256:B"),
         Err(Error::IdempotencyConflict)
     ));
+    assert_eq!(store.rejection_count(project).unwrap(), 2);
+    assert!(store.events(project).unwrap().iter().filter(|e|
+        e.event_kind=="REJECTED_PROPOSAL").count()==2);
+    store.verify_event_chain(project).unwrap();
 }
 
 #[test]
