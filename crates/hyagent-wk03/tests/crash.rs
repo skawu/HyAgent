@@ -31,7 +31,7 @@ fn t05_killed_process_cannot_publish_half_a_transaction() {
         let _=child.wait();
         panic!("crash probe did not reach uncommitted transaction");
     }
-    assert_eq!(std::fs::read(&marker).unwrap(),b"UNCOMMITTED");
+    assert_eq!(std::fs::read(&marker).unwrap().as_slice(), b"UNCOMMITTED");
 
     child.kill().expect("terminate writer before commit");
     let _=child.wait().expect("reap killed probe");
