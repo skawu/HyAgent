@@ -85,6 +85,8 @@ pub struct EffectIntent {
     pub id: EffectIntentId,
     pub project_id: ProjectId,
     pub goal_id: GoalId,
+    /// Bound to the authoritative Goal draft revision at intent registration.
+    pub goal_revision: i64,
     pub attempt_id: AttemptId,
     pub idempotency_key: String,
     pub effect_scope_digest: String,
