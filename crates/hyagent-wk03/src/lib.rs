@@ -1,0 +1,14 @@
+//! WK-03 is **persistence only**. No UI, Agent runtime, permit issuance, OS process,
+//! Git write, network transport, approval or external action can be performed by this crate.
+//!
+//! Human approved a bounded implementation exception on 2026-11-12 (HyAgent #149/#151).
+//! A persisted draft, decision source, GrantRecord or EffectIntent is **not** an ALLOW.
+
+mod store;
+mod types;
+
+pub use store::{Error, Result, Store};
+pub use types::{
+    Attempt, AttemptId, DecisionId, EffectIntent, EffectIntentId, Event, EvidenceId,
+    Goal, GoalId, GrantRecordId, Project, ProjectId, WorkItem, WorkItemId,
+};
