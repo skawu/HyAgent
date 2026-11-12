@@ -1,0 +1,239 @@
+use std::path::PathBuf;
+use std::sync::{Arc, Barrier};
+use std::thread;
+
+use hyagent_wk03::{AttemptId, Error, Goal, ProjectId, Store};
+use rusqlite::{params, Connection};
+use tempfile::TempDir;
+
+fn setup() -> (TempDir, PathBuf, Store, ProjectId, Goal) {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("hyagent.sqlite");
+    let mut store = Store::open(&path).unwrap();
+    let project = store.create_project("engineering").unwrap();
+    let goal = store.register_goal(project.id, "stable goal", "source:human-1",
+        "owner:team", "goal-create-1").unwrap();
+    (temp, path, store, project.id, goal)
+}
+
+#[test]
+fn t01_identical_names_never_share_goal_identity_or_decisions() {
+    let (_temp, _path, mut store, project, first) = setup();
+    let same_request = store.register_goal(project, "stable goal", "source:human-1",
+        "owner:team", "goal-create-1").unwrap();
+    assert_eq!(same_request.id, first.id);
+
+    let second = store.register_goal(project, "stable goal", "source:human-1",
+        "owner:team", "goal-create-2").unwrap();
+    assert_ne!(first.id, second.id);
+    assert_eq!(second.state, "DRAFT");
+    let decision = store.record_decision_source(project, first.id,
+        "PROPOSED_APPROVAL", "human:original").unwrap();
+    assert!(store.record_grant_reference(project, second.id, decision, "scope-a").is_err());
+    assert_eq!(store.goal(first.id).unwrap().state, "DRAFT");
+    assert_eq!(store.goal(second.id).unwrap().state, "DRAFT");
+}
+
+#[test]
+fn t02_retries_are_independent_attempts_and_predecessor_is_scoped() {
+    let (_temp, _path, mut store, project, goal) = setup();
+    let work = store.create_work_item(project, goal.id, goal.revision, "coding").unwrap();
+    let first = store.create_attempt(project, work.id, None).unwrap();
+    let retry = store.create_attempt(project, work.id, Some(first.id)).unwrap();
+    assert_ne!(first.id, retry.id);
+    assert_eq!(retry.predecessor, Some(first.id));
+    assert_eq!(store.attempt(first.id).unwrap().state, "CREATED_NOT_DISPATCHED");
+
+    let other = store.create_work_item(project, goal.id, goal.revision, "testing").unwrap();
+    assert!(matches!(
+        store.create_attempt(project, other.id, Some(first.id)),
+        Err(Error::ScopeMismatch)
+    ));
+    assert_ne!(first.id, AttemptId::new());
+}
+
+#[test]
+fn t03_cas_revision_race_has_one_winner_and_a_durable_rejection() {
+    let (_temp, path, store, project, goal) = setup();
+    drop(store);
+    let barrier = Arc::new(Barrier::new(3));
+    let handles: Vec<_> = (0..2).map(|n| {
+        let p = path.clone();
+        let b = barrier.clone();
+        thread::spawn(move || {
+            let mut db = Store::open(&p).unwrap();
+            b.wait();
+            db.revise_goal_draft(project, goal.id, 1,
+                &format!("competing revision {}", n), "source:edited")
+        })
+    }).collect();
+    barrier.wait();
+    let outcomes: Vec<_> = handles.into_iter().map(|h|h.join().unwrap()).collect();
+    assert_eq!(outcomes.iter().filter(|r|r.is_ok()).count(), 1);
+    assert_eq!(outcomes.iter().filter(|r|matches!(r,Err(Error::RevisionConflict{..}))).count(), 1);
+    let db = Store::open(&path).unwrap();
+    assert_eq!(db.goal(goal.id).unwrap().revision, 2);
+    assert_eq!(db.rejection_count(project).unwrap(), 1);
+    db.verify_event_chain(project).unwrap();
+}
+
+#[test]
+fn t04_audit_and_history_are_append_only_not_overwritten() {
+    let (_temp, path, mut store, project, goal) = setup();
+    store.revise_goal_draft(project, goal.id, 1, "new goal draft", "source:edit").unwrap();
+    let events = store.events(project).unwrap();
+    assert!(events.len() >= 3);
+    assert_eq!(store.verify_event_chain(project).unwrap(), events.len());
+
+    let conn = Connection::open(path).unwrap();
+    assert!(conn.execute("UPDATE events SET payload_json='forged' WHERE project_id=?1",
+        params![project.to_string()]).is_err());
+    assert!(conn.execute("DELETE FROM goal_revisions WHERE goal_id=?1 AND revision=1",
+        params![goal.id.to_string()]).is_err());
+    assert_eq!(store.verify_event_chain(project).unwrap(), events.len());
+}
+
+#[test]
+fn t06_intent_is_durable_but_is_never_a_dispatched_effect() {
+    let (_temp, _path, mut store, project, goal) = setup();
+    let work = store.create_work_item(project, goal.id, 1, "bounded action").unwrap();
+    let attempt = store.create_attempt(project, work.id, None).unwrap();
+    let intent = store.record_effect_intent(project, goal.id, attempt.id,
+        "intent-key-1", "sha256:exact-effects").unwrap();
+    assert_eq!(intent.state, "INTENT_RECORDED");
+    assert_eq!(store.effect_intent(intent.id).unwrap().state, "INTENT_RECORDED");
+    assert_eq!(store.attempt(attempt.id).unwrap().state, "CREATED_NOT_DISPATCHED");
+}
+
+#[test]
+fn t07_idempotent_replay_does_not_duplicate_records_or_accept_changed_payload() {
+    let (_temp, _path, mut store, project, goal) = setup();
+    let initial = store.register_goal(project, "stable goal", "source:human-1",
+        "owner:team", "goal-create-1").unwrap();
+    assert_eq!(initial.id, goal.id);
+    assert!(matches!(
+        store.register_goal(project, "different goal", "source:human-1",
+            "owner:team", "goal-create-1"),
+        Err(Error::IdempotencyConflict)
+    ));
+
+    let work = store.create_work_item(project, goal.id, 1, "work").unwrap();
+    let attempt = store.create_attempt(project, work.id, None).unwrap();
+    let a = store.record_effect_intent(project, goal.id, attempt.id, "same-key", "sha256:A").unwrap();
+    let b = store.record_effect_intent(project, goal.id, attempt.id, "same-key", "sha256:A").unwrap();
+    assert_eq!(a.id, b.id);
+    assert!(matches!(
+        store.record_effect_intent(project, goal.id, attempt.id, "same-key", "sha256:B"),
+        Err(Error::IdempotencyConflict)
+    ));
+}
+
+#[test]
+fn t08_recorded_evidence_and_decisions_remain_unverified() {
+    let (_temp, path, mut store, project, goal) = setup();
+    let d = store.record_decision_source(project, goal.id,
+        "HUMAN_APPROVAL_SOURCE", "source:unverified-human-claim").unwrap();
+    let grant = store.record_grant_reference(project, goal.id, d, "sha256:scope").unwrap();
+    let evidence = store.record_evidence(project, goal.id, None,
+        "AGENT_STATEMENT", "agent:result", "sha256:claimed").unwrap();
+    assert_ne!(d.to_string(), grant.to_string());
+    assert!(!evidence.to_string().is_empty());
+    let conn = Connection::open(path).unwrap();
+    let d_state: String = conn.query_row(
+        "SELECT verification_state FROM decisions WHERE id=?1",
+        params![d.to_string()],|r|r.get(0)).unwrap();
+    let g_state: String = conn.query_row(
+        "SELECT state FROM grant_records WHERE id=?1",
+        params![grant.to_string()],|r|r.get(0)).unwrap();
+    let e_state: String = conn.query_row(
+        "SELECT verification_state FROM evidence WHERE id=?1",
+        params![evidence.to_string()],|r|r.get(0)).unwrap();
+    assert_eq!(d_state, "UNVERIFIED");
+    assert_eq!(g_state, "RECORDED_UNVERIFIED");
+    assert_eq!(e_state, "UNVERIFIED");
+}
+
+#[test]
+fn t09_backup_is_a_consistent_restorable_point_in_time() {
+    let (temp, _path, mut store, project, goal) = setup();
+    let work = store.create_work_item(project, goal.id, 1, "work").unwrap();
+    store.create_attempt(project, work.id, None).unwrap();
+    let event_count_before = store.verify_event_chain(project).unwrap();
+    let backup = temp.path().join("backup.sqlite");
+    store.backup_into(&backup).unwrap();
+    assert!(store.backup_into(&backup).is_err());
+    let restored = Store::open(backup).unwrap();
+    assert_eq!(restored.goal(goal.id).unwrap(), goal);
+    assert_eq!(restored.work_item(work.id).unwrap(), work);
+    assert_eq!(restored.verify_event_chain(project).unwrap(), event_count_before);
+}
+
+#[test]
+fn t10_schema_migration_is_reentrant_and_refuses_future_version() {
+    let (_temp, path, store, project, goal) = setup();
+    let count = store.verify_event_chain(project).unwrap();
+    drop(store);
+    let reopened = Store::open(&path).unwrap();
+    assert_eq!(reopened.goal(goal.id).unwrap(), goal);
+    assert_eq!(reopened.verify_event_chain(project).unwrap(), count);
+    drop(reopened);
+
+    let conn = Connection::open(&path).unwrap();
+    conn.execute_batch("PRAGMA user_version = 999;").unwrap();
+    drop(conn);
+    assert!(matches!(Store::open(&path), Err(Error::NewerSchema(999))));
+}
+
+#[test]
+fn t11_project_scope_cannot_be_bypassed_using_foreign_goal_identity() {
+    let (_temp, _path, mut store, first_project, goal) = setup();
+    let second_project = store.create_project("unrelated").unwrap();
+    assert!(matches!(
+        store.create_work_item(second_project.id, goal.id, goal.revision, "wrong"),
+        Err(Error::ScopeMismatch)
+    ));
+    let work = store.create_work_item(first_project, goal.id, goal.revision, "right").unwrap();
+    assert!(matches!(
+        store.create_attempt(second_project.id, work.id, None),
+        Err(Error::ScopeMismatch)
+    ));
+    let evidence = store.record_evidence(first_project, goal.id, None,
+        "PLATFORM_READBACK","github:sha","sha256:readback").unwrap();
+    assert!(!evidence.to_string().is_empty());
+    assert!(matches!(
+        store.record_evidence(second_project.id, goal.id, None,
+            "AGENT_STATEMENT","agent:assertion","sha256:claim"),
+        Err(Error::ScopeMismatch)
+    ));
+}
+
+#[test]
+fn t12_unverified_scope_never_creates_permission_to_dispatch() {
+    let (_temp, path, mut store, project, goal) = setup();
+    let work = store.create_work_item(project, goal.id, goal.revision, "test").unwrap();
+    let attempt = store.create_attempt(project, work.id, None).unwrap();
+    store.record_decision_source(project, goal.id, "OWNER_NOTE", "source:note").unwrap();
+    store.record_effect_intent(project, goal.id, attempt.id, "key", "sha256:scope").unwrap();
+    let conn = Connection::open(path).unwrap();
+    let attempted_state:String=conn.query_row("SELECT state FROM attempts WHERE id=?1",
+        params![attempt.id.to_string()],|r|r.get(0)).unwrap();
+    let effect_state:String=conn.query_row("SELECT state FROM effect_intents WHERE attempt_id=?1",
+        params![attempt.id.to_string()],|r|r.get(0)).unwrap();
+    assert_eq!(attempted_state, "CREATED_NOT_DISPATCHED");
+    assert_eq!(effect_state, "INTENT_RECORDED");
+    // This crate has no SDK/executor/network API. Only the WK-04/06/08 follow-ons may
+    // authorize and transmit an action, after separate Human approval.
+}
+
+#[test]
+fn goal_revision_conflict_does_not_advance_work_or_discard_rejected_proposal() {
+    let (_temp, _path, mut store, project, goal) = setup();
+    store.revise_goal_draft(project, goal.id, 1, "updated", "source:2").unwrap();
+    assert!(matches!(
+        store.create_work_item(project, goal.id, 1, "stale work"),
+        Err(Error::RevisionConflict{expected:1,current:2})
+    ));
+    assert_eq!(store.rejection_count(project).unwrap(), 1);
+    assert_eq!(store.goal(goal.id).unwrap().revision, 2);
+    assert!(store.events(project).unwrap().iter().any(|e|e.event_kind=="REJECTED_PROPOSAL"));
+}
