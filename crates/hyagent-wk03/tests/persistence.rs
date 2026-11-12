@@ -371,16 +371,22 @@ fn t19_memory_database_cannot_masquerade_as_a_durable_wal_store() {
 }
 
 #[test]
-fn t20_persistent_store_requires_full_sync_and_wal_readback() {
-    let (_temp, path, store, _project, _goal)=setup();
+fn t20_reopening_a_delete_journal_database_restores_verified_wal_mode() {
+    let (_temp, path, store, project, goal)=setup();
     store.verify_integrity().unwrap();
     drop(store);
-    let connection=Connection::open(path).unwrap();
-    let journal:String=connection.query_row("PRAGMA journal_mode",[],|r|r.get(0)).unwrap();
-    let sync:i64=connection.query_row("PRAGMA synchronous",[],|r|r.get(0)).unwrap();
-    assert_eq!(journal.to_lowercase(),"wal");
-    // Every Store::open sets FULL; the PRAGMA is connection-local, so this
-    // second raw Connection's synchronous mode is not the Store's acceptance
-    // evidence. The true gate is in Store::open above.
-    assert!(sync>=0);
+    {
+        let conn=Connection::open(&path).unwrap();
+        let mode:String=conn.query_row("PRAGMA journal_mode=DELETE",[],|r|r.get(0)).unwrap();
+        assert!(mode.eq_ignore_ascii_case("delete"));
+    }
+
+    // Opening through WK-03 must explicitly configure WAL and verify its
+    // effective value, even when the previous owner used DELETE journaling.
+    let restored=Store::open(&path).unwrap();
+    assert_eq!(restored.goal(project,goal.id).unwrap(),goal);
+    restored.verify_integrity().unwrap();
+    let raw=Connection::open(&path).unwrap();
+    let journal:String=raw.query_row("PRAGMA journal_mode",[],|r|r.get(0)).unwrap();
+    assert!(journal.eq_ignore_ascii_case("wal"));
 }
