@@ -37,16 +37,16 @@ fn t01_identical_names_never_share_goal_identity_or_decisions() {
 #[test]
 fn t02_retries_are_independent_attempts_and_predecessor_is_scoped() {
     let (_temp, _path, mut store, project, goal) = setup();
-    let work = store.create_work_item(project, goal.id, goal.revision, "coding").unwrap();
-    let first = store.create_attempt(project, work.id, None).unwrap();
-    let retry = store.create_attempt(project, work.id, Some(first.id)).unwrap();
+    let work = store.create_work_item(project, goal.id, goal.revision, "coding", "work-key-1").unwrap();
+    let first = store.create_attempt(project, work.id, None, "attempt-key-1").unwrap();
+    let retry = store.create_attempt(project, work.id, Some(first.id), "attempt-key-2").unwrap();
     assert_ne!(first.id, retry.id);
     assert_eq!(retry.predecessor, Some(first.id));
     assert_eq!(store.attempt(first.id).unwrap().state, "CREATED_NOT_DISPATCHED");
 
-    let other = store.create_work_item(project, goal.id, goal.revision, "testing").unwrap();
+    let other = store.create_work_item(project, goal.id, goal.revision, "testing", "work-key-2").unwrap();
     assert!(matches!(
-        store.create_attempt(project, other.id, Some(first.id)),
+        store.create_attempt(project, other.id, Some(first.id), "attempt-key-3"),
         Err(Error::ScopeMismatch)
     ));
     assert_ne!(first.id, AttemptId::new());
@@ -96,8 +96,8 @@ fn t04_audit_and_history_are_append_only_not_overwritten() {
 #[test]
 fn t06_intent_is_durable_but_is_never_a_dispatched_effect() {
     let (_temp, _path, mut store, project, goal) = setup();
-    let work = store.create_work_item(project, goal.id, 1, "bounded action").unwrap();
-    let attempt = store.create_attempt(project, work.id, None).unwrap();
+    let work = store.create_work_item(project, goal.id, 1, "bounded action", "work-key-3").unwrap();
+    let attempt = store.create_attempt(project, work.id, None, "attempt-key-4").unwrap();
     let intent = store.record_effect_intent(project, goal.id, attempt.id,
         "intent-key-1", "sha256:exact-effects").unwrap();
     assert_eq!(intent.state, "INTENT_RECORDED");
@@ -117,8 +117,8 @@ fn t07_idempotent_replay_does_not_duplicate_records_or_accept_changed_payload() 
         Err(Error::IdempotencyConflict)
     ));
 
-    let work = store.create_work_item(project, goal.id, 1, "work").unwrap();
-    let attempt = store.create_attempt(project, work.id, None).unwrap();
+    let work = store.create_work_item(project, goal.id, 1, "work", "work-key-4").unwrap();
+    let attempt = store.create_attempt(project, work.id, None, "attempt-key-5").unwrap();
     let a = store.record_effect_intent(project, goal.id, attempt.id, "same-key", "sha256:A").unwrap();
     let b = store.record_effect_intent(project, goal.id, attempt.id, "same-key", "sha256:A").unwrap();
     assert_eq!(a.id, b.id);
@@ -160,8 +160,8 @@ fn t08_recorded_evidence_and_decisions_remain_unverified() {
 #[test]
 fn t09_backup_is_a_consistent_restorable_point_in_time() {
     let (temp, _path, mut store, project, goal) = setup();
-    let work = store.create_work_item(project, goal.id, 1, "work").unwrap();
-    store.create_attempt(project, work.id, None).unwrap();
+    let work = store.create_work_item(project, goal.id, 1, "work", "work-key-5").unwrap();
+    store.create_attempt(project, work.id, None, "attempt-key-6").unwrap();
     let event_count_before = store.verify_event_chain(project).unwrap();
     let backup = temp.path().join("backup.sqlite");
     store.backup_into(&backup).unwrap();
@@ -193,12 +193,12 @@ fn t11_project_scope_cannot_be_bypassed_using_foreign_goal_identity() {
     let (_temp, _path, mut store, first_project, goal) = setup();
     let second_project = store.create_project("unrelated").unwrap();
     assert!(matches!(
-        store.create_work_item(second_project.id, goal.id, goal.revision, "wrong"),
+        store.create_work_item(second_project.id, goal.id, goal.revision, "wrong", "work-key-6"),
         Err(Error::ScopeMismatch)
     ));
-    let work = store.create_work_item(first_project, goal.id, goal.revision, "right").unwrap();
+    let work = store.create_work_item(first_project, goal.id, goal.revision, "right", "work-key-7").unwrap();
     assert!(matches!(
-        store.create_attempt(second_project.id, work.id, None),
+        store.create_attempt(second_project.id, work.id, None, "attempt-key-7"),
         Err(Error::ScopeMismatch)
     ));
     let evidence = store.record_evidence(first_project, goal.id, None,
@@ -214,8 +214,8 @@ fn t11_project_scope_cannot_be_bypassed_using_foreign_goal_identity() {
 #[test]
 fn t12_unverified_scope_never_creates_permission_to_dispatch() {
     let (_temp, path, mut store, project, goal) = setup();
-    let work = store.create_work_item(project, goal.id, goal.revision, "test").unwrap();
-    let attempt = store.create_attempt(project, work.id, None).unwrap();
+    let work = store.create_work_item(project, goal.id, goal.revision, "test", "work-key-8").unwrap();
+    let attempt = store.create_attempt(project, work.id, None, "attempt-key-8").unwrap();
     store.record_decision_source(project, goal.id, "OWNER_NOTE", "source:note").unwrap();
     store.record_effect_intent(project, goal.id, attempt.id, "key", "sha256:scope").unwrap();
     let conn = Connection::open(path).unwrap();
@@ -234,7 +234,7 @@ fn goal_revision_conflict_does_not_advance_work_or_discard_rejected_proposal() {
     let (_temp, _path, mut store, project, goal) = setup();
     store.revise_goal_draft(project, goal.id, 1, "updated", "source:2").unwrap();
     assert!(matches!(
-        store.create_work_item(project, goal.id, 1, "stale work"),
+        store.create_work_item(project, goal.id, 1, "stale work", "work-key-9"),
         Err(Error::RevisionConflict{expected:1,current:2})
     ));
     assert_eq!(store.rejection_count(project).unwrap(), 1);
@@ -245,13 +245,13 @@ fn goal_revision_conflict_does_not_advance_work_or_discard_rejected_proposal() {
 #[test]
 fn t13_stale_work_item_cannot_create_a_new_attempt_or_effect_intent() {
     let (_temp, _path, mut store, project, goal) = setup();
-    let item = store.create_work_item(project, goal.id, goal.revision, "bounded").unwrap();
-    let previous = store.create_attempt(project, item.id, None).unwrap();
+    let item = store.create_work_item(project, goal.id, goal.revision, "bounded", "work-key-10").unwrap();
+    let previous = store.create_attempt(project, item.id, None, "attempt-key-9").unwrap();
 
     store.revise_goal_draft(project, goal.id, 1,
         "changed goal draft", "source:new-revision").unwrap();
     assert!(matches!(
-        store.create_attempt(project, item.id, Some(previous.id)),
+        store.create_attempt(project, item.id, Some(previous.id), "attempt-key-10"),
         Err(Error::RevisionConflict{expected:1,current:2})
     ));
     assert!(matches!(
@@ -267,8 +267,8 @@ fn t13_stale_work_item_cannot_create_a_new_attempt_or_effect_intent() {
 #[test]
 fn t14_intent_captures_the_exact_goal_revision_and_is_not_acknowledgment() {
     let (_temp, _path, mut store, project, goal) = setup();
-    let work = store.create_work_item(project, goal.id, 1, "operation").unwrap();
-    let attempt = store.create_attempt(project, work.id, None).unwrap();
+    let work = store.create_work_item(project, goal.id, 1, "operation", "work-key-11").unwrap();
+    let attempt = store.create_attempt(project, work.id, None, "attempt-key-11").unwrap();
     let intent = store.record_effect_intent(project, goal.id, attempt.id,
         "intent", "sha256:the-precise-effect-scope").unwrap();
     assert_eq!(intent.goal_revision, 1);
@@ -277,4 +277,27 @@ fn t14_intent_captures_the_exact_goal_revision_and_is_not_acknowledgment() {
     assert_eq!(readback.state, "INTENT_RECORDED");
     assert!(store.events(project).unwrap().iter().any(|e|
         e.event_kind == "EFFECT_INTENT_RECORDED_NOT_SENT"));
+}
+
+#[test]
+fn t15_work_item_and_attempt_replay_are_idempotent_and_conflicts_audited() {
+    let (_temp, _path, mut store, project, goal) = setup();
+    let work_a = store.create_work_item(project, goal.id, 1, "bounded work", "wk-once").unwrap();
+    let work_b = store.create_work_item(project, goal.id, 1, "bounded work", "wk-once").unwrap();
+    assert_eq!(work_a.id, work_b.id);
+    assert!(matches!(
+        store.create_work_item(project, goal.id, 1, "changed work", "wk-once"),
+        Err(Error::IdempotencyConflict)
+    ));
+    let first = store.create_attempt(project, work_a.id, None, "attempt-once").unwrap();
+    let first_replayed = store.create_attempt(project, work_a.id, None, "attempt-once").unwrap();
+    assert_eq!(first.id, first_replayed.id);
+    let retry = store.create_attempt(project, work_a.id, Some(first.id), "retry-once").unwrap();
+    assert_ne!(retry.id, first.id);
+    assert!(matches!(
+        store.create_attempt(project, work_a.id, Some(first.id), "attempt-once"),
+        Err(Error::IdempotencyConflict)
+    ));
+    assert_eq!(store.rejection_count(project).unwrap(), 2);
+    assert_eq!(store.verify_event_chain(project).unwrap(), store.events(project).unwrap().len());
 }
