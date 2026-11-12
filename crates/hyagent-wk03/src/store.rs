@@ -228,12 +228,22 @@ impl Store {
         ]);
         let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
         check_project(&tx, project)?;
-        if let Some(existing) = idempotent_lookup(
-            &tx, project, "REGISTER_GOAL", idempotency_key, &fingerprint,
-        )? {
-            let id: GoalId = existing.parse()?;
-            drop(tx);
-            return self.goal(id);
+        match idempotent_lookup(&tx,project,"REGISTER_GOAL",idempotency_key,&fingerprint) {
+            Ok(Some(existing)) => {
+                let id:GoalId=existing.parse()?;
+                drop(tx);
+                return self.goal(id);
+            }
+            Err(Error::IdempotencyConflict) => {
+                log_rejection(&tx,project,"Goal",idempotency_key,
+                    "IDEMPOTENCY_KEY_REUSE",
+                    &json!({"key":idempotency_key,"title":title,"source_ref":source_ref,
+                        "owner_ref":owner_ref,"fingerprint":fingerprint}).to_string())?;
+                tx.commit()?;
+                return Err(Error::IdempotencyConflict);
+            }
+            Err(e) => return Err(e),
+            Ok(None) => {}
         }
         let goal = Goal {
             id: GoalId::new(), project_id: project, revision: 1,
@@ -531,10 +541,22 @@ impl Store {
             &project.to_string(),&goal.to_string(),&goal_revision.to_string(),
             &attempt.to_string(),exact_scope_digest,
         ]);
-        if let Some(existing)=idempotent_lookup(&tx,project,"EFFECT_INTENT",idempotency_key,&fingerprint)? {
-            let id: EffectIntentId=existing.parse()?;
-            drop(tx);
-            return self.effect_intent(id);
+        match idempotent_lookup(&tx,project,"EFFECT_INTENT",idempotency_key,&fingerprint) {
+            Ok(Some(existing)) => {
+                let id:EffectIntentId=existing.parse()?;
+                drop(tx);
+                return self.effect_intent(id);
+            }
+            Err(Error::IdempotencyConflict) => {
+                log_rejection(&tx,project,"EffectIntent",&attempt.to_string(),
+                    "IDEMPOTENCY_KEY_REUSE",
+                    &json!({"key":idempotency_key,"goal_revision":goal_revision,
+                        "scope_digest":exact_scope_digest,"fingerprint":fingerprint}).to_string())?;
+                tx.commit()?;
+                return Err(Error::IdempotencyConflict);
+            }
+            Err(e) => return Err(e),
+            Ok(None) => {}
         }
         let intent=EffectIntent {
             id:EffectIntentId::new(),project_id:project,goal_id:goal,
@@ -688,6 +710,8 @@ CREATE TABLE idempotency(
   key TEXT NOT NULL,fingerprint TEXT NOT NULL,object_id TEXT NOT NULL,
   PRIMARY KEY(project_id,operation,key)
 );
+CREATE TRIGGER protect_idempotency_update BEFORE UPDATE ON idempotency BEGIN SELECT RAISE(ABORT,'append-only'); END;
+CREATE TRIGGER protect_idempotency_delete BEFORE DELETE ON idempotency BEGIN SELECT RAISE(ABORT,'append-only'); END;
 CREATE TABLE events(
   seq INTEGER PRIMARY KEY AUTOINCREMENT,id TEXT NOT NULL UNIQUE,
   project_id TEXT NOT NULL REFERENCES projects(id),
