@@ -177,6 +177,21 @@ impl Store {
         conn.pragma_update(None, "foreign_keys", "ON")?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
         conn.pragma_update(None, "synchronous", "FULL")?;
+        // SQLite can silently select MEMORY/DELETE journal modes for special
+        // paths or unsupported filesystems. A crash-durable Store must refuse
+        // that fallback rather than accepting the pragma call as proof.
+        let mode:String=conn.query_row("PRAGMA journal_mode",[],|r|r.get(0))?;
+        if !mode.eq_ignore_ascii_case("wal") {
+            return Err(Error::IntegrityFailure("SQLite WAL journal is required"));
+        }
+        let foreign_keys:i64=conn.query_row("PRAGMA foreign_keys",[],|r|r.get(0))?;
+        if foreign_keys!=1 {
+            return Err(Error::IntegrityFailure("SQLite foreign keys must be enabled"));
+        }
+        let synchronous:i64=conn.query_row("PRAGMA synchronous",[],|r|r.get(0))?;
+        if synchronous<2 {
+            return Err(Error::IntegrityFailure("SQLite FULL synchronous durability required"));
+        }
         {
             let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
             let version: i64 = tx.query_row("PRAGMA user_version", [], |r| r.get(0))?;
