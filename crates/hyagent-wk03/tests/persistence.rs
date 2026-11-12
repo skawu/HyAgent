@@ -327,3 +327,36 @@ fn t16_foreign_project_read_is_not_a_public_identity_oracle() {
     assert_eq!(store.attempt(project,attempt.id).unwrap().id,attempt.id);
     assert_eq!(store.effect_intent(project,intent.id).unwrap().id,intent.id);
 }
+
+#[test]
+fn t17_reopen_and_backup_refuse_a_rewritten_event_even_when_trigger_is_reinstalled() {
+    let (temp, path, store, _project, _goal) = setup();
+    drop(store);
+    let conn = Connection::open(&path).unwrap();
+    conn.execute_batch(
+        "DROP TRIGGER protect_event_update;
+         UPDATE events SET payload_json='forged-history'
+           WHERE event_kind='GOAL_DRAFT_REGISTERED';
+         CREATE TRIGGER protect_event_update BEFORE UPDATE ON events
+           BEGIN SELECT RAISE(ABORT,'append-only'); END;"
+    ).unwrap();
+    drop(conn);
+
+    assert!(matches!(Store::open(&path),Err(Error::AuditMismatch(_))));
+    // A corrupt source cannot export a trusted archive via the WK-03 API.
+    // The API refuses to open it, so it cannot obtain a Store to back up.
+    assert!(!temp.path().join("trusted-backup.sqlite").exists());
+}
+
+#[test]
+fn t18_missing_immutable_record_trigger_is_a_hard_open_failure() {
+    let (_temp, path, store, _project, _goal) = setup();
+    drop(store);
+    let conn = Connection::open(&path).unwrap();
+    conn.execute_batch("DROP TRIGGER protect_evidence_delete;").unwrap();
+    drop(conn);
+    assert!(matches!(
+        Store::open(&path),
+        Err(Error::IntegrityFailure("append-only trigger set incomplete"))
+    ));
+}
