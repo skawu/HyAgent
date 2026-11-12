@@ -33,6 +33,8 @@ pub enum Error {
     NewerSchema(i64),
     #[error("append-only audit digest mismatch at event {0}")]
     AuditMismatch(i64),
+    #[error("local database integrity failure: {0}")]
+    IntegrityFailure(&'static str),
 }
 pub type Result<T> = std::result::Result<T, Error>;
 
@@ -185,7 +187,52 @@ impl Store {
             }
             tx.commit()?;
         }
-        Ok(Self { conn })
+        let store=Self { conn };
+        store.verify_integrity()?;
+        Ok(store)
+    }
+
+    /// Checks the local physical database AND the persisted event provenance
+    /// before a caller may rely on the reopened store or export a backup.
+    /// This cannot establish protection against a privileged DB administrator.
+    pub fn verify_integrity(&self)->Result<()> {
+        let quick:String=self.conn.query_row(
+            "PRAGMA quick_check",[],|r|r.get(0)
+        )?;
+        if quick!="ok" {
+            return Err(Error::IntegrityFailure("SQLite quick_check failed"));
+        }
+
+        // sqlite version 1 must retain its immutable-record fence. The
+        // guard is not an authorization service, but missing write barriers
+        // must not be accepted as a valid persistence image.
+        let trigger_count:i64=self.conn.query_row(
+            "SELECT count(*) FROM sqlite_master
+             WHERE type='trigger' AND name LIKE 'protect_%'",
+            [],|r|r.get(0),
+        )?;
+        if trigger_count!=18 {
+            return Err(Error::IntegrityFailure("append-only trigger set incomplete"));
+        }
+
+        let fk_violation={
+            let mut stmt=self.conn.prepare("PRAGMA foreign_key_check")?;
+            let mut rows=stmt.query([])?;
+            rows.next()?.is_some()
+        };
+        if fk_violation {
+            return Err(Error::IntegrityFailure("SQLite foreign key violation"));
+        }
+
+        let project_ids={
+            let mut stmt=self.conn.prepare("SELECT id FROM projects ORDER BY id")?;
+            let rows=stmt.query_map([],|r|r.get::<_,String>(0))?;
+            rows.collect::<std::result::Result<Vec<_>,_>>()?
+        };
+        for raw_id in project_ids {
+            self.verify_event_chain(raw_id.parse()?)?;
+        }
+        Ok(())
     }
 
     pub fn create_project(&mut self, name: &str) -> Result<Project> {
@@ -687,13 +734,20 @@ impl Store {
     /// Creates a consistent SQLite point-in-time snapshot; does not replace an
     /// existing destination or make a claim about other distributed services.
     pub fn backup_into(&self,destination:impl AsRef<Path>)->Result<()> {
+        self.verify_integrity()?;
         let path=destination.as_ref();
         if path.exists() {return Err(Error::InvalidInput("Backup destination already exists"));}
         let path_str=path.to_str().ok_or(Error::InvalidInput("Backup path must be UTF-8"))?;
         self.conn.execute("VACUUM INTO ?1",params![path_str])?;
         let verify=Connection::open(path)?;
         let quick_check:String=verify.query_row("PRAGMA quick_check",[],|r|r.get(0))?;
-        if quick_check!="ok" {return Err(Error::InvalidInput("Backup integrity check failed"));}
+        if quick_check!="ok" {
+            return Err(Error::IntegrityFailure("Backup SQLite quick_check failed"));
+        }
+        drop(verify);
+        // Open via the same schema + provenance guard used by production.
+        let restored=Store::open(path)?;
+        restored.verify_integrity()?;
         Ok(())
     }
 }
