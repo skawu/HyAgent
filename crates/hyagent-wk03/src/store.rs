@@ -239,6 +239,17 @@ impl Store {
             return Err(Error::IntegrityFailure("SQLite foreign key violation"));
         }
 
+        // A plain FOREIGN KEY only checks that referenced IDs exist. It
+        // does not prove those objects have the same Project authority or
+        // that a retry key points to an object in the declared project.
+        // This read-only check refuses inconsistent/restored databases.
+        let relation_mismatch:i64=self.conn.query_row(
+            RELATION_INTEGRITY_SQL,[],|r|r.get(0)
+        )?;
+        if relation_mismatch!=0 {
+            return Err(Error::IntegrityFailure("cross-object authority relationship invalid"));
+        }
+
         let project_ids={
             let mut stmt=self.conn.prepare("SELECT id FROM projects ORDER BY id")?;
             let rows=stmt.query_map([],|r|r.get::<_,String>(0))?;
@@ -766,6 +777,73 @@ impl Store {
         Ok(())
     }
 }
+
+const RELATION_INTEGRITY_SQL: &str = r#"
+SELECT
+  EXISTS (
+    SELECT 1 FROM goals g WHERE
+      (SELECT count(*) FROM goal_revisions r WHERE r.goal_id=g.id)<>g.revision
+      OR NOT EXISTS (SELECT 1 FROM goal_revisions r WHERE r.goal_id=g.id
+         AND r.revision=g.revision AND r.title=g.title
+         AND r.source_ref=g.source_ref AND r.owner_ref=g.owner_ref)
+  )
+  OR EXISTS (
+    SELECT 1 FROM work_items w JOIN goals g ON g.id=w.goal_id
+    WHERE w.project_id<>g.project_id
+       OR NOT EXISTS (SELECT 1 FROM goal_revisions r
+          WHERE r.goal_id=w.goal_id AND r.revision=w.goal_revision)
+  )
+  OR EXISTS (
+    SELECT 1 FROM attempts a JOIN work_items w ON w.id=a.work_item_id
+    LEFT JOIN attempts previous ON previous.id=a.predecessor_id
+    WHERE a.project_id<>w.project_id
+       OR a.work_item_revision<>w.revision
+       OR (a.predecessor_id IS NOT NULL
+          AND (previous.project_id<>a.project_id
+               OR previous.work_item_id<>a.work_item_id))
+  )
+  OR EXISTS (
+    SELECT 1 FROM decisions d JOIN goals g ON g.id=d.goal_id
+    WHERE d.project_id<>g.project_id
+  )
+  OR EXISTS (
+    SELECT 1 FROM grant_records x
+      JOIN goals g ON g.id=x.goal_id
+      JOIN decisions d ON d.id=x.decision_id
+    WHERE x.project_id<>g.project_id OR x.project_id<>d.project_id
+       OR x.goal_id<>d.goal_id
+  )
+  OR EXISTS (
+    SELECT 1 FROM evidence e
+      JOIN goals g ON g.id=e.goal_id
+      LEFT JOIN attempts a ON a.id=e.attempt_id
+      LEFT JOIN work_items w ON w.id=a.work_item_id
+    WHERE e.project_id<>g.project_id
+       OR (e.attempt_id IS NOT NULL
+          AND (a.project_id<>e.project_id OR w.goal_id<>e.goal_id))
+  )
+  OR EXISTS (
+    SELECT 1 FROM effect_intents i
+      JOIN goals g ON g.id=i.goal_id
+      JOIN attempts a ON a.id=i.attempt_id
+      JOIN work_items w ON w.id=a.work_item_id
+    WHERE i.project_id<>g.project_id OR i.project_id<>a.project_id
+       OR i.project_id<>w.project_id OR i.goal_id<>w.goal_id
+       OR i.goal_revision<>w.goal_revision
+  )
+  OR EXISTS (
+    SELECT 1 FROM idempotency i
+      LEFT JOIN goals g ON i.operation='REGISTER_GOAL' AND g.id=i.object_id
+      LEFT JOIN work_items w ON i.operation='WORK_ITEM' AND w.id=i.object_id
+      LEFT JOIN attempts a ON i.operation='ATTEMPT' AND a.id=i.object_id
+      LEFT JOIN effect_intents e ON i.operation='EFFECT_INTENT' AND e.id=i.object_id
+    WHERE i.operation NOT IN ('REGISTER_GOAL','WORK_ITEM','ATTEMPT','EFFECT_INTENT')
+       OR (i.operation='REGISTER_GOAL' AND (g.id IS NULL OR g.project_id<>i.project_id))
+       OR (i.operation='WORK_ITEM' AND (w.id IS NULL OR w.project_id<>i.project_id))
+       OR (i.operation='ATTEMPT' AND (a.id IS NULL OR a.project_id<>i.project_id))
+       OR (i.operation='EFFECT_INTENT' AND (e.id IS NULL OR e.project_id<>i.project_id))
+  );
+"#;
 
 const SCHEMA_V1: &str = r#"
 CREATE TABLE projects(
