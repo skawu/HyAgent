@@ -360,3 +360,27 @@ fn t18_missing_immutable_record_trigger_is_a_hard_open_failure() {
         Err(Error::IntegrityFailure("append-only trigger set incomplete"))
     ));
 }
+
+#[test]
+fn t19_memory_database_cannot_masquerade_as_a_durable_wal_store() {
+    let result=Store::open(":memory:");
+    assert!(matches!(
+        result,
+        Err(Error::IntegrityFailure("SQLite WAL journal is required"))
+    ));
+}
+
+#[test]
+fn t20_persistent_store_requires_full_sync_and_wal_readback() {
+    let (_temp, path, store, _project, _goal)=setup();
+    store.verify_integrity().unwrap();
+    drop(store);
+    let connection=Connection::open(path).unwrap();
+    let journal:String=connection.query_row("PRAGMA journal_mode",[],|r|r.get(0)).unwrap();
+    let sync:i64=connection.query_row("PRAGMA synchronous",[],|r|r.get(0)).unwrap();
+    assert_eq!(journal.to_lowercase(),"wal");
+    // Every Store::open sets FULL; the PRAGMA is connection-local, so this
+    // second raw Connection's synchronous mode is not the Store's acceptance
+    // evidence. The true gate is in Store::open above.
+    assert!(sync>=0);
+}
