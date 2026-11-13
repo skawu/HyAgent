@@ -1131,3 +1131,60 @@ fn t47_two_keys_cannot_alias_one_attempt_after_offline_tampering() {
         ))
     ));
 }
+
+#[test]
+fn t48_swapped_same_payload_effect_intents_are_rejected_by_original_keys() {
+    let (_temp,path,mut store,project,goal)=setup();
+    let work=store.create_work_item(project,goal.id,1,
+        "same-work","t48-work").unwrap();
+    let attempt=store.create_attempt(project,work.id,None,"t48-attempt").unwrap();
+
+    // The two receipts have deliberately identical request payloads except
+    // for their distinct immutable idempotency keys.
+    let first=store.record_effect_intent(
+        project,goal.id,attempt.id,"t48-intent-a","sha256:same-scope"
+    ).unwrap();
+    let second=store.record_effect_intent(
+        project,goal.id,attempt.id,"t48-intent-b","sha256:same-scope"
+    ).unwrap();
+    assert_ne!(first.id,second.id);
+    store.verify_integrity().unwrap();
+
+    // Swapping the keys' valid target IDs retains FK validity, matching
+    // fingerprints, audit event counts and unique target counts.
+    // Original persisted EffectIntent.idempotency_key must still detect it.
+    let raw=Connection::open(&path).unwrap();
+    raw.execute_batch("DROP TRIGGER protect_idempotency_update;").unwrap();
+    raw.execute(
+        "UPDATE idempotency SET object_id=CASE
+            WHEN key='t48-intent-a' THEN ?1
+            WHEN key='t48-intent-b' THEN ?2
+            ELSE object_id END
+         WHERE project_id=?3 AND operation='EFFECT_INTENT'",
+        params![second.id.to_string(),first.id.to_string(),project.to_string()]
+    ).unwrap();
+    raw.execute_batch(
+        "CREATE TRIGGER protect_idempotency_update BEFORE UPDATE ON idempotency
+           BEGIN SELECT RAISE(ABORT,'append-only'); END;"
+    ).unwrap();
+    assert_eq!(raw.query_row(
+        "SELECT COUNT(*) FROM pragma_foreign_key_check",
+        [],|r|r.get::<_,i64>(0)
+    ).unwrap(),0);
+    drop(raw);
+
+    assert!(matches!(
+        Store::open(&path),
+        Err(Error::IntegrityFailure("cross-object authority relationship invalid"))
+    ));
+
+    // An already open Store also refuses to return the misbound receipt.
+    assert!(matches!(
+        store.record_effect_intent(
+            project,goal.id,attempt.id,"t48-intent-a","sha256:same-scope"
+        ),
+        Err(Error::IntegrityFailure(
+            "effect intent replay key no longer matches its object"
+        ))
+    ));
+}
