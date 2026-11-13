@@ -102,6 +102,25 @@ pub struct Attempt {
     pub state: String,
 }
 
+/// Read-only projection of one WorkItem and its append-only historical records.
+/// A snapshot is not an execution grant or a validated acceptance statement.
+#[derive(Debug, Clone, Eq, PartialEq)]
+pub struct WorkItemSnapshot {
+    pub current: WorkItem,
+    pub history: Vec<WorkItemRevision>,
+    pub attempts: Vec<Attempt>,
+}
+
+/// One consistent SQLite read transaction for a Goal and its child objects.
+/// All contained records are local DRAFT/recorded facts, not authoritative
+/// approval, live execution status or external platform readback.
+#[derive(Debug, Clone, Eq, PartialEq)]
+pub struct GoalSnapshot {
+    pub current: Goal,
+    pub history: Vec<GoalRevision>,
+    pub work_items: Vec<WorkItemSnapshot>,
+}
+
 #[derive(Debug, Clone, Eq, PartialEq)]
 pub struct EffectIntent {
     pub id: EffectIntentId,
