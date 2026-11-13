@@ -49,6 +49,20 @@ pub struct Store {
     conn: Connection,
 }
 
+/// Atomically create a new local authority file without exposing it to
+/// unrelated OS users on Unix. On Windows the containing directory's ACL
+/// remains the access-control authority; that must be validated on Windows.
+fn create_private_new_file(path: &Path) -> std::io::Result<std::fs::File> {
+    let mut options=std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    options.open(path)
+}
+
 fn now_ms() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -336,8 +350,7 @@ impl Store {
         if path==Path::new(":memory:") {
             return Err(Error::InvalidInput("in-memory database is not a durable Store"));
         }
-        let file=std::fs::OpenOptions::new()
-            .write(true).create_new(true).open(path)?;
+        let file=create_private_new_file(path)?;
         drop(file);
         Self::open_internal(path,true)
     }
@@ -1548,8 +1561,7 @@ impl Store {
                 ".hyagent-wk03-backup-{}.staging",
                 uuid::Uuid::new_v4()
             ));
-            match std::fs::OpenOptions::new()
-                .write(true).create_new(true).open(&stage)
+            match create_private_new_file(&stage)
             {
                 Ok(file) => {
                     drop(file);
