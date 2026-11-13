@@ -994,6 +994,46 @@ impl Store {
     ) -> Result<Attempt> {
         required(idempotency_key, "Attempt idempotency key is required")?;
         let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        // An exact replay of a committed Attempt returns its historical ID.
+        // It does not create another Attempt even after the WorkItem changed.
+        // New requests still pass the current Goal/Work revision fences below.
+        let original_work_revision:Option<i64>=tx.query_row(
+            "SELECT a.work_item_revision FROM idempotency i
+             JOIN attempts a ON a.id=i.object_id
+             WHERE i.project_id=?1 AND i.operation='ATTEMPT'
+               AND i.key=?2 AND a.project_id=?1",
+            params![project.to_string(),idempotency_key],|r|r.get(0),
+        ).optional()?;
+        if let Some(stored_revision)=original_work_revision {
+            let predecessor_key=predecessor.map(|x|x.to_string()).unwrap_or_default();
+            let historical_fingerprint=digest_fields(&[
+                &project.to_string(),&item_id.to_string(),
+                &stored_revision.to_string(),&predecessor_key,
+            ]);
+            match idempotent_lookup(
+                &tx,project,"ATTEMPT",idempotency_key,&historical_fingerprint
+            ) {
+                Ok(Some(existing)) => {
+                    let id:AttemptId=existing.parse()?;
+                    drop(tx);
+                    return self.attempt(project,id);
+                }
+                Err(Error::IdempotencyConflict) => {
+                    log_rejection(&tx,project,"Attempt",&item_id.to_string(),
+                        "IDEMPOTENCY_KEY_REUSE",
+                        &json!({"key":idempotency_key,
+                            "requested_work_item":item_id.to_string(),
+                            "predecessor":predecessor_key,
+                            "original_work_revision":stored_revision}).to_string())?;
+                    tx.commit()?;
+                    return Err(Error::IdempotencyConflict);
+                }
+                Err(e) => return Err(e),
+                Ok(None) => return Err(Error::IntegrityFailure(
+                    "Existing Attempt key lost its object binding"
+                )),
+            }
+        }
         let item: Option<(String,String,i64,i64)> = tx.query_row(
             "SELECT project_id,goal_id,goal_revision,revision FROM work_items WHERE id=?1",
             params![item_id.to_string()],
