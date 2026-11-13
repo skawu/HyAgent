@@ -197,7 +197,7 @@ impl Store {
         {
             let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
             let version: i64 = tx.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-            if version > 2 { return Err(Error::NewerSchema(version)); }
+            if version > 3 { return Err(Error::NewerSchema(version)); }
             if version == 0 {
                 tx.execute_batch(SCHEMA_V1)?;
                 tx.execute_batch("PRAGMA user_version = 1;")?;
@@ -205,6 +205,12 @@ impl Store {
             if version < 2 {
                 tx.execute_batch(SCHEMA_V2)?;
                 tx.execute_batch("PRAGMA user_version = 2;")?;
+            }
+            if version < 3 {
+                // Legacy provenance has no trustworthy original Goal revision.
+                // NULL is explicitly UNKNOWN; NEVER backfill with the current Goal revision.
+                tx.execute_batch(SCHEMA_V3)?;
+                tx.execute_batch("PRAGMA user_version = 3;")?;
             }
             tx.commit()?;
         }
@@ -1278,6 +1284,17 @@ SELECT
        OR (i.operation='ATTEMPT' AND (a.id IS NULL OR a.project_id<>i.project_id))
        OR (i.operation='EFFECT_INTENT' AND (e.id IS NULL OR e.project_id<>i.project_id))
   );
+"#;
+
+const SCHEMA_V3: &str = r#"
+ALTER TABLE decisions ADD COLUMN goal_revision INTEGER
+  CHECK(goal_revision IS NULL OR goal_revision>=1);
+ALTER TABLE grant_records ADD COLUMN goal_revision INTEGER
+  CHECK(goal_revision IS NULL OR goal_revision>=1);
+ALTER TABLE evidence ADD COLUMN goal_revision INTEGER
+  CHECK(goal_revision IS NULL OR goal_revision>=1);
+-- Existing records retain NULL: their original revision cannot be proved.
+-- No record is promoted to the current revision by a schema migration.
 "#;
 
 const SCHEMA_V2: &str = r#"
