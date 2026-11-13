@@ -583,3 +583,64 @@ fn t27_goal_snapshot_is_one_project_scoped_read_of_revisioned_work() {
         Err(Error::NotFound("Goal"))
     ));
 }
+
+#[test]
+fn t28_snapshot_provenance_is_visible_but_never_reported_as_verified() {
+    let (_temp, _path, mut store, project, goal) = setup();
+    let work=store.create_work_item(project,goal.id,goal.revision,
+        "task","t28-work").unwrap();
+    let attempt=store.create_attempt(project,work.id,None,"t28-attempt").unwrap();
+    let decision=store.record_decision_source(project,goal.id,
+        "REPORTED_HUMAN_APPROVAL","unverified:approval-source").unwrap();
+    let grant=store.record_grant_reference(project,goal.id,decision,
+        "sha256:reported-grant-scope").unwrap();
+    let evidence=store.record_evidence(project,goal.id,Some(attempt.id),
+        "AGENT_STATEMENT","agent:claimed-complete","sha256:claimed-only").unwrap();
+    let intent=store.record_effect_intent(project,goal.id,attempt.id,
+        "t28-intent","sha256:intended-effect").unwrap();
+
+    let view=store.goal_snapshot(project,goal.id).unwrap();
+    assert_eq!(view.current.state,"DRAFT");
+    assert_eq!(view.decisions.len(),1);
+    assert_eq!(view.decisions[0].id,decision);
+    assert_eq!(view.decisions[0].verification_state,"UNVERIFIED");
+    assert_eq!(view.grant_references.len(),1);
+    assert_eq!(view.grant_references[0].id,grant);
+    assert_eq!(view.grant_references[0].state,"RECORDED_UNVERIFIED");
+    assert_eq!(view.evidence.len(),1);
+    assert_eq!(view.evidence[0].id,evidence);
+    assert_eq!(view.evidence[0].attempt_id,Some(attempt.id));
+    assert_eq!(view.evidence[0].verification_state,"UNVERIFIED");
+    assert_eq!(view.effect_intents.len(),1);
+    assert_eq!(view.effect_intents[0].id,intent.id);
+    assert_eq!(view.effect_intents[0].state,"INTENT_RECORDED");
+    assert_eq!(view.work_items[0].attempts[0].state,"CREATED_NOT_DISPATCHED");
+
+    let another=store.register_goal(project,"unrelated","source:unrelated",
+        "owner:other","t28-other").unwrap();
+    let second_view=store.goal_snapshot(project,another.id).unwrap();
+    assert!(second_view.decisions.is_empty());
+    assert!(second_view.grant_references.is_empty());
+    assert!(second_view.evidence.is_empty());
+    assert!(second_view.effect_intents.is_empty());
+}
+
+#[test]
+fn t29_snapshot_keeps_old_intent_after_goal_revision_without_promoting_it() {
+    let (_temp, _path, mut store, project, goal) = setup();
+    let work=store.create_work_item(project,goal.id,1,
+        "task","t29-work").unwrap();
+    let attempt=store.create_attempt(project,work.id,None,"t29-attempt").unwrap();
+    let intent=store.record_effect_intent(project,goal.id,attempt.id,
+        "t29-intent","sha256:old-scope").unwrap();
+    store.revise_goal_draft(project,goal.id,1,
+        "new goal version","source:revision-2").unwrap();
+    let snapshot=store.goal_snapshot(project,goal.id).unwrap();
+    assert_eq!(snapshot.current.revision,2);
+    assert_eq!(snapshot.history.len(),2);
+    assert_eq!(snapshot.effect_intents.len(),1);
+    assert_eq!(snapshot.effect_intents[0].id,intent.id);
+    assert_eq!(snapshot.effect_intents[0].goal_revision,1);
+    assert_eq!(snapshot.effect_intents[0].state,"INTENT_RECORDED");
+    assert_eq!(snapshot.work_items[0].attempts[0].state,"CREATED_NOT_DISPATCHED");
+}
