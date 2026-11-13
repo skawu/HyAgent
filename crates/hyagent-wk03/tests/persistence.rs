@@ -9,7 +9,7 @@ use tempfile::TempDir;
 fn setup() -> (TempDir, PathBuf, Store, ProjectId, Goal) {
     let temp = tempfile::tempdir().unwrap();
     let path = temp.path().join("hyagent.sqlite");
-    let mut store = Store::open(&path).unwrap();
+    let mut store = Store::initialize(&path).unwrap();
     let project = store.create_project("engineering").unwrap();
     let goal = store.register_goal(project.id, "stable goal", "source:human-1",
         "owner:team", "goal-create-1").unwrap();
@@ -363,10 +363,10 @@ fn t18_missing_immutable_record_trigger_is_a_hard_open_failure() {
 
 #[test]
 fn t19_memory_database_cannot_masquerade_as_a_durable_wal_store() {
-    let result=Store::open(":memory:");
+    let result=Store::initialize(":memory:");
     assert!(matches!(
         result,
-        Err(Error::IntegrityFailure("SQLite WAL journal is required"))
+        Err(Error::InvalidInput("in-memory database is not a durable Store"))
     ));
 }
 
@@ -731,4 +731,49 @@ fn t32_v2_migration_marks_legacy_decision_grant_evidence_revision_unknown() {
     assert_eq!(latest.decisions.iter().find(|d|d.id==new_decision)
         .unwrap().goal_revision,Some(1));
     restored.verify_integrity().unwrap();
+}
+
+#[test]
+fn t33_missing_recovery_database_is_not_created_implicitly() {
+    let tmp=tempfile::tempdir().unwrap();
+    let missing=tmp.path().join("not-existing.sqlite");
+    assert!(!missing.exists());
+    assert!(matches!(Store::open(&missing),Err(Error::Sql(_))));
+    assert!(!missing.exists());
+}
+
+#[test]
+fn t34_preexisting_uninitialized_file_is_rejected_instead_of_bootstrapped() {
+    let tmp=tempfile::tempdir().unwrap();
+    let empty=tmp.path().join("old-or-crashed.sqlite");
+    std::fs::File::create(&empty).unwrap();
+    assert!(matches!(Store::open(&empty),Err(Error::UninitializedDatabase)));
+    assert_eq!(std::fs::metadata(&empty).unwrap().len(),0);
+}
+
+#[test]
+fn t35_initializer_refuses_existing_engineering_data_and_preserves_history() {
+    let (_temp,path,store,project,goal)=setup();
+    let previous=store.events(project).unwrap().len();
+    drop(store);
+    assert!(matches!(Store::initialize(&path),Err(Error::Io(_))));
+    let recovered=Store::open(&path).unwrap();
+    assert_eq!(recovered.goal(project,goal.id).unwrap().id,goal.id);
+    assert_eq!(recovered.events(project).unwrap().len(),previous);
+    recovered.verify_integrity().unwrap();
+}
+
+#[test]
+fn t36_deleted_engineering_database_never_recovers_as_empty_new_goal_history() {
+    let (_temp,path,store,project,goal)=setup();
+    let previous=store.verify_event_chain(project).unwrap();
+    assert!(previous>0);
+    drop(store);
+    std::fs::remove_file(&path).unwrap();
+    assert!(!path.exists());
+    assert!(Store::open(&path).is_err());
+    assert!(!path.exists());
+    // Creating a new database at the old path now requires the caller to
+    // explicitly invoke initialize(), which is a distinct auditable operation.
+    assert!(!goal.id.to_string().is_empty());
 }
