@@ -9,6 +9,7 @@ use thiserror::Error;
 use crate::types::{
     Attempt, AttemptId, DecisionId, EffectIntent, EffectIntentId, Event, EvidenceId,
     Goal, GoalId, GrantRecordId, Project, ProjectId, WorkItem, WorkItemId,
+    WorkItemRevision,
 };
 
 #[derive(Debug, Error)]
@@ -467,6 +468,74 @@ impl Store {
             row.ok_or(Error::NotFound("WorkItem"))?;
         Ok(WorkItem { id, project_id:project_id.parse()?,goal_id:goal_id.parse()?,
             goal_revision,revision,title,state })
+    }
+
+    /// Query a goal's WorkItems without relying on names, UI caches, or
+    /// implicitly global identifiers. The parent Goal must belong to project.
+    pub fn work_items_for_goal(
+        &self, project: ProjectId, goal: GoalId,
+    ) -> Result<Vec<WorkItem>> {
+        self.goal(project,goal)?;
+        let mut stmt=self.conn.prepare(
+            "SELECT id FROM work_items
+             WHERE project_id=?1 AND goal_id=?2 ORDER BY created_at_ms,id"
+        )?;
+        let rows=stmt.query_map(
+            params![project.to_string(),goal.to_string()],
+            |r|r.get::<_,String>(0),
+        )?;
+        let mut items=Vec::new();
+        for row in rows {
+            let id:WorkItemId=row?.parse()?;
+            items.push(self.work_item(project,id)?);
+        }
+        Ok(items)
+    }
+
+    /// Read immutable revisions, including the original text, so a client can
+    /// compare changes without treating a changed title as a new identity.
+    pub fn work_item_history(
+        &self, project: ProjectId, id: WorkItemId,
+    ) -> Result<Vec<WorkItemRevision>> {
+        self.work_item(project,id)?;
+        let mut stmt=self.conn.prepare(
+            "SELECT revision,goal_revision,title,created_at_ms
+             FROM work_item_revisions WHERE work_item_id=?1 ORDER BY revision"
+        )?;
+        let rows=stmt.query_map(params![id.to_string()],|r|{
+            Ok(WorkItemRevision {
+                work_item_id:id,
+                revision:r.get(0)?,
+                goal_revision:r.get(1)?,
+                title:r.get(2)?,
+                created_at_ms:r.get(3)?,
+            })
+        })?;
+        let mut result=Vec::new();
+        for row in rows {result.push(row?);}
+        Ok(result)
+    }
+
+    /// Query every immutable Attempt ever made against this WorkItem; this
+    /// includes older revisions, whose former authority must never be inferred.
+    pub fn attempts_for_work_item(
+        &self, project: ProjectId, id: WorkItemId,
+    ) -> Result<Vec<Attempt>> {
+        self.work_item(project,id)?;
+        let mut stmt=self.conn.prepare(
+            "SELECT id FROM attempts WHERE project_id=?1 AND work_item_id=?2
+             ORDER BY created_at_ms,id"
+        )?;
+        let rows=stmt.query_map(
+            params![project.to_string(),id.to_string()],
+            |r|r.get::<_,String>(0),
+        )?;
+        let mut result=Vec::new();
+        for row in rows {
+            let attempt_id:AttemptId=row?.parse()?;
+            result.push(self.attempt(project,attempt_id)?);
+        }
+        Ok(result)
     }
 
     /// Optimistically revise a WorkItem draft without erasing older Attempts.
