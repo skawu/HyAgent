@@ -1494,6 +1494,36 @@ SELECT
        OR (i.operation='WORK_ITEM' AND (w.id IS NULL OR w.project_id<>i.project_id))
        OR (i.operation='ATTEMPT' AND (a.id IS NULL OR a.project_id<>i.project_id))
        OR (i.operation='EFFECT_INTENT' AND (e.id IS NULL OR e.project_id<>i.project_id))
+  )
+  -- Each accepted creation is recorded twice in the same transaction:
+  -- an idempotency binding and an immutable audit event. If a binding is
+  -- illegally deleted while its event survives, the Store must not quietly
+  -- accept a replay as an unrelated new object.
+  OR EXISTS (
+    SELECT 1 FROM projects p WHERE
+      (SELECT count(*) FROM idempotency i
+       WHERE i.project_id=p.id AND i.operation='REGISTER_GOAL')
+        <> (SELECT count(*) FROM events e
+            WHERE e.project_id=p.id AND e.event_kind='GOAL_DRAFT_REGISTERED')
+      OR (SELECT count(*) FROM idempotency i
+          WHERE i.project_id=p.id AND i.operation='WORK_ITEM')
+        <> (SELECT count(*) FROM events e
+            WHERE e.project_id=p.id AND e.event_kind='WORK_ITEM_DRAFT_CREATED')
+      OR (SELECT count(*) FROM idempotency i
+          WHERE i.project_id=p.id AND i.operation='ATTEMPT')
+        <> (SELECT count(*) FROM events e
+            WHERE e.project_id=p.id AND e.event_kind='ATTEMPT_CREATED_NOT_DISPATCHED')
+      OR (SELECT count(*) FROM idempotency i
+          WHERE i.project_id=p.id AND i.operation='EFFECT_INTENT')
+        <> (SELECT count(*) FROM events e
+            WHERE e.project_id=p.id AND e.event_kind='EFFECT_INTENT_RECORDED_NOT_SENT')
+      -- A recorded rejection is itself an engineering fact. Detect loss of
+      -- rejected_proposals even if the deletion guard was bypassed then
+      -- restored: the append-only event still witnesses the original reject.
+      OR (SELECT count(*) FROM rejected_proposals r
+          WHERE r.project_id=p.id)
+        <> (SELECT count(*) FROM events e
+            WHERE e.project_id=p.id AND e.event_kind='REJECTED_PROPOSAL')
   );
 "#;
 
