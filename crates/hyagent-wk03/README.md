@@ -33,6 +33,17 @@ let recovered = hyagent_wk03::Store::open("/local/path/hyagent.sqlite")?;
 
 `initialize` uses exclusive filesystem creation and refuses existing files. `open` uses SQLite read-write **without CREATE**, and refuses uninitialized schema (user_version=0), bad version, corrupt audit or cross-object relations. An interrupted first initialization is not automatically retried over the same file. A missing or misplaced database is a recovery incident, not permission to start a new project. No default-path fallback is provided. These rules are local WK-03 storage behavior, not approval of any team-wide authority service.
 
+### Repeatable machine-evidence entrypoints
+
+Run the following **from a clean checkout of this exact PR branch**. These scripts are source-controlled runners, not completed tests or GitHub Actions workflows. Evidence is written outside the checkout by default, or to `WK03_EVIDENCE_DIR` when set.
+
+- Linux: `bash crates/hyagent-wk03/scripts/verify-linux.sh` (run from repository root)
+- Windows PowerShell: `powershell -NoProfile -ExecutionPolicy Bypass -File crates/hyagent-wk03/scripts/verify-windows.ps1` (run from repository root)
+
+Both record source SHA, platform/tool versions, individual command exit codes, stdout/stderr (Windows) or combined per-step logs (Linux), and a summary state. An absent compiler is reported as `BLOCKED_TOOLCHAIN_ABSENT`, not PASS. If `Cargo.lock` is absent, the runner first invokes `cargo generate-lockfile`, but even with all commands returning zero the result is **provisional** until that lockfile is reviewed and committed. A clean, matching-SHA run only reports `MACHINE_COMMANDS_EXIT_ZERO_PENDING_INDEPENDENT_REVIEW`; independent WK-03/T01–T12 acceptance must still inspect the evidence, including the process-kill/backup/transaction cases, on both operating systems.
+
+There is presently **no current-head CI run or commit status** for PR #152 and no Rust/Cargo toolchain in the available ChatGPT execution container. Adding these scripts does not generate an actual machine PASS.
+
 ### Local verification
 
 From this crate directory on a trusted Windows or Linux build machine, with Rust/Cargo installed, first generate and review a lockfile because the WK-03 feature branch does **not yet** include `Cargo.lock`:
