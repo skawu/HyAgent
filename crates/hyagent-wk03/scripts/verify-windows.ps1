@@ -24,15 +24,20 @@ $sourceSha = (& git -C $root rev-parse HEAD | Select-Object -First 1).Trim()
 $status = 'NOT_RUN'
 $lockStatus = 'UNDETERMINED'
 $exitCode = 0
+$script:failedSteps = @()
 
 function Run-WK03Step {
-    param([string]$Name, [string[]]$Arguments)
+    param([string]$Name, [string[]]$Arguments, [switch]$CollectFailure)
     $out = Join-Path $EvidenceDir ($Name + '.stdout.log')
     $err = Join-Path $EvidenceDir ($Name + '.stderr.log')
     $proc = Start-Process -FilePath $script:cargoPath -ArgumentList $Arguments -Wait -PassThru -NoNewWindow -RedirectStandardOutput $out -RedirectStandardError $err
     $code = [int]$proc.ExitCode
     Add-Content -Path $resultPath -Value ($Name + "`t" + $code + "`t" + (Split-Path -Leaf $out) + "`t" + (Split-Path -Leaf $err))
     if ($code -ne 0) {
+        if ($CollectFailure) {
+            $script:failedSteps += ($Name + ':' + $code)
+            return
+        }
         $script:status = 'FAILED_' + $Name
         $script:exitCode = $code
         throw ('WK03 step failed: ' + $Name + ' exit=' + $code)
@@ -97,14 +102,23 @@ try {
         # The complete Cargo dependency graph is captured for subsequent
         # independent SBOM and licensing review. This does not approve licenses.
         Run-WK03Step -Name 'metadata' -Arguments @('metadata', '--locked', '--format-version', '1')
-        Run-WK03Step -Name 'format' -Arguments @('fmt', '--all', '--', '--check')
-        Run-WK03Step -Name 'compile' -Arguments @('check', '--all-targets', '--locked')
-        Run-WK03Step -Name 'tests' -Arguments @('test', '--all-targets', '--locked')
-        Run-WK03Step -Name 'clippy' -Arguments @('clippy', '--all-targets', '--locked', '--', '-D', 'warnings')
+        # Once dependencies are resolved, do not waste a full Windows
+        # machine run by stopping at the first formatting failure. Capture
+        # exit codes and logs for all four checks, then fail closed.
+        Run-WK03Step -Name 'format' -Arguments @('fmt', '--all', '--', '--check') -CollectFailure
+        Run-WK03Step -Name 'compile' -Arguments @('check', '--all-targets', '--locked') -CollectFailure
+        Run-WK03Step -Name 'tests' -Arguments @('test', '--all-targets', '--locked') -CollectFailure
+        Run-WK03Step -Name 'clippy' -Arguments @('clippy', '--all-targets', '--locked', '--', '-D', 'warnings') -CollectFailure
     } finally {
         Pop-Location
     }
 
+    if ($script:failedSteps.Count -ne 0) {
+        $script:failedSteps | Set-Content -Path (Join-Path $EvidenceDir 'failed_steps.txt')
+        $status = 'FAILED_MACHINE_COMMANDS'
+        $exitCode = 28
+        throw ('WK03 machine commands failed: ' + ($script:failedSteps -join ', '))
+    }
     $headAfter = (& git -C $root rev-parse HEAD | Select-Object -First 1).Trim()
     if ($headAfter -ne $sourceSha) {
         $status = 'BLOCKED_SHA_CHANGED_DURING_RUN'
