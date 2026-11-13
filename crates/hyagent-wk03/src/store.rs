@@ -1285,6 +1285,9 @@ SELECT
   OR EXISTS (
     SELECT 1 FROM decisions d JOIN goals g ON g.id=d.goal_id
     WHERE d.project_id<>g.project_id
+       OR (d.goal_revision IS NOT NULL AND NOT EXISTS (
+          SELECT 1 FROM goal_revisions r
+          WHERE r.goal_id=d.goal_id AND r.revision=d.goal_revision))
   )
   OR EXISTS (
     SELECT 1 FROM grant_records x
@@ -1292,6 +1295,11 @@ SELECT
       JOIN decisions d ON d.id=x.decision_id
     WHERE x.project_id<>g.project_id OR x.project_id<>d.project_id
        OR x.goal_id<>d.goal_id
+       OR (x.goal_revision IS NOT NULL AND
+          (d.goal_revision IS NULL OR x.goal_revision<>d.goal_revision))
+       OR (x.goal_revision IS NOT NULL AND NOT EXISTS (
+          SELECT 1 FROM goal_revisions r
+          WHERE r.goal_id=x.goal_id AND r.revision=x.goal_revision))
   )
   OR EXISTS (
     SELECT 1 FROM evidence e
@@ -1301,6 +1309,11 @@ SELECT
     WHERE e.project_id<>g.project_id
        OR (e.attempt_id IS NOT NULL
           AND (a.project_id<>e.project_id OR w.goal_id<>e.goal_id))
+       OR (e.goal_revision IS NOT NULL AND NOT EXISTS (
+          SELECT 1 FROM goal_revisions r
+          WHERE r.goal_id=e.goal_id AND r.revision=e.goal_revision))
+       OR (e.attempt_id IS NOT NULL AND e.goal_revision IS NOT NULL
+          AND e.goal_revision<>w.goal_revision)
   )
   OR EXISTS (
     SELECT 1 FROM effect_intents i
