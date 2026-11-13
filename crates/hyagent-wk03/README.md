@@ -35,15 +35,17 @@ let recovered = hyagent_wk03::Store::open("/local/path/hyagent.sqlite")?;
 
 ### Local verification
 
-From this crate directory, with Rust/Cargo available:
+From this crate directory on a trusted Windows or Linux build machine, with Rust/Cargo installed, first generate and review a lockfile because the WK-03 feature branch does **not yet** include `Cargo.lock`:
 
 ```sh
+cargo generate-lockfile
 cargo fmt --all -- --check
+cargo check --all-targets --locked
 cargo test --all-targets --locked
-cargo clippy --all-targets -- -D warnings
+cargo clippy --all-targets --locked -- -D warnings
 ```
 
-After the first trusted `cargo generate-lockfile`, preserve `Cargo.lock` in the feature branch for reproducible runs. Tests include SQLite concurrency and a separate crash-probe process killed with an uncommitted transaction. Do not describe these tests as PASS until a real Rust toolchain runs them and the exact commit, exit codes, OS, SQLite and Rust versions are retained.
+Review and commit the generated `Cargo.lock` for reproducibility **before** treating a subsequent `--locked` build as controlled acceptance evidence. On **each** required Windows and Linux target, capture the exact commit SHA, toolchain and SQLite versions, commands, exit codes, logs and test artifacts. T05 must actually spawn and kill the separate crash-probe process. A successful compile on one OS does not prove either the other OS or crash/backup/transaction semantics. Until both required platforms and T01–T12 negative cases have real, independently reviewed results, keep the PR Draft / NOT_ACCEPTED / NO_MERGE.
 
 ### Safety
 
