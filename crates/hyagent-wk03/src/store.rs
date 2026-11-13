@@ -520,75 +520,75 @@ impl Store {
         // No source text, unverified record or local intent can yield ALLOW.
         let raw_decisions={
             let mut stmt=tx.prepare(
-                "SELECT id,kind,source_ref,verification_state,created_at_ms
+                "SELECT id,goal_revision,kind,source_ref,verification_state,created_at_ms
                  FROM decisions WHERE project_id=?1 AND goal_id=?2
                  ORDER BY created_at_ms,id"
             )?;
             let rows=stmt.query_map(params![&project_key,&goal_key],|r|{
                 Ok((
-                    r.get::<_,String>(0)?,r.get::<_,String>(1)?,
+                    r.get::<_,String>(0)?,r.get::<_,Option<i64>>(1)?,
                     r.get::<_,String>(2)?,r.get::<_,String>(3)?,
-                    r.get::<_,i64>(4)?,
+                    r.get::<_,String>(4)?,r.get::<_,i64>(5)?,
                 ))
             })?;
             rows.collect::<std::result::Result<Vec<_>,_>>()?
         };
         let mut decisions=Vec::with_capacity(raw_decisions.len());
-        for (raw_id,kind,source_ref,verification_state,created_at_ms)
+        for (raw_id,goal_revision,kind,source_ref,verification_state,created_at_ms)
             in raw_decisions
         {
             decisions.push(DecisionSource{
-                id:raw_id.parse()?,project_id:project,goal_id:id,
+                id:raw_id.parse()?,project_id:project,goal_id:id,goal_revision,
                 kind,source_ref,verification_state,created_at_ms,
             });
         }
         let raw_grants={
             let mut stmt=tx.prepare(
-                "SELECT id,decision_id,scope_digest,state,created_at_ms
+                "SELECT id,goal_revision,decision_id,scope_digest,state,created_at_ms
                  FROM grant_records WHERE project_id=?1 AND goal_id=?2
                  ORDER BY created_at_ms,id"
             )?;
             let rows=stmt.query_map(params![&project_key,&goal_key],|r|{
                 Ok((
-                    r.get::<_,String>(0)?,r.get::<_,String>(1)?,
+                    r.get::<_,String>(0)?,r.get::<_,Option<i64>>(1)?,
                     r.get::<_,String>(2)?,r.get::<_,String>(3)?,
-                    r.get::<_,i64>(4)?,
+                    r.get::<_,String>(4)?,r.get::<_,i64>(5)?,
                 ))
             })?;
             rows.collect::<std::result::Result<Vec<_>,_>>()?
         };
         let mut grant_references=Vec::with_capacity(raw_grants.len());
-        for (raw_id,raw_decision,scope_digest,state,created_at_ms)
+        for (raw_id,goal_revision,raw_decision,scope_digest,state,created_at_ms)
             in raw_grants
         {
             grant_references.push(GrantReference{
-                id:raw_id.parse()?,project_id:project,goal_id:id,
+                id:raw_id.parse()?,project_id:project,goal_id:id,goal_revision,
                 decision_id:raw_decision.parse()?,scope_digest,state,created_at_ms,
             });
         }
         let raw_evidence={
             let mut stmt=tx.prepare(
-                "SELECT id,attempt_id,source_kind,source_ref,claimed_digest,
+                "SELECT id,goal_revision,attempt_id,source_kind,source_ref,claimed_digest,
                         verification_state,created_at_ms
                  FROM evidence WHERE project_id=?1 AND goal_id=?2
                  ORDER BY created_at_ms,id"
             )?;
             let rows=stmt.query_map(params![&project_key,&goal_key],|r|{
                 Ok((
-                    r.get::<_,String>(0)?,r.get::<_,Option<String>>(1)?,
-                    r.get::<_,String>(2)?,r.get::<_,String>(3)?,
+                    r.get::<_,String>(0)?,r.get::<_,Option<i64>>(1)?,
+                    r.get::<_,Option<String>>(2)?,r.get::<_,String>(3)?,
                     r.get::<_,String>(4)?,r.get::<_,String>(5)?,
-                    r.get::<_,i64>(6)?,
+                    r.get::<_,String>(6)?,r.get::<_,i64>(7)?,
                 ))
             })?;
             rows.collect::<std::result::Result<Vec<_>,_>>()?
         };
         let mut evidence=Vec::with_capacity(raw_evidence.len());
-        for (raw_id,raw_attempt,source_kind,source_ref,claimed_digest,
-            verification_state,created_at_ms) in raw_evidence
+        for (raw_id,goal_revision,raw_attempt,source_kind,source_ref,
+            claimed_digest,verification_state,created_at_ms) in raw_evidence
         {
             evidence.push(EvidenceRecord{
-                id:raw_id.parse()?,project_id:project,goal_id:id,
+                id:raw_id.parse()?,project_id:project,goal_id:id,goal_revision,
                 attempt_id:raw_attempt.map(|a|a.parse()).transpose()?,
                 source_kind,source_ref,claimed_digest,
                 verification_state,created_at_ms,
