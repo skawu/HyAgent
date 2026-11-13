@@ -122,6 +122,71 @@ fn log_rejection(
     append_event(tx, project, object_kind, object_id, "REJECTED_PROPOSAL", payload)
 }
 
+/// Validate the fully migrated image BEFORE commit. A failed integrity
+/// check rolls back the schema changes, user_version and any migration rows
+/// as one SQLite transaction. Checking only after commit can leave a legacy
+/// engineering database partially upgraded even when its facts are invalid.
+fn validate_migrated_image(tx: &Transaction<'_>) -> Result<()> {
+    let quick:String=tx.query_row("PRAGMA quick_check",[],|r|r.get(0))?;
+    if quick!="ok" {
+        return Err(Error::IntegrityFailure("SQLite quick_check failed"));
+    }
+    let fk_violation={
+        let mut stmt=tx.prepare("PRAGMA foreign_key_check")?;
+        let mut rows=stmt.query([])?;
+        rows.next()?.is_some()
+    };
+    if fk_violation {
+        return Err(Error::IntegrityFailure("SQLite foreign key violation"));
+    }
+    let trigger_count:i64=tx.query_row(
+        "SELECT COUNT(*) FROM sqlite_master
+         WHERE type='trigger' AND name LIKE 'protect_%'",
+        [],|r|r.get(0),
+    )?;
+    if trigger_count!=20 {
+        return Err(Error::IntegrityFailure("append-only trigger set incomplete"));
+    }
+    let mismatch:i64=tx.query_row(RELATION_INTEGRITY_SQL,[],|r|r.get(0))?;
+    if mismatch!=0 {
+        return Err(Error::IntegrityFailure("cross-object authority relationship invalid"));
+    }
+    let projects={
+        let mut stmt=tx.prepare("SELECT id FROM projects ORDER BY id")?;
+        let rows=stmt.query_map([],|r|r.get::<_,String>(0))?;
+        rows.collect::<std::result::Result<Vec<_>,_>>()?
+    };
+    for raw_id in projects {
+        let project:ProjectId=raw_id.parse()?;
+        let project_key=project.to_string();
+        let mut stmt=tx.prepare(
+            "SELECT seq,object_kind,object_id,event_kind,payload_json,
+                    previous_digest,digest
+             FROM events WHERE project_id=?1 ORDER BY seq"
+        )?;
+        let rows=stmt.query_map(params![&project_key],|r|{
+            Ok((
+                r.get::<_,i64>(0)?,r.get::<_,String>(1)?,
+                r.get::<_,String>(2)?,r.get::<_,String>(3)?,
+                r.get::<_,String>(4)?,r.get::<_,String>(5)?,
+                r.get::<_,String>(6)?,
+            ))
+        })?;
+        let mut previous=String::from("GENESIS");
+        for row in rows {
+            let (seq,kind,id,event_kind,payload,prior,digest)=row?;
+            let computed=digest_fields(&[
+                &previous,&project_key,&kind,&id,&event_kind,&payload,
+            ]);
+            if prior!=previous || digest!=computed {
+                return Err(Error::AuditMismatch(seq));
+            }
+            previous=digest;
+        }
+    }
+    Ok(())
+}
+
 fn current_goal_revision(tx: &Transaction<'_>, project: ProjectId, goal: GoalId) -> Result<i64> {
     let row: Option<(String, i64)> = tx.query_row(
         "SELECT project_id,revision FROM goals WHERE id=?1",
@@ -249,6 +314,9 @@ impl Store {
                 tx.execute_batch(SCHEMA_V3)?;
                 tx.execute_batch("PRAGMA user_version = 3;")?;
             }
+            // Do not expose a new schema version until ALL existing facts,
+            // ownership relationships and audit history are internally valid.
+            validate_migrated_image(&tx)?;
             tx.commit()?;
         }
         let store=Self { conn };
