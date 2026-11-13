@@ -1309,3 +1309,27 @@ fn t51_v3_event_lookup_index_migrates_without_changing_history() {
         "event_kind".to_string(),
     ]);
 }
+
+#[cfg(unix)]
+#[test]
+fn t52_unix_new_sqlite_and_backup_are_owner_private() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let (temp,path,store,project,goal)=setup();
+    assert_eq!(store.goal(project,goal.id).unwrap().id,goal.id);
+
+    // Permission hardening must apply to the authority database itself,
+    // not just to a TempDir that happens to restrict directory traversal.
+    let source_mode=std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+    assert_eq!(source_mode & 0o077,0,
+        "new SQLite authority must not grant group/world access");
+
+    let destination=temp.path().join("wk03-owner-private-backup.sqlite");
+    store.backup_into(&destination).unwrap();
+    let backup_mode=std::fs::metadata(&destination).unwrap().permissions().mode() & 0o777;
+    assert_eq!(backup_mode & 0o077,0,
+        "published backup must retain the staged file's private permission bits");
+
+    let reopened=Store::open(&destination).unwrap();
+    assert_eq!(reopened.goal(project,goal.id).unwrap().id,goal.id);
+}
