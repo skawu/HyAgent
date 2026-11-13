@@ -537,6 +537,9 @@ fn t26_v1_database_migration_backfills_the_original_work_revision() {
         "DROP TRIGGER protect_work_item_revision_update;
          DROP TRIGGER protect_work_item_revision_delete;
          DROP TABLE work_item_revisions;
+         ALTER TABLE decisions DROP COLUMN goal_revision;
+         ALTER TABLE grant_records DROP COLUMN goal_revision;
+         ALTER TABLE evidence DROP COLUMN goal_revision;
          PRAGMA user_version=1;"
     ).unwrap();
     drop(raw);
