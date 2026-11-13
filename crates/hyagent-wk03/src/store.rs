@@ -1052,26 +1052,38 @@ impl Store {
             (source_ref,"Evidence source reference is required"),
             (claimed_digest,"Evidence digest is required")] { required(v,label)?; }
         let tx=self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        current_goal_revision(&tx,project,goal)?;
-        if let Some(attempt_id)=attempt {
-            let attempt_goal: Option<String> = tx.query_row(
-                "SELECT w.goal_id FROM attempts a JOIN work_items w ON a.work_item_id=w.id
+        let current_revision=current_goal_revision(&tx,project,goal)?;
+        let evidence_revision=if let Some(attempt_id)=attempt {
+            // Evidence arriving later about an old Attempt must remain bound
+            // to that Attempt's original Goal revision; never claim it applies
+            // to the current, potentially changed, engineering target.
+            let attempt_binding:Option<(String,i64)>=tx.query_row(
+                "SELECT w.goal_id,w.goal_revision FROM attempts a
+                 JOIN work_items w ON a.work_item_id=w.id
                  WHERE a.id=?1 AND a.project_id=?2 AND w.project_id=?2",
-                params![attempt_id.to_string(),project.to_string()],|r|r.get(0),
+                params![attempt_id.to_string(),project.to_string()],
+                |r|Ok((r.get(0)?,r.get(1)?)),
             ).optional()?;
-            if attempt_goal.as_deref() != Some(goal.to_string().as_str()) {
-                return Err(Error::ScopeMismatch);
-            }
-        }
+            let (attempt_goal,revision)=
+                attempt_binding.ok_or(Error::ScopeMismatch)?;
+            if attempt_goal!=goal.to_string() {return Err(Error::ScopeMismatch);}
+            revision
+        } else {
+            current_revision
+        };
         let id=EvidenceId::new();
         tx.execute(
-            "INSERT INTO evidence (id,project_id,goal_id,attempt_id,source_kind,source_ref,claimed_digest,verification_state,created_at_ms)
-             VALUES (?1,?2,?3,?4,?5,?6,?7,'UNVERIFIED',?8)",
+            "INSERT INTO evidence
+             (id,project_id,goal_id,attempt_id,source_kind,source_ref,
+              claimed_digest,verification_state,created_at_ms,goal_revision)
+             VALUES (?1,?2,?3,?4,?5,?6,?7,'UNVERIFIED',?8,?9)",
             params![id.to_string(),project.to_string(),goal.to_string(),
-                attempt.map(|a|a.to_string()),source_kind,source_ref,claimed_digest,now_ms()],
+                attempt.map(|a|a.to_string()),source_kind,source_ref,
+                claimed_digest,now_ms(),evidence_revision],
         )?;
         append_event(&tx,project,"Evidence",&id.to_string(),"EVIDENCE_UNVERIFIED",
-            &json!({"source_kind":source_kind,"source_ref":source_ref}).to_string())?;
+            &json!({"goal_revision":evidence_revision,
+                "source_kind":source_kind,"source_ref":source_ref}).to_string())?;
         tx.commit()?;
         Ok(id)
     }
