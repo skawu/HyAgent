@@ -6,6 +6,12 @@ The crate persists distinct Project, Goal, WorkItem, Attempt, decision-source re
 
 The local SQLite implementation does **not** prescribe PostgreSQL/SQLite for every deployment. Cross-device team authority, native grant validation, Work admission, reconciliation and external effect execution remain different authorized work packages.
 
+### Idempotent replay vs. new work
+
+The `REGISTER_GOAL`, `WORK_ITEM`, `ATTEMPT` and `EFFECT_INTENT` creation keys are scoped to one Project and one operation type. A retry with the original key and identical request returns the existing object identity, **including after a Goal or WorkItem revision changes**. A historical receipt is not a new operation or an authorization to reuse an old Attempt. For WorkItem/Attempt, the returned object may represent its current draft state; use immutable revision history to inspect the original request. For EffectIntent, the returned state remains `INTENT_RECORDED` (not sent).
+
+Reusing the same key with changed inputs is rejected and recorded as a conflicting proposal. Supplying a *new* key for work against an obsolete Goal or Attempt revision remains rejected by the revision gate; historical retry handling must not bypass this gate. No method in this crate can send the recorded intent to an Agent or external system.
+
 ### Database lifecycle: fail-closed recovery
 
 New databases and existing databases are deliberately separate operations:
