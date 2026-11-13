@@ -111,6 +111,45 @@ pub struct WorkItemSnapshot {
     pub attempts: Vec<Attempt>,
 }
 
+/// Recorded decision provenance. Its verification state is deliberately
+/// separate from any later WK-04 admission or Human approval authority.
+#[derive(Debug, Clone, Eq, PartialEq)]
+pub struct DecisionSource {
+    pub id: DecisionId,
+    pub project_id: ProjectId,
+    pub goal_id: GoalId,
+    pub kind: String,
+    pub source_ref: String,
+    pub verification_state: String,
+    pub created_at_ms: i64,
+}
+
+/// A passive reference to an alleged grant; NEVER an executable permission.
+#[derive(Debug, Clone, Eq, PartialEq)]
+pub struct GrantReference {
+    pub id: GrantRecordId,
+    pub project_id: ProjectId,
+    pub goal_id: GoalId,
+    pub decision_id: DecisionId,
+    pub scope_digest: String,
+    pub state: String,
+    pub created_at_ms: i64,
+}
+
+/// Evidence provenance is not the same as evidence verification or acceptance.
+#[derive(Debug, Clone, Eq, PartialEq)]
+pub struct EvidenceRecord {
+    pub id: EvidenceId,
+    pub project_id: ProjectId,
+    pub goal_id: GoalId,
+    pub attempt_id: Option<AttemptId>,
+    pub source_kind: String,
+    pub source_ref: String,
+    pub claimed_digest: String,
+    pub verification_state: String,
+    pub created_at_ms: i64,
+}
+
 /// One consistent SQLite read transaction for a Goal and its child objects.
 /// All contained records are local DRAFT/recorded facts, not authoritative
 /// approval, live execution status or external platform readback.
@@ -119,6 +158,12 @@ pub struct GoalSnapshot {
     pub current: Goal,
     pub history: Vec<GoalRevision>,
     pub work_items: Vec<WorkItemSnapshot>,
+    /// Raw provenance records are explicitly not verified decisions.
+    pub decisions: Vec<DecisionSource>,
+    pub grant_references: Vec<GrantReference>,
+    pub evidence: Vec<EvidenceRecord>,
+    /// An intent is only locally recorded; never a remotely applied effect.
+    pub effect_intents: Vec<EffectIntent>,
 }
 
 #[derive(Debug, Clone, Eq, PartialEq)]
