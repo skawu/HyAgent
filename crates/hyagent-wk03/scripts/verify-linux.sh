@@ -4,8 +4,18 @@ set -Eeuo pipefail
 
 ROOT="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 CRATE="$ROOT/crates/hyagent-wk03"
-EVIDENCE="${WK03_EVIDENCE_DIR:-$(mktemp -d "${TMPDIR:-/tmp}/hyagent-wk03-linux.XXXXXXXX")}"
-mkdir -p "$EVIDENCE"
+# Every run gets a fresh evidence directory. Reusing a previous run's
+# logs could combine different source SHAs and make a failure appear valid.
+if [ -n "${WK03_EVIDENCE_DIR:-}" ]; then
+  EVIDENCE="$WK03_EVIDENCE_DIR"
+  if [ -e "$EVIDENCE" ] || [ -L "$EVIDENCE" ]; then
+    printf 'WK03 refuses to reuse evidence directory: %s\n' "$EVIDENCE" >&2
+    exit 27
+  fi
+  ( umask 077; mkdir -- "$EVIDENCE" ) || exit 27
+else
+  EVIDENCE="$(mktemp -d "${TMPDIR:-/tmp}/hyagent-wk03-linux.XXXXXXXX")"
+fi
 RESULT="$EVIDENCE/results.tsv"
 printf 'step\texit_code\tlog\n' > "$RESULT"
 STATUS="NOT_RUN"
