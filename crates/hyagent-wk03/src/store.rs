@@ -1396,6 +1396,13 @@ impl Store {
         })();
         // On failure, remove the untrusted image. If successful, the backup
         // retains its own hard link even after the staging name is removed.
+        // Clean any uniquely named SQLite sidecars as well. The source path
+        // and already published destination are never deleted here.
+        for suffix in ["-wal","-shm"] {
+            let mut sidecar=stage.as_os_str().to_os_string();
+            sidecar.push(suffix);
+            let _=std::fs::remove_file(std::path::PathBuf::from(sidecar));
+        }
         let _=std::fs::remove_file(&stage);
         result
     }
