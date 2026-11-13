@@ -13,7 +13,7 @@ fn t05_killed_process_cannot_publish_half_a_transaction() {
 
     // Initialize schema, then simulate a writer killed with an IMMEDIATE write
     // transaction containing an object graph and no COMMIT.
-    drop(Store::open(&db).unwrap());
+    drop(Store::initialize(&db).unwrap());
     let binary=env!("CARGO_BIN_EXE_wk03-crash-probe");
     let mut child=Command::new(binary)
         .arg(&db).arg(&marker)
