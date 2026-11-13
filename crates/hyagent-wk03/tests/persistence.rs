@@ -550,3 +550,36 @@ fn t26_v1_database_migration_backfills_the_original_work_revision() {
     assert_eq!(h[0].title,"legacy work");
     db.verify_integrity().unwrap();
 }
+
+#[test]
+fn t27_goal_snapshot_is_one_project_scoped_read_of_revisioned_work() {
+    let (_temp, _path, mut store, project, goal)=setup();
+    let item=store.create_work_item(project,goal.id,goal.revision,
+        "initial task","snapshot-item").unwrap();
+    let first=store.create_attempt(project,item.id,None,"snapshot-attempt-1").unwrap();
+    store.revise_work_item_draft(project,item.id,1,1,"revised task").unwrap();
+    let newer=store.create_attempt(project,item.id,Some(first.id),
+        "snapshot-attempt-2").unwrap();
+
+    let snap=store.goal_snapshot(project,goal.id).unwrap();
+    assert_eq!(snap.current.id,goal.id);
+    assert_eq!(snap.current.state,"DRAFT");
+    assert_eq!(snap.history.len(),1);
+    assert_eq!(snap.work_items.len(),1);
+    let w=&snap.work_items[0];
+    assert_eq!(w.current.revision,2);
+    assert_eq!(w.history.len(),2);
+    assert_eq!(w.history[0].title,"initial task");
+    assert_eq!(w.history[1].title,"revised task");
+    assert_eq!(w.attempts.len(),2);
+    assert!(w.attempts.iter().any(|a|a.id==first.id &&
+        a.work_item_revision==1 && a.state=="CREATED_NOT_DISPATCHED"));
+    assert!(w.attempts.iter().any(|a|a.id==newer.id &&
+        a.work_item_revision==2 && a.state=="CREATED_NOT_DISPATCHED"));
+
+    let foreign_project=store.create_project("other project").unwrap();
+    assert!(matches!(
+        store.goal_snapshot(foreign_project.id,goal.id),
+        Err(Error::NotFound("Goal"))
+    ));
+}
