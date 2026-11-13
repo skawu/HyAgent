@@ -73,6 +73,20 @@ run() {
     return "$code"
   fi
 }
+# Once dependencies are available, always attempt each independent check,
+# even when format fails. Aggregate all real command failures at the end so
+# a single machine run captures compile, test and lint evidence too.
+failed_steps=""
+run_check() {
+  local label="$1"
+  if run "$@"; then
+    return 0
+  else
+    local code=$?
+    failed_steps="${failed_steps:+$failed_steps,}$label:$code"
+    return 0
+  fi
+}
 
 if [ ! -f Cargo.lock ]; then
   LOCK_STATUS="PROVISIONAL_NOT_COMMITTED"
@@ -90,10 +104,16 @@ fi
 # Record the exact resolved dependency graph for later SBOM/license review.
 # This is evidence for review, not a completed license approval.
 run metadata cargo metadata --locked --format-version 1
-run format cargo fmt --all -- --check
-run compile cargo check --all-targets --locked
-run tests cargo test --all-targets --locked
-run clippy cargo clippy --all-targets --locked -- -D warnings
+run_check format cargo fmt --all -- --check
+run_check compile cargo check --all-targets --locked
+run_check tests cargo test --all-targets --locked
+run_check clippy cargo clippy --all-targets --locked -- -D warnings
+
+if [ -n "$failed_steps" ]; then
+  printf '%s\n' "$failed_steps" > "$EVIDENCE/failed_steps.txt"
+  STATUS="FAILED_MACHINE_COMMANDS"
+  exit 28
+fi
 
 if [ "$(git -C "$ROOT" rev-parse HEAD)" != "$SOURCE_SHA" ]; then
   STATUS="BLOCKED_SHA_CHANGED_DURING_RUN"
