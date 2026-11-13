@@ -202,6 +202,16 @@ impl Store {
             path,OpenFlags::SQLITE_OPEN_READ_WRITE,
         )?;
         conn.busy_timeout(Duration::from_secs(5))?;
+        // Check identity BEFORE toggling journal_mode: SQLite may write a
+        // header simply by changing to WAL. An uninitialized existing file
+        // is a recovery failure, not a database to bootstrap or modify.
+        let observed_version:i64=conn.query_row(
+            "PRAGMA user_version",[],|r|r.get(0),
+        )?;
+        if observed_version>3 {return Err(Error::NewerSchema(observed_version));}
+        if observed_version==0 && !initializing {
+            return Err(Error::UninitializedDatabase);
+        }
         conn.pragma_update(None, "foreign_keys", "ON")?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
         conn.pragma_update(None, "synchronous", "FULL")?;
