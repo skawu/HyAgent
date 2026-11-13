@@ -195,10 +195,14 @@ impl Store {
         {
             let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
             let version: i64 = tx.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-            if version > 1 { return Err(Error::NewerSchema(version)); }
+            if version > 2 { return Err(Error::NewerSchema(version)); }
             if version == 0 {
                 tx.execute_batch(SCHEMA_V1)?;
                 tx.execute_batch("PRAGMA user_version = 1;")?;
+            }
+            if version < 2 {
+                tx.execute_batch(SCHEMA_V2)?;
+                tx.execute_batch("PRAGMA user_version = 2;")?;
             }
             tx.commit()?;
         }
@@ -226,7 +230,7 @@ impl Store {
              WHERE type='trigger' AND name LIKE 'protect_%'",
             [],|r|r.get(0),
         )?;
-        if trigger_count!=18 {
+        if trigger_count!=20 {
             return Err(Error::IntegrityFailure("append-only trigger set incomplete"));
         }
 
@@ -440,6 +444,11 @@ impl Store {
              VALUES (?1,?2,?3,?4,1,?5,'DRAFT',?6)",
             params![item.id.to_string(),project.to_string(),goal.to_string(),current,title,now_ms()],
         )?;
+        tx.execute(
+            "INSERT INTO work_item_revisions (work_item_id,revision,goal_revision,title,created_at_ms)
+             VALUES (?1,1,?2,?3,?4)",
+            params![item.id.to_string(),current,title,now_ms()],
+        )?;
         idempotent_insert(&tx,project,"WORK_ITEM",idempotency_key,
             &fingerprint,&item.id.to_string())?;
         append_event(&tx, project, "WorkItem", &item.id.to_string(), "WORK_ITEM_DRAFT_CREATED",
@@ -458,6 +467,77 @@ impl Store {
             row.ok_or(Error::NotFound("WorkItem"))?;
         Ok(WorkItem { id, project_id:project_id.parse()?,goal_id:goal_id.parse()?,
             goal_revision,revision,title,state })
+    }
+
+    /// Optimistically revise a WorkItem draft without erasing older Attempts.
+    /// This does not approve work or authorize an executor.
+    pub fn revise_work_item_draft(
+        &mut self, project: ProjectId, id: WorkItemId,
+        expected_work_revision: i64, expected_goal_revision: i64,
+        new_title: &str,
+    ) -> Result<WorkItem> {
+        required(new_title, "WorkItem title is required")?;
+        if expected_work_revision < 1 || expected_goal_revision < 1 {
+            return Err(Error::InvalidInput("Expected revisions must be positive"));
+        }
+        let tx=self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let row:Option<(String,String,i64,i64)>=tx.query_row(
+            "SELECT project_id,goal_id,goal_revision,revision FROM work_items WHERE id=?1",
+            params![id.to_string()],
+            |r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?)),
+        ).optional()?;
+        let (actual_project,goal_id,bound_goal_revision,current_work_revision)=
+            row.ok_or(Error::NotFound("WorkItem"))?;
+        if actual_project!=project.to_string() {return Err(Error::ScopeMismatch);}
+        let actual_goal_revision=current_goal_revision(&tx,project,goal_id.parse()?)?;
+        if bound_goal_revision!=actual_goal_revision ||
+            expected_goal_revision!=actual_goal_revision {
+            log_rejection(&tx,project,"WorkItem",&id.to_string(),
+                "GOAL_REVISION_STALE",
+                &json!({"expected_goal_revision":expected_goal_revision,
+                    "bound_goal_revision":bound_goal_revision,
+                    "current_goal_revision":actual_goal_revision,
+                    "proposed_title":new_title}).to_string())?;
+            tx.commit()?;
+            return Err(Error::RevisionConflict {
+                expected:expected_goal_revision,current:actual_goal_revision,
+            });
+        }
+        if expected_work_revision!=current_work_revision {
+            log_rejection(&tx,project,"WorkItem",&id.to_string(),
+                "WORK_REVISION_STALE",
+                &json!({"expected_work_revision":expected_work_revision,
+                    "current_work_revision":current_work_revision,
+                    "proposed_title":new_title}).to_string())?;
+            tx.commit()?;
+            return Err(Error::RevisionConflict {
+                expected:expected_work_revision,current:current_work_revision,
+            });
+        }
+        let next=current_work_revision.checked_add(1)
+            .ok_or(Error::InvalidInput("WorkItem revision overflow"))?;
+        let updated=tx.execute(
+            "UPDATE work_items SET revision=?1,title=?2
+             WHERE id=?3 AND project_id=?4 AND revision=?5
+               AND goal_revision=?6 AND state='DRAFT'",
+            params![next,new_title,id.to_string(),project.to_string(),
+                current_work_revision,actual_goal_revision],
+        )?;
+        if updated!=1 {
+            return Err(Error::InvalidInput("Only DRAFT WorkItems may be revised"));
+        }
+        tx.execute(
+            "INSERT INTO work_item_revisions
+             (work_item_id,revision,goal_revision,title,created_at_ms)
+             VALUES (?1,?2,?3,?4,?5)",
+            params![id.to_string(),next,bound_goal_revision,new_title,now_ms()],
+        )?;
+        append_event(&tx,project,"WorkItem",&id.to_string(),
+            "WORK_ITEM_DRAFT_REVISED",
+            &json!({"previous_revision":current_work_revision,
+                "revision":next,"goal_revision":actual_goal_revision}).to_string())?;
+        tx.commit()?;
+        self.work_item(project,id)
     }
 
     /// Attempt creation is never a dispatch. A retry is a new AttemptId.
@@ -640,14 +720,15 @@ impl Store {
         required(exact_scope_digest,"Exact effect scope digest is required")?;
         let tx=self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let goal_revision=current_goal_revision(&tx,project,goal)?;
-        let bound: Option<(String,i64)> = tx.query_row(
-            "SELECT w.goal_id,w.goal_revision FROM attempts a
-             JOIN work_items w ON a.work_item_id=w.id
+        let bound: Option<(String,i64,i64,i64)> = tx.query_row(
+            "SELECT w.goal_id,w.goal_revision,w.revision,a.work_item_revision
+             FROM attempts a JOIN work_items w ON a.work_item_id=w.id
              WHERE a.id=?1 AND a.project_id=?2 AND w.project_id=?2",
             params![attempt.to_string(),project.to_string()],
-            |r|Ok((r.get(0)?,r.get(1)?)),
+            |r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?)),
         ).optional()?;
-        let (attempt_goal, bound_revision)=bound.ok_or(Error::ScopeMismatch)?;
+        let (attempt_goal,bound_revision,current_work_revision,attempt_work_revision)=
+            bound.ok_or(Error::ScopeMismatch)?;
         if attempt_goal != goal.to_string() {return Err(Error::ScopeMismatch);}
         if bound_revision != goal_revision {
             let detail=json!({"attempt_id":attempt.to_string(),"bound_goal_revision":bound_revision,
@@ -656,6 +737,18 @@ impl Store {
                 "GOAL_REVISION_STALE",&detail)?;
             tx.commit()?;
             return Err(Error::RevisionConflict{expected:bound_revision,current:goal_revision});
+        }
+        if attempt_work_revision!=current_work_revision {
+            log_rejection(&tx,project,"EffectIntent",&attempt.to_string(),
+                "WORK_REVISION_STALE",
+                &json!({"attempt_id":attempt.to_string(),
+                    "attempt_work_revision":attempt_work_revision,
+                    "current_work_revision":current_work_revision,
+                    "scope_digest":exact_scope_digest}).to_string())?;
+            tx.commit()?;
+            return Err(Error::RevisionConflict {
+                expected:attempt_work_revision,current:current_work_revision,
+            });
         }
         let fingerprint=digest_fields(&[
             &project.to_string(),&goal.to_string(),&goal_revision.to_string(),
@@ -794,10 +887,19 @@ SELECT
           WHERE r.goal_id=w.goal_id AND r.revision=w.goal_revision)
   )
   OR EXISTS (
+    SELECT 1 FROM work_items w WHERE
+       (SELECT count(*) FROM work_item_revisions r
+          WHERE r.work_item_id=w.id)<>w.revision
+       OR NOT EXISTS (SELECT 1 FROM work_item_revisions r
+          WHERE r.work_item_id=w.id AND r.revision=w.revision
+            AND r.goal_revision=w.goal_revision AND r.title=w.title)
+  )
+  OR EXISTS (
     SELECT 1 FROM attempts a JOIN work_items w ON w.id=a.work_item_id
     LEFT JOIN attempts previous ON previous.id=a.predecessor_id
     WHERE a.project_id<>w.project_id
-       OR a.work_item_revision<>w.revision
+       OR NOT EXISTS (SELECT 1 FROM work_item_revisions r
+          WHERE r.work_item_id=a.work_item_id AND r.revision=a.work_item_revision)
        OR (a.predecessor_id IS NOT NULL
           AND (previous.project_id<>a.project_id
                OR previous.work_item_id<>a.work_item_id))
@@ -843,6 +945,23 @@ SELECT
        OR (i.operation='ATTEMPT' AND (a.id IS NULL OR a.project_id<>i.project_id))
        OR (i.operation='EFFECT_INTENT' AND (e.id IS NULL OR e.project_id<>i.project_id))
   );
+"#;
+
+const SCHEMA_V2: &str = r#"
+CREATE TABLE work_item_revisions(
+  work_item_id TEXT NOT NULL REFERENCES work_items(id),
+  revision INTEGER NOT NULL CHECK(revision>=1),
+  goal_revision INTEGER NOT NULL CHECK(goal_revision>=1),
+  title TEXT NOT NULL,
+  created_at_ms INTEGER NOT NULL,
+  PRIMARY KEY(work_item_id,revision)
+);
+INSERT INTO work_item_revisions (work_item_id,revision,goal_revision,title,created_at_ms)
+  SELECT id,revision,goal_revision,title,created_at_ms FROM work_items;
+CREATE TRIGGER protect_work_item_revision_update BEFORE UPDATE ON work_item_revisions
+  BEGIN SELECT RAISE(ABORT,'append-only'); END;
+CREATE TRIGGER protect_work_item_revision_delete BEFORE DELETE ON work_item_revisions
+  BEGIN SELECT RAISE(ABORT,'append-only'); END;
 "#;
 
 const SCHEMA_V1: &str = r#"
