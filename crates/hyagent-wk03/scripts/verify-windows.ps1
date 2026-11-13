@@ -11,7 +11,13 @@ if ($LASTEXITCODE -ne 0) { throw 'WK03 source is not in a Git checkout' }
 if ([string]::IsNullOrWhiteSpace($EvidenceDir)) {
     $EvidenceDir = Join-Path $env:TEMP ('hyagent-wk03-windows-' + [guid]::NewGuid().ToString('N'))
 }
-New-Item -ItemType Directory -Path $EvidenceDir -Force | Out-Null
+# A prior run's evidence must NEVER be overwritten or blended with this
+# commit's logs, even when an operator supplies WK03_EVIDENCE_DIR explicitly.
+# The path must be new; use a different one for each run.
+if (Test-Path -LiteralPath $EvidenceDir) {
+    throw ('WK03 refuses to reuse evidence directory: ' + $EvidenceDir)
+}
+New-Item -ItemType Directory -Path $EvidenceDir -ErrorAction Stop | Out-Null
 $resultPath = Join-Path $EvidenceDir 'results.tsv'
 'step' + "`t" + 'exit_code' + "`t" + 'stdout' + "`t" + 'stderr' | Set-Content -Path $resultPath
 $sourceSha = (& git -C $root rev-parse HEAD | Select-Object -First 1).Trim()
