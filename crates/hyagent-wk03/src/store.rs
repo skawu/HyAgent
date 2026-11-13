@@ -997,23 +997,47 @@ impl Store {
     ) -> Result<GrantRecordId> {
         required(scope_digest, "Exact scope digest is required")?;
         let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        current_goal_revision(&tx, project, goal)?;
-        let decision_goal: Option<String> = tx.query_row(
-            "SELECT goal_id FROM decisions WHERE id=?1 AND project_id=?2",
-            params![decision.to_string(),project.to_string()],|r|r.get(0),
+        let current_revision=current_goal_revision(&tx, project, goal)?;
+        let decision_row: Option<(String,Option<i64>)> = tx.query_row(
+            "SELECT goal_id,goal_revision FROM decisions
+             WHERE id=?1 AND project_id=?2",
+            params![decision.to_string(),project.to_string()],
+            |r|Ok((r.get(0)?,r.get(1)?)),
         ).optional()?;
-        if decision_goal.as_deref() != Some(goal.to_string().as_str()) {
-            return Err(Error::ScopeMismatch);
+        let (decision_goal,decision_revision)=
+            decision_row.ok_or(Error::ScopeMismatch)?;
+        if decision_goal!=goal.to_string() {return Err(Error::ScopeMismatch);}
+        // A legacy UNKNOWN decision is not silently assigned today's revision.
+        let Some(bound_revision)=decision_revision else {
+            log_rejection(&tx,project,"GrantRecord",&decision.to_string(),
+                "UNKNOWN_DECISION_REVISION",
+                &json!({"decision_id":decision.to_string(),
+                    "goal_id":goal.to_string(),"scope_digest":scope_digest}).to_string())?;
+            tx.commit()?;
+            return Err(Error::InvalidInput("Decision Goal revision is unknown"));
+        };
+        if bound_revision!=current_revision {
+            log_rejection(&tx,project,"GrantRecord",&decision.to_string(),
+                "STALE_DECISION_REVISION",
+                &json!({"decision_id":decision.to_string(),
+                    "decision_revision":bound_revision,
+                    "current_revision":current_revision,"scope_digest":scope_digest}).to_string())?;
+            tx.commit()?;
+            return Err(Error::RevisionConflict {
+                expected:bound_revision,current:current_revision,
+            });
         }
         let id=GrantRecordId::new();
         tx.execute(
-            "INSERT INTO grant_records (id,project_id,goal_id,decision_id,scope_digest,state,created_at_ms)
-             VALUES (?1,?2,?3,?4,?5,'RECORDED_UNVERIFIED',?6)",
-            params![id.to_string(),project.to_string(),goal.to_string(),decision.to_string(),
-                scope_digest,now_ms()],
+            "INSERT INTO grant_records
+             (id,project_id,goal_id,decision_id,scope_digest,state,created_at_ms,goal_revision)
+             VALUES (?1,?2,?3,?4,?5,'RECORDED_UNVERIFIED',?6,?7)",
+            params![id.to_string(),project.to_string(),goal.to_string(),
+                decision.to_string(),scope_digest,now_ms(),bound_revision],
         )?;
         append_event(&tx,project,"GrantRecord",&id.to_string(),"GRANT_REFERENCE_UNVERIFIED",
-            &json!({"decision_id":decision.to_string(),"scope_digest":scope_digest}).to_string())?;
+            &json!({"decision_id":decision.to_string(),
+                "goal_revision":bound_revision,"scope_digest":scope_digest}).to_string())?;
         tx.commit()?;
         Ok(id)
     }
