@@ -360,7 +360,7 @@ impl Store {
         let observed_version:i64=conn.query_row(
             "PRAGMA user_version",[],|r|r.get(0),
         )?;
-        if observed_version>3 {return Err(Error::NewerSchema(observed_version));}
+        if observed_version>4 {return Err(Error::NewerSchema(observed_version));}
         if observed_version==0 && !initializing {
             return Err(Error::UninitializedDatabase);
         }
@@ -385,7 +385,7 @@ impl Store {
         {
             let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
             let version: i64 = tx.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-            if version > 3 { return Err(Error::NewerSchema(version)); }
+            if version > 4 { return Err(Error::NewerSchema(version)); }
             if version == 0 {
                 if !initializing {return Err(Error::UninitializedDatabase);}
                 tx.execute_batch(SCHEMA_V1)?;
@@ -400,6 +400,13 @@ impl Store {
                 // NULL is explicitly UNKNOWN; NEVER backfill with the current Goal revision.
                 tx.execute_batch(SCHEMA_V3)?;
                 tx.execute_batch("PRAGMA user_version = 3;")?;
+            }
+            if version < 4 {
+                // Read-path index for the per-object audit checks. This is
+                // a transactionally versioned V4 migration, not an untracked
+                // on-open schema mutation. The historical events are untouched.
+                tx.execute_batch(SCHEMA_V4)?;
+                tx.execute_batch("PRAGMA user_version = 4;")?;
             }
             // Do not expose a new schema version until ALL existing facts,
             // ownership relationships and audit history are internally valid.
@@ -1776,6 +1783,13 @@ SELECT
         <> (SELECT count(*) FROM events e
             WHERE e.project_id=p.id AND e.event_kind='REJECTED_PROPOSAL')
   );
+"#;
+
+const SCHEMA_V4: &str = r#"
+-- Each persistent business object must have its own creation/revision Event.
+-- The existing events_project_seq index helps project-ordered replay but
+-- cannot efficiently serve this (project, object, kind) equality predicate.
+CREATE INDEX events_project_object_kind ON events(project_id,object_id,event_kind);
 "#;
 
 const SCHEMA_V3: &str = r#"
