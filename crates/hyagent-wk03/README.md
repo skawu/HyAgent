@@ -2,7 +2,7 @@
 
 Scope: Human-authorized **WK-03 only** (#151; R142). This is executable product code, not an Office document, integration of legacy Go/Wails, or complete G5 approval.
 
-The crate persists distinct Project, Goal, WorkItem, Attempt, decision-source records, non-executing Grant records, unverified Evidence, append-only Events, and write-ahead EffectIntent metadata. It uses a local SQLite database with WAL, conditional revisions and an auditable event chain. **No SDK, network, shell, process dispatch, Code-OSS, or remote-write code exists in this crate.**
+The crate persists distinct Project, Goal, WorkItem, Attempt, decision-source records, non-executing Grant records, unverified Evidence, append-only Events, and write-ahead EffectIntent metadata. It uses a local SQLite database with WAL, conditional revisions and an auditable event chain. Goal and WorkItem drafts both have compare-and-swap revisions, immutable historical snapshots and project-scoped read interfaces for later UI integration. A V1-to-V2 migration adds WorkItem revision history without rewriting existing Attempts. An old Attempt cannot record new effect intent after its WorkItem has been revised. **No SDK, network, shell, process dispatch, Code-OSS, or remote-write code exists in this crate.**
 
 The local SQLite implementation does **not** prescribe PostgreSQL/SQLite for every deployment. Cross-device team authority, native grant validation, Work admission, reconciliation and external effect execution remain different authorized work packages.
 
