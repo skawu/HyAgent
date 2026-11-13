@@ -1690,6 +1690,56 @@ SELECT
              END
        )
   )
+  -- A valid hash chain over the events that REMAIN cannot prove that a
+  -- trailing Event was never deleted. Every durable object and revision
+  -- therefore requires its exact creation/revision Event, by project and
+  -- object identity. These comparisons protect tail records too.
+  OR EXISTS (
+    SELECT 1 FROM projects p WHERE
+      (SELECT COUNT(*) FROM events e WHERE e.project_id=p.id
+         AND e.object_id=p.id AND e.event_kind='PROJECT_CREATED')<>1
+  )
+  OR EXISTS (
+    SELECT 1 FROM goals g WHERE
+      (SELECT COUNT(*) FROM events e WHERE e.project_id=g.project_id
+         AND e.object_id=g.id AND e.event_kind='GOAL_DRAFT_REGISTERED')<>1
+      OR (SELECT COUNT(*) FROM events e WHERE e.project_id=g.project_id
+         AND e.object_id=g.id AND e.event_kind='GOAL_DRAFT_REVISED')
+           <> g.revision-1
+  )
+  OR EXISTS (
+    SELECT 1 FROM work_items w WHERE
+      (SELECT COUNT(*) FROM events e WHERE e.project_id=w.project_id
+         AND e.object_id=w.id AND e.event_kind='WORK_ITEM_DRAFT_CREATED')<>1
+      OR (SELECT COUNT(*) FROM events e WHERE e.project_id=w.project_id
+         AND e.object_id=w.id AND e.event_kind='WORK_ITEM_DRAFT_REVISED')
+           <> w.revision-1
+  )
+  OR EXISTS (
+    SELECT 1 FROM attempts a WHERE
+      (SELECT COUNT(*) FROM events e WHERE e.project_id=a.project_id
+         AND e.object_id=a.id AND e.event_kind='ATTEMPT_CREATED_NOT_DISPATCHED')<>1
+  )
+  OR EXISTS (
+    SELECT 1 FROM decisions d WHERE
+      (SELECT COUNT(*) FROM events e WHERE e.project_id=d.project_id
+         AND e.object_id=d.id AND e.event_kind='DECISION_SOURCE_UNVERIFIED')<>1
+  )
+  OR EXISTS (
+    SELECT 1 FROM grant_records g WHERE
+      (SELECT COUNT(*) FROM events e WHERE e.project_id=g.project_id
+         AND e.object_id=g.id AND e.event_kind='GRANT_REFERENCE_UNVERIFIED')<>1
+  )
+  OR EXISTS (
+    SELECT 1 FROM evidence v WHERE
+      (SELECT COUNT(*) FROM events e WHERE e.project_id=v.project_id
+         AND e.object_id=v.id AND e.event_kind='EVIDENCE_UNVERIFIED')<>1
+  )
+  OR EXISTS (
+    SELECT 1 FROM effect_intents i WHERE
+      (SELECT COUNT(*) FROM events e WHERE e.project_id=i.project_id
+         AND e.object_id=i.id AND e.event_kind='EFFECT_INTENT_RECORDED_NOT_SENT')<>1
+  )
   -- Every accepted object is bound to exactly one replay key; a second key
   -- that points at the same object would make retries ambiguous.
   OR EXISTS (
