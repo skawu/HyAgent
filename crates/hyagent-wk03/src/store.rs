@@ -151,6 +151,7 @@ fn validate_migrated_image(tx: &Transaction<'_>) -> Result<()> {
     if mismatch!=0 {
         return Err(Error::IntegrityFailure("cross-object authority relationship invalid"));
     }
+    verify_idempotency_fingerprints(tx)?;
     let projects={
         let mut stmt=tx.prepare("SELECT id FROM projects ORDER BY id")?;
         let rows=stmt.query_map([],|r|r.get::<_,String>(0))?;
@@ -226,6 +227,84 @@ fn idempotent_lookup(
         Some((old_hash, object_id)) if old_hash == fingerprint => Ok(Some(object_id)),
         Some(_) => Err(Error::IdempotencyConflict),
     }
+}
+
+/// Validate every persisted replay fingerprint against the ORIGINAL
+/// immutable object revision, not the mutable current display fields.
+/// This detects a key rebound to a different valid object when its
+/// original request differs, even if FK checks and object counts pass.
+/// The key itself was not in legacy creation events: two *identical*
+/// source requests cannot be distinguished without an external anchor.
+fn verify_idempotency_fingerprints(conn:&Connection)->Result<()> {
+    let receipts={
+        let mut stmt=conn.prepare(
+            "SELECT project_id,operation,fingerprint,object_id FROM idempotency"
+        )?;
+        let rows=stmt.query_map([],|r|{
+            Ok((
+                r.get::<_,String>(0)?,r.get::<_,String>(1)?,
+                r.get::<_,String>(2)?,r.get::<_,String>(3)?,
+            ))
+        })?;
+        rows.collect::<std::result::Result<Vec<_>,_>>()?
+    };
+    for (project,operation,stored,object_id) in receipts {
+        let expected=match operation.as_str() {
+            "REGISTER_GOAL" => {
+                let origin:Option<(String,String,String)>=conn.query_row(
+                    "SELECT r.title,r.source_ref,r.owner_ref
+                     FROM goals g JOIN goal_revisions r
+                     ON r.goal_id=g.id AND r.revision=1
+                     WHERE g.id=?1 AND g.project_id=?2",
+                    params![&object_id,&project],
+                    |r|Ok((r.get(0)?,r.get(1)?,r.get(2)?)),
+                ).optional()?;
+                origin.map(|(title,source,owner)|
+                    digest_fields(&[&project,"REGISTER_GOAL",&title,&source,&owner]))
+            }
+            "WORK_ITEM" => {
+                let origin:Option<(String,i64,String)>=conn.query_row(
+                    "SELECT w.goal_id,w.goal_revision,r.title
+                     FROM work_items w JOIN work_item_revisions r
+                       ON r.work_item_id=w.id AND r.revision=1
+                     WHERE w.id=?1 AND w.project_id=?2",
+                    params![&object_id,&project],
+                    |r|Ok((r.get(0)?,r.get(1)?,r.get(2)?)),
+                ).optional()?;
+                origin.map(|(goal,revision,title)|
+                    digest_fields(&[&project,&goal,&revision.to_string(),&title]))
+            }
+            "ATTEMPT" => {
+                let origin:Option<(String,i64,Option<String>)>=conn.query_row(
+                    "SELECT work_item_id,work_item_revision,predecessor_id
+                     FROM attempts WHERE id=?1 AND project_id=?2",
+                    params![&object_id,&project],
+                    |r|Ok((r.get(0)?,r.get(1)?,r.get(2)?)),
+                ).optional()?;
+                origin.map(|(work,revision,predecessor)|{
+                    let predecessor=predecessor.unwrap_or_default();
+                    digest_fields(&[&project,&work,&revision.to_string(),&predecessor])
+                })
+            }
+            "EFFECT_INTENT" => {
+                let origin:Option<(String,i64,String,String)>=conn.query_row(
+                    "SELECT goal_id,goal_revision,attempt_id,scope_digest
+                     FROM effect_intents WHERE id=?1 AND project_id=?2",
+                    params![&object_id,&project],
+                    |r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?)),
+                ).optional()?;
+                origin.map(|(goal,revision,attempt,scope)|
+                    digest_fields(&[&project,&goal,&revision.to_string(),&attempt,&scope]))
+            }
+            _ => None,
+        };
+        if expected.as_deref()!=Some(stored.as_str()) {
+            return Err(Error::IntegrityFailure(
+                "idempotency receipt no longer matches original object"
+            ));
+        }
+    }
+    Ok(())
 }
 
 fn idempotent_insert(
@@ -366,6 +445,7 @@ impl Store {
         if relation_mismatch!=0 {
             return Err(Error::IntegrityFailure("cross-object authority relationship invalid"));
         }
+        verify_idempotency_fingerprints(&self.conn)?;
 
         let project_ids={
             let mut stmt=self.conn.prepare("SELECT id FROM projects ORDER BY id")?;
