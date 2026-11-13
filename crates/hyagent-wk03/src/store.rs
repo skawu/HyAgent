@@ -974,15 +974,18 @@ impl Store {
         required(kind, "Decision kind is required")?;
         required(source_ref, "Decision source is required")?;
         let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        current_goal_revision(&tx, project, goal)?;
+        let goal_revision=current_goal_revision(&tx, project, goal)?;
         let id = DecisionId::new();
         tx.execute(
-            "INSERT INTO decisions (id,project_id,goal_id,kind,source_ref,verification_state,created_at_ms)
-             VALUES (?1,?2,?3,?4,?5,'UNVERIFIED',?6)",
-            params![id.to_string(),project.to_string(),goal.to_string(),kind,source_ref,now_ms()],
+            "INSERT INTO decisions
+             (id,project_id,goal_id,kind,source_ref,verification_state,created_at_ms,goal_revision)
+             VALUES (?1,?2,?3,?4,?5,'UNVERIFIED',?6,?7)",
+            params![id.to_string(),project.to_string(),goal.to_string(),kind,
+                source_ref,now_ms(),goal_revision],
         )?;
         append_event(&tx,project,"Decision",&id.to_string(),"DECISION_SOURCE_UNVERIFIED",
-            &json!({"goal_id":goal.to_string(),"source_ref":source_ref}).to_string())?;
+            &json!({"goal_id":goal.to_string(),"goal_revision":goal_revision,
+                "source_ref":source_ref}).to_string())?;
         tx.commit()?;
         Ok(id)
     }
