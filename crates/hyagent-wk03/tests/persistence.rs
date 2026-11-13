@@ -964,3 +964,99 @@ fn t42_missing_rejection_record_is_detected_even_if_event_chain_is_intact() {
     ).unwrap();
     assert_eq!(event_count,1);
 }
+
+#[test]
+fn t43_exact_workitem_replay_after_goal_edit_returns_same_historical_id() {
+    let (_temp,_path,mut store,project,goal)=setup();
+    let work=store.create_work_item(project,goal.id,1,
+        "stable initial work","t43-once").unwrap();
+    store.revise_goal_draft(project,goal.id,1,
+        "new goal revision","source:t43-new").unwrap();
+    let previous_events=store.events(project).unwrap().len();
+
+    let replay=store.create_work_item(project,goal.id,1,
+        "stable initial work","t43-once").unwrap();
+    assert_eq!(replay.id,work.id);
+    assert_eq!(replay.goal_revision,1);
+    assert_eq!(store.events(project).unwrap().len(),previous_events);
+
+    // The original idempotency key cannot be stolen by changed content.
+    assert!(matches!(
+        store.create_work_item(project,goal.id,1,
+            "changed request","t43-once"),
+        Err(Error::IdempotencyConflict)
+    ));
+    // A genuinely new stale request remains forbidden.
+    assert!(matches!(
+        store.create_work_item(project,goal.id,1,
+            "new stale work","t43-new"),
+        Err(Error::RevisionConflict{expected:1,current:2})
+    ));
+    assert_eq!(store.rejection_count(project).unwrap(),2);
+    store.verify_integrity().unwrap();
+}
+
+#[test]
+fn t44_exact_attempt_replay_after_work_revision_is_receipt_not_dispatch() {
+    let (_temp,_path,mut store,project,goal)=setup();
+    let work=store.create_work_item(project,goal.id,1,
+        "initial work","t44-work").unwrap();
+    let attempt=store.create_attempt(project,work.id,None,"t44-attempt").unwrap();
+    store.revise_work_item_draft(project,work.id,1,1,"new work").unwrap();
+    let before=store.events(project).unwrap().len();
+
+    let replay=store.create_attempt(project,work.id,None,"t44-attempt").unwrap();
+    assert_eq!(replay.id,attempt.id);
+    assert_eq!(replay.work_item_revision,1);
+    assert_eq!(replay.state,"CREATED_NOT_DISPATCHED");
+    assert_eq!(store.events(project).unwrap().len(),before);
+
+    assert!(matches!(
+        store.create_attempt(project,work.id,Some(attempt.id),"t44-attempt"),
+        Err(Error::IdempotencyConflict)
+    ));
+    let new_attempt=store.create_attempt(
+        project,work.id,Some(attempt.id),"t44-new-attempt"
+    ).unwrap();
+    assert_ne!(new_attempt.id,attempt.id);
+    assert_eq!(new_attempt.work_item_revision,2);
+    store.verify_integrity().unwrap();
+}
+
+#[test]
+fn t45_exact_effect_intent_replay_after_revisions_does_not_resend_or_duplicate() {
+    let (_temp,_path,mut store,project,goal)=setup();
+    let work=store.create_work_item(project,goal.id,1,
+        "initial work","t45-work").unwrap();
+    let attempt=store.create_attempt(project,work.id,None,"t45-attempt").unwrap();
+    let intent=store.record_effect_intent(project,goal.id,attempt.id,
+        "t45-intent","sha256:unchanged-scope").unwrap();
+
+    store.revise_work_item_draft(project,work.id,1,1,"new work draft").unwrap();
+    store.revise_goal_draft(project,goal.id,1,
+        "new goal draft","source:t45-new").unwrap();
+    let before=store.events(project).unwrap().len();
+
+    let replay=store.record_effect_intent(project,goal.id,attempt.id,
+        "t45-intent","sha256:unchanged-scope").unwrap();
+    assert_eq!(replay.id,intent.id);
+    assert_eq!(replay.goal_revision,1);
+    assert_eq!(replay.state,"INTENT_RECORDED");
+    assert_eq!(store.events(project).unwrap().len(),before);
+
+    assert!(matches!(
+        store.record_effect_intent(project,goal.id,attempt.id,
+            "t45-intent","sha256:DIFFERENT-scope"),
+        Err(Error::IdempotencyConflict)
+    ));
+    // A new idempotency key does not bypass old Attempt/Goal fences.
+    assert!(matches!(
+        store.record_effect_intent(project,goal.id,attempt.id,
+            "t45-new-intent","sha256:unchanged-scope"),
+        Err(Error::RevisionConflict{expected:1,current:2})
+    ));
+    assert_eq!(store.rejection_count(project).unwrap(),2);
+    let snapshot=store.goal_snapshot(project,goal.id).unwrap();
+    assert_eq!(snapshot.effect_intents.len(),1);
+    store.verify_integrity().unwrap();
+}
