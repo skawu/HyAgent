@@ -1256,3 +1256,48 @@ fn t50_deleted_final_work_revision_event_cannot_hide_changed_draft() {
         Err(Error::IntegrityFailure("cross-object authority relationship invalid"))
     ));
 }
+
+#[test]
+fn t51_v3_event_lookup_index_migrates_without_changing_history() {
+    let (_temp,path,mut store,project,goal)=setup();
+    let work=store.create_work_item(project,goal.id,1,
+        "persisted before v4 index","t51-work").unwrap();
+    let original_events=store.events(project).unwrap();
+    let original_history=store.goal_history(project,goal.id).unwrap();
+    drop(store);
+
+    // Construct a valid V3 image by dropping only the V4 secondary index
+    // and setting the version. No business objects or audit data are changed.
+    let raw=Connection::open(&path).unwrap();
+    raw.execute_batch(
+        "BEGIN IMMEDIATE;
+         DROP INDEX events_project_object_kind;
+         PRAGMA user_version = 3;
+         COMMIT;"
+    ).unwrap();
+    drop(raw);
+
+    let recovered=Store::open(&path).unwrap();
+    assert_eq!(recovered.events(project).unwrap(),original_events);
+    assert_eq!(recovered.goal_history(project,goal.id).unwrap(),original_history);
+    assert_eq!(recovered.work_item(project,work.id).unwrap().title,
+        "persisted before v4 index");
+    recovered.verify_integrity().unwrap();
+    drop(recovered);
+
+    let raw=Connection::open(&path).unwrap();
+    let version:i64=raw.query_row(
+        "PRAGMA user_version",[],|r|r.get(0)
+    ).unwrap();
+    assert_eq!(version,4);
+    let columns:Vec<String>={
+        let mut stmt=raw.prepare("PRAGMA index_info(events_project_object_kind)").unwrap();
+        stmt.query_map([],|r|r.get::<_,String>(2)).unwrap()
+            .collect::<rusqlite::Result<Vec<_>>>().unwrap()
+    };
+    assert_eq!(columns,vec![
+        "project_id".to_string(),
+        "object_id".to_string(),
+        "event_kind".to_string(),
+    ]);
+}
