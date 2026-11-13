@@ -1337,14 +1337,23 @@ impl Store {
         // never an execution instruction. Exact retries must still return
         // that receipt after the parent Goal/WorkItem changed. The original
         // goal revision belongs to the stored object, not the latest Goal.
-        let prior_revision:Option<i64>=tx.query_row(
-            "SELECT e.goal_revision FROM idempotency i
+        let prior_receipt:Option<(i64,String)>=tx.query_row(
+            "SELECT e.goal_revision,e.idempotency_key FROM idempotency i
              JOIN effect_intents e ON e.id=i.object_id
              WHERE i.project_id=?1 AND i.operation='EFFECT_INTENT'
                AND i.key=?2 AND e.project_id=?1",
-            params![project.to_string(),idempotency_key],|r|r.get(0),
+            params![project.to_string(),idempotency_key],
+            |r|Ok((r.get(0)?,r.get(1)?)),
         ).optional()?;
-        if let Some(original_revision)=prior_revision {
+        if let Some((original_revision,original_key))=prior_receipt {
+            // Unlike legacy WorkItem/Attempt, an EffectIntent itself retains
+            // its original request key. Check this before replay even if an
+            // external actor modified the database after Store::open.
+            if original_key!=idempotency_key {
+                return Err(Error::IntegrityFailure(
+                    "effect intent replay key no longer matches its object"
+                ));
+            }
             let historical_fingerprint=digest_fields(&[
                 &project.to_string(),&goal.to_string(),
                 &original_revision.to_string(),&attempt.to_string(),
