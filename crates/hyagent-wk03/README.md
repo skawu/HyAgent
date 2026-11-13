@@ -6,6 +6,21 @@ The crate persists distinct Project, Goal, WorkItem, Attempt, decision-source re
 
 The local SQLite implementation does **not** prescribe PostgreSQL/SQLite for every deployment. Cross-device team authority, native grant validation, Work admission, reconciliation and external effect execution remain different authorized work packages.
 
+### Database lifecycle: fail-closed recovery
+
+New databases and existing databases are deliberately separate operations:
+
+```rust
+// Only for an explicitly new local engineering store; never overwrites a file.
+let mut store = hyagent_wk03::Store::initialize("/local/path/hyagent.sqlite")?;
+
+// Reopen or recover an existing project: missing/uninitialized DB is an ERROR,
+// never a silently recreated empty engineering history.
+let recovered = hyagent_wk03::Store::open("/local/path/hyagent.sqlite")?;
+```
+
+`initialize` uses exclusive filesystem creation and refuses existing files. `open` uses SQLite read-write **without CREATE**, and refuses uninitialized schema (user_version=0), bad version, corrupt audit or cross-object relations. An interrupted first initialization is not automatically retried over the same file. A missing or misplaced database is a recovery incident, not permission to start a new project. No default-path fallback is provided. These rules are local WK-03 storage behavior, not approval of any team-wide authority service.
+
 ### Local verification
 
 From this crate directory, with Rust/Cargo available:
