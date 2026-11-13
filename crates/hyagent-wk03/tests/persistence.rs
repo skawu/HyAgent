@@ -825,8 +825,9 @@ fn t37_failed_legacy_migration_rolls_back_schema_and_preserves_original_version(
     assert_eq!(version,2);
     let columns:Vec<String>={
         let mut stmt=raw.prepare("PRAGMA table_info(decisions)").unwrap();
-        stmt.query_map([],|r|r.get::<_,String>(1)).unwrap()
-            .collect::<std::result::Result<Vec<_>,_>>().unwrap()
+        let columns=stmt.query_map([],|r|r.get::<_,String>(1)).unwrap()
+            .collect::<std::result::Result<Vec<_>,_>>().unwrap();
+        columns
     };
     assert!(!columns.iter().any(|c|c=="goal_revision"));
     raw.execute(
@@ -1296,8 +1297,11 @@ fn t51_v3_event_lookup_index_migrates_without_changing_history() {
     assert_eq!(version,4);
     let columns:Vec<String>={
         let mut stmt=raw.prepare("PRAGMA index_info(events_project_object_kind)").unwrap();
-        stmt.query_map([],|r|r.get::<_,String>(2)).unwrap()
-            .collect::<rusqlite::Result<Vec<_>>>().unwrap()
+        // Bind the collected Vec before the Statement goes out of scope:
+        // do not leave a borrowed Rows iterator as the block's last temporary.
+        let columns=stmt.query_map([],|r|r.get::<_,String>(2)).unwrap()
+            .collect::<rusqlite::Result<Vec<_>>>().unwrap();
+        columns
     };
     assert_eq!(columns,vec![
         "project_id".to_string(),
