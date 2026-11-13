@@ -1,7 +1,7 @@
 use std::path::Path;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
+use rusqlite::{params, Connection, OpenFlags, OptionalExtension, Transaction, TransactionBehavior};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use thiserror::Error;
@@ -37,6 +37,8 @@ pub enum Error {
     AuditMismatch(i64),
     #[error("local database integrity failure: {0}")]
     IntegrityFailure(&'static str),
+    #[error("existing database is uninitialized: refusing to recreate an empty engineering history")]
+    UninitializedDatabase,
 }
 pub type Result<T> = std::result::Result<T, Error>;
 
@@ -173,8 +175,32 @@ fn idempotent_insert(
 }
 
 impl Store {
+    /// Explicit first-time initialization. Atomic create_new rejects an
+    /// existing file or symlink: this API never overwrites prior project data.
+    /// An incomplete initialization is left as an uninitialized file and
+    /// must be handled explicitly, not silently retried as a new project.
+    pub fn initialize(path: impl AsRef<Path>) -> Result<Self> {
+        let path=path.as_ref();
+        if path==Path::new(":memory:") {
+            return Err(Error::InvalidInput("in-memory database is not a durable Store"));
+        }
+        let file=std::fs::OpenOptions::new()
+            .write(true).create_new(true).open(path)?;
+        drop(file);
+        Self::open_internal(path,true)
+    }
+
+    /// Recovery path. Opening a missing or uninitialized database FAILS;
+    /// the ordinary SQLite CREATE default is forbidden here, because losing
+    /// a file must never be reported as a brand-new empty engineering project.
     pub fn open(path: impl AsRef<Path>) -> Result<Self> {
-        let mut conn = Connection::open(path)?;
+        Self::open_internal(path.as_ref(),false)
+    }
+
+    fn open_internal(path: &Path, initializing: bool) -> Result<Self> {
+        let mut conn = Connection::open_with_flags(
+            path,OpenFlags::SQLITE_OPEN_READ_WRITE,
+        )?;
         conn.busy_timeout(Duration::from_secs(5))?;
         conn.pragma_update(None, "foreign_keys", "ON")?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
@@ -199,6 +225,7 @@ impl Store {
             let version: i64 = tx.query_row("PRAGMA user_version", [], |r| r.get(0))?;
             if version > 3 { return Err(Error::NewerSchema(version)); }
             if version == 0 {
+                if !initializing {return Err(Error::UninitializedDatabase);}
                 tx.execute_batch(SCHEMA_V1)?;
                 tx.execute_batch("PRAGMA user_version = 1;")?;
             }
