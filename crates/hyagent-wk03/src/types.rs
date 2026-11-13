@@ -118,6 +118,9 @@ pub struct DecisionSource {
     pub id: DecisionId,
     pub project_id: ProjectId,
     pub goal_id: GoalId,
+    /// NULL/None means provenance predates revision-bound capture.
+    /// Never infer that such an old record belongs to the current revision.
+    pub goal_revision: Option<i64>,
     pub kind: String,
     pub source_ref: String,
     pub verification_state: String,
@@ -130,6 +133,8 @@ pub struct GrantReference {
     pub id: GrantRecordId,
     pub project_id: ProjectId,
     pub goal_id: GoalId,
+    /// None is legacy UNKNOWN, not a valid active revision or live permit.
+    pub goal_revision: Option<i64>,
     pub decision_id: DecisionId,
     pub scope_digest: String,
     pub state: String,
@@ -142,6 +147,9 @@ pub struct EvidenceRecord {
     pub id: EvidenceId,
     pub project_id: ProjectId,
     pub goal_id: GoalId,
+    /// Provenance is bound to the Attempt's original Goal revision when known.
+    /// None denotes legacy UNKNOWN, not the latest Goal revision.
+    pub goal_revision: Option<i64>,
     pub attempt_id: Option<AttemptId>,
     pub source_kind: String,
     pub source_ref: String,
