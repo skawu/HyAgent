@@ -8,8 +8,8 @@ use thiserror::Error;
 
 use crate::types::{
     Attempt, AttemptId, DecisionId, EffectIntent, EffectIntentId, Event, EvidenceId,
-    Goal, GoalId, GoalRevision, GrantRecordId, Project, ProjectId, WorkItem, WorkItemId,
-    WorkItemRevision,
+    Goal, GoalId, GoalRevision, GoalSnapshot, GrantRecordId, Project, ProjectId,
+    WorkItem, WorkItemId, WorkItemRevision, WorkItemSnapshot,
 };
 
 #[derive(Debug, Error)]
@@ -395,6 +395,121 @@ impl Store {
         let mut result=Vec::new();
         for row in rows {result.push(row?);}
         Ok(result)
+    }
+
+    /// A project-scoped, consistent read for the future user-facing Goal
+    /// journey. Unlike stitching several public getters together, this uses
+    /// a single DEFERRED SQLite read transaction: one snapshot for current
+    /// draft, historical revisions, WorkItems, their revisions and Attempts.
+    /// It cannot mint authority, execute work, or certify evidence.
+    pub fn goal_snapshot(
+        &mut self, project: ProjectId, id: GoalId,
+    ) -> Result<GoalSnapshot> {
+        let tx=self.conn.transaction_with_behavior(TransactionBehavior::Deferred)?;
+        let project_key=project.to_string();
+        let goal_key=id.to_string();
+        let current:Option<(i64,String,String,String,String)>=tx.query_row(
+            "SELECT revision,title,source_ref,owner_ref,state
+             FROM goals WHERE project_id=?1 AND id=?2",
+            params![project_key,goal_key],
+            |r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?)),
+        ).optional()?;
+        let (revision,title,source_ref,owner_ref,state)=
+            current.ok_or(Error::NotFound("Goal"))?;
+        let goal=Goal{
+            id,project_id:project,revision,title,source_ref,owner_ref,state,
+        };
+
+        let history={
+            let mut stmt=tx.prepare(
+                "SELECT revision,title,source_ref,owner_ref,created_at_ms
+                 FROM goal_revisions WHERE goal_id=?1 ORDER BY revision"
+            )?;
+            let rows=stmt.query_map(params![goal_key],|r|{
+                Ok(GoalRevision{
+                    goal_id:id,revision:r.get(0)?,title:r.get(1)?,
+                    source_ref:r.get(2)?,owner_ref:r.get(3)?,
+                    created_at_ms:r.get(4)?,
+                })
+            })?;
+            rows.collect::<std::result::Result<Vec<_>,_>>()?
+        };
+        let current_work_items={
+            let mut stmt=tx.prepare(
+                "SELECT id,goal_revision,revision,title,state
+                 FROM work_items WHERE project_id=?1 AND goal_id=?2
+                 ORDER BY created_at_ms,id"
+            )?;
+            let rows=stmt.query_map(params![project_key,goal_key],|r|{
+                Ok((
+                    r.get::<_,String>(0)?,
+                    r.get::<_,i64>(1)?,
+                    r.get::<_,i64>(2)?,
+                    r.get::<_,String>(3)?,
+                    r.get::<_,String>(4)?,
+                ))
+            })?;
+            rows.collect::<std::result::Result<Vec<_>,_>>()?
+        };
+
+        let mut work_items=Vec::with_capacity(current_work_items.len());
+        for (raw_work_id,goal_revision,work_revision,title,state)
+            in current_work_items
+        {
+            let work_id:WorkItemId=raw_work_id.parse()?;
+            let work=WorkItem{
+                id:work_id,project_id:project,goal_id:id,
+                goal_revision,revision:work_revision,title,state,
+            };
+            let work_history={
+                let mut stmt=tx.prepare(
+                    "SELECT revision,goal_revision,title,created_at_ms
+                     FROM work_item_revisions
+                     WHERE work_item_id=?1 ORDER BY revision"
+                )?;
+                let rows=stmt.query_map(params![raw_work_id],|r|{
+                    Ok(WorkItemRevision{
+                        work_item_id:work_id,revision:r.get(0)?,
+                        goal_revision:r.get(1)?,title:r.get(2)?,
+                        created_at_ms:r.get(3)?,
+                    })
+                })?;
+                rows.collect::<std::result::Result<Vec<_>,_>>()?
+            };
+            let raw_attempts={
+                let mut stmt=tx.prepare(
+                    "SELECT id,work_item_revision,predecessor_id,state
+                     FROM attempts
+                     WHERE project_id=?1 AND work_item_id=?2
+                     ORDER BY created_at_ms,id"
+                )?;
+                let rows=stmt.query_map(params![project_key,raw_work_id],|r|{
+                    Ok((
+                        r.get::<_,String>(0)?,
+                        r.get::<_,i64>(1)?,
+                        r.get::<_,Option<String>>(2)?,
+                        r.get::<_,String>(3)?,
+                    ))
+                })?;
+                rows.collect::<std::result::Result<Vec<_>,_>>()?
+            };
+            let mut attempts=Vec::with_capacity(raw_attempts.len());
+            for (attempt_id,work_item_revision,predecessor_id,attempt_state)
+                in raw_attempts
+            {
+                attempts.push(Attempt{
+                    id:attempt_id.parse()?,project_id:project,
+                    work_item_id:work_id,work_item_revision,
+                    predecessor:predecessor_id.map(|v|v.parse()).transpose()?,
+                    state:attempt_state,
+                });
+            }
+            work_items.push(WorkItemSnapshot{
+                current:work,history:work_history,attempts,
+            });
+        }
+        tx.commit()?;
+        Ok(GoalSnapshot{current:goal,history,work_items})
     }
 
     /// CAS updates only a DRAFT record. An authoritatively approved baseline
