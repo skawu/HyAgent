@@ -1188,3 +1188,71 @@ fn t48_swapped_same_payload_effect_intents_are_rejected_by_original_keys() {
         ))
     ));
 }
+
+#[test]
+fn t49_deleted_final_evidence_event_is_detected_despite_valid_remaining_hash_chain() {
+    let (_temp,path,mut store,project,goal)=setup();
+    let evidence=store.record_evidence(project,goal.id,None,
+        "AGENT_CLAIM","source:tail","sha256:unverified-tail").unwrap();
+    let original=store.verify_event_chain(project).unwrap();
+    assert!(original>1);
+    drop(store);
+
+    let raw=Connection::open(&path).unwrap();
+    raw.execute_batch("DROP TRIGGER protect_event_delete;").unwrap();
+    raw.execute(
+        "DELETE FROM events WHERE seq=(
+           SELECT MAX(seq) FROM events WHERE project_id=?1
+         )",params![project.to_string()]
+    ).unwrap();
+    raw.execute_batch(
+        "CREATE TRIGGER protect_event_delete BEFORE DELETE ON events
+           BEGIN SELECT RAISE(ABORT,'append-only'); END;"
+    ).unwrap();
+    drop(raw);
+
+    // The retained hash-chain records are still internally coherent, but
+    // there is no longer an event witnessing the saved EvidenceRecord.
+    let raw=Connection::open(&path).unwrap();
+    let evidence_count:i64=raw.query_row(
+        "SELECT COUNT(*) FROM evidence WHERE id=?1",
+        params![evidence.to_string()],|r|r.get(0)
+    ).unwrap();
+    assert_eq!(evidence_count,1);
+    drop(raw);
+    assert!(matches!(
+        Store::open(&path),
+        Err(Error::IntegrityFailure("cross-object authority relationship invalid"))
+    ));
+}
+
+#[test]
+fn t50_deleted_final_work_revision_event_cannot_hide_changed_draft() {
+    let (_temp,path,mut store,project,goal)=setup();
+    let work=store.create_work_item(project,goal.id,1,
+        "original","t50-work").unwrap();
+    store.revise_work_item_draft(project,work.id,1,1,
+        "revised-without-surviving-event").unwrap();
+    assert_eq!(store.work_item_history(project,work.id).unwrap().len(),2);
+    drop(store);
+
+    let raw=Connection::open(&path).unwrap();
+    raw.execute_batch("DROP TRIGGER protect_event_delete;").unwrap();
+    raw.execute(
+        "DELETE FROM events WHERE seq=(
+           SELECT MAX(seq) FROM events WHERE project_id=?1
+         )",params![project.to_string()]
+    ).unwrap();
+    raw.execute_batch(
+        "CREATE TRIGGER protect_event_delete BEFORE DELETE ON events
+           BEGIN SELECT RAISE(ABORT,'append-only'); END;"
+    ).unwrap();
+    drop(raw);
+
+    // A valid Goal/WorkItem/revision history with the newest audit event
+    // missing is NOT a valid recoverable engineering history.
+    assert!(matches!(
+        Store::open(&path),
+        Err(Error::IntegrityFailure("cross-object authority relationship invalid"))
+    ));
+}
