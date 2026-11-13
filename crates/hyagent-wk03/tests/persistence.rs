@@ -165,7 +165,12 @@ fn t09_backup_is_a_consistent_restorable_point_in_time() {
     let event_count_before = store.verify_event_chain(project).unwrap();
     let backup = temp.path().join("backup.sqlite");
     store.backup_into(&backup).unwrap();
+    let original_backup=std::fs::read(&backup).unwrap();
     assert!(store.backup_into(&backup).is_err());
+    assert_eq!(std::fs::read(&backup).unwrap(),original_backup);
+    assert!(!std::fs::read_dir(temp.path()).unwrap()
+        .filter_map(|e|e.ok())
+        .any(|e|e.file_name().to_string_lossy().contains(".hyagent-wk03-backup-")));
     let restored = Store::open(backup).unwrap();
     assert_eq!(restored.goal(project,goal.id).unwrap(), goal);
     assert_eq!(restored.work_item(project,work.id).unwrap(), work);
@@ -855,4 +860,35 @@ fn t38_audit_mismatch_during_migration_does_not_change_old_schema_version() {
     let cols:Vec<String>=stmt.query_map([],|r|r.get::<_,String>(1)).unwrap()
         .collect::<std::result::Result<Vec<_>,_>>().unwrap();
     assert!(!cols.iter().any(|c|c=="goal_revision"));
+}
+
+#[test]
+fn t39_invalid_source_cannot_publish_a_backup_or_leave_staging() {
+    let (temp,path,store,_project,_goal)=setup();
+    let backup=temp.path().join("untrusted.sqlite");
+    {
+        let conn=Connection::open(&path).unwrap();
+        conn.execute_batch("DROP TRIGGER protect_event_update;").unwrap();
+    }
+    assert!(matches!(
+        store.backup_into(&backup),
+        Err(Error::IntegrityFailure("append-only trigger set incomplete"))
+    ));
+    assert!(!backup.exists());
+    assert!(!std::fs::read_dir(temp.path()).unwrap()
+        .filter_map(|e|e.ok())
+        .any(|e|e.file_name().to_string_lossy().contains(".hyagent-wk03-backup-")));
+}
+
+#[test]
+fn t40_backup_publication_does_not_replace_existing_destination() {
+    let (temp,_path,store,_project,_goal)=setup();
+    let destination=temp.path().join("existing-backup.sqlite");
+    let original=b"preserve-original-backup-or-sentinel";
+    std::fs::write(&destination,original).unwrap();
+    assert!(store.backup_into(&destination).is_err());
+    assert_eq!(std::fs::read(&destination).unwrap(),original);
+    assert!(!std::fs::read_dir(temp.path()).unwrap()
+        .filter_map(|e|e.ok())
+        .any(|e|e.file_name().to_string_lossy().contains(".hyagent-wk03-backup-")));
 }
