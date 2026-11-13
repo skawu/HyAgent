@@ -8,7 +8,7 @@ use thiserror::Error;
 
 use crate::types::{
     Attempt, AttemptId, DecisionId, EffectIntent, EffectIntentId, Event, EvidenceId,
-    Goal, GoalId, GrantRecordId, Project, ProjectId, WorkItem, WorkItemId,
+    Goal, GoalId, GoalRevision, GrantRecordId, Project, ProjectId, WorkItem, WorkItemId,
     WorkItemRevision,
 };
 
@@ -356,6 +356,45 @@ impl Store {
             row.ok_or(Error::NotFound("Goal"))?;
         Ok(Goal { id, project_id: project_id.parse()?, revision, title,
             source_ref, owner_ref, state })
+    }
+
+    /// Project-scoped overview query, not a GlobalGoal list. It does not
+    /// promote DRAFT objects into verified or approved engineering goals.
+    pub fn goals_for_project(&self,project:ProjectId)->Result<Vec<Goal>> {
+        self.project(project)?;
+        let mut stmt=self.conn.prepare(
+            "SELECT id FROM goals WHERE project_id=?1 ORDER BY created_at_ms,id"
+        )?;
+        let rows=stmt.query_map(params![project.to_string()],|r|r.get::<_,String>(0))?;
+        let mut goals=Vec::new();
+        for row in rows {
+            let id:GoalId=row?.parse()?;
+            goals.push(self.goal(project,id)?);
+        }
+        Ok(goals)
+    }
+
+    /// Immutable Goal revision snapshots for user-facing revision comparisons.
+    /// An edit never mutates the original provenance or prior title.
+    pub fn goal_history(&self,project:ProjectId,id:GoalId)->Result<Vec<GoalRevision>> {
+        self.goal(project,id)?;
+        let mut stmt=self.conn.prepare(
+            "SELECT revision,title,source_ref,owner_ref,created_at_ms
+             FROM goal_revisions WHERE goal_id=?1 ORDER BY revision"
+        )?;
+        let rows=stmt.query_map(params![id.to_string()],|r|{
+            Ok(GoalRevision{
+                goal_id:id,
+                revision:r.get(0)?,
+                title:r.get(1)?,
+                source_ref:r.get(2)?,
+                owner_ref:r.get(3)?,
+                created_at_ms:r.get(4)?,
+            })
+        })?;
+        let mut result=Vec::new();
+        for row in rows {result.push(row?);}
+        Ok(result)
     }
 
     /// CAS updates only a DRAFT record. An authoritatively approved baseline
