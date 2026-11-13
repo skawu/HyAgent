@@ -10,6 +10,6 @@ mod types;
 pub use store::{Error, Result, Store};
 pub use types::{
     Attempt, AttemptId, DecisionId, EffectIntent, EffectIntentId, Event, EvidenceId,
-    Goal, GoalId, GrantRecordId, Project, ProjectId, WorkItem, WorkItemId,
+    Goal, GoalId, GoalRevision, GrantRecordId, Project, ProjectId, WorkItem, WorkItemId,
     WorkItemRevision,
 };
