@@ -12,6 +12,12 @@ The `REGISTER_GOAL`, `WORK_ITEM`, `ATTEMPT` and `EFFECT_INTENT` creation keys ar
 
 Reusing the same key with changed inputs is rejected and recorded as a conflicting proposal. Supplying a *new* key for work against an obsolete Goal or Attempt revision remains rejected by the revision gate; historical retry handling must not bypass this gate. No method in this crate can send the recorded intent to an Agent or external system.
 
+### Idempotency integrity on recovery
+
+Recovery checks now verify more than the number of replay-key records. Each mapping must reference a valid original creation Event, map uniquely to the expected object, and have a stored request fingerprint that can be recomputed from the **immutable original** Goal or WorkItem revision, Attempt identity, or EffectIntent. An altered mapping to another valid object with different input is rejected, including during schema migration.
+
+This is **local consistency checking**, not a cryptographic proof against a database administrator. Older creation events did not contain a trusted copy of the idempotency key. If two separate objects were created with *exactly identical* original request fields, swapping their corresponding historical replay-key mappings cannot be disproved solely from the current SQLite data. External trustworthy event anchors and independently authorized provenance verification remain outside WK-03; do not claim tamper-proof audit.
+
 ### Database lifecycle: fail-closed recovery
 
 New databases and existing databases are deliberately separate operations:
