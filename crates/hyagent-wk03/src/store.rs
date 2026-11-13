@@ -782,16 +782,11 @@ impl Store {
         required(title, "WorkItem title is required")?;
         required(idempotency_key, "WorkItem idempotency key is required")?;
         let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let current = current_goal_revision(&tx, project, goal)?;
-        if expected_goal_revision != current {
-            let payload = json!({"expected_revision":expected_goal_revision,"current_revision":current,
-                "title":title}).to_string();
-            log_rejection(&tx, project, "WorkItem", &goal.to_string(), "GOAL_REVISION_STALE", &payload)?;
-            tx.commit()?;
-            return Err(Error::RevisionConflict { expected: expected_goal_revision, current });
-        }
+        // The fingerprint belongs to the *submitted* revision, not whatever
+        // revision is current at the time of retry. Check for an already
+        // committed identical request BEFORE rejecting new stale operations.
         let fingerprint=digest_fields(&[
-            &project.to_string(),&goal.to_string(),&current.to_string(),title,
+            &project.to_string(),&goal.to_string(),&expected_goal_revision.to_string(),title,
         ]);
         match idempotent_lookup(&tx,project,"WORK_ITEM",idempotency_key,&fingerprint) {
             Ok(Some(existing)) => {
@@ -802,13 +797,21 @@ impl Store {
             Err(Error::IdempotencyConflict) => {
                 log_rejection(&tx,project,"WorkItem",&goal.to_string(),
                     "IDEMPOTENCY_KEY_REUSE",
-                    &json!({"key":idempotency_key,"goal_revision":current,
+                    &json!({"key":idempotency_key,"requested_goal_revision":expected_goal_revision,
                         "title":title,"fingerprint":fingerprint}).to_string())?;
                 tx.commit()?;
                 return Err(Error::IdempotencyConflict);
             }
             Err(e) => return Err(e),
             Ok(None) => {}
+        }
+        let current = current_goal_revision(&tx, project, goal)?;
+        if expected_goal_revision != current {
+            let payload = json!({"expected_revision":expected_goal_revision,"current_revision":current,
+                "title":title}).to_string();
+            log_rejection(&tx, project, "WorkItem", &goal.to_string(), "GOAL_REVISION_STALE", &payload)?;
+            tx.commit()?;
+            return Err(Error::RevisionConflict { expected: expected_goal_revision, current });
         }
         let item = WorkItem {
             id: WorkItemId::new(), project_id: project, goal_id: goal,
