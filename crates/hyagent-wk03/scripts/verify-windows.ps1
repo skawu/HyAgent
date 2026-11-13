@@ -75,9 +75,22 @@ try {
         } else {
             $lockStatus = 'PRESENT'
         }
-        & git -C $root ls-files --error-unmatch crates/hyagent-wk03/Cargo.lock 1>$null 2>$null
-        if ($LASTEXITCODE -ne 0) { $lockStatus = 'PROVISIONAL_NOT_COMMITTED' }
+        # The non-failing form of ls-files is required on PowerShell 5.1:
+        # --error-unmatch writes to stderr for an absent lockfile and can
+        # throw under ErrorActionPreference=Stop before we label the outcome.
+        $trackedLock = @(& git -C $root ls-files -- crates/hyagent-wk03/Cargo.lock)
+        if ($LASTEXITCODE -ne 0) {
+            $status = 'BLOCKED_SOURCE_STATUS_UNAVAILABLE'
+            $exitCode = 26
+            throw 'Unable to inspect tracked Cargo.lock status'
+        }
+        if ($trackedLock.Count -ne 1) {
+            $lockStatus = 'PROVISIONAL_NOT_COMMITTED'
+        }
 
+        # The complete Cargo dependency graph is captured for subsequent
+        # independent SBOM and licensing review. This does not approve licenses.
+        Run-WK03Step -Name 'metadata' -Arguments @('metadata', '--locked', '--format-version', '1')
         Run-WK03Step -Name 'format' -Arguments @('fmt', '--all', '--', '--check')
         Run-WK03Step -Name 'compile' -Arguments @('check', '--all-targets', '--locked')
         Run-WK03Step -Name 'tests' -Arguments @('test', '--all-targets', '--locked')
