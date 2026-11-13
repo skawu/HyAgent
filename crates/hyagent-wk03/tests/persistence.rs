@@ -1060,3 +1060,74 @@ fn t45_exact_effect_intent_replay_after_revisions_does_not_resend_or_duplicate()
     assert_eq!(snapshot.effect_intents.len(),1);
     store.verify_integrity().unwrap();
 }
+
+#[test]
+fn t46_valid_object_swap_cannot_redirect_a_goal_replay_receipt() {
+    let (_temp,path,mut store,project,first)=setup();
+    let second=store.register_goal(
+        project,"an entirely different target","source:second-goal",
+        "owner:different","t46-second-key"
+    ).unwrap();
+    assert_ne!(first.id,second.id);
+    drop(store);
+
+    // Both IDs are valid and belong to the same Project. Ordinary foreign-key
+    // and count checks will pass even after the keys are swapped. The original
+    // immutable goal revision must disprove the stale request fingerprint.
+    let raw=Connection::open(&path).unwrap();
+    raw.execute_batch("DROP TRIGGER protect_idempotency_update;").unwrap();
+    raw.execute(
+        "UPDATE idempotency SET object_id=CASE
+            WHEN key='goal-create-1' THEN ?1
+            WHEN key='t46-second-key' THEN ?2
+            ELSE object_id END
+         WHERE project_id=?3 AND operation='REGISTER_GOAL'",
+        params![second.id.to_string(),first.id.to_string(),project.to_string()]
+    ).unwrap();
+    raw.execute_batch(
+        "CREATE TRIGGER protect_idempotency_update BEFORE UPDATE ON idempotency
+         BEGIN SELECT RAISE(ABORT,'append-only'); END;"
+    ).unwrap();
+    assert_eq!(raw.query_row(
+        "SELECT count(*) FROM pragma_foreign_key_check",[],|r|r.get::<_,i64>(0)
+    ).unwrap(),0);
+    drop(raw);
+
+    assert!(matches!(
+        Store::open(&path),
+        Err(Error::IntegrityFailure(
+            "idempotency receipt no longer matches original object"
+        ))
+    ));
+}
+
+#[test]
+fn t47_two_keys_cannot_alias_one_attempt_after_offline_tampering() {
+    let (_temp,path,mut store,project,goal)=setup();
+    let work=store.create_work_item(project,goal.id,1,
+        "one work item","t47-work").unwrap();
+    let a=store.create_attempt(project,work.id,None,"t47-a").unwrap();
+    let b=store.create_attempt(project,work.id,Some(a.id),"t47-b").unwrap();
+    drop(store);
+
+    let raw=Connection::open(&path).unwrap();
+    raw.execute_batch("DROP TRIGGER protect_idempotency_update;").unwrap();
+    raw.execute(
+        "UPDATE idempotency SET object_id=?1
+         WHERE project_id=?2 AND operation='ATTEMPT' AND key='t47-b'",
+        params![a.id.to_string(),project.to_string()]
+    ).unwrap();
+    raw.execute_batch(
+        "CREATE TRIGGER protect_idempotency_update BEFORE UPDATE ON idempotency
+         BEGIN SELECT RAISE(ABORT,'append-only'); END;"
+    ).unwrap();
+    drop(raw);
+
+    assert_ne!(a.id,b.id);
+    assert!(matches!(
+        Store::open(&path),
+        Err(Error::IntegrityFailure(
+            "cross-object authority relationship invalid"
+        ))
+    ));
+}
