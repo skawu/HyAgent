@@ -70,6 +70,17 @@ pub struct WorkItem {
     pub state: String,
 }
 
+/// Durable historical snapshot of a WorkItem draft; a revision is never
+/// an accepted execution instruction or a source of authorization.
+#[derive(Debug, Clone, Eq, PartialEq)]
+pub struct WorkItemRevision {
+    pub work_item_id: WorkItemId,
+    pub revision: i64,
+    pub goal_revision: i64,
+    pub title: String,
+    pub created_at_ms: i64,
+}
+
 #[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Attempt {
     pub id: AttemptId,
