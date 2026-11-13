@@ -780,3 +780,79 @@ fn t36_deleted_engineering_database_never_recovers_as_empty_new_goal_history() {
     // explicitly invoke initialize(), which is a distinct auditable operation.
     assert!(!goal.id.to_string().is_empty());
 }
+
+#[test]
+fn t37_failed_legacy_migration_rolls_back_schema_and_preserves_original_version() {
+    let (_temp,path,mut store,project,goal)=setup();
+    let other=store.create_project("another project").unwrap();
+    let work=store.create_work_item(project,goal.id,1,"legacy draft","t37-work").unwrap();
+    drop(store);
+
+    // Represent an actual V2 schema before introducing a semantic corruption
+    // that passes SQLite foreign keys but violates project ownership.
+    let conn=Connection::open(&path).unwrap();
+    conn.execute_batch(
+        "ALTER TABLE decisions DROP COLUMN goal_revision;
+         ALTER TABLE grant_records DROP COLUMN goal_revision;
+         ALTER TABLE evidence DROP COLUMN goal_revision;
+         PRAGMA user_version=2;"
+    ).unwrap();
+    conn.execute(
+        "UPDATE work_items SET project_id=?1 WHERE id=?2",
+        params![other.id.to_string(),work.id.to_string()],
+    ).unwrap();
+    let fk_errors:i64=conn.query_row(
+        "SELECT count(*) FROM pragma_foreign_key_check",[],|r|r.get(0)
+    ).unwrap();
+    assert_eq!(fk_errors,0);
+    drop(conn);
+
+    assert!(matches!(Store::open(&path),
+        Err(Error::IntegrityFailure("cross-object authority relationship invalid"))));
+
+    // Migration validation must be inside the same transaction: a failed
+    // reopen must leave V2 original columns/version intact, not half-upgraded.
+    let raw=Connection::open(&path).unwrap();
+    let version:i64=raw.query_row("PRAGMA user_version",[],|r|r.get(0)).unwrap();
+    assert_eq!(version,2);
+    let columns:Vec<String>={
+        let mut stmt=raw.prepare("PRAGMA table_info(decisions)").unwrap();
+        stmt.query_map([],|r|r.get::<_,String>(1)).unwrap()
+            .collect::<std::result::Result<Vec<_>,_>>().unwrap()
+    };
+    assert!(!columns.iter().any(|c|c=="goal_revision"));
+    raw.execute(
+        "UPDATE work_items SET project_id=?1 WHERE id=?2",
+        params![project.to_string(),work.id.to_string()]
+    ).unwrap();
+    drop(raw);
+    let recovered=Store::open(&path).unwrap();
+    assert_eq!(recovered.work_item(project,work.id).unwrap().id,work.id);
+    recovered.verify_integrity().unwrap();
+}
+
+#[test]
+fn t38_audit_mismatch_during_migration_does_not_change_old_schema_version() {
+    let (_temp,path,store,_project,_goal)=setup();
+    drop(store);
+    let raw=Connection::open(&path).unwrap();
+    raw.execute_batch(
+        "ALTER TABLE decisions DROP COLUMN goal_revision;
+         ALTER TABLE grant_records DROP COLUMN goal_revision;
+         ALTER TABLE evidence DROP COLUMN goal_revision;
+         PRAGMA user_version=2;
+         DROP TRIGGER protect_event_update;
+         UPDATE events SET payload_json='tampered-history'
+           WHERE event_kind='GOAL_DRAFT_REGISTERED';
+         CREATE TRIGGER protect_event_update BEFORE UPDATE ON events
+           BEGIN SELECT RAISE(ABORT,'append-only'); END;"
+    ).unwrap();
+    drop(raw);
+    assert!(matches!(Store::open(&path),Err(Error::AuditMismatch(_))));
+    let check=Connection::open(&path).unwrap();
+    assert_eq!(check.query_row("PRAGMA user_version",[],|r|r.get::<_,i64>(0)).unwrap(),2);
+    let mut stmt=check.prepare("PRAGMA table_info(evidence)").unwrap();
+    let cols:Vec<String>=stmt.query_map([],|r|r.get::<_,String>(1)).unwrap()
+        .collect::<std::result::Result<Vec<_>,_>>().unwrap();
+    assert!(!cols.iter().any(|c|c=="goal_revision"));
+}
