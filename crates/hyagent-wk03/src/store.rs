@@ -1658,6 +1658,24 @@ SELECT
        OR (i.operation='WORK_ITEM' AND (w.id IS NULL OR w.project_id<>i.project_id))
        OR (i.operation='ATTEMPT' AND (a.id IS NULL OR a.project_id<>i.project_id))
        OR (i.operation='EFFECT_INTENT' AND (e.id IS NULL OR e.project_id<>i.project_id))
+       -- A key cannot be rebound to an arbitrary valid object that never
+       -- participated in its corresponding original creation event.
+       OR NOT EXISTS (
+           SELECT 1 FROM events ev
+           WHERE ev.project_id=i.project_id AND ev.object_id=i.object_id
+             AND ev.event_kind=CASE i.operation
+               WHEN 'REGISTER_GOAL' THEN 'GOAL_DRAFT_REGISTERED'
+               WHEN 'WORK_ITEM' THEN 'WORK_ITEM_DRAFT_CREATED'
+               WHEN 'ATTEMPT' THEN 'ATTEMPT_CREATED_NOT_DISPATCHED'
+               WHEN 'EFFECT_INTENT' THEN 'EFFECT_INTENT_RECORDED_NOT_SENT'
+             END
+       )
+  )
+  -- Every accepted object is bound to exactly one replay key; a second key
+  -- that points at the same object would make retries ambiguous.
+  OR EXISTS (
+    SELECT 1 FROM idempotency
+    GROUP BY project_id,operation,object_id HAVING COUNT(*)<>1
   )
   -- Each accepted creation is recorded twice in the same transaction:
   -- an idempotency binding and an immutable audit event. If a binding is
