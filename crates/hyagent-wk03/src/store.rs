@@ -1205,6 +1205,47 @@ impl Store {
         required(idempotency_key,"EffectIntent idempotency key is required")?;
         required(exact_scope_digest,"Exact effect scope digest is required")?;
         let tx=self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        // A previously persisted intent is only an immutable local receipt,
+        // never an execution instruction. Exact retries must still return
+        // that receipt after the parent Goal/WorkItem changed. The original
+        // goal revision belongs to the stored object, not the latest Goal.
+        let prior_revision:Option<i64>=tx.query_row(
+            "SELECT e.goal_revision FROM idempotency i
+             JOIN effect_intents e ON e.id=i.object_id
+             WHERE i.project_id=?1 AND i.operation='EFFECT_INTENT'
+               AND i.key=?2 AND e.project_id=?1",
+            params![project.to_string(),idempotency_key],|r|r.get(0),
+        ).optional()?;
+        if let Some(original_revision)=prior_revision {
+            let historical_fingerprint=digest_fields(&[
+                &project.to_string(),&goal.to_string(),
+                &original_revision.to_string(),&attempt.to_string(),
+                exact_scope_digest,
+            ]);
+            match idempotent_lookup(
+                &tx,project,"EFFECT_INTENT",idempotency_key,&historical_fingerprint
+            ) {
+                Ok(Some(existing)) => {
+                    let id:EffectIntentId=existing.parse()?;
+                    drop(tx);
+                    return self.effect_intent(project,id);
+                }
+                Err(Error::IdempotencyConflict) => {
+                    log_rejection(&tx,project,"EffectIntent",&attempt.to_string(),
+                        "IDEMPOTENCY_KEY_REUSE",
+                        &json!({"key":idempotency_key,
+                            "requested_attempt":attempt.to_string(),
+                            "scope_digest":exact_scope_digest,
+                            "historical_revision":original_revision}).to_string())?;
+                    tx.commit()?;
+                    return Err(Error::IdempotencyConflict);
+                }
+                Err(e) => return Err(e),
+                Ok(None) => return Err(Error::IntegrityFailure(
+                    "Existing effect intent key lost its object binding"
+                )),
+            }
+        }
         let goal_revision=current_goal_revision(&tx,project,goal)?;
         let bound: Option<(String,i64,i64,i64)> = tx.query_row(
             "SELECT w.goal_id,w.goal_revision,w.revision,a.work_item_revision
