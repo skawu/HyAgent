@@ -604,13 +604,16 @@ fn t28_snapshot_provenance_is_visible_but_never_reported_as_verified() {
     assert_eq!(view.decisions.len(),1);
     assert_eq!(view.decisions[0].id,decision);
     assert_eq!(view.decisions[0].verification_state,"UNVERIFIED");
+    assert_eq!(view.decisions[0].goal_revision,Some(1));
     assert_eq!(view.grant_references.len(),1);
     assert_eq!(view.grant_references[0].id,grant);
     assert_eq!(view.grant_references[0].state,"RECORDED_UNVERIFIED");
+    assert_eq!(view.grant_references[0].goal_revision,Some(1));
     assert_eq!(view.evidence.len(),1);
     assert_eq!(view.evidence[0].id,evidence);
     assert_eq!(view.evidence[0].attempt_id,Some(attempt.id));
     assert_eq!(view.evidence[0].verification_state,"UNVERIFIED");
+    assert_eq!(view.evidence[0].goal_revision,Some(1));
     assert_eq!(view.effect_intents.len(),1);
     assert_eq!(view.effect_intents[0].id,intent.id);
     assert_eq!(view.effect_intents[0].state,"INTENT_RECORDED");
@@ -643,4 +646,89 @@ fn t29_snapshot_keeps_old_intent_after_goal_revision_without_promoting_it() {
     assert_eq!(snapshot.effect_intents[0].goal_revision,1);
     assert_eq!(snapshot.effect_intents[0].state,"INTENT_RECORDED");
     assert_eq!(snapshot.work_items[0].attempts[0].state,"CREATED_NOT_DISPATCHED");
+}
+
+#[test]
+fn t30_old_decision_cannot_be_reused_to_record_new_goal_revision_grant() {
+    let (_temp, _path, mut store, project, goal) = setup();
+    let decision = store.record_decision_source(
+        project,goal.id,"CLAIMED_REVIEW","source:historical"
+    ).unwrap();
+    store.revise_goal_draft(project,goal.id,1,"new intent","source:revision-2").unwrap();
+    assert!(matches!(
+        store.record_grant_reference(project,goal.id,decision,"scope:new"),
+        Err(Error::RevisionConflict {expected:1,current:2})
+    ));
+    let snapshot=store.goal_snapshot(project,goal.id).unwrap();
+    assert_eq!(snapshot.current.revision,2);
+    assert_eq!(snapshot.decisions[0].goal_revision,Some(1));
+    assert_eq!(snapshot.decisions[0].verification_state,"UNVERIFIED");
+    assert!(snapshot.grant_references.is_empty());
+    assert_eq!(store.rejection_count(project).unwrap(),1);
+}
+
+#[test]
+fn t31_late_evidence_is_bound_to_original_attempt_goal_revision() {
+    let (_temp, _path, mut store, project, goal) = setup();
+    let work=store.create_work_item(project,goal.id,1,"old task","t31-task").unwrap();
+    let attempt=store.create_attempt(project,work.id,None,"t31-attempt").unwrap();
+    store.revise_goal_draft(project,goal.id,1,"new task","source:rev-2").unwrap();
+
+    let evidence=store.record_evidence(project,goal.id,Some(attempt.id),
+        "PLATFORM_READBACK","source:late-reply","sha256:late").unwrap();
+    let snapshot=store.goal_snapshot(project,goal.id).unwrap();
+    assert_eq!(snapshot.current.revision,2);
+    assert_eq!(snapshot.evidence.len(),1);
+    assert_eq!(snapshot.evidence[0].id,evidence);
+    assert_eq!(snapshot.evidence[0].goal_revision,Some(1));
+    assert_eq!(snapshot.evidence[0].attempt_id,Some(attempt.id));
+    assert_eq!(snapshot.evidence[0].verification_state,"UNVERIFIED");
+
+    let general=store.record_evidence(project,goal.id,None,
+        "REPORT_SOURCE","source:new-draft","sha256:new").unwrap();
+    let current=store.goal_snapshot(project,goal.id).unwrap();
+    assert_eq!(current.evidence.len(),2);
+    assert_eq!(current.evidence.iter().find(|e|e.id==general).unwrap().goal_revision,Some(2));
+}
+
+#[test]
+fn t32_v2_migration_marks_legacy_decision_grant_evidence_revision_unknown() {
+    let (_temp, path, mut store, project, goal)=setup();
+    let decision=store.record_decision_source(project,goal.id,
+        "CLAIMED_APPROVAL","source:legacy").unwrap();
+    store.record_grant_reference(project,goal.id,decision,"scope:legacy").unwrap();
+    store.record_evidence(project,goal.id,None,
+        "AGENT_TEXT","source:legacy-claim","sha256:legacy").unwrap();
+    drop(store);
+
+    // Recreate the pre-V3 schema shape using SQLite's native DROP COLUMN.
+    // These facts existed without a revision field and cannot be upgraded
+    // to the latest revision merely because a Goal currently has revision 1.
+    let conn=Connection::open(&path).unwrap();
+    conn.execute_batch(
+        "ALTER TABLE decisions DROP COLUMN goal_revision;
+         ALTER TABLE grant_records DROP COLUMN goal_revision;
+         ALTER TABLE evidence DROP COLUMN goal_revision;
+         PRAGMA user_version=2;"
+    ).unwrap();
+    drop(conn);
+
+    let mut restored=Store::open(&path).unwrap();
+    let snapshot=restored.goal_snapshot(project,goal.id).unwrap();
+    assert_eq!(snapshot.decisions[0].goal_revision,None);
+    assert_eq!(snapshot.grant_references[0].goal_revision,None);
+    assert_eq!(snapshot.evidence[0].goal_revision,None);
+    assert!(matches!(
+        restored.record_grant_reference(project,goal.id,decision,"scope:unknown"),
+        Err(Error::InvalidInput("Decision Goal revision is unknown"))
+    ));
+    assert_eq!(restored.rejection_count(project).unwrap(),1);
+
+    // Fresh sources following migration are explicitly version-bound.
+    let new_decision=restored.record_decision_source(project,goal.id,
+        "NEW_SOURCE","source:new").unwrap();
+    let latest=restored.goal_snapshot(project,goal.id).unwrap();
+    assert_eq!(latest.decisions.iter().find(|d|d.id==new_decision)
+        .unwrap().goal_revision,Some(1));
+    restored.verify_integrity().unwrap();
 }
