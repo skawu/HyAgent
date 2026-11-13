@@ -472,3 +472,81 @@ fn t23_evidence_cannot_be_restored_against_an_unrelated_goal() {
         Err(Error::IntegrityFailure("cross-object authority relationship invalid"))
     ));
 }
+
+
+#[test]
+fn t24_work_revision_preserves_old_attempt_but_blocks_new_effect_intent() {
+    let (_temp, _path, mut store, project, goal) = setup();
+    let work = store.create_work_item(project,goal.id,1,"initial draft","rev-work").unwrap();
+    let old = store.create_attempt(project,work.id,None,"rev-attempt-old").unwrap();
+
+    let revised=store.revise_work_item_draft(project,work.id,1,1,"revised draft").unwrap();
+    assert_eq!(revised.id,work.id);
+    assert_eq!(revised.revision,2);
+    assert_eq!(revised.title,"revised draft");
+
+    let history=store.work_item_history(project,work.id).unwrap();
+    assert_eq!(history.len(),2);
+    assert_eq!(history[0].revision,1);
+    assert_eq!(history[0].title,"initial draft");
+    assert_eq!(history[1].revision,2);
+    assert_eq!(history[1].title,"revised draft");
+
+    // An old Attempt remains readable evidence, never implicitly upgraded.
+    assert_eq!(store.attempt(project,old.id).unwrap().work_item_revision,1);
+    assert!(matches!(
+        store.record_effect_intent(project,goal.id,old.id,"old-effect","sha256:old"),
+        Err(Error::RevisionConflict{expected:1,current:2})
+    ));
+
+    let current=store.create_attempt(project,work.id,Some(old.id),"rev-attempt-new").unwrap();
+    assert_eq!(current.work_item_revision,2);
+    let intent=store.record_effect_intent(
+        project,goal.id,current.id,"new-effect","sha256:new"
+    ).unwrap();
+    assert_eq!(intent.state,"INTENT_RECORDED");
+    let attempts=store.attempts_for_work_item(project,work.id).unwrap();
+    assert_eq!(attempts.len(),2);
+    assert_eq!(store.work_items_for_goal(project,goal.id).unwrap()[0].revision,2);
+    assert_eq!(store.rejection_count(project).unwrap(),1);
+    store.verify_integrity().unwrap();
+}
+
+#[test]
+fn t25_stale_workitem_cas_proposal_is_durable_but_nonmutating() {
+    let (_temp, _path, mut store, project, goal)=setup();
+    let w=store.create_work_item(project,goal.id,1,"old","cas-work").unwrap();
+    store.revise_work_item_draft(project,w.id,1,1,"new").unwrap();
+    assert!(matches!(
+        store.revise_work_item_draft(project,w.id,1,1,"stale update"),
+        Err(Error::RevisionConflict{expected:1,current:2})
+    ));
+    assert_eq!(store.work_item(project,w.id).unwrap().title,"new");
+    assert_eq!(store.work_item_history(project,w.id).unwrap().len(),2);
+    assert_eq!(store.rejection_count(project).unwrap(),1);
+    assert_eq!(store.verify_event_chain(project).unwrap(),store.events(project).unwrap().len());
+}
+
+#[test]
+fn t26_v1_database_migration_backfills_the_original_work_revision() {
+    let (_temp,path,mut store,project,goal)=setup();
+    let w=store.create_work_item(project,goal.id,1,"legacy work","v1-work").unwrap();
+    drop(store);
+    let raw=Connection::open(&path).unwrap();
+    raw.execute_batch(
+        "DROP TRIGGER protect_work_item_revision_update;
+         DROP TRIGGER protect_work_item_revision_delete;
+         DROP TABLE work_item_revisions;
+         PRAGMA user_version=1;"
+    ).unwrap();
+    drop(raw);
+
+    // A V1 database has no revision-history table. V2 adds it in a single
+    // transaction and backfills the previous revision without losing objects.
+    let db=Store::open(&path).unwrap();
+    let h=db.work_item_history(project,w.id).unwrap();
+    assert_eq!(h.len(),1);
+    assert_eq!(h[0].revision,1);
+    assert_eq!(h[0].title,"legacy work");
+    db.verify_integrity().unwrap();
+}
