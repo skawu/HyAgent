@@ -59,6 +59,17 @@ pub struct Goal {
     pub state: String,
 }
 
+/// Original and subsequent draft Goal revisions remain queryable by exact ID.
+#[derive(Debug, Clone, Eq, PartialEq)]
+pub struct GoalRevision {
+    pub goal_id: GoalId,
+    pub revision: i64,
+    pub title: String,
+    pub source_ref: String,
+    pub owner_ref: String,
+    pub created_at_ms: i64,
+}
+
 #[derive(Debug, Clone, Eq, PartialEq)]
 pub struct WorkItem {
     pub id: WorkItemId,
