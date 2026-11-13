@@ -39,7 +39,7 @@ After the first trusted `cargo generate-lockfile`, preserve `Cargo.lock` in the 
 * Grant records are **RECORDED_UNVERIFIED**, not permits. Effect intents are **INTENT_RECORDED**, not dispatch confirmations.
 * Project scoping and typed identities are enforced in each storage operation; the append-only audit chain detects accidental record mutation. No local digest proves an external authority.
 * Data path must reside on a supported local filesystem. SQLite WAL is not safe to share over general network filesystems. SQLite multi-process contention requires `busy_timeout`; a shared authority service is not supplied here.
-* Schema migrations are monotonic. A future schema version makes this binary refuse to open the database; it does not downgrade or rewrite facts.
+* Schema migrations are monotonic and execute under a single SQLite IMMEDIATE transaction. Before committing a changed schema version, WK-03 checks physical integrity, cross-object relationships, foreign keys, immutable-record guards and every project's audit chain. Any failure rolls back the schema and version changes together. A future schema version is rejected, not downgraded.
 * A backup is a consistent SQLite `VACUUM INTO` snapshot; verify restore on a separate local path. Existing backup destinations are not overwritten.
 
 Current execution-environment limitation: Rust/Cargo unavailable in the ChatGPT container at initial authoring. Until independent machine execution, the PR MUST remain Draft and tests NOT_RUN.
