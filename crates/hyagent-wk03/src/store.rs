@@ -1335,22 +1335,69 @@ impl Store {
 
     /// Creates a consistent SQLite point-in-time snapshot; does not replace an
     /// existing destination or make a claim about other distributed services.
+    /// Publish a verified local snapshot only after it is complete.
+    /// VACUUM INTO a final path can expose a partial or untrusted file if
+    /// SQLite fails mid-copy. Instead, reserve a unique staging file in the
+    /// destination directory and atomically hard-link it into place after
+    /// the complete snapshot passes the regular recovery checks.
+    ///
+    /// A hard link is intentional: unlike rename(), it cannot replace an
+    /// existing destination on Unix. If the filesystem lacks hard links,
+    /// fail closed without exposing the staging backup as a valid result.
+    /// This is a local filesystem contract, not distributed durability.
     pub fn backup_into(&self,destination:impl AsRef<Path>)->Result<()> {
         self.verify_integrity()?;
-        let path=destination.as_ref();
-        if path.exists() {return Err(Error::InvalidInput("Backup destination already exists"));}
-        let path_str=path.to_str().ok_or(Error::InvalidInput("Backup path must be UTF-8"))?;
-        self.conn.execute("VACUUM INTO ?1",params![path_str])?;
-        let verify=Connection::open(path)?;
-        let quick_check:String=verify.query_row("PRAGMA quick_check",[],|r|r.get(0))?;
-        if quick_check!="ok" {
-            return Err(Error::IntegrityFailure("Backup SQLite quick_check failed"));
+        let destination=destination.as_ref();
+        if destination.exists() {
+            return Err(Error::InvalidInput("Backup destination already exists"));
         }
-        drop(verify);
-        // Open via the same schema + provenance guard used by production.
-        let restored=Store::open(path)?;
-        restored.verify_integrity()?;
-        Ok(())
+        let parent=destination.parent().unwrap_or_else(||Path::new("."));
+        // Reserve the staging name exclusively; never use a shared predictable
+        // path that could resolve to another project's file or a symlink.
+        let mut reserved=None;
+        for _ in 0..4 {
+            let stage=parent.join(format!(
+                ".hyagent-wk03-backup-{}.staging",
+                uuid::Uuid::new_v4()
+            ));
+            match std::fs::OpenOptions::new()
+                .write(true).create_new(true).open(&stage)
+            {
+                Ok(file) => {
+                    drop(file);
+                    reserved=Some(stage);
+                    break;
+                }
+                Err(e) if e.kind()==std::io::ErrorKind::AlreadyExists => continue,
+                Err(e) => return Err(Error::Io(e)),
+            }
+        }
+        let stage=reserved.ok_or(Error::InvalidInput(
+            "Unable to reserve a unique backup staging path"
+        ))?;
+        let result=(|| -> Result<()> {
+            let stage_name=stage.to_str().ok_or(Error::InvalidInput(
+                "Backup staging path must be UTF-8"
+            ))?;
+            self.conn.execute("VACUUM INTO ?1",params![stage_name])?;
+            // The staged file is NEVER published before recovery verifies
+            // physical integrity, relations, every project event chain and
+            // the effective schema version.
+            {
+                let recovered=Store::open(&stage)?;
+                recovered.verify_integrity()?;
+            }
+            // Flush database content before making the verified image visible.
+            // Directory-entry durability across sudden power loss is not
+            // guaranteed by this API and must not be represented as such.
+            std::fs::File::open(&stage)?.sync_all()?;
+            std::fs::hard_link(&stage,destination)?;
+            Ok(())
+        })();
+        // On failure, remove the untrusted image. If successful, the backup
+        // retains its own hard link even after the staging name is removed.
+        let _=std::fs::remove_file(&stage);
+        result
     }
 }
 
