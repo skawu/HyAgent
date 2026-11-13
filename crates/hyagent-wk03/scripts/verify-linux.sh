@@ -42,7 +42,11 @@ if ! command -v rustc >/dev/null || ! command -v cargo >/dev/null; then
   STATUS="BLOCKED_TOOLCHAIN_ABSENT"
   exit 21
 fi
-if [ -n "$(git -C "$ROOT" status --porcelain --untracked-files=all -- crates/hyagent-wk03)" ]; then
+if ! git -C "$ROOT" status --porcelain --untracked-files=all -- crates/hyagent-wk03 > "$EVIDENCE/worktree_before.txt"; then
+  STATUS="BLOCKED_SOURCE_STATUS_UNAVAILABLE"
+  exit 26
+fi
+if [ -s "$EVIDENCE/worktree_before.txt" ]; then
   STATUS="BLOCKED_DIRTY_WK03_SOURCE"
   exit 22
 fi
@@ -73,6 +77,9 @@ if ! git -C "$ROOT" ls-files --error-unmatch crates/hyagent-wk03/Cargo.lock >/de
   LOCK_STATUS="PROVISIONAL_NOT_COMMITTED"
 fi
 
+# Record the exact resolved dependency graph for later SBOM/license review.
+# This is evidence for review, not a completed license approval.
+run metadata cargo metadata --locked --format-version 1
 run format cargo fmt --all -- --check
 run compile cargo check --all-targets --locked
 run tests cargo test --all-targets --locked
@@ -86,7 +93,11 @@ if [ "$LOCK_STATUS" != "PRESENT" ]; then
   STATUS="PROVISIONAL_PASS_LOCKFILE_NOT_COMMITTED_NOT_ACCEPTED"
   exit 24
 fi
-if [ -n "$(git -C "$ROOT" status --porcelain --untracked-files=all -- crates/hyagent-wk03)" ]; then
+if ! git -C "$ROOT" status --porcelain --untracked-files=all -- crates/hyagent-wk03 > "$EVIDENCE/worktree_after.txt"; then
+  STATUS="BLOCKED_SOURCE_STATUS_UNAVAILABLE"
+  exit 26
+fi
+if [ -s "$EVIDENCE/worktree_after.txt" ]; then
   STATUS="PROVISIONAL_PASS_SOURCE_DIRTY_NOT_ACCEPTED"
   exit 25
 fi
