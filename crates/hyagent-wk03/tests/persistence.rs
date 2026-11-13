@@ -892,3 +892,75 @@ fn t40_backup_publication_does_not_replace_existing_destination() {
         .filter_map(|e|e.ok())
         .any(|e|e.file_name().to_string_lossy().contains(".hyagent-wk03-backup-")));
 }
+
+#[test]
+fn t41_missing_idempotency_binding_is_detected_by_creation_event_count() {
+    let (_temp,path,store,project,goal)=setup();
+    let created_event_count=store.verify_event_chain(project).unwrap();
+    drop(store);
+    let raw=Connection::open(&path).unwrap();
+    // Simulate privileged offline tampering which deliberately bypasses
+    // immutable triggers and then restores them before recovery.
+    raw.execute_batch(
+        "DROP TRIGGER protect_idempotency_delete;
+         DELETE FROM idempotency WHERE operation='REGISTER_GOAL';
+         CREATE TRIGGER protect_idempotency_delete BEFORE DELETE ON idempotency
+           BEGIN SELECT RAISE(ABORT,'append-only'); END;"
+    ).unwrap();
+    let remaining:i64=raw.query_row(
+        "SELECT COUNT(*) FROM idempotency WHERE operation='REGISTER_GOAL'",
+        [],|r|r.get(0)
+    ).unwrap();
+    assert_eq!(remaining,0);
+    drop(raw);
+    assert!(matches!(
+        Store::open(&path),
+        Err(Error::IntegrityFailure("cross-object authority relationship invalid"))
+    ));
+    // The audit event is still intact; history should never be accepted
+    // without the replay key that was created in the same transaction.
+    let raw=Connection::open(&path).unwrap();
+    let matching_events:i64=raw.query_row(
+        "SELECT COUNT(*) FROM events
+         WHERE project_id=?1 AND event_kind='GOAL_DRAFT_REGISTERED'",
+        params![project.to_string()],|r|r.get(0)
+    ).unwrap();
+    assert_eq!(matching_events,1);
+    assert!(created_event_count>0);
+    assert!(!goal.id.to_string().is_empty());
+}
+
+#[test]
+fn t42_missing_rejection_record_is_detected_even_if_event_chain_is_intact() {
+    let (_temp,path,mut store,project,goal)=setup();
+    store.revise_goal_draft(project,goal.id,1,
+        "revised","source:rev2").unwrap();
+    assert!(matches!(
+        store.revise_goal_draft(project,goal.id,1,
+            "stale proposal","source:obsolete"),
+        Err(Error::RevisionConflict{expected:1,current:2})
+    ));
+    assert_eq!(store.rejection_count(project).unwrap(),1);
+    store.verify_integrity().unwrap();
+    drop(store);
+
+    let raw=Connection::open(&path).unwrap();
+    raw.execute_batch(
+        "DROP TRIGGER protect_rejection_delete;
+         DELETE FROM rejected_proposals;
+         CREATE TRIGGER protect_rejection_delete BEFORE DELETE ON rejected_proposals
+           BEGIN SELECT RAISE(ABORT,'append-only'); END;"
+    ).unwrap();
+    drop(raw);
+    assert!(matches!(
+        Store::open(&path),
+        Err(Error::IntegrityFailure("cross-object authority relationship invalid"))
+    ));
+    let raw=Connection::open(&path).unwrap();
+    let event_count:i64=raw.query_row(
+        "SELECT count(*) FROM events
+         WHERE project_id=?1 AND event_kind='REJECTED_PROPOSAL'",
+        params![project.to_string()],|r|r.get(0)
+    ).unwrap();
+    assert_eq!(event_count,1);
+}
