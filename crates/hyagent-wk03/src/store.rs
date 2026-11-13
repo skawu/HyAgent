@@ -238,17 +238,18 @@ fn idempotent_lookup(
 fn verify_idempotency_fingerprints(conn:&Connection)->Result<()> {
     let receipts={
         let mut stmt=conn.prepare(
-            "SELECT project_id,operation,fingerprint,object_id FROM idempotency"
+            "SELECT project_id,operation,key,fingerprint,object_id FROM idempotency"
         )?;
         let rows=stmt.query_map([],|r|{
             Ok((
                 r.get::<_,String>(0)?,r.get::<_,String>(1)?,
                 r.get::<_,String>(2)?,r.get::<_,String>(3)?,
+                r.get::<_,String>(4)?,
             ))
         })?;
         rows.collect::<std::result::Result<Vec<_>,_>>()?
     };
-    for (project,operation,stored,object_id) in receipts {
+    for (project,operation,key,stored,object_id) in receipts {
         let expected=match operation.as_str() {
             "REGISTER_GOAL" => {
                 let origin:Option<(String,String,String)>=conn.query_row(
@@ -287,13 +288,20 @@ fn verify_idempotency_fingerprints(conn:&Connection)->Result<()> {
                 })
             }
             "EFFECT_INTENT" => {
-                let origin:Option<(String,i64,String,String)>=conn.query_row(
-                    "SELECT goal_id,goal_revision,attempt_id,scope_digest
+                let origin:Option<(String,i64,String,String,String)>=conn.query_row(
+                    "SELECT goal_id,goal_revision,attempt_id,scope_digest,idempotency_key
                      FROM effect_intents WHERE id=?1 AND project_id=?2",
                     params![&object_id,&project],
-                    |r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?)),
+                    |r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?)),
                 ).optional()?;
-                origin.map(|(goal,revision,attempt,scope)|
+                if let Some((_,_,_,_,original_key))=&origin {
+                    if original_key!=&key {
+                        return Err(Error::IntegrityFailure(
+                            "effect intent replay key no longer matches its object"
+                        ));
+                    }
+                }
+                origin.map(|(goal,revision,attempt,scope,_)|
                     digest_fields(&[&project,&goal,&revision.to_string(),&attempt,&scope]))
             }
             _ => None,
@@ -1657,7 +1665,9 @@ SELECT
        OR (i.operation='REGISTER_GOAL' AND (g.id IS NULL OR g.project_id<>i.project_id))
        OR (i.operation='WORK_ITEM' AND (w.id IS NULL OR w.project_id<>i.project_id))
        OR (i.operation='ATTEMPT' AND (a.id IS NULL OR a.project_id<>i.project_id))
-       OR (i.operation='EFFECT_INTENT' AND (e.id IS NULL OR e.project_id<>i.project_id))
+       OR (i.operation='EFFECT_INTENT' AND
+          (e.id IS NULL OR e.project_id<>i.project_id
+           OR e.idempotency_key<>i.key))
        -- A key cannot be rebound to an arbitrary valid object that never
        -- participated in its corresponding original creation event.
        OR NOT EXISTS (
