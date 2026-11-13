@@ -1,0 +1,122 @@
+# WK-03 Windows machine evidence runner. Does not approve a PR or unlock G5.
+# Run from a trusted Windows PowerShell 5.1+ host:
+#   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify-windows.ps1
+param([string]$EvidenceDir = $env:WK03_EVIDENCE_DIR)
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+
+$crate = Split-Path -Parent $PSScriptRoot
+$root = (& git -C $crate rev-parse --show-toplevel | Select-Object -First 1).Trim()
+if ($LASTEXITCODE -ne 0) { throw 'WK03 source is not in a Git checkout' }
+if ([string]::IsNullOrWhiteSpace($EvidenceDir)) {
+    $EvidenceDir = Join-Path $env:TEMP ('hyagent-wk03-windows-' + [guid]::NewGuid().ToString('N'))
+}
+New-Item -ItemType Directory -Path $EvidenceDir -Force | Out-Null
+$resultPath = Join-Path $EvidenceDir 'results.tsv'
+'step' + "`t" + 'exit_code' + "`t" + 'stdout' + "`t" + 'stderr' | Set-Content -Path $resultPath
+$sourceSha = (& git -C $root rev-parse HEAD | Select-Object -First 1).Trim()
+$status = 'NOT_RUN'
+$lockStatus = 'UNDETERMINED'
+$exitCode = 0
+
+function Run-WK03Step {
+    param([string]$Name, [string[]]$Arguments)
+    $out = Join-Path $EvidenceDir ($Name + '.stdout.log')
+    $err = Join-Path $EvidenceDir ($Name + '.stderr.log')
+    $proc = Start-Process -FilePath $script:cargoPath -ArgumentList $Arguments -Wait -PassThru -NoNewWindow -RedirectStandardOutput $out -RedirectStandardError $err
+    $code = [int]$proc.ExitCode
+    Add-Content -Path $resultPath -Value ($Name + "`t" + $code + "`t" + (Split-Path -Leaf $out) + "`t" + (Split-Path -Leaf $err))
+    if ($code -ne 0) {
+        $script:status = 'FAILED_' + $Name
+        $script:exitCode = $code
+        throw ('WK03 step failed: ' + $Name + ' exit=' + $code)
+    }
+}
+
+try {
+    $osInfo = [System.Environment]::OSVersion.VersionString
+    $envReport = @(
+        ('utc_start=' + (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')),
+        ('source_sha=' + $sourceSha),
+        ('os=' + $osInfo),
+        ('powershell=' + $PSVersionTable.PSVersion.ToString())
+    )
+    foreach ($tool in @('git', 'cargo', 'rustc')) {
+        $cmd = Get-Command $tool -ErrorAction SilentlyContinue
+        if ($null -eq $cmd) {
+            $envReport += ($tool + '=ABSENT')
+        } else {
+            $versionOutput = (& $tool --version 2>&1 | Out-String).Trim()
+            $envReport += ($tool + '=' + $versionOutput)
+        }
+    }
+    $envReport | Set-Content -Path (Join-Path $EvidenceDir 'environment.txt')
+
+    $cargoCommand = Get-Command cargo -ErrorAction SilentlyContinue
+    $rustCommand = Get-Command rustc -ErrorAction SilentlyContinue
+    if (($null -eq $cargoCommand) -or ($null -eq $rustCommand)) {
+        $status = 'BLOCKED_TOOLCHAIN_ABSENT'
+        $exitCode = 21
+        throw 'Cargo or rustc is unavailable'
+    }
+    $script:cargoPath = $cargoCommand.Source
+
+    $dirty = & git -C $root status --porcelain --untracked-files=all -- crates/hyagent-wk03
+    if ($LASTEXITCODE -ne 0 -or $dirty) {
+        $status = 'BLOCKED_DIRTY_WK03_SOURCE'
+        $exitCode = 22
+        throw 'WK03 worktree is not clean before validation'
+    }
+    Push-Location $crate
+    try {
+        if (-not (Test-Path -LiteralPath 'Cargo.lock')) {
+            $lockStatus = 'PROVISIONAL_NOT_COMMITTED'
+            Run-WK03Step -Name 'generate_lockfile' -Arguments @('generate-lockfile')
+        } else {
+            $lockStatus = 'PRESENT'
+        }
+        & git -C $root ls-files --error-unmatch crates/hyagent-wk03/Cargo.lock 1>$null 2>$null
+        if ($LASTEXITCODE -ne 0) { $lockStatus = 'PROVISIONAL_NOT_COMMITTED' }
+
+        Run-WK03Step -Name 'format' -Arguments @('fmt', '--all', '--', '--check')
+        Run-WK03Step -Name 'compile' -Arguments @('check', '--all-targets', '--locked')
+        Run-WK03Step -Name 'tests' -Arguments @('test', '--all-targets', '--locked')
+        Run-WK03Step -Name 'clippy' -Arguments @('clippy', '--all-targets', '--locked', '--', '-D', 'warnings')
+    } finally {
+        Pop-Location
+    }
+
+    $headAfter = (& git -C $root rev-parse HEAD | Select-Object -First 1).Trim()
+    if ($headAfter -ne $sourceSha) {
+        $status = 'BLOCKED_SHA_CHANGED_DURING_RUN'
+        $exitCode = 23
+        throw 'Source SHA changed during validation'
+    }
+    if ($lockStatus -ne 'PRESENT') {
+        $status = 'PROVISIONAL_PASS_LOCKFILE_NOT_COMMITTED_NOT_ACCEPTED'
+        $exitCode = 24
+        throw 'Generated lockfile requires independent review and commit before acceptance'
+    }
+    $dirtyAfter = & git -C $root status --porcelain --untracked-files=all -- crates/hyagent-wk03
+    if ($LASTEXITCODE -ne 0 -or $dirtyAfter) {
+        $status = 'PROVISIONAL_PASS_SOURCE_DIRTY_NOT_ACCEPTED'
+        $exitCode = 25
+        throw 'WK03 worktree changed during verification'
+    }
+    $status = 'MACHINE_COMMANDS_EXIT_ZERO_PENDING_INDEPENDENT_REVIEW'
+} catch {
+    if ($exitCode -eq 0) { $exitCode = 1; $status = 'RUNNER_ERROR' }
+    $_.Exception.Message | Set-Content -Path (Join-Path $EvidenceDir 'error.txt')
+} finally {
+    $endSha = (& git -C $root rev-parse HEAD | Select-Object -First 1).Trim()
+    @(
+        ('source_sha=' + $sourceSha),
+        ('end_sha=' + $endSha),
+        ('status=' + $status),
+        ('lockfile_status=' + $lockStatus),
+        ('exit_code=' + $exitCode),
+        ('evidence_directory=' + $EvidenceDir)
+    ) | Set-Content -Path (Join-Path $EvidenceDir 'summary.txt')
+    Write-Output ('WK03 status=' + $status + ' exit=' + $exitCode + ' evidence=' + $EvidenceDir)
+}
+exit $exitCode
