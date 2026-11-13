@@ -545,6 +545,7 @@ fn t26_v1_database_migration_backfills_the_original_work_revision() {
          ALTER TABLE decisions DROP COLUMN goal_revision;
          ALTER TABLE grant_records DROP COLUMN goal_revision;
          ALTER TABLE evidence DROP COLUMN goal_revision;
+         DROP INDEX events_project_object_kind;
          PRAGMA user_version=1;"
     ).unwrap();
     drop(raw);
@@ -717,6 +718,7 @@ fn t32_v2_migration_marks_legacy_decision_grant_evidence_revision_unknown() {
         "ALTER TABLE decisions DROP COLUMN goal_revision;
          ALTER TABLE grant_records DROP COLUMN goal_revision;
          ALTER TABLE evidence DROP COLUMN goal_revision;
+         DROP INDEX events_project_object_kind;
          PRAGMA user_version=2;"
     ).unwrap();
     drop(conn);
@@ -800,6 +802,7 @@ fn t37_failed_legacy_migration_rolls_back_schema_and_preserves_original_version(
         "ALTER TABLE decisions DROP COLUMN goal_revision;
          ALTER TABLE grant_records DROP COLUMN goal_revision;
          ALTER TABLE evidence DROP COLUMN goal_revision;
+         DROP INDEX events_project_object_kind;
          PRAGMA user_version=2;"
     ).unwrap();
     conn.execute(
@@ -845,6 +848,7 @@ fn t38_audit_mismatch_during_migration_does_not_change_old_schema_version() {
         "ALTER TABLE decisions DROP COLUMN goal_revision;
          ALTER TABLE grant_records DROP COLUMN goal_revision;
          ALTER TABLE evidence DROP COLUMN goal_revision;
+         DROP INDEX events_project_object_kind;
          PRAGMA user_version=2;
          DROP TRIGGER protect_event_update;
          UPDATE events SET payload_json='tampered-history'
