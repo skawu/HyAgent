@@ -41,6 +41,7 @@ pub enum Error {
     UninitializedDatabase,
 }
 pub type Result<T> = std::result::Result<T, Error>;
+const CURRENT_SCHEMA_VERSION: i64 = 5;
 
 /// Single local SQLite authority for WK-03 data. External side effects and ALLOW
 /// decisions are expressly absent. Open one Store per actor/process; SQLite
@@ -254,6 +255,10 @@ fn log_rejection(
 /// as one SQLite transaction. Checking only after commit can leave a legacy
 /// engineering database partially upgraded even when its facts are invalid.
 fn validate_migrated_image(tx: &Transaction<'_>) -> Result<()> {
+    let version:i64=tx.query_row("PRAGMA user_version",[],|r|r.get(0))?;
+    if version!=CURRENT_SCHEMA_VERSION {
+        return Err(Error::IntegrityFailure("migrated database schema version mismatch"));
+    }
     // quick_check does not verify UNIQUE constraints or that secondary-index
     // entries match their table. On recovery that can silently hide authority
     // facts behind a damaged index. Full integrity_check is mandatory even
@@ -486,7 +491,7 @@ impl Store {
         let observed_version:i64=conn.query_row(
             "PRAGMA user_version",[],|r|r.get(0),
         )?;
-        if observed_version>5 {return Err(Error::NewerSchema(observed_version));}
+        if observed_version>CURRENT_SCHEMA_VERSION {return Err(Error::NewerSchema(observed_version));}
         if observed_version==0 && !initializing {
             return Err(Error::UninitializedDatabase);
         }
@@ -511,7 +516,7 @@ impl Store {
         {
             let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
             let version: i64 = tx.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-            if version > 5 { return Err(Error::NewerSchema(version)); }
+            if version > CURRENT_SCHEMA_VERSION { return Err(Error::NewerSchema(version)); }
             if version == 0 {
                 if !initializing {return Err(Error::UninitializedDatabase);}
                 tx.execute_batch(SCHEMA_V1)?;
@@ -554,6 +559,14 @@ impl Store {
     /// before a caller may rely on the reopened store or export a backup.
     /// This cannot establish protection against a privileged DB administrator.
     pub fn verify_integrity(&self)->Result<()> {
+        // A live Store is already migrated. A changed user_version is not a
+        // recoverable fresh baseline and must not be accepted for backup.
+        let version:i64=self.conn.query_row(
+            "PRAGMA user_version",[],|r|r.get(0)
+        )?;
+        if version!=CURRENT_SCHEMA_VERSION {
+            return Err(Error::IntegrityFailure("active database schema version mismatch"));
+        }
         // A fast quick_check can return "ok" for a physically wrong index.
         // Never admit or publish engineering history on that weaker signal.
         let physical:String=self.conn.query_row(
