@@ -1,0 +1,61 @@
+name: WK03 isolated Rust validation
+on:
+  push:
+    branches:
+      - feature/wk03-validation-20261123
+
+permissions:
+  contents: read
+
+jobs:
+  linux-source-check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Checkout exact product source HEAD (not a PR merge)
+        uses: actions/checkout@v4
+        with:
+          ref: b3bd84131080126f31965c29a3f421f50d4bc5bc
+          persist-credentials: false
+      - name: Toolchain and immutable source reference
+        run: |
+          set -eu
+          echo "Source HEAD:"
+          git rev-parse HEAD
+          test "$(git rev-parse HEAD)" = "b3bd84131080126f31965c29a3f421f50d4bc5bc"
+          rustc --version
+          cargo --version
+          rustfmt --version
+          rustup show active-toolchain || true
+      - name: Run all WK-03 Rust diagnostics (never merge or deploy)
+        working-directory: crates/hyagent-wk03
+        shell: bash
+        run: |
+          set +e
+          failed=0
+          run_step() {
+            name="$1"
+            shift
+            echo "::group::$name"
+            "$@"
+            code="$?"
+            echo "::endgroup::"
+            echo "$name exit_code=$code"
+            echo "| $name | $code |" >> "$GITHUB_STEP_SUMMARY"
+            if [ "$code" -ne 0 ]; then failed=1; fi
+          }
+          echo "Exact source: b3bd84131080126f31965c29a3f421f50d4bc5bc" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Step | Exit code |" >> "$GITHUB_STEP_SUMMARY"
+          echo "|---|---:|" >> "$GITHUB_STEP_SUMMARY"
+          run_step generate-lockfile cargo generate-lockfile
+          if [ -f Cargo.lock ]; then
+            sha256sum Cargo.lock
+          fi
+          run_step fmt cargo fmt --all -- --check
+          run_step check cargo check --all-targets
+          run_step test cargo test --all-targets
+          run_step clippy cargo clippy --all-targets -- -D warnings
+          if [ "$failed" -ne 0 ]; then
+            echo "One or more commands failed; no acceptance claim."
+          fi
+          exit "$failed"
