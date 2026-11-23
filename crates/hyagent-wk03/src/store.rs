@@ -1102,6 +1102,11 @@ impl Store {
     }
 
     fn open_internal(path: &Path, initializing: bool) -> Result<Self> {
+        // Perform the same full-component preflight as initialize() before
+        // SQLite opens or toggles WAL. This additionally protects Windows
+        // paths where a VFS may not implement Unix-style NOFOLLOW traversal.
+        // The VFS NOFOLLOW flag below remains mandatory for in-open checks.
+        reject_initializer_symlink_components(path)?;
         // SQLite follows a symlink at the final path component. Silently
         // opening another engineering authority's file through an alias can
         // violate the caller's explicit data-location choice, even though
