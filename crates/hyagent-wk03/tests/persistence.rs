@@ -1001,6 +1001,25 @@ fn t71_legacy_raw_rejection_event_remains_recoverable_without_forged_reason() {
     let reopened = Store::open(&path).unwrap();
     assert_eq!(reopened.rejected_proposals(project, None, 10).unwrap().len(), 2);
     reopened.verify_integrity().unwrap();
+    drop(reopened);
+
+    // A legacy event cannot establish the old rejection reason, but it DOES
+    // preserve the exact old request payload; rewriting that payload fails.
+    let raw = Connection::open(&path).unwrap();
+    raw.execute_batch("DROP TRIGGER protect_rejection_update;").unwrap();
+    raw.execute(
+        "UPDATE rejected_proposals SET payload_json='{}' WHERE id=?1",
+        params![rejection.id.to_string()],
+    ).unwrap();
+    raw.execute_batch(
+        "CREATE TRIGGER protect_rejection_update BEFORE UPDATE ON rejected_proposals
+         BEGIN SELECT RAISE(ABORT,'append-only'); END;"
+    ).unwrap();
+    drop(raw);
+    assert!(matches!(
+        Store::open(&path),
+        Err(Error::IntegrityFailure("rejection provenance differs from audit event"))
+    ));
 }
 #[test]
 fn t19_memory_database_cannot_masquerade_as_a_durable_wal_store() {
