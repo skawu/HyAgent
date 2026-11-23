@@ -342,6 +342,49 @@ fn verify_project_creation_witness(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// An append-only digest alone does not make an arbitrary Event a valid
+/// engineering fact. Unknown kinds (including anything claiming approval)
+/// and known kinds bound to nonexistent/wrongly-typed objects are refused
+/// before Event data is exposed by a reopened authority or backup.
+fn verify_event_vocabulary(conn: &Connection) -> Result<()> {
+    const SQL: &str = r#"
+    SELECT EXISTS (
+      SELECT 1 FROM events e WHERE NOT (
+        (e.event_kind='PROJECT_CREATED'
+         AND e.object_kind='Project' AND e.object_id=e.project_id)
+        OR (e.event_kind IN ('GOAL_DRAFT_REGISTERED','GOAL_DRAFT_REVISED')
+         AND e.object_kind='Goal' AND EXISTS (
+           SELECT 1 FROM goals g WHERE g.id=e.object_id AND g.project_id=e.project_id))
+        OR (e.event_kind IN ('WORK_ITEM_DRAFT_CREATED','WORK_ITEM_DRAFT_REVISED')
+         AND e.object_kind='WorkItem' AND EXISTS (
+           SELECT 1 FROM work_items w WHERE w.id=e.object_id AND w.project_id=e.project_id))
+        OR (e.event_kind='ATTEMPT_CREATED_NOT_DISPATCHED'
+         AND e.object_kind='Attempt' AND EXISTS (
+           SELECT 1 FROM attempts a WHERE a.id=e.object_id AND a.project_id=e.project_id))
+        OR (e.event_kind='DECISION_SOURCE_UNVERIFIED'
+         AND e.object_kind='Decision' AND EXISTS (
+           SELECT 1 FROM decisions d WHERE d.id=e.object_id AND d.project_id=e.project_id))
+        OR (e.event_kind='GRANT_REFERENCE_UNVERIFIED'
+         AND e.object_kind='GrantRecord' AND EXISTS (
+           SELECT 1 FROM grant_records g WHERE g.id=e.object_id AND g.project_id=e.project_id))
+        OR (e.event_kind='EVIDENCE_UNVERIFIED'
+         AND e.object_kind='Evidence' AND EXISTS (
+           SELECT 1 FROM evidence v WHERE v.id=e.object_id AND v.project_id=e.project_id))
+        OR (e.event_kind='EFFECT_INTENT_RECORDED_NOT_SENT'
+         AND e.object_kind='EffectIntent' AND EXISTS (
+           SELECT 1 FROM effect_intents i WHERE i.id=e.object_id AND i.project_id=e.project_id))
+        OR (e.event_kind='REJECTED_PROPOSAL'
+         AND e.object_kind IN ('Goal','WorkItem','Attempt','GrantRecord','EffectIntent'))
+      )
+    );
+    "#;
+    let invalid:i64=conn.query_row(SQL,[],|r|r.get(0))?;
+    if invalid!=0 {
+        return Err(Error::IntegrityFailure("audit event kind or owner invalid"));
+    }
+    Ok(())
+}
+
 /// Original Goal and WorkItem creation events always identify their
 /// source/parent revision, but legacy events did NOT contain a title. New
 /// creation events bind title too. Do not backfill missing historical witness
@@ -619,6 +662,7 @@ fn validate_migrated_image(tx: &Transaction<'_>) -> Result<()> {
     verify_idempotency_fingerprints(tx)?;
     verify_rejection_audit_links(tx)?;
     verify_revision_audit_links(tx)?;
+    verify_event_vocabulary(tx)?;
     verify_project_creation_witness(tx)?;
     verify_creation_audit_links(tx)?;
     let projects={
@@ -989,6 +1033,7 @@ impl Store {
         verify_idempotency_fingerprints(&self.conn)?;
         verify_rejection_audit_links(&self.conn)?;
         verify_revision_audit_links(&self.conn)?;
+        verify_event_vocabulary(&self.conn)?;
         verify_project_creation_witness(&self.conn)?;
         verify_creation_audit_links(&self.conn)?;
 
