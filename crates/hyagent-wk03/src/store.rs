@@ -348,6 +348,12 @@ fn verify_project_creation_witness(conn: &Connection) -> Result<()> {
 fn verify_revision_audit_links(conn: &Connection) -> Result<()> {
     const MISMATCH: Error =
         Error::IntegrityFailure("revision content differs from audit witness");
+    // Every revision Event, including legacy events without title witnesses,
+    // must identify exactly one existing historical revision. The existing
+    // relationship integrity query already requires N-1 revision Events for
+    // N contiguous Goal/WorkItem revisions. Reject duplicate version witnesses
+    // so no valid revision can be silently left without its own Event.
+    let mut observed = HashSet::new();
     let mut stmt = conn.prepare(
         "SELECT project_id,object_kind,object_id,event_kind,payload_json
          FROM events WHERE event_kind IN
@@ -362,25 +368,23 @@ fn verify_revision_audit_links(conn: &Connection) -> Result<()> {
         let raw_payload: String = row.get(4)?;
         let payload: serde_json::Value =
             serde_json::from_str(&raw_payload).map_err(|_| MISMATCH)?;
-        let Some(version) = payload.get("wk03_revision_v1") else {
-            // Legacy events lack an authenticated draft title. Do not
-            // retroactively mark them as having a full revision witness.
-            continue;
-        };
-        if version.as_bool() != Some(true) {
-            return Err(MISMATCH);
-        }
         let revision = payload.get("revision")
             .and_then(|v| v.as_i64()).ok_or(MISMATCH)?;
-        let title = payload.get("title")
-            .and_then(|v| v.as_str()).ok_or(MISMATCH)?;
-        if revision < 2 {
+        let prior = payload.get("previous_revision")
+            .and_then(|v| v.as_i64()).ok_or(MISMATCH)?;
+        if revision < 2 || prior.checked_add(1) != Some(revision) ||
+            !observed.insert((
+                project.clone(), event_kind.clone(), object_id.clone(), revision
+            ))
+        {
+            return Err(MISMATCH);
+        }
+        let version = payload.get("wk03_revision_v1");
+        if version.is_some() && version.and_then(|v| v.as_bool()) != Some(true) {
             return Err(MISMATCH);
         }
         match (event_kind.as_str(), object_kind.as_str()) {
             ("GOAL_DRAFT_REVISED", "Goal") => {
-                let source = payload.get("source_ref")
-                    .and_then(|v| v.as_str()).ok_or(MISMATCH)?;
                 let actual: Option<(String, String)> = conn.query_row(
                     "SELECT r.title,r.source_ref
                      FROM goal_revisions r JOIN goals g ON g.id=r.goal_id
@@ -388,14 +392,21 @@ fn verify_revision_audit_links(conn: &Connection) -> Result<()> {
                     params![&object_id,&project,revision],
                     |r| Ok((r.get(0)?,r.get(1)?)),
                 ).optional()?;
-                if actual.as_ref().map(|(t,s)| (t.as_str(),s.as_str()))
-                    != Some((title,source)) {
+                let (actual_title, actual_source) = actual.ok_or(MISMATCH)?;
+                // Historical Events without the V1 marker never recorded the
+                // title, but their source_ref was recorded and must still match.
+                let source = payload.get("source_ref")
+                    .and_then(|v| v.as_str()).ok_or(MISMATCH)?;
+                if actual_source != source {
+                    return Err(MISMATCH);
+                }
+                if version.is_some() &&
+                    payload.get("title").and_then(|v| v.as_str())
+                        != Some(actual_title.as_str()) {
                     return Err(MISMATCH);
                 }
             }
             ("WORK_ITEM_DRAFT_REVISED", "WorkItem") => {
-                let bound_goal_revision = payload.get("goal_revision")
-                    .and_then(|v| v.as_i64()).ok_or(MISMATCH)?;
                 let actual: Option<(String, i64)> = conn.query_row(
                     "SELECT r.title,r.goal_revision
                      FROM work_item_revisions r
@@ -404,8 +415,15 @@ fn verify_revision_audit_links(conn: &Connection) -> Result<()> {
                     params![&object_id,&project,revision],
                     |r| Ok((r.get(0)?,r.get(1)?)),
                 ).optional()?;
-                if actual.as_ref().map(|(t,g)| (t.as_str(),*g))
-                    != Some((title,bound_goal_revision)) {
+                let (actual_title,actual_goal_revision) = actual.ok_or(MISMATCH)?;
+                let claimed_goal_revision = payload.get("goal_revision")
+                    .and_then(|v| v.as_i64()).ok_or(MISMATCH)?;
+                if actual_goal_revision != claimed_goal_revision {
+                    return Err(MISMATCH);
+                }
+                if version.is_some() &&
+                    payload.get("title").and_then(|v| v.as_str())
+                        != Some(actual_title.as_str()) {
                     return Err(MISMATCH);
                 }
             }
