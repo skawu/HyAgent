@@ -251,8 +251,8 @@ fn verify_rejection_audit_links(conn: &Connection) -> Result<()> {
                 let (stored_project, stored_kind, stored_object, stored_reason, stored_payload) =
                     refusals.get(id).ok_or(MISMATCH)?;
                 if stored_project != &project || stored_kind != &kind ||
-                    stored_object != &object || stored_reason != reason ||
-                    stored_payload != payload || !bound_ids.insert(id.to_owned())
+                    stored_object != &object || stored_reason.as_str() != reason ||
+                    stored_payload.as_str() != payload || !bound_ids.insert(id.to_owned())
                 {
                     return Err(MISMATCH);
                 }
