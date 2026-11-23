@@ -588,7 +588,7 @@ fn verify_creation_replay_key_witness(conn: &Connection) -> Result<()> {
     // Driving from one receipt per original object avoids a per-event scan
     // of the whole idempotency ledger as the project history grows.
     let mut stmt=conn.prepare(
-        "SELECT i.key,e.payload_json FROM idempotency i
+        "SELECT i.project_id,i.key,e.payload_json FROM idempotency i
          JOIN events e ON e.project_id=i.project_id
            AND e.object_id=i.object_id
            AND e.event_kind=CASE i.operation
@@ -600,15 +600,18 @@ fn verify_creation_replay_key_witness(conn: &Connection) -> Result<()> {
     )?;
     let mut rows=stmt.query([])?;
     while let Some(row)=rows.next()? {
-        let stored_key:String=row.get(0)?;
-        let raw:String=row.get(1)?;
+        let project:String=row.get(0)?;
+        let stored_key:String=row.get(1)?;
+        let raw:String=row.get(2)?;
         let payload:serde_json::Value=
             serde_json::from_str(&raw).map_err(|_|MISMATCH)?;
         if let Some(marker)=payload.get("wk03_replay_key_v1") {
             // Store a domain-separated digest rather than the raw replay
             // key in every readable Event payload. The receipt still holds
             // the key for exact idempotency lookup; the audit binds its value.
-            let expected=digest_fields(&[stored_key.as_str()]);
+            let expected=digest_fields(&[
+                "WK03_REPLAY_KEY_V1",project.as_str(),stored_key.as_str()
+            ]);
             if marker.as_bool()!=Some(true)
                 || payload.get("idempotency_key_digest").and_then(|v|v.as_str())
                     !=Some(expected.as_str())
@@ -1444,7 +1447,9 @@ impl Store {
         append_event(&tx, project, "Goal", &goal.id.to_string(), "GOAL_DRAFT_REGISTERED",
             &json!({"revision":1,"source_ref":source_ref,"owner_ref":owner_ref,
                 "title":title,"wk03_creation_v1":true,
-                "idempotency_key_digest":digest_fields(&[idempotency_key]),"wk03_replay_key_v1":true}).to_string())?;
+                "idempotency_key_digest":digest_fields(&[
+                    "WK03_REPLAY_KEY_V1",&project.to_string(),idempotency_key
+                ]),"wk03_replay_key_v1":true}).to_string())?;
         tx.commit()?;
         Ok(goal)
     }
@@ -1837,7 +1842,9 @@ impl Store {
         append_event(&tx, project, "WorkItem", &item.id.to_string(), "WORK_ITEM_DRAFT_CREATED",
             &json!({"goal_id":goal.to_string(),"goal_revision":current,
                 "title":title,"wk03_creation_v1":true,
-                "idempotency_key_digest":digest_fields(&[idempotency_key]),"wk03_replay_key_v1":true}).to_string())?;
+                "idempotency_key_digest":digest_fields(&[
+                    "WK03_REPLAY_KEY_V1",&project.to_string(),idempotency_key
+                ]),"wk03_replay_key_v1":true}).to_string())?;
         tx.commit()?;
         Ok(item)
     }
@@ -2123,7 +2130,9 @@ impl Store {
         append_event(&tx, project, "Attempt", &attempt.id.to_string(), "ATTEMPT_CREATED_NOT_DISPATCHED",
             &json!({"work_item_id":item_id.to_string(),
                 "work_item_revision":item_revision,"predecessor":predecessor.map(|x|x.to_string()),
-                "idempotency_key_digest":digest_fields(&[idempotency_key]),"wk03_replay_key_v1":true}).to_string())?;
+                "idempotency_key_digest":digest_fields(&[
+                    "WK03_REPLAY_KEY_V1",&project.to_string(),idempotency_key
+                ]),"wk03_replay_key_v1":true}).to_string())?;
         tx.commit()?;
         Ok(attempt)
     }
@@ -2392,7 +2401,9 @@ impl Store {
         append_event(&tx,project,"EffectIntent",&intent.id.to_string(),"EFFECT_INTENT_RECORDED_NOT_SENT",
             &json!({"attempt_id":attempt.to_string(),"goal_revision":goal_revision,
                 "scope_digest":exact_scope_digest,
-                "idempotency_key_digest":digest_fields(&[idempotency_key]),"wk03_replay_key_v1":true}).to_string())?;
+                "idempotency_key_digest":digest_fields(&[
+                    "WK03_REPLAY_KEY_V1",&project.to_string(),idempotency_key
+                ]),"wk03_replay_key_v1":true}).to_string())?;
         tx.commit()?;
         Ok(intent)
     }
