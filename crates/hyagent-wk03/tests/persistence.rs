@@ -413,6 +413,36 @@ fn t54_unrelated_replacement_cannot_mask_a_missing_append_only_guard() {
 }
 
 #[test]
+fn t55_v4_missing_lookup_index_fails_recovery_instead_of_degrading_silently() {
+    let (_temp, path, store, _project, _goal) = setup();
+    drop(store);
+    let conn = Connection::open(&path).unwrap();
+    conn.execute_batch("DROP INDEX events_project_object_kind;").unwrap();
+    drop(conn);
+    assert!(matches!(
+        Store::open(&path),
+        Err(Error::IntegrityFailure("V4 audit lookup index missing or modified"))
+    ));
+}
+
+#[test]
+fn t56_v4_same_named_wrong_column_order_index_fails_recovery() {
+    let (_temp, path, store, _project, _goal) = setup();
+    drop(store);
+    let conn = Connection::open(&path).unwrap();
+    conn.execute_batch(
+        "DROP INDEX events_project_object_kind;
+         CREATE INDEX events_project_object_kind
+           ON events(project_id,event_kind,object_id);"
+    ).unwrap();
+    drop(conn);
+    assert!(matches!(
+        Store::open(&path),
+        Err(Error::IntegrityFailure("V4 audit lookup index missing or modified"))
+    ));
+}
+
+#[test]
 fn t19_memory_database_cannot_masquerade_as_a_durable_wal_store() {
     let result=Store::initialize(":memory:");
     assert!(matches!(
