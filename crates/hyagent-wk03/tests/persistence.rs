@@ -2424,6 +2424,89 @@ fn t109_same_replay_key_in_different_projects_has_distinct_audit_digest() {
 }
 
 #[test]
+fn t110_new_audit_event_timestamp_cannot_change_behind_valid_digest() {
+    let (_temp, path, store, project, _goal) = setup();
+    let event = store.events(project).unwrap().pop().unwrap();
+    let payload: serde_json::Value = serde_json::from_str(&event.payload_json).unwrap();
+    assert_eq!(event.event_kind, "GOAL_DRAFT_REGISTERED");
+    assert!(payload.get("wk03_event_time_v1").and_then(|v| v.as_i64()).is_some());
+    store.verify_integrity().unwrap();
+
+    // A direct timestamp edit leaves payload, digest and predecessor unchanged.
+    // The ordinary UPDATE trigger is restored to its exact schema afterward,
+    // isolating the missing time witness as the sole integrity failure.
+    let raw = Connection::open(&path).unwrap();
+    raw.execute_batch("DROP TRIGGER protect_event_update;").unwrap();
+    raw.execute(
+        "UPDATE events SET created_at_ms=created_at_ms+1000 WHERE seq=?1",
+        params![event.seq],
+    ).unwrap();
+    raw.execute_batch(
+        "CREATE TRIGGER protect_event_update BEFORE UPDATE ON events
+         BEGIN SELECT RAISE(ABORT,'append-only'); END;"
+    ).unwrap();
+    drop(raw);
+
+    assert!(matches!(
+        store.verify_integrity(),
+        Err(Error::AuditMismatch(seq)) if seq == event.seq
+    ));
+    let refused_backup = path.with_extension("invalid-backup.sqlite");
+    assert!(store.backup_into(&refused_backup).is_err());
+    assert!(!refused_backup.exists());
+    drop(store);
+    assert!(matches!(
+        Store::open(&path),
+        Err(Error::AuditMismatch(seq)) if seq == event.seq
+    ));
+}
+
+#[test]
+fn t111_legacy_audit_event_without_time_witness_is_not_backfilled() {
+    use sha2::{Digest, Sha256};
+
+    let (_temp, path, store, project, _goal) = setup();
+    let event = store.events(project).unwrap().pop().unwrap();
+    assert_eq!(event.event_kind, "GOAL_DRAFT_REGISTERED");
+    let mut payload: serde_json::Value =
+        serde_json::from_str(&event.payload_json).unwrap();
+    assert!(payload.as_object_mut().unwrap()
+        .remove("wk03_event_time_v1").is_some());
+    let legacy_payload = payload.to_string();
+    let mut hasher = Sha256::new();
+    let project_key = project.to_string();
+    for field in [
+        event.previous_digest.as_str(), project_key.as_str(),
+        event.object_kind.as_str(), event.object_id.as_str(),
+        event.event_kind.as_str(), legacy_payload.as_str(),
+    ] {
+        hasher.update((field.len() as u64).to_be_bytes());
+        hasher.update(field.as_bytes());
+    }
+    let legacy_digest = format!("{:x}", hasher.finalize());
+    drop(store);
+
+    // Simulate an older creation Event in the final position. It retains
+    // the original field/digest algorithm and remains readable; a missing
+    // witness is UNKNOWN rather than a fabricated timestamp verification.
+    let raw = Connection::open(&path).unwrap();
+    raw.execute_batch("DROP TRIGGER protect_event_update;").unwrap();
+    raw.execute(
+        "UPDATE events SET payload_json=?1,digest=?2 WHERE seq=?3",
+        params![legacy_payload, legacy_digest, event.seq],
+    ).unwrap();
+    raw.execute_batch(
+        "CREATE TRIGGER protect_event_update BEFORE UPDATE ON events
+         BEGIN SELECT RAISE(ABORT,'append-only'); END;"
+    ).unwrap();
+    drop(raw);
+
+    let recovered = Store::open(&path).unwrap();
+    recovered.verify_integrity().unwrap();
+    assert_eq!(recovered.verify_event_chain(project).unwrap(), 2);
+}
+
+#[test]
 fn t19_memory_database_cannot_masquerade_as_a_durable_wal_store() {
     let result=Store::initialize(":memory:");
     assert!(matches!(
