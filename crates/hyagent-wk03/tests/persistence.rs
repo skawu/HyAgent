@@ -1282,12 +1282,17 @@ fn t80_sqlite_nofollow_rejects_symlink_in_parent_directory() {
     symlink(parent, &linked_dir).unwrap();
     let indirect_path = linked_dir.join(path.file_name().unwrap());
 
-    // symlink_metadata checks the last file component only and would see a
-    // regular file here. SQLite's SQLITE_OPEN_NOFOLLOW must additionally
-    // reject the symlink in the parent directory before touching the store.
+    // symlink_metadata on the final file component alone would accept it.
+    // Full-component recovery preflight rejects before SQLite WAL activity;
+    // the VFS NOFOLLOW flag is still independently enabled at open time.
     assert!(std::fs::symlink_metadata(&indirect_path)
         .unwrap().file_type().is_file());
-    assert!(matches!(Store::open(&indirect_path), Err(Error::Sql(_))));
+    assert!(matches!(
+        Store::open(&indirect_path),
+        Err(Error::InvalidInput(
+            "New authority path must not traverse a symbolic link"
+        ))
+    ));
     assert_eq!(store.goal(project, goal.id).unwrap().id, goal.id);
     store.verify_integrity().unwrap();
     drop(store);
