@@ -174,6 +174,24 @@ fn verify_v4_audit_index(conn: &Connection) -> Result<()> {
     }
 }
 
+/// V5 preserves bounded refusal-history pagination under a large ledger.
+/// An absent or different index is a schema integrity failure.
+fn verify_v5_rejection_index(conn: &Connection) -> Result<()> {
+    let sql: Option<String> = conn.query_row(
+        "SELECT sql FROM sqlite_master
+         WHERE type='index' AND name='rejected_project_time_id'
+           AND tbl_name='rejected_proposals'",
+        [],
+        |row| row.get(0),
+    ).optional()?;
+    let required = "CREATE INDEX rejected_project_time_id
+                    ON rejected_proposals(project_id,created_at_ms,id)";
+    match sql {
+        Some(definition) if compact_schema_sql(&definition) == compact_schema_sql(required) => Ok(()),
+        _ => Err(Error::IntegrityFailure("V5 rejection lookup index missing or modified")),
+    }
+}
+
 fn digest_fields(fields: &[&str]) -> String {
     let mut h = Sha256::new();
     for field in fields {
@@ -255,6 +273,7 @@ fn validate_migrated_image(tx: &Transaction<'_>) -> Result<()> {
     }
     verify_append_only_guards(tx)?;
     verify_v4_audit_index(tx)?;
+    verify_v5_rejection_index(tx)?;
     let mismatch:i64=tx.query_row(RELATION_INTEGRITY_SQL,[],|r|r.get(0))?;
     if mismatch!=0 {
         return Err(Error::IntegrityFailure("cross-object authority relationship invalid"));
@@ -467,7 +486,7 @@ impl Store {
         let observed_version:i64=conn.query_row(
             "PRAGMA user_version",[],|r|r.get(0),
         )?;
-        if observed_version>4 {return Err(Error::NewerSchema(observed_version));}
+        if observed_version>5 {return Err(Error::NewerSchema(observed_version));}
         if observed_version==0 && !initializing {
             return Err(Error::UninitializedDatabase);
         }
@@ -492,7 +511,7 @@ impl Store {
         {
             let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
             let version: i64 = tx.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-            if version > 4 { return Err(Error::NewerSchema(version)); }
+            if version > 5 { return Err(Error::NewerSchema(version)); }
             if version == 0 {
                 if !initializing {return Err(Error::UninitializedDatabase);}
                 tx.execute_batch(SCHEMA_V1)?;
@@ -514,6 +533,12 @@ impl Store {
                 // on-open schema mutation. The historical events are untouched.
                 tx.execute_batch(SCHEMA_V4)?;
                 tx.execute_batch("PRAGMA user_version = 4;")?;
+            }
+            if version < 5 {
+                // Upgrade rejection readback by index only, preserving old
+                // rejected proposals and every original audit event.
+                tx.execute_batch(SCHEMA_V5)?;
+                tx.execute_batch("PRAGMA user_version = 5;")?;
             }
             // Do not expose a new schema version until ALL existing facts,
             // ownership relationships and audit history are internally valid.
@@ -543,6 +568,7 @@ impl Store {
         // must not be accepted as a valid persistence image.
         verify_append_only_guards(&self.conn)?;
         verify_v4_audit_index(&self.conn)?;
+        verify_v5_rejection_index(&self.conn)?;
 
         let fk_violation={
             let mut stmt=self.conn.prepare("PRAGMA foreign_key_check")?;
@@ -1656,7 +1682,7 @@ impl Store {
             "SELECT id,object_kind,object_id,reason,payload_json,created_at_ms
              FROM rejected_proposals
              WHERE project_id=?1
-               AND (created_at_ms>?2 OR (created_at_ms=?2 AND id>?3))
+               AND (created_at_ms,id)>(?2,?3)
              ORDER BY created_at_ms,id LIMIT ?4"
         )?;
         let rows = stmt.query_map(
@@ -1939,6 +1965,13 @@ SELECT
         <> (SELECT count(*) FROM events e
             WHERE e.project_id=p.id AND e.event_kind='REJECTED_PROPOSAL')
   );
+"#;
+
+const SCHEMA_V5: &str = r#"
+-- Range seek for stable project-scoped rejection history pagination.
+-- Old rejection entries, their events, and replay receipts remain unchanged.
+CREATE INDEX rejected_project_time_id
+  ON rejected_proposals(project_id,created_at_ms,id);
 "#;
 
 const SCHEMA_V4: &str = r#"
