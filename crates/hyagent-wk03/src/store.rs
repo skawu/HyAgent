@@ -233,15 +233,16 @@ fn verify_rejection_audit_links(conn: &Connection) -> Result<()> {
     let mut legacy_counts: HashMap<LegacyKey, usize> = HashMap::new();
     {
         let mut stmt = conn.prepare(
-            "SELECT project_id,object_kind,object_id,payload_json
+            "SELECT project_id,object_kind,object_id,payload_json,created_at_ms
              FROM events WHERE event_kind='REJECTED_PROPOSAL'"
         )?;
         let rows = stmt.query_map([], |r| Ok((
             r.get::<_, String>(0)?, r.get::<_, String>(1)?,
             r.get::<_, String>(2)?, r.get::<_, String>(3)?,
+            r.get::<_, i64>(4)?,
         )))?;
         for row in rows {
-            let (project, kind, object, witness) = row?;
+            let (project, kind, object, witness, event_ms) = row?;
             let document: serde_json::Value =
                 serde_json::from_str(&witness).map_err(|_| MISMATCH)?;
             // V2 binds the persisted refusal timestamp in addition to the
@@ -262,7 +263,8 @@ fn verify_rejection_audit_links(conn: &Connection) -> Result<()> {
                     stored_object != &object || stored_reason.as_str() != reason ||
                     stored_payload.as_str() != payload ||
                     (has_bound_time &&
-                     binding.get("created_at_ms").and_then(|v| v.as_i64()) != Some(*stored_ms)) ||
+                     (binding.get("created_at_ms").and_then(|v| v.as_i64()) != Some(*stored_ms)
+                      || event_ms != *stored_ms)) ||
                     !bound_ids.insert(id.to_owned())
                 {
                     return Err(MISMATCH);
@@ -310,6 +312,18 @@ fn append_event(
     event_kind: &str,
     payload: &str,
 ) -> Result<()> {
+    append_event_at(tx, project, object_kind, object_id, event_kind, payload, now_ms())
+}
+
+fn append_event_at(
+    tx: &Transaction<'_>,
+    project: ProjectId,
+    object_kind: &str,
+    object_id: &str,
+    event_kind: &str,
+    payload: &str,
+    created_at_ms: i64,
+) -> Result<()> {
     let project_key = project.to_string();
     let previous: Option<String> = tx.query_row(
         "SELECT digest FROM events WHERE project_id=?1 ORDER BY seq DESC LIMIT 1",
@@ -325,7 +339,7 @@ fn append_event(
          VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
         params![
             uuid::Uuid::new_v4().to_string(), project_key,
-            object_kind, object_id, event_kind, payload, prev, digest, now_ms(),
+            object_kind, object_id, event_kind, payload, prev, digest, created_at_ms,
         ],
     )?;
     Ok(())
@@ -356,7 +370,10 @@ fn log_rejection(
         "id": rejection_id, "reason": reason, "request_payload": payload,
         "created_at_ms": created_at_ms
     }}).to_string();
-    append_event(tx, project, object_kind, object_id, "REJECTED_PROPOSAL", &witness)
+    // Both persistent rows describe the same rejected action and therefore
+    // carry the same captured timestamp rather than two clock samples.
+    append_event_at(tx, project, object_kind, object_id,
+        "REJECTED_PROPOSAL", &witness, created_at_ms)
 }
 
 /// Validate the fully migrated image BEFORE commit. A failed integrity
