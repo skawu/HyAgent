@@ -40,6 +40,7 @@ typed_id!(DecisionId);
 typed_id!(GrantRecordId);
 typed_id!(EvidenceId);
 typed_id!(EffectIntentId);
+typed_id!(RejectedProposalId);
 
 #[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Project {
@@ -198,4 +199,20 @@ pub struct Event {
     pub payload_json: String,
     pub previous_digest: String,
     pub digest: String,
+}
+
+/** An immutable refused proposal, never a successful engineering action.
+ *
+ * A rejection is an auditable local fact, not an approval, a grant, a failed
+ * external execution, or permission to retry with altered identity.
+ */
+#[derive(Debug, Clone, Eq, PartialEq)]
+pub struct RejectedProposal {
+    pub id: RejectedProposalId,
+    pub project_id: ProjectId,
+    pub object_kind: String,
+    pub object_id: String,
+    pub reason: String,
+    pub payload_json: String,
+    pub created_at_ms: i64,
 }
