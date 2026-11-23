@@ -367,6 +367,52 @@ fn t18_missing_immutable_record_trigger_is_a_hard_open_failure() {
 }
 
 #[test]
+fn t53_same_name_noop_append_only_guard_is_rejected_on_recovery() {
+    let (_temp, path, store, _project, _goal) = setup();
+    drop(store);
+    let conn = Connection::open(&path).unwrap();
+    // The historical trigger count is still 20; the UPDATE fence is now inert.
+    conn.execute_batch(
+        "DROP TRIGGER protect_event_update;
+         CREATE TRIGGER protect_event_update BEFORE UPDATE ON events
+           BEGIN SELECT 1; END;"
+    ).unwrap();
+    let count: i64 = conn.query_row(
+        "SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name LIKE 'protect_%'",
+        [], |row| row.get(0)
+    ).unwrap();
+    assert_eq!(count, 20);
+    drop(conn);
+    assert!(matches!(
+        Store::open(&path),
+        Err(Error::IntegrityFailure("append-only trigger definition mismatch"))
+    ));
+}
+
+#[test]
+fn t54_unrelated_replacement_cannot_mask_a_missing_append_only_guard() {
+    let (_temp, path, store, _project, _goal) = setup();
+    drop(store);
+    let conn = Connection::open(&path).unwrap();
+    // The count remains 20, but the expected event UPDATE trigger is absent.
+    conn.execute_batch(
+        "DROP TRIGGER protect_event_update;
+         CREATE TRIGGER protect_fake_event_update BEFORE UPDATE ON events
+           BEGIN SELECT RAISE(ABORT,'append-only'); END;"
+    ).unwrap();
+    let count: i64 = conn.query_row(
+        "SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name LIKE 'protect_%'",
+        [], |row| row.get(0)
+    ).unwrap();
+    assert_eq!(count, 20);
+    drop(conn);
+    assert!(matches!(
+        Store::open(&path),
+        Err(Error::IntegrityFailure("append-only trigger definition mismatch"))
+    ));
+}
+
+#[test]
 fn t19_memory_database_cannot_masquerade_as_a_durable_wal_store() {
     let result=Store::initialize(":memory:");
     assert!(matches!(
