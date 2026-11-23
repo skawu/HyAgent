@@ -1682,6 +1682,97 @@ fn t91_identical_work_item_drafts_cannot_replay_the_same_revision_event() {
 }
 
 #[test]
+fn t92_original_goal_title_change_cannot_hide_behind_modified_replay_fingerprint() {
+    use sha2::{Digest,Sha256};
+    let (_temp,path,store,project,goal)=setup();
+    let project_key=project.to_string();
+    let forged_title="original-goal-forged-offline";
+    let mut hasher=Sha256::new();
+    for field in [
+        project_key.as_str(),"REGISTER_GOAL",forged_title,"source:human-1","owner:team",
+    ] {
+        hasher.update((field.len() as u64).to_be_bytes());
+        hasher.update(field.as_bytes());
+    }
+    let fabricated_fingerprint=format!("{:x}",hasher.finalize());
+    drop(store);
+
+    // Attacker changes the materialized object, its immutable first revision
+    // and its immutable idempotency receipt together. Existing checks agree
+    // with these changed rows, but the creation Event is not rewritten.
+    let raw=Connection::open(&path).unwrap();
+    raw.execute_batch(
+        "DROP TRIGGER protect_goal_revision_update;
+         DROP TRIGGER protect_idempotency_update;"
+    ).unwrap();
+    raw.execute("UPDATE goals SET title=?1 WHERE id=?2",
+        params![forged_title,goal.id.to_string()]).unwrap();
+    raw.execute("UPDATE goal_revisions SET title=?1 WHERE goal_id=?2 AND revision=1",
+        params![forged_title,goal.id.to_string()]).unwrap();
+    raw.execute(
+        "UPDATE idempotency SET fingerprint=?1
+         WHERE project_id=?2 AND operation='REGISTER_GOAL' AND object_id=?3",
+        params![fabricated_fingerprint,project_key,goal.id.to_string()],
+    ).unwrap();
+    raw.execute_batch(
+        "CREATE TRIGGER protect_goal_revision_update BEFORE UPDATE ON goal_revisions
+         BEGIN SELECT RAISE(ABORT,'append-only'); END;
+         CREATE TRIGGER protect_idempotency_update BEFORE UPDATE ON idempotency
+         BEGIN SELECT RAISE(ABORT,'append-only'); END;"
+    ).unwrap();
+    drop(raw);
+    assert!(matches!(
+        Store::open(&path),
+        Err(Error::IntegrityFailure("creation content differs from audit witness"))
+    ));
+}
+
+#[test]
+fn t93_work_item_first_title_change_cannot_hide_behind_replay_fingerprint() {
+    use sha2::{Digest,Sha256};
+    let (_temp,path,mut store,project,goal)=setup();
+    let item=store.create_work_item(project,goal.id,1,"original-work","t93-key").unwrap();
+    let forged_title="forged-work-initial-title";
+    let project_key=project.to_string();
+    let goal_key=goal.id.to_string();
+    let mut hasher=Sha256::new();
+    for field in [project_key.as_str(),goal_key.as_str(),"1",forged_title] {
+        hasher.update((field.len() as u64).to_be_bytes());
+        hasher.update(field.as_bytes());
+    }
+    let fabricated_fingerprint=format!("{:x}",hasher.finalize());
+    drop(store);
+    let raw=Connection::open(&path).unwrap();
+    raw.execute_batch(
+        "DROP TRIGGER protect_work_item_revision_update;
+         DROP TRIGGER protect_idempotency_update;"
+    ).unwrap();
+    raw.execute("UPDATE work_items SET title=?1 WHERE id=?2",
+        params![forged_title,item.id.to_string()]).unwrap();
+    raw.execute(
+        "UPDATE work_item_revisions SET title=?1
+         WHERE work_item_id=?2 AND revision=1",
+        params![forged_title,item.id.to_string()],
+    ).unwrap();
+    raw.execute(
+        "UPDATE idempotency SET fingerprint=?1
+         WHERE project_id=?2 AND operation='WORK_ITEM' AND object_id=?3",
+        params![fabricated_fingerprint,project_key,item.id.to_string()],
+    ).unwrap();
+    raw.execute_batch(
+        "CREATE TRIGGER protect_work_item_revision_update BEFORE UPDATE ON work_item_revisions
+         BEGIN SELECT RAISE(ABORT,'append-only'); END;
+         CREATE TRIGGER protect_idempotency_update BEFORE UPDATE ON idempotency
+         BEGIN SELECT RAISE(ABORT,'append-only'); END;"
+    ).unwrap();
+    drop(raw);
+    assert!(matches!(
+        Store::open(&path),
+        Err(Error::IntegrityFailure("creation content differs from audit witness"))
+    ));
+}
+
+#[test]
 fn t19_memory_database_cannot_masquerade_as_a_durable_wal_store() {
     let result=Store::initialize(":memory:");
     assert!(matches!(
