@@ -2223,6 +2223,32 @@ fn t104_current_schema_open_does_not_require_exclusive_writer_access() {
     assert_eq!(remaining,0);
 }
 
+#[cfg(unix)]
+#[test]
+fn t105_dangling_backup_destination_symlink_is_existing_entry() {
+    use std::os::unix::fs::symlink;
+
+    let (_temp,_path,store,project,goal)=setup();
+    let dest_dir=tempfile::tempdir().unwrap();
+    let missing_target=dest_dir.path().join("not-created.sqlite");
+    let destination=dest_dir.path().join("requested-backup.sqlite");
+    symlink(&missing_target,&destination).unwrap();
+
+    // Path::exists() is false for a dangling symlink. The backup must still
+    // refuse the reserved directory entry, and never produce any staging file.
+    assert!(!destination.exists());
+    assert!(std::fs::symlink_metadata(&destination)
+        .unwrap().file_type().is_symlink());
+    assert!(matches!(
+        store.backup_into(&destination),
+        Err(Error::InvalidInput("Backup destination already exists"))
+    ));
+    assert!(!missing_target.exists());
+    assert_eq!(std::fs::read_dir(dest_dir.path()).unwrap().count(),1);
+    assert_eq!(store.goal(project,goal.id).unwrap().id,goal.id);
+    store.verify_integrity().unwrap();
+}
+
 #[test]
 fn t19_memory_database_cannot_masquerade_as_a_durable_wal_store() {
     let result=Store::initialize(":memory:");
