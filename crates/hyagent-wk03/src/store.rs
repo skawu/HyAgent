@@ -295,6 +295,79 @@ fn verify_rejection_audit_links(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// New draft revision Events attest the exact revision content. Earlier
+/// event payloads did not contain the draft title, so their historical text
+/// cannot be independently authenticated from the old hash chain.
+fn verify_revision_audit_links(conn: &Connection) -> Result<()> {
+    const MISMATCH: Error =
+        Error::IntegrityFailure("revision content differs from audit witness");
+    let mut stmt = conn.prepare(
+        "SELECT project_id,object_kind,object_id,event_kind,payload_json
+         FROM events WHERE event_kind IN
+           ('GOAL_DRAFT_REVISED','WORK_ITEM_DRAFT_REVISED')"
+    )?;
+    let mut rows = stmt.query([])?;
+    while let Some(row) = rows.next()? {
+        let project: String = row.get(0)?;
+        let object_kind: String = row.get(1)?;
+        let object_id: String = row.get(2)?;
+        let event_kind: String = row.get(3)?;
+        let raw_payload: String = row.get(4)?;
+        let payload: serde_json::Value =
+            serde_json::from_str(&raw_payload).map_err(|_| MISMATCH)?;
+        let Some(version) = payload.get("wk03_revision_v1") else {
+            // Legacy events lack an authenticated draft title. Do not
+            // retroactively mark them as having a full revision witness.
+            continue;
+        };
+        if version.as_bool() != Some(true) {
+            return Err(MISMATCH);
+        }
+        let revision = payload.get("revision")
+            .and_then(|v| v.as_i64()).ok_or(MISMATCH)?;
+        let title = payload.get("title")
+            .and_then(|v| v.as_str()).ok_or(MISMATCH)?;
+        if revision < 2 {
+            return Err(MISMATCH);
+        }
+        match (event_kind.as_str(), object_kind.as_str()) {
+            ("GOAL_DRAFT_REVISED", "Goal") => {
+                let source = payload.get("source_ref")
+                    .and_then(|v| v.as_str()).ok_or(MISMATCH)?;
+                let actual: Option<(String, String)> = conn.query_row(
+                    "SELECT r.title,r.source_ref
+                     FROM goal_revisions r JOIN goals g ON g.id=r.goal_id
+                     WHERE g.id=?1 AND g.project_id=?2 AND r.revision=?3",
+                    params![&object_id,&project,revision],
+                    |r| Ok((r.get(0)?,r.get(1)?)),
+                ).optional()?;
+                if actual.as_ref().map(|(t,s)| (t.as_str(),s.as_str()))
+                    != Some((title,source)) {
+                    return Err(MISMATCH);
+                }
+            }
+            ("WORK_ITEM_DRAFT_REVISED", "WorkItem") => {
+                let bound_goal_revision = payload.get("goal_revision")
+                    .and_then(|v| v.as_i64()).ok_or(MISMATCH)?;
+                let actual: Option<(String, i64)> = conn.query_row(
+                    "SELECT r.title,r.goal_revision
+                     FROM work_item_revisions r
+                     JOIN work_items w ON w.id=r.work_item_id
+                     WHERE w.id=?1 AND w.project_id=?2 AND r.revision=?3",
+                    params![&object_id,&project,revision],
+                    |r| Ok((r.get(0)?,r.get(1)?)),
+                ).optional()?;
+                if actual.as_ref().map(|(t,g)| (t.as_str(),*g))
+                    != Some((title,bound_goal_revision)) {
+                    return Err(MISMATCH);
+                }
+            }
+            _ => return Err(MISMATCH),
+        }
+    }
+    Ok(())
+}
+
 fn digest_fields(fields: &[&str]) -> String {
     let mut h = Sha256::new();
     for field in fields {
@@ -411,6 +484,7 @@ fn validate_migrated_image(tx: &Transaction<'_>) -> Result<()> {
     }
     verify_idempotency_fingerprints(tx)?;
     verify_rejection_audit_links(tx)?;
+    verify_revision_audit_links(tx)?;
     let projects={
         let mut stmt=tx.prepare("SELECT id FROM projects ORDER BY id")?;
         let rows=stmt.query_map([],|r|r.get::<_,String>(0))?;
@@ -777,6 +851,7 @@ impl Store {
         }
         verify_idempotency_fingerprints(&self.conn)?;
         verify_rejection_audit_links(&self.conn)?;
+        verify_revision_audit_links(&self.conn)?;
 
         let project_ids={
             let mut stmt=self.conn.prepare("SELECT id FROM projects ORDER BY id")?;
@@ -1184,7 +1259,9 @@ impl Store {
             params![id.to_string(), next, new_title, new_source_ref, owner, now_ms()],
         )?;
         append_event(&tx, project, "Goal", &id.to_string(), "GOAL_DRAFT_REVISED",
-            &json!({"previous_revision":current,"revision":next,"source_ref":new_source_ref}).to_string())?;
+            &json!({"previous_revision":current,"revision":next,
+                "source_ref":new_source_ref,"title":new_title,
+                "wk03_revision_v1":true}).to_string())?;
         tx.commit()?;
         self.goal(project, id)
     }
@@ -1396,7 +1473,8 @@ impl Store {
         append_event(&tx,project,"WorkItem",&id.to_string(),
             "WORK_ITEM_DRAFT_REVISED",
             &json!({"previous_revision":current_work_revision,
-                "revision":next,"goal_revision":actual_goal_revision}).to_string())?;
+                "revision":next,"goal_revision":actual_goal_revision,
+                "title":new_title,"wk03_revision_v1":true}).to_string())?;
         tx.commit()?;
         self.work_item(project,id)
     }
