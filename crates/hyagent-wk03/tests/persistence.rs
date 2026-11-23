@@ -2507,6 +2507,43 @@ fn t111_legacy_audit_event_without_time_witness_is_not_backfilled() {
 }
 
 #[test]
+fn t112_tampered_timestamp_blocks_migration_before_schema_commit() {
+    let (_temp, path, store, project, _goal) = setup();
+    let event = store.events(project).unwrap().pop().unwrap();
+    drop(store);
+
+    // Simulate a V4 database with a valid Event hash but altered event time.
+    // A failed V5 upgrade must roll back both its index and user_version.
+    let raw = Connection::open(&path).unwrap();
+    raw.execute_batch("DROP TRIGGER protect_event_update;").unwrap();
+    raw.execute(
+        "UPDATE events SET created_at_ms=created_at_ms+1 WHERE seq=?1",
+        params![event.seq],
+    ).unwrap();
+    raw.execute_batch(
+        "CREATE TRIGGER protect_event_update BEFORE UPDATE ON events
+         BEGIN SELECT RAISE(ABORT,'append-only'); END;
+         DROP INDEX rejected_project_time_id;
+         PRAGMA user_version=4;"
+    ).unwrap();
+    drop(raw);
+
+    assert!(matches!(
+        Store::open(&path),
+        Err(Error::AuditMismatch(seq)) if seq == event.seq
+    ));
+    let raw = Connection::open(&path).unwrap();
+    let version: i64 = raw.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
+    let new_index: i64 = raw.query_row(
+        "SELECT COUNT(*) FROM sqlite_master
+         WHERE type='index' AND name='rejected_project_time_id'",
+        [], |r| r.get(0),
+    ).unwrap();
+    assert_eq!(version, 4);
+    assert_eq!(new_index, 0);
+}
+
+#[test]
 fn t19_memory_database_cannot_masquerade_as_a_durable_wal_store() {
     let result=Store::initialize(":memory:");
     assert!(matches!(
