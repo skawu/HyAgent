@@ -1184,6 +1184,58 @@ fn t75_rejection_row_and_audit_event_share_one_capture_timestamp() {
     Store::open(&path).unwrap().verify_integrity().unwrap();
 }
 
+#[cfg(unix)]
+#[test]
+fn t76_recovery_refuses_symlink_alias_to_another_valid_engineering_store() {
+    use std::os::unix::fs::symlink;
+
+    let (temp, path, store, project, goal) = setup();
+    let alias = temp.path().join("misdirected-authority.sqlite");
+    symlink(&path, &alias).unwrap();
+    assert!(matches!(
+        Store::open(&alias),
+        Err(Error::InvalidInput(
+            "Authority database path must be a regular file, not a symlink"
+        ))
+    ));
+    // Opening through an alias must not silently read/write the target.
+    assert_eq!(store.goal(project, goal.id).unwrap().id, goal.id);
+    store.verify_integrity().unwrap();
+    drop(store);
+    Store::open(&path).unwrap().verify_integrity().unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn t77_dangling_symlink_is_not_bootstrapped_or_followed() {
+    use std::os::unix::fs::symlink;
+
+    let temp = tempfile::tempdir().unwrap();
+    let target = temp.path().join("missing-engineering-history.sqlite");
+    let alias = temp.path().join("dangling-authority.sqlite");
+    symlink(&target, &alias).unwrap();
+    assert!(!target.exists());
+    assert!(matches!(
+        Store::open(&alias),
+        Err(Error::InvalidInput(
+            "Authority database path must be a regular file, not a symlink"
+        ))
+    ));
+    assert!(!target.exists());
+    assert!(alias.is_symlink());
+}
+
+#[test]
+fn t78_directory_cannot_be_treated_as_an_authority_sqlite_file() {
+    let temp = tempfile::tempdir().unwrap();
+    assert!(matches!(
+        Store::open(temp.path()),
+        Err(Error::InvalidInput(
+            "Authority database path must be a regular file, not a symlink"
+        ))
+    ));
+}
+
 #[test]
 fn t19_memory_database_cannot_masquerade_as_a_durable_wal_store() {
     let result=Store::initialize(":memory:");
