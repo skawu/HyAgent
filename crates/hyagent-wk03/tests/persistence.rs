@@ -985,9 +985,22 @@ fn t71_legacy_raw_rejection_event_remains_recoverable_without_forged_reason() {
          BEGIN SELECT RAISE(ABORT,'append-only'); END;"
     ).unwrap();
     drop(raw);
-    let recovered = Store::open(&path).unwrap();
+    let mut recovered = Store::open(&path).unwrap();
     recovered.verify_integrity().unwrap();
     assert_eq!(recovered.rejected_proposals(project, None, 10).unwrap().len(), 1);
+    // A historical raw-payload rejection and a new ID/reason-bound rejection
+    // must coexist in the same project and survive another recovery.
+    assert!(matches!(
+        recovered.register_goal(project, "later different request",
+            "source:human-1", "owner:team", "goal-create-1"),
+        Err(Error::IdempotencyConflict)
+    ));
+    assert_eq!(recovered.rejected_proposals(project, None, 10).unwrap().len(), 2);
+    recovered.verify_integrity().unwrap();
+    drop(recovered);
+    let reopened = Store::open(&path).unwrap();
+    assert_eq!(reopened.rejected_proposals(project, None, 10).unwrap().len(), 2);
+    reopened.verify_integrity().unwrap();
 }
 #[test]
 fn t19_memory_database_cannot_masquerade_as_a_durable_wal_store() {
