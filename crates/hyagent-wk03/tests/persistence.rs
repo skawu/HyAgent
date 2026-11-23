@@ -1022,6 +1022,100 @@ fn t71_legacy_raw_rejection_event_remains_recoverable_without_forged_reason() {
     ));
 }
 #[test]
+fn t72_rejection_timestamp_tampering_fails_recovery_and_backup() {
+    let (temp, path, mut store, project, _goal) = setup();
+    assert!(matches!(
+        store.register_goal(project, "t72-conflicting-request", "source:human-1",
+            "owner:team", "goal-create-1"),
+        Err(Error::IdempotencyConflict)
+    ));
+    let original = store.rejected_proposals(project, None, 10).unwrap().remove(0);
+    let witness = store.events(project).unwrap().pop().unwrap();
+    assert!(witness.payload_json.contains("wk03_rejection_v2"));
+    let raw = Connection::open(&path).unwrap();
+    raw.execute_batch("DROP TRIGGER protect_rejection_update;").unwrap();
+    raw.execute(
+        "UPDATE rejected_proposals SET created_at_ms=created_at_ms+60000
+         WHERE id=?1", params![original.id.to_string()],
+    ).unwrap();
+    raw.execute_batch(
+        "CREATE TRIGGER protect_rejection_update
+         BEFORE UPDATE ON rejected_proposals
+         BEGIN SELECT RAISE(ABORT,'append-only'); END;"
+    ).unwrap();
+    drop(raw);
+
+    assert_eq!(store.verify_event_chain(project).unwrap(),
+        store.events(project).unwrap().len());
+    assert!(matches!(
+        store.verify_integrity(),
+        Err(Error::IntegrityFailure("rejection provenance differs from audit event"))
+    ));
+    let destination = temp.path().join("rejected-time-forgery.sqlite");
+    assert!(matches!(
+        store.backup_into(&destination),
+        Err(Error::IntegrityFailure("rejection provenance differs from audit event"))
+    ));
+    assert!(!destination.exists());
+    drop(store);
+    assert!(matches!(
+        Store::open(&path),
+        Err(Error::IntegrityFailure("rejection provenance differs from audit event"))
+    ));
+}
+
+#[test]
+fn t73_prior_v1_rejection_witness_remains_readable() {
+    use sha2::{Digest, Sha256};
+
+    let (_temp, path, mut store, project, _goal) = setup();
+    assert!(matches!(
+        store.register_goal(project, "t73-conflicting-request", "source:human-1",
+            "owner:team", "goal-create-1"),
+        Err(Error::IdempotencyConflict)
+    ));
+    let rejection = store.rejected_proposals(project, None, 10).unwrap().remove(0);
+    let prior = store.events(project).unwrap().pop().unwrap();
+    let v2:serde_json::Value = serde_json::from_str(&prior.payload_json).unwrap();
+    let mut old_body = v2["wk03_rejection_v2"].clone();
+    old_body.as_object_mut().unwrap().remove("created_at_ms");
+    let v1_payload = serde_json::json!({"wk03_rejection_v1": old_body}).to_string();
+
+    // Simulate a real earlier release's audit representation without
+    // pretending its historical timestamps were ever independently bound.
+    let project_key = project.to_string();
+    let mut h = Sha256::new();
+    for field in [
+        prior.previous_digest.as_str(), project_key.as_str(),
+        prior.object_kind.as_str(), prior.object_id.as_str(),
+        prior.event_kind.as_str(), v1_payload.as_str(),
+    ] {
+        h.update((field.len() as u64).to_be_bytes());
+        h.update(field.as_bytes());
+    }
+    let v1_digest = format!("{:x}", h.finalize());
+    drop(store);
+
+    let raw = Connection::open(&path).unwrap();
+    raw.execute_batch("DROP TRIGGER protect_event_update;").unwrap();
+    raw.execute(
+        "UPDATE events SET payload_json=?1,digest=?2 WHERE seq=?3",
+        params![v1_payload,v1_digest,prior.seq],
+    ).unwrap();
+    raw.execute_batch(
+        "CREATE TRIGGER protect_event_update BEFORE UPDATE ON events
+         BEGIN SELECT RAISE(ABORT,'append-only'); END;"
+    ).unwrap();
+    drop(raw);
+
+    let reopened = Store::open(&path).unwrap();
+    reopened.verify_integrity().unwrap();
+    let recovered = reopened.rejected_proposals(project, None, 10).unwrap();
+    assert_eq!(recovered.len(), 1);
+    assert_eq!(recovered[0].id, rejection.id);
+    assert_eq!(recovered[0].reason, rejection.reason);
+}
+#[test]
 fn t19_memory_database_cannot_masquerade_as_a_durable_wal_store() {
     let result=Store::initialize(":memory:");
     assert!(matches!(
