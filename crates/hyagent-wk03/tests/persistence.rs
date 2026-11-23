@@ -1574,6 +1574,114 @@ fn t89_initializer_cannot_create_authority_through_symlinked_parent() {
 }
 
 #[test]
+fn t90_two_identical_goal_revision_contents_still_require_distinct_audit_versions() {
+    use sha2::{Digest, Sha256};
+    let (_temp,path,mut store,project,goal)=setup();
+    // Real users may save an identical revision twice. Equal content must
+    // not make the two independently numbered engineering facts equivalent.
+    store.revise_goal_draft(project,goal.id,1,"same-draft","source:same").unwrap();
+    store.revise_goal_draft(project,goal.id,2,"same-draft","source:same").unwrap();
+    store.verify_integrity().unwrap();
+    let events=store.events(project).unwrap();
+    let earlier=events.iter().find(|e|
+        e.event_kind=="GOAL_DRAFT_REVISED" &&
+        serde_json::from_str::<serde_json::Value>(&e.payload_json).unwrap()["revision"]==2
+    ).unwrap();
+    let last=events.last().unwrap();
+    assert_eq!(last.event_kind,"GOAL_DRAFT_REVISED");
+    let duplicated_payload=earlier.payload_json.clone();
+    let key=project.to_string();
+    let mut hasher=Sha256::new();
+    for field in [
+        last.previous_digest.as_str(), key.as_str(),
+        last.object_kind.as_str(), last.object_id.as_str(),
+        last.event_kind.as_str(), duplicated_payload.as_str(),
+    ] {
+        hasher.update((field.len() as u64).to_be_bytes());
+        hasher.update(field.as_bytes());
+    }
+    let forged_digest=format!("{:x}",hasher.finalize());
+    let seq=last.seq;
+    drop(store);
+    let raw=Connection::open(&path).unwrap();
+    raw.execute_batch("DROP TRIGGER protect_event_update;").unwrap();
+    raw.execute(
+        "UPDATE events SET payload_json=?1,digest=?2 WHERE seq=?3",
+        params![duplicated_payload,forged_digest,seq],
+    ).unwrap();
+    raw.execute_batch(
+        "CREATE TRIGGER protect_event_update BEFORE UPDATE ON events
+         BEGIN SELECT RAISE(ABORT,'append-only'); END;"
+    ).unwrap();
+    drop(raw);
+    let check=Connection::open(&path).unwrap();
+    let grouped:Vec<(i64,i64)>={
+        let mut stmt=check.prepare(
+            "SELECT json_extract(payload_json,'$.revision'),COUNT(*)
+             FROM events WHERE event_kind='GOAL_DRAFT_REVISED'
+             GROUP BY json_extract(payload_json,'$.revision')"
+        ).unwrap();
+        let values=stmt.query_map([],|r|Ok((r.get(0)?,r.get(1)?))).unwrap()
+            .collect::<rusqlite::Result<Vec<_>>>().unwrap();
+        values
+    };
+    assert_eq!(grouped,vec![(2,2)]);
+    drop(check);
+    // Every event remains hash-valid, and counts of revisions/events match.
+    // The single source revision 3 lacks its OWN version-bound witness.
+    assert!(matches!(
+        Store::open(&path),
+        Err(Error::IntegrityFailure("revision content differs from audit witness"))
+    ));
+}
+
+#[test]
+fn t91_identical_work_item_drafts_cannot_replay_the_same_revision_event() {
+    use sha2::{Digest, Sha256};
+    let (_temp,path,mut store,project,goal)=setup();
+    let item=store.create_work_item(project,goal.id,1,"draft-one","t91-work").unwrap();
+    store.revise_work_item_draft(project,item.id,1,1,"same-title").unwrap();
+    store.revise_work_item_draft(project,item.id,2,1,"same-title").unwrap();
+    store.verify_integrity().unwrap();
+    let events=store.events(project).unwrap();
+    let older=events.iter().find(|e|
+        e.event_kind=="WORK_ITEM_DRAFT_REVISED" &&
+        serde_json::from_str::<serde_json::Value>(&e.payload_json).unwrap()["revision"]==2
+    ).unwrap();
+    let last=events.last().unwrap();
+    assert_eq!(last.event_kind,"WORK_ITEM_DRAFT_REVISED");
+    let repeated=older.payload_json.clone();
+    let project_key=project.to_string();
+    let mut hasher=Sha256::new();
+    for field in [
+        last.previous_digest.as_str(),project_key.as_str(),
+        last.object_kind.as_str(),last.object_id.as_str(),
+        last.event_kind.as_str(),repeated.as_str(),
+    ] {
+        hasher.update((field.len() as u64).to_be_bytes());
+        hasher.update(field.as_bytes());
+    }
+    let digest=format!("{:x}",hasher.finalize());
+    let seq=last.seq;
+    drop(store);
+    let raw=Connection::open(&path).unwrap();
+    raw.execute_batch("DROP TRIGGER protect_event_update;").unwrap();
+    raw.execute(
+        "UPDATE events SET payload_json=?1,digest=?2 WHERE seq=?3",
+        params![repeated,digest,seq],
+    ).unwrap();
+    raw.execute_batch(
+        "CREATE TRIGGER protect_event_update BEFORE UPDATE ON events
+         BEGIN SELECT RAISE(ABORT,'append-only'); END;"
+    ).unwrap();
+    drop(raw);
+    assert!(matches!(
+        Store::open(&path),
+        Err(Error::IntegrityFailure("revision content differs from audit witness"))
+    ));
+}
+
+#[test]
 fn t19_memory_database_cannot_masquerade_as_a_durable_wal_store() {
     let result=Store::initialize(":memory:");
     assert!(matches!(
