@@ -2011,6 +2011,34 @@ fn t98_unverified_decision_source_must_remain_original_during_recovery() {
 }
 
 #[test]
+fn t99_new_decision_kind_cannot_be_changed_after_source_was_recorded() {
+    let (_temp,path,mut store,project,goal)=setup();
+    let id=store.record_decision_source(
+        project,goal.id,"UNVERIFIED_REVIEW_PROPOSAL","human:source-unverified"
+    ).unwrap();
+    store.verify_integrity().unwrap();
+    let source=store.events(project).unwrap().pop().unwrap();
+    assert!(source.payload_json.contains("wk03_decision_v1"));
+    drop(store);
+
+    let raw=Connection::open(&path).unwrap();
+    raw.execute_batch("DROP TRIGGER protect_decision_update;").unwrap();
+    raw.execute(
+        "UPDATE decisions SET kind='FAKE_APPROVED'
+         WHERE id=?1",params![id.to_string()],
+    ).unwrap();
+    raw.execute_batch(
+        "CREATE TRIGGER protect_decision_update BEFORE UPDATE ON decisions
+         BEGIN SELECT RAISE(ABORT,'append-only'); END;"
+    ).unwrap();
+    drop(raw);
+    assert!(matches!(
+        Store::open(&path),
+        Err(Error::IntegrityFailure("Decision source differs from creation event"))
+    ));
+}
+
+#[test]
 fn t19_memory_database_cannot_masquerade_as_a_durable_wal_store() {
     let result=Store::initialize(":memory:");
     assert!(matches!(
