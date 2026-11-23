@@ -193,6 +193,21 @@ fn verify_v5_rejection_index(conn: &Connection) -> Result<()> {
     }
 }
 
+/// Compare refusal provenance against its append-only audit witness.
+/// The legacy event representation contains only the original payload and
+/// target. Its reason was never independently captured: never claim that
+/// historical reasons can be cryptographically reconstructed. New events
+/// bind rejection ID, reason and request exactly.
+fn verify_rejection_audit_links(conn: &Connection) -> Result<()> {
+    let mismatch: i64 = conn.query_row(REJECTION_AUDIT_SQL, [], |r| r.get(0))?;
+    if mismatch != 0 {
+        return Err(Error::IntegrityFailure(
+            "rejection provenance differs from audit event"
+        ));
+    }
+    Ok(())
+}
+
 fn digest_fields(fields: &[&str]) -> String {
     let mut h = Sha256::new();
     for field in fields {
@@ -239,15 +254,22 @@ fn log_rejection(
     reason: &str,
     payload: &str,
 ) -> Result<()> {
+    // Keep a separate, immutable rejection identity. New audit events bind
+    // that ID, the reason and the original request. Old events remain readable
+    // with their historical raw-payload format; never invent legacy reasons.
+    let rejection_id = uuid::Uuid::new_v4().to_string();
     tx.execute(
         "INSERT INTO rejected_proposals (id,project_id,object_kind,object_id,reason,payload_json,created_at_ms)
          VALUES (?1,?2,?3,?4,?5,?6,?7)",
         params![
-            uuid::Uuid::new_v4().to_string(), project.to_string(), object_kind,
+            &rejection_id, project.to_string(), object_kind,
             object_id, reason, payload, now_ms(),
         ],
     )?;
-    append_event(tx, project, object_kind, object_id, "REJECTED_PROPOSAL", payload)
+    let witness = json!({"wk03_rejection_v1": {
+        "id": rejection_id, "reason": reason, "request_payload": payload
+    }}).to_string();
+    append_event(tx, project, object_kind, object_id, "REJECTED_PROPOSAL", &witness)
 }
 
 /// Validate the fully migrated image BEFORE commit. A failed integrity
@@ -284,6 +306,7 @@ fn validate_migrated_image(tx: &Transaction<'_>) -> Result<()> {
         return Err(Error::IntegrityFailure("cross-object authority relationship invalid"));
     }
     verify_idempotency_fingerprints(tx)?;
+    verify_rejection_audit_links(tx)?;
     let projects={
         let mut stmt=tx.prepare("SELECT id FROM projects ORDER BY id")?;
         let rows=stmt.query_map([],|r|r.get::<_,String>(0))?;
@@ -603,6 +626,7 @@ impl Store {
             return Err(Error::IntegrityFailure("cross-object authority relationship invalid"));
         }
         verify_idempotency_fingerprints(&self.conn)?;
+        verify_rejection_audit_links(&self.conn)?;
 
         let project_ids={
             let mut stmt=self.conn.prepare("SELECT id FROM projects ORDER BY id")?;
@@ -1790,6 +1814,43 @@ impl Store {
         result
     }
 }
+
+/// V1 witness fields are explicit, so a rewritten refusal reason or
+/// request cannot silently survive after an append-only trigger is restored.
+/// The reverse check also rejects orphaned audit witnesses. Legacy events
+/// remain supported by exact raw-payload matching, without claiming that
+/// they prove a historical reason not present in the event.
+const REJECTION_AUDIT_SQL: &str = r#"
+SELECT
+ EXISTS (
+   SELECT 1 FROM rejected_proposals r WHERE NOT EXISTS (
+     SELECT 1 FROM events e WHERE e.event_kind='REJECTED_PROPOSAL'
+       AND r.project_id=e.project_id AND r.object_kind=e.object_kind
+         AND r.object_id=e.object_id AND
+         (CASE WHEN json_valid(e.payload_json) THEN
+            CASE WHEN json_type(e.payload_json,'$.wk03_rejection_v1')='object' THEN
+               json_extract(e.payload_json,'$.wk03_rejection_v1.id')=r.id
+               AND json_extract(e.payload_json,'$.wk03_rejection_v1.reason')=r.reason
+               AND json_extract(e.payload_json,'$.wk03_rejection_v1.request_payload')=r.payload_json
+            ELSE e.payload_json=r.payload_json END
+          ELSE e.payload_json=r.payload_json END)
+   )
+ )
+ OR EXISTS (
+   SELECT 1 FROM events e WHERE e.event_kind='REJECTED_PROPOSAL'
+     AND NOT EXISTS (
+       SELECT 1 FROM rejected_proposals r WHERE r.project_id=e.project_id AND r.object_kind=e.object_kind
+         AND r.object_id=e.object_id AND
+         (CASE WHEN json_valid(e.payload_json) THEN
+            CASE WHEN json_type(e.payload_json,'$.wk03_rejection_v1')='object' THEN
+               json_extract(e.payload_json,'$.wk03_rejection_v1.id')=r.id
+               AND json_extract(e.payload_json,'$.wk03_rejection_v1.reason')=r.reason
+               AND json_extract(e.payload_json,'$.wk03_rejection_v1.request_payload')=r.payload_json
+            ELSE e.payload_json=r.payload_json END
+          ELSE e.payload_json=r.payload_json END)
+     )
+ );
+"#;
 
 const RELATION_INTEGRITY_SQL: &str = r#"
 SELECT
