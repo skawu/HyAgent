@@ -1545,6 +1545,34 @@ fn t88_future_numbered_historical_goal_revision_is_not_admitted() {
     ));
 }
 
+#[cfg(unix)]
+#[test]
+fn t89_initializer_cannot_create_authority_through_symlinked_parent() {
+    use std::os::unix::fs::symlink;
+
+    let temp=tempfile::tempdir().unwrap();
+    let actual_parent=temp.path().join("real-project-directory");
+    std::fs::create_dir(&actual_parent).unwrap();
+    let alias_parent=temp.path().join("redirected-directory");
+    symlink(&actual_parent,&alias_parent).unwrap();
+    let real_database=actual_parent.join("unintended-authority.sqlite");
+    let redirected_database=alias_parent.join("unintended-authority.sqlite");
+
+    // An initial CREATE_NEW before SQLite's VFS NOFOLLOW check would have
+    // left an unintended empty file in real-project-directory. No path with
+    // a symbolic-link ancestor may create an authority database.
+    assert!(matches!(
+        Store::initialize(&redirected_database),
+        Err(Error::InvalidInput(
+            "New authority path must not traverse a symbolic link"
+        ))
+    ));
+    assert!(!real_database.exists());
+    assert!(!redirected_database.exists());
+    drop(Store::initialize(&real_database).unwrap());
+    Store::open(&real_database).unwrap().verify_integrity().unwrap();
+}
+
 #[test]
 fn t19_memory_database_cannot_masquerade_as_a_durable_wal_store() {
     let result=Store::initialize(":memory:");
