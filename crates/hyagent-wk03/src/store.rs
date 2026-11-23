@@ -223,9 +223,14 @@ fn log_rejection(
 /// as one SQLite transaction. Checking only after commit can leave a legacy
 /// engineering database partially upgraded even when its facts are invalid.
 fn validate_migrated_image(tx: &Transaction<'_>) -> Result<()> {
-    let quick:String=tx.query_row("PRAGMA quick_check",[],|r|r.get(0))?;
-    if quick!="ok" {
-        return Err(Error::IntegrityFailure("SQLite quick_check failed"));
+    // quick_check does not verify UNIQUE constraints or that secondary-index
+    // entries match their table. On recovery that can silently hide authority
+    // facts behind a damaged index. Full integrity_check is mandatory even
+    // though it is more expensive; it remains distinct from the semantic
+    // relationship and event-chain checks below.
+    let physical:String=tx.query_row("PRAGMA integrity_check",[],|r|r.get(0))?;
+    if physical!="ok" {
+        return Err(Error::IntegrityFailure("SQLite integrity_check failed"));
     }
     let fk_violation={
         let mut stmt=tx.prepare("PRAGMA foreign_key_check")?;
@@ -511,11 +516,13 @@ impl Store {
     /// before a caller may rely on the reopened store or export a backup.
     /// This cannot establish protection against a privileged DB administrator.
     pub fn verify_integrity(&self)->Result<()> {
-        let quick:String=self.conn.query_row(
-            "PRAGMA quick_check",[],|r|r.get(0)
+        // A fast quick_check can return "ok" for a physically wrong index.
+        // Never admit or publish engineering history on that weaker signal.
+        let physical:String=self.conn.query_row(
+            "PRAGMA integrity_check",[],|r|r.get(0)
         )?;
-        if quick!="ok" {
-            return Err(Error::IntegrityFailure("SQLite quick_check failed"));
+        if physical!="ok" {
+            return Err(Error::IntegrityFailure("SQLite integrity_check failed"));
         }
 
         // sqlite version 1 must retain its immutable-record fence. The
