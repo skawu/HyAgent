@@ -342,6 +342,43 @@ fn verify_project_creation_witness(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// An Attempt's predecessor is its retry responsibility chain, not an
+/// interchangeable Attempt from the same WorkItem. The immutable creation
+/// Event already records the original predecessor and work revision, so
+/// replay-fingerprint rewrites must not silently change those relationships.
+fn verify_attempt_creation_witness(conn: &Connection) -> Result<()> {
+    const MISMATCH: Error =
+        Error::IntegrityFailure("Attempt provenance differs from creation event");
+    let mut stmt=conn.prepare(
+        "SELECT e.payload_json,a.work_item_id,a.work_item_revision,a.predecessor_id
+         FROM events e JOIN attempts a ON a.id=e.object_id
+           AND a.project_id=e.project_id
+         WHERE e.event_kind='ATTEMPT_CREATED_NOT_DISPATCHED'"
+    )?;
+    let mut rows=stmt.query([])?;
+    while let Some(row)=rows.next()? {
+        let raw:String=row.get(0)?;
+        let work_id:String=row.get(1)?;
+        let work_revision:i64=row.get(2)?;
+        let predecessor:Option<String>=row.get(3)?;
+        let payload:serde_json::Value=
+            serde_json::from_str(&raw).map_err(|_| MISMATCH)?;
+        let prior=payload.get("predecessor").ok_or(MISMATCH)?;
+        let claimed_predecessor=match prior {
+            serde_json::Value::Null => None,
+            serde_json::Value::String(value) => Some(value.as_str()),
+            _ => return Err(MISMATCH),
+        };
+        if payload.get("work_item_id").and_then(|v|v.as_str())!=Some(work_id.as_str())
+            || payload.get("work_item_revision").and_then(|v|v.as_i64())!=Some(work_revision)
+            || claimed_predecessor!=predecessor.as_deref()
+        {
+            return Err(MISMATCH);
+        }
+    }
+    Ok(())
+}
+
 /// An append-only digest alone does not make an arbitrary Event a valid
 /// engineering fact. Unknown kinds (including anything claiming approval)
 /// and known kinds bound to nonexistent/wrongly-typed objects are refused
@@ -663,6 +700,7 @@ fn validate_migrated_image(tx: &Transaction<'_>) -> Result<()> {
     verify_rejection_audit_links(tx)?;
     verify_revision_audit_links(tx)?;
     verify_event_vocabulary(tx)?;
+    verify_attempt_creation_witness(tx)?;
     verify_project_creation_witness(tx)?;
     verify_creation_audit_links(tx)?;
     let projects={
@@ -1034,6 +1072,7 @@ impl Store {
         verify_rejection_audit_links(&self.conn)?;
         verify_revision_audit_links(&self.conn)?;
         verify_event_vocabulary(&self.conn)?;
+        verify_attempt_creation_witness(&self.conn)?;
         verify_project_creation_witness(&self.conn)?;
         verify_creation_audit_links(&self.conn)?;
 
