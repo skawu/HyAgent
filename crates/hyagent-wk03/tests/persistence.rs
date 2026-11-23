@@ -2039,6 +2039,111 @@ fn t99_new_decision_kind_cannot_be_changed_after_source_was_recorded() {
 }
 
 #[test]
+fn t100_unverified_grant_scope_must_match_original_passive_event() {
+    let (_temp,path,mut store,project,goal)=setup();
+    let decision=store.record_decision_source(
+        project,goal.id,"PROPOSED_APPROVAL","source:unverified"
+    ).unwrap();
+    let grant=store.record_grant_reference(
+        project,goal.id,decision,"scope:original"
+    ).unwrap();
+    store.verify_integrity().unwrap();
+    drop(store);
+
+    let raw=Connection::open(&path).unwrap();
+    raw.execute_batch("DROP TRIGGER protect_grant_update;").unwrap();
+    raw.execute(
+        "UPDATE grant_records SET scope_digest='scope:forged'
+         WHERE id=?1",params![grant.to_string()],
+    ).unwrap();
+    raw.execute_batch(
+        "CREATE TRIGGER protect_grant_update BEFORE UPDATE ON grant_records
+         BEGIN SELECT RAISE(ABORT,'append-only'); END;"
+    ).unwrap();
+    drop(raw);
+    assert!(matches!(
+        Store::open(&path),
+        Err(Error::IntegrityFailure(
+            "GrantReference differs from creation event"
+        ))
+    ));
+}
+
+#[test]
+fn t101_evidence_claimed_digest_must_not_be_replaced_after_recording() {
+    let (_temp,path,mut store,project,goal)=setup();
+    let evidence=store.record_evidence(
+        project,goal.id,None,"TOOL_LOG","source:build-log","sha256:original"
+    ).unwrap();
+    store.verify_integrity().unwrap();
+    drop(store);
+
+    // No signed verification is inferred. The original *unverified* claim
+    // nevertheless cannot be silently rewritten as a different digest.
+    let raw=Connection::open(&path).unwrap();
+    raw.execute_batch("DROP TRIGGER protect_evidence_update;").unwrap();
+    raw.execute(
+        "UPDATE evidence SET claimed_digest='sha256:forged'
+         WHERE id=?1",params![evidence.to_string()],
+    ).unwrap();
+    raw.execute_batch(
+        "CREATE TRIGGER protect_evidence_update BEFORE UPDATE ON evidence
+         BEGIN SELECT RAISE(ABORT,'append-only'); END;"
+    ).unwrap();
+    drop(raw);
+    assert!(matches!(
+        Store::open(&path),
+        Err(Error::IntegrityFailure(
+            "Evidence provenance differs from creation event"
+        ))
+    ));
+}
+
+#[test]
+fn t102_legacy_evidence_event_without_claim_digest_still_recovers() {
+    use sha2::{Digest,Sha256};
+    let (_temp,path,mut store,project,goal)=setup();
+    store.record_evidence(
+        project,goal.id,None,"TOOL_LOG","source:historical","sha256:historical"
+    ).unwrap();
+    let prior=store.events(project).unwrap().pop().unwrap();
+    assert_eq!(prior.event_kind,"EVIDENCE_UNVERIFIED");
+    let mut payload:serde_json::Value=
+        serde_json::from_str(&prior.payload_json).unwrap();
+    for key in ["wk03_evidence_v1","claimed_digest","attempt_id","goal_id"] {
+        payload.as_object_mut().unwrap().remove(key);
+    }
+    let old_payload=payload.to_string();
+    let pkey=project.to_string();
+    let mut h=Sha256::new();
+    for field in [
+        prior.previous_digest.as_str(),pkey.as_str(),
+        prior.object_kind.as_str(),prior.object_id.as_str(),
+        prior.event_kind.as_str(),old_payload.as_str(),
+    ] {
+        h.update((field.len() as u64).to_be_bytes());
+        h.update(field.as_bytes());
+    }
+    let new_digest=format!("{:x}",h.finalize());
+    drop(store);
+    let raw=Connection::open(&path).unwrap();
+    raw.execute_batch("DROP TRIGGER protect_event_update;").unwrap();
+    raw.execute(
+        "UPDATE events SET payload_json=?1,digest=?2 WHERE seq=?3",
+        params![old_payload,new_digest,prior.seq],
+    ).unwrap();
+    raw.execute_batch(
+        "CREATE TRIGGER protect_event_update BEFORE UPDATE ON events
+         BEGIN SELECT RAISE(ABORT,'append-only'); END;"
+    ).unwrap();
+    drop(raw);
+    let db=Store::open(&path).unwrap();
+    db.verify_integrity().unwrap();
+    assert_eq!(db.events(project).unwrap().last().unwrap().event_kind,
+               "EVIDENCE_UNVERIFIED");
+}
+
+#[test]
 fn t19_memory_database_cannot_masquerade_as_a_durable_wal_store() {
     let result=Store::initialize(":memory:");
     assert!(matches!(
