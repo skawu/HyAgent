@@ -295,6 +295,34 @@ fn verify_rejection_audit_links(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// PROJECT_CREATED has always recorded the name in its immutable
+/// payload. A later direct UPDATE to projects.name must not silently change
+/// which engineering Project the restored authority presents to a user.
+fn verify_project_creation_witness(conn: &Connection) -> Result<()> {
+    const MISMATCH: Error =
+        Error::IntegrityFailure("project identity differs from creation event");
+    let mut stmt = conn.prepare(
+        "SELECT p.name,e.object_kind,e.payload_json
+         FROM projects p JOIN events e
+           ON e.project_id=p.id AND e.object_id=p.id
+          AND e.event_kind='PROJECT_CREATED'"
+    )?;
+    let mut rows=stmt.query([])?;
+    while let Some(row)=rows.next()? {
+        let current_name:String=row.get(0)?;
+        let event_kind:String=row.get(1)?;
+        let raw_payload:String=row.get(2)?;
+        let payload:serde_json::Value=
+            serde_json::from_str(&raw_payload).map_err(|_| MISMATCH)?;
+        if event_kind!="Project" ||
+            payload.get("name").and_then(|v|v.as_str()) != Some(current_name.as_str())
+        {
+            return Err(MISMATCH);
+        }
+    }
+    Ok(())
+}
+
 /// New draft revision Events attest the exact revision content. Earlier
 /// event payloads did not contain the draft title, so their historical text
 /// cannot be independently authenticated from the old hash chain.
@@ -485,6 +513,7 @@ fn validate_migrated_image(tx: &Transaction<'_>) -> Result<()> {
     verify_idempotency_fingerprints(tx)?;
     verify_rejection_audit_links(tx)?;
     verify_revision_audit_links(tx)?;
+    verify_project_creation_witness(tx)?;
     let projects={
         let mut stmt=tx.prepare("SELECT id FROM projects ORDER BY id")?;
         let rows=stmt.query_map([],|r|r.get::<_,String>(0))?;
@@ -852,6 +881,7 @@ impl Store {
         verify_idempotency_fingerprints(&self.conn)?;
         verify_rejection_audit_links(&self.conn)?;
         verify_revision_audit_links(&self.conn)?;
+        verify_project_creation_witness(&self.conn)?;
 
         let project_ids={
             let mut stmt=self.conn.prepare("SELECT id FROM projects ORDER BY id")?;
