@@ -89,6 +89,14 @@ fn required(value: &str, message: &'static str) -> Result<()> {
  * This is a fail-closed local schema check, not protection against an OS/DB
  * administrator who can rewrite both the database and its external evidence.
  */
+fn compact_schema_sql(statement: &str) -> String {
+    statement
+        .chars()
+        .filter(|ch| !ch.is_ascii_whitespace())
+        .map(|ch| ch.to_ascii_lowercase())
+        .collect()
+}
+
 fn verify_append_only_guards(conn: &Connection) -> Result<()> {
     const PROTECTED: &[(&str, &str)] = &[
         ("idempotency", "idempotency"),
@@ -113,13 +121,6 @@ fn verify_append_only_guards(conn: &Connection) -> Result<()> {
 
     // SQLite retains the original CREATE TRIGGER SQL in sqlite_master.
     // Only insignificant ASCII whitespace and keyword case may vary.
-    let compact = |statement: &str| -> String {
-        statement
-            .chars()
-            .filter(|ch| !ch.is_ascii_whitespace())
-            .map(|ch| ch.to_ascii_lowercase())
-            .collect()
-    };
     for &(stem, table) in PROTECTED {
         for operation in ["UPDATE", "DELETE"] {
             let name = format!("protect_{stem}_{}", operation.to_ascii_lowercase());
@@ -132,7 +133,7 @@ fn verify_append_only_guards(conn: &Connection) -> Result<()> {
                 "CREATE TRIGGER {name} BEFORE {operation} ON {table} BEGIN SELECT RAISE(ABORT,'append-only'); END"
             );
             match actual {
-                Some(definition) if compact(&definition) == compact(&expected) => {}
+                Some(definition) if compact_schema_sql(&definition) == compact_schema_sql(&expected) => {}
                 _ => return Err(Error::IntegrityFailure(
                     "append-only trigger definition mismatch"
                 )),
@@ -140,6 +141,24 @@ fn verify_append_only_guards(conn: &Connection) -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// V4's audit lookup index is a required versioned schema element: if it is
+/// silently dropped or recreated with different key order, recovery checks can
+/// regress to expensive scans without reporting a degraded store.
+fn verify_v4_audit_index(conn: &Connection) -> Result<()> {
+    let sql: Option<String> = conn.query_row(
+        "SELECT sql FROM sqlite_master
+         WHERE type='index' AND name='events_project_object_kind' AND tbl_name='events'",
+        [],
+        |row| row.get(0),
+    ).optional()?;
+    let required =
+        "CREATE INDEX events_project_object_kind ON events(project_id,object_id,event_kind)";
+    match sql {
+        Some(definition) if compact_schema_sql(&definition) == compact_schema_sql(required) => Ok(()),
+        _ => Err(Error::IntegrityFailure("V4 audit lookup index missing or modified")),
+    }
 }
 
 fn digest_fields(fields: &[&str]) -> String {
@@ -217,6 +236,7 @@ fn validate_migrated_image(tx: &Transaction<'_>) -> Result<()> {
         return Err(Error::IntegrityFailure("SQLite foreign key violation"));
     }
     verify_append_only_guards(tx)?;
+    verify_v4_audit_index(tx)?;
     let mismatch:i64=tx.query_row(RELATION_INTEGRITY_SQL,[],|r|r.get(0))?;
     if mismatch!=0 {
         return Err(Error::IntegrityFailure("cross-object authority relationship invalid"));
@@ -502,6 +522,7 @@ impl Store {
         // guard is not an authorization service, but missing write barriers
         // must not be accepted as a valid persistence image.
         verify_append_only_guards(&self.conn)?;
+        verify_v4_audit_index(&self.conn)?;
 
         let fk_violation={
             let mut stmt=self.conn.prepare("PRAGMA foreign_key_check")?;
