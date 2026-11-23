@@ -2250,6 +2250,72 @@ fn t105_dangling_backup_destination_symlink_is_existing_entry() {
 }
 
 #[test]
+fn t106_row_lists_equal_individual_reads_after_revisions_and_reopen() {
+    let (_temp,path,mut store,project,goal)=setup();
+    let second=store.register_goal(project,"second target","source:second",
+        "owner:another","t106-goal").unwrap();
+    let first_work=store.create_work_item(
+        project,goal.id,goal.revision,"first work","t106-work-1"
+    ).unwrap();
+    let other_work=store.create_work_item(
+        project,goal.id,goal.revision,"second work","t106-work-2"
+    ).unwrap();
+    store.revise_work_item_draft(
+        project,first_work.id,1,goal.revision,"first work revised"
+    ).unwrap();
+    let first_attempt=store.create_attempt(
+        project,first_work.id,None,"t106-attempt-1"
+    ).unwrap();
+    let retry=store.create_attempt(
+        project,first_work.id,Some(first_attempt.id),"t106-attempt-2"
+    ).unwrap();
+
+    let check=|db:&Store| {
+        let goals=db.goals_for_project(project).unwrap();
+        assert_eq!(goals.len(),2);
+        assert!(goals.contains(&db.goal(project,goal.id).unwrap()));
+        assert!(goals.contains(&db.goal(project,second.id).unwrap()));
+        let works=db.work_items_for_goal(project,goal.id).unwrap();
+        assert_eq!(works.len(),2);
+        assert!(works.contains(&db.work_item(project,first_work.id).unwrap()));
+        assert!(works.contains(&db.work_item(project,other_work.id).unwrap()));
+        let attempts=db.attempts_for_work_item(project,first_work.id).unwrap();
+        assert_eq!(attempts.len(),2);
+        assert!(attempts.contains(&db.attempt(project,first_attempt.id).unwrap()));
+        assert!(attempts.contains(&db.attempt(project,retry.id).unwrap()));
+        assert_eq!(db.attempt(project,retry.id).unwrap().predecessor,Some(first_attempt.id));
+    };
+    check(&store);
+    store.verify_integrity().unwrap();
+    drop(store);
+    let reopened=Store::open(&path).unwrap();
+    check(&reopened);
+    reopened.verify_integrity().unwrap();
+}
+
+#[test]
+fn t107_one_query_lists_remain_project_scoped_without_cross_project_leaks() {
+    let (_temp,_path,mut store,p1,g1)=setup();
+    let p2=store.create_project("isolated engineering workspace").unwrap();
+    let g2=store.register_goal(p2.id,"different target","source:p2",
+        "owner:p2","t107-g2").unwrap();
+    let w1=store.create_work_item(p1,g1.id,1,"p1 work","t107-w1").unwrap();
+    let w2=store.create_work_item(p2.id,g2.id,1,"p2 work","t107-w2").unwrap();
+    let a1=store.create_attempt(p1,w1.id,None,"t107-a1").unwrap();
+    store.create_attempt(p2.id,w2.id,None,"t107-a2").unwrap();
+    assert_eq!(store.goals_for_project(p2.id).unwrap(),vec![g2]);
+    assert_eq!(store.work_items_for_goal(p1,g1.id).unwrap(),vec![w1]);
+    assert_eq!(store.attempts_for_work_item(p1,w1.id).unwrap(),vec![a1]);
+    assert!(matches!(
+        store.work_items_for_goal(p1,g2.id),Err(Error::NotFound("Goal"))
+    ));
+    assert!(matches!(
+        store.attempts_for_work_item(p1,w2.id),Err(Error::NotFound("WorkItem"))
+    ));
+    store.verify_integrity().unwrap();
+}
+
+#[test]
 fn t19_memory_database_cannot_masquerade_as_a_durable_wal_store() {
     let result=Store::initialize(":memory:");
     assert!(matches!(
