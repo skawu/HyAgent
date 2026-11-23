@@ -342,6 +342,75 @@ fn verify_project_creation_witness(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// Original Goal and WorkItem creation events always identify their
+/// source/parent revision, but legacy events did NOT contain a title. New
+/// creation events bind title too. Do not backfill missing historical witness
+/// fields and falsely claim an independently verified old title.
+fn verify_creation_audit_links(conn: &Connection) -> Result<()> {
+    const MISMATCH: Error =
+        Error::IntegrityFailure("creation content differs from audit witness");
+    let mut stmt=conn.prepare(
+        "SELECT project_id,object_kind,object_id,event_kind,payload_json
+         FROM events WHERE event_kind IN
+           ('GOAL_DRAFT_REGISTERED','WORK_ITEM_DRAFT_CREATED')"
+    )?;
+    let mut rows=stmt.query([])?;
+    while let Some(row)=rows.next()? {
+        let project:String=row.get(0)?;
+        let kind:String=row.get(1)?;
+        let object:String=row.get(2)?;
+        let event_kind:String=row.get(3)?;
+        let raw:String=row.get(4)?;
+        let payload:serde_json::Value=
+            serde_json::from_str(&raw).map_err(|_|MISMATCH)?;
+        let marker=payload.get("wk03_creation_v1");
+        if marker.is_some() && marker.and_then(|v|v.as_bool())!=Some(true) {
+            return Err(MISMATCH);
+        }
+        match (event_kind.as_str(),kind.as_str()) {
+            ("GOAL_DRAFT_REGISTERED","Goal") => {
+                let original:Option<(String,String,String)>=conn.query_row(
+                    "SELECT r.title,r.source_ref,r.owner_ref
+                     FROM goals g JOIN goal_revisions r
+                       ON r.goal_id=g.id AND r.revision=1
+                     WHERE g.id=?1 AND g.project_id=?2",
+                    params![&object,&project],
+                    |r| Ok((r.get(0)?,r.get(1)?,r.get(2)?)),
+                ).optional()?;
+                let (title,source,owner)=original.ok_or(MISMATCH)?;
+                if payload.get("revision").and_then(|v|v.as_i64())!=Some(1)
+                    || payload.get("source_ref").and_then(|v|v.as_str())!=Some(source.as_str())
+                    || payload.get("owner_ref").and_then(|v|v.as_str())!=Some(owner.as_str())
+                    || (marker.is_some() &&
+                        payload.get("title").and_then(|v|v.as_str())!=Some(title.as_str()))
+                {
+                    return Err(MISMATCH);
+                }
+            }
+            ("WORK_ITEM_DRAFT_CREATED","WorkItem") => {
+                let original:Option<(String,i64,String)>=conn.query_row(
+                    "SELECT w.goal_id,r.goal_revision,r.title
+                     FROM work_items w JOIN work_item_revisions r
+                       ON r.work_item_id=w.id AND r.revision=1
+                     WHERE w.id=?1 AND w.project_id=?2",
+                    params![&object,&project],
+                    |r| Ok((r.get(0)?,r.get(1)?,r.get(2)?)),
+                ).optional()?;
+                let (goal,goal_revision,title)=original.ok_or(MISMATCH)?;
+                if payload.get("goal_id").and_then(|v|v.as_str())!=Some(goal.as_str())
+                    || payload.get("goal_revision").and_then(|v|v.as_i64())!=Some(goal_revision)
+                    || (marker.is_some() &&
+                        payload.get("title").and_then(|v|v.as_str())!=Some(title.as_str()))
+                {
+                    return Err(MISMATCH);
+                }
+            }
+            _ => return Err(MISMATCH),
+        }
+    }
+    Ok(())
+}
+
 /// New draft revision Events attest the exact revision content. Earlier
 /// event payloads did not contain the draft title, so their historical text
 /// cannot be independently authenticated from the old hash chain.
@@ -551,6 +620,7 @@ fn validate_migrated_image(tx: &Transaction<'_>) -> Result<()> {
     verify_rejection_audit_links(tx)?;
     verify_revision_audit_links(tx)?;
     verify_project_creation_witness(tx)?;
+    verify_creation_audit_links(tx)?;
     let projects={
         let mut stmt=tx.prepare("SELECT id FROM projects ORDER BY id")?;
         let rows=stmt.query_map([],|r|r.get::<_,String>(0))?;
@@ -920,6 +990,7 @@ impl Store {
         verify_rejection_audit_links(&self.conn)?;
         verify_revision_audit_links(&self.conn)?;
         verify_project_creation_witness(&self.conn)?;
+        verify_creation_audit_links(&self.conn)?;
 
         let project_ids={
             let mut stmt=self.conn.prepare("SELECT id FROM projects ORDER BY id")?;
@@ -1010,7 +1081,8 @@ impl Store {
         idempotent_insert(&tx, project, "REGISTER_GOAL", idempotency_key,
             &fingerprint, &goal.id.to_string())?;
         append_event(&tx, project, "Goal", &goal.id.to_string(), "GOAL_DRAFT_REGISTERED",
-            &json!({"revision":1,"source_ref":source_ref,"owner_ref":owner_ref}).to_string())?;
+            &json!({"revision":1,"source_ref":source_ref,"owner_ref":owner_ref,
+                "title":title,"wk03_creation_v1":true}).to_string())?;
         tx.commit()?;
         Ok(goal)
     }
@@ -1390,7 +1462,8 @@ impl Store {
         idempotent_insert(&tx,project,"WORK_ITEM",idempotency_key,
             &fingerprint,&item.id.to_string())?;
         append_event(&tx, project, "WorkItem", &item.id.to_string(), "WORK_ITEM_DRAFT_CREATED",
-            &json!({"goal_id":goal.to_string(),"goal_revision":current}).to_string())?;
+            &json!({"goal_id":goal.to_string(),"goal_revision":current,
+                "title":title,"wk03_creation_v1":true}).to_string())?;
         tx.commit()?;
         Ok(item)
     }
