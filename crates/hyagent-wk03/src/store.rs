@@ -1161,7 +1161,15 @@ impl Store {
             return Err(Error::UninitializedDatabase);
         }
         conn.pragma_update(None, "foreign_keys", "ON")?;
-        conn.pragma_update(None, "journal_mode", "WAL")?;
+        // A current WAL authority must not acquire an unnecessary journal
+        // conversion lock on every open. Older DELETE-mode databases still
+        // switch to WAL before any schema migration starts.
+        let prior_mode:String=conn.query_row(
+            "PRAGMA journal_mode",[],|r|r.get(0),
+        )?;
+        if !prior_mode.eq_ignore_ascii_case("wal") {
+            conn.pragma_update(None, "journal_mode", "WAL")?;
+        }
         conn.pragma_update(None, "synchronous", "FULL")?;
         // SQLite can silently select MEMORY/DELETE journal modes for special
         // paths or unsupported filesystems. A crash-durable Store must refuse
@@ -1177,6 +1185,19 @@ impl Store {
         let synchronous:i64=conn.query_row("PRAGMA synchronous",[],|r|r.get(0))?;
         if synchronous<2 {
             return Err(Error::IntegrityFailure("SQLite FULL synchronous durability required"));
+        }
+        // Fast path: V5 recovery is READ-ONLY verification, not a schema
+        // migration. Previously every open acquired an IMMEDIATE writer
+        // lock, ran the entire physical/semantic audit inside it, then ran
+        // the same checks a second time after COMMIT. This blocked other
+        // engineering writers and doubled startup work on active projects.
+        //
+        // verify_integrity() checks the version again INSIDE one DEFERRED
+        // read snapshot, rejecting races or offline schema drift.
+        if observed_version==CURRENT_SCHEMA_VERSION {
+            let store=Self {conn};
+            store.verify_integrity()?;
+            return Ok(store);
         }
         {
             let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
