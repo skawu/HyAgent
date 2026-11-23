@@ -643,8 +643,12 @@ impl Store {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
             Err(error) => return Err(Error::Io(error)),
         }
+        // SQLite's NOFOLLOW check is performed by the VFS during open,
+        // rather than relying solely on a raceable preflight metadata read.
+        // The Unix VFS rejects symlinks in parent path components as well as
+        // the final database filename. Supported by bundled SQLite >=3.31.
         let mut conn = Connection::open_with_flags(
-            path,OpenFlags::SQLITE_OPEN_READ_WRITE,
+            path,OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NOFOLLOW,
         )?;
         conn.busy_timeout(Duration::from_secs(5))?;
         // Check identity BEFORE toggling journal_mode: SQLite may write a
