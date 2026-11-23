@@ -2143,6 +2143,39 @@ fn t102_legacy_evidence_event_without_claim_digest_still_recovers() {
                "EVIDENCE_UNVERIFIED");
 }
 
+#[cfg(unix)]
+#[test]
+fn t103_backup_refuses_redirected_directory_without_staging_side_effects() {
+    use std::os::unix::fs::symlink;
+
+    let (_temp,path,store,project,goal)=setup();
+    let target_dir=tempfile::tempdir().unwrap();
+    let alias_dir=tempfile::tempdir().unwrap();
+    let redirect=alias_dir.path().join("linked-output");
+    symlink(target_dir.path(),&redirect).unwrap();
+    let wanted=redirect.join("engineering-backup.sqlite");
+    let real_output=target_dir.path().join("engineering-backup.sqlite");
+
+    // A redirected backup is a data-disclosure risk even when the source
+    // authority is internally valid. Refuse before reserving staging files.
+    assert!(matches!(
+        store.backup_into(&wanted),
+        Err(Error::InvalidInput(
+            "New authority path must not traverse a symbolic link"
+        ))
+    ));
+    assert!(!wanted.exists());
+    assert!(!real_output.exists());
+    assert_eq!(std::fs::read_dir(target_dir.path()).unwrap().count(),0);
+    assert_eq!(store.goal(project,goal.id).unwrap().id,goal.id);
+    store.verify_integrity().unwrap();
+
+    // The true destination, not a symlink alias, is still available.
+    store.backup_into(&real_output).unwrap();
+    Store::open(&real_output).unwrap().verify_integrity().unwrap();
+    assert!(path.exists());
+}
+
 #[test]
 fn t19_memory_database_cannot_masquerade_as_a_durable_wal_store() {
     let result=Store::initialize(":memory:");
