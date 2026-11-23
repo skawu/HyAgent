@@ -1820,6 +1820,58 @@ fn t94_legacy_goal_creation_without_title_witness_remains_recoverable() {
 }
 
 #[test]
+fn t95_hash_valid_unknown_or_unowned_events_are_not_engineering_facts() {
+    use sha2::{Digest,Sha256};
+    for orphaned_known_kind in [false,true] {
+        let (_temp,path,store,project,goal)=setup();
+        let previous=store.events(project).unwrap().pop().unwrap().digest;
+        let project_key=project.to_string();
+        // A forged "approved" event is not a WK-03 authority state. A known
+        // kind for a nonexistent Evidence object is equally illegitimate.
+        let (kind,object_kind,object_id)=if orphaned_known_kind {
+            ("EVIDENCE_UNVERIFIED","Evidence",
+                "nonexistent-evidence".to_string())
+        } else {
+            ("GOAL_APPROVED","Goal",goal.id.to_string())
+        };
+        let payload="{\"source\":\"forged-offline\"}";
+        let mut hash=Sha256::new();
+        for field in [
+            previous.as_str(),project_key.as_str(),object_kind,
+            object_id.as_str(),kind,payload,
+        ] {
+            hash.update((field.len() as u64).to_be_bytes());
+            hash.update(field.as_bytes());
+        }
+        let forged_digest=format!("{:x}",hash.finalize());
+        let raw=Connection::open(&path).unwrap();
+        raw.execute(
+            "INSERT INTO events (
+                id,project_id,object_kind,object_id,event_kind,
+                payload_json,previous_digest,digest,created_at_ms
+             ) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,1)",
+            params![
+                uuid::Uuid::new_v4().to_string(),project_key,object_kind,
+                object_id,kind,payload,previous,forged_digest,
+            ],
+        ).unwrap();
+        drop(raw);
+        // A correct chain over fabricated input is not business validation.
+        assert_eq!(store.verify_event_chain(project).unwrap(),
+                   store.events(project).unwrap().len());
+        assert!(matches!(
+            store.verify_integrity(),
+            Err(Error::IntegrityFailure("audit event kind or owner invalid"))
+        ));
+        drop(store);
+        assert!(matches!(
+            Store::open(&path),
+            Err(Error::IntegrityFailure("audit event kind or owner invalid"))
+        ));
+    }
+}
+
+#[test]
 fn t19_memory_database_cannot_masquerade_as_a_durable_wal_store() {
     let result=Store::initialize(":memory:");
     assert!(matches!(
