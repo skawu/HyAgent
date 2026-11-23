@@ -443,6 +443,138 @@ fn t56_v4_same_named_wrong_column_order_index_fails_recovery() {
 }
 
 #[test]
+fn t57_physical_index_mismatch_is_rejected_even_when_quick_check_says_ok() {
+    let (_temp, path, mut store, _project, _goal) = setup();
+    for n in 0..32 {
+        store.create_project(&format!("t57-different-project-{n:03}")).unwrap();
+    }
+    drop(store);
+
+    // This test intentionally corrupts a disposable SQLite fixture. Two
+    // secondary indexes with different key contents exchange their rootpages.
+    // quick_check does not compare index entries against their source table.
+    // The business rows, audit events and required V4 index remain unchanged.
+    let raw = Connection::open(&path).unwrap();
+    raw.execute_batch(
+        "CREATE INDEX t57_project_name ON projects(name);
+         CREATE INDEX t57_project_id ON projects(id);"
+    ).unwrap();
+    let first: i64 = raw.query_row(
+        "SELECT rootpage FROM sqlite_schema WHERE name='t57_project_name'",
+        [], |r| r.get(0)
+    ).unwrap();
+    let second: i64 = raw.query_row(
+        "SELECT rootpage FROM sqlite_schema WHERE name='t57_project_id'",
+        [], |r| r.get(0)
+    ).unwrap();
+    assert_ne!(first, second);
+    let version: i64 = raw.query_row("PRAGMA schema_version", [], |r| r.get(0)).unwrap();
+    raw.execute_batch("PRAGMA writable_schema=ON;").unwrap();
+    raw.execute(
+        "UPDATE sqlite_schema SET rootpage=?1 WHERE name='t57_project_name'",
+        params![second]
+    ).unwrap();
+    raw.execute(
+        "UPDATE sqlite_schema SET rootpage=?1 WHERE name='t57_project_id'",
+        params![first]
+    ).unwrap();
+    raw.execute_batch("PRAGMA writable_schema=OFF;").unwrap();
+    raw.execute_batch(&format!("PRAGMA schema_version = {};", version + 1)).unwrap();
+    drop(raw);
+
+    let raw = Connection::open(&path).unwrap();
+    let quick: String = raw.query_row("PRAGMA quick_check", [], |r| r.get(0)).unwrap();
+    let full: String = raw.query_row("PRAGMA integrity_check", [], |r| r.get(0)).unwrap();
+    assert_eq!(quick, "ok", "fixture must demonstrate quick_check blind spot");
+    assert_ne!(full, "ok", "fixture must have a real index/table mismatch");
+    drop(raw);
+    assert!(matches!(
+        Store::open(&path),
+        Err(Error::IntegrityFailure("SQLite integrity_check failed"))
+    ));
+}
+
+#[test]
+fn t58_failed_creation_event_rolls_back_object_revision_and_replay_receipt() {
+    let (_temp, path, mut store, project, _goal) = setup();
+    let prior_events = store.events(project).unwrap();
+    let raw = Connection::open(&path).unwrap();
+    let prior_objects: i64 = raw.query_row(
+        "SELECT COUNT(*) FROM goals WHERE project_id=?1",
+        params![project.to_string()], |r| r.get(0)
+    ).unwrap();
+    raw.execute_batch(
+        "CREATE TRIGGER t58_fail_event BEFORE INSERT ON events
+         WHEN NEW.event_kind='GOAL_DRAFT_REGISTERED'
+         BEGIN SELECT RAISE(ABORT,'injected creation event failure'); END;"
+    ).unwrap();
+
+    // register_goal writes the object, its immutable first revision and replay
+    // receipt BEFORE appending the event. The final write must be atomic too.
+    assert!(matches!(
+        store.register_goal(project, "never half-publish", "source:failure-injection",
+            "owner:failure-injection", "t58-original-key"),
+        Err(Error::Sql(_))
+    ));
+    raw.execute_batch("DROP TRIGGER t58_fail_event;").unwrap();
+    let goal_count: i64 = raw.query_row(
+        "SELECT COUNT(*) FROM goals WHERE project_id=?1",
+        params![project.to_string()], |r| r.get(0)
+    ).unwrap();
+    let receipts: i64 = raw.query_row(
+        "SELECT COUNT(*) FROM idempotency
+         WHERE project_id=?1 AND operation='REGISTER_GOAL' AND key='t58-original-key'",
+        params![project.to_string()], |r| r.get(0)
+    ).unwrap();
+    assert_eq!(goal_count, prior_objects);
+    assert_eq!(receipts, 0);
+    assert_eq!(store.events(project).unwrap(), prior_events);
+    drop(raw);
+
+    // A failed transaction is not an accepted replay. Reopening and retrying
+    // the same operation must work without reconstructing fictitious history.
+    let restored = Store::open(&path).unwrap();
+    restored.verify_integrity().unwrap();
+    drop(restored);
+    let created = store.register_goal(project, "never half-publish",
+        "source:failure-injection", "owner:failure-injection", "t58-original-key").unwrap();
+    assert_eq!(created.state, "DRAFT");
+    assert_eq!(store.goal_history(project, created.id).unwrap().len(), 1);
+}
+
+#[test]
+fn t59_failed_revision_event_rolls_back_current_draft_and_history() {
+    let (_temp, path, mut store, project, goal) = setup();
+    let before = store.goal_history(project, goal.id).unwrap();
+    let prior_events = store.events(project).unwrap();
+    let raw = Connection::open(&path).unwrap();
+    raw.execute_batch(
+        "CREATE TRIGGER t59_fail_event BEFORE INSERT ON events
+         WHEN NEW.event_kind='GOAL_DRAFT_REVISED'
+         BEGIN SELECT RAISE(ABORT,'injected revision event failure'); END;"
+    ).unwrap();
+
+    assert!(matches!(
+        store.revise_goal_draft(project, goal.id, 1,
+            "would-be-revision", "source:uncommitted"),
+        Err(Error::Sql(_))
+    ));
+    raw.execute_batch("DROP TRIGGER t59_fail_event;").unwrap();
+    assert_eq!(store.goal(project, goal.id).unwrap(), goal);
+    assert_eq!(store.goal_history(project, goal.id).unwrap(), before);
+    assert_eq!(store.events(project).unwrap(), prior_events);
+    drop(raw);
+
+    let restored = Store::open(&path).unwrap();
+    restored.verify_integrity().unwrap();
+    drop(restored);
+    let revised = store.revise_goal_draft(project, goal.id, 1,
+        "committed-after-recovery", "source:retry").unwrap();
+    assert_eq!(revised.revision, 2);
+    assert_eq!(store.goal_history(project, goal.id).unwrap().len(), 2);
+}
+
+#[test]
 fn t19_memory_database_cannot_masquerade_as_a_durable_wal_store() {
     let result=Store::initialize(":memory:");
     assert!(matches!(
