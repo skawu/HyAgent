@@ -845,6 +845,151 @@ fn t67_live_schema_version_drift_fails_integrity_and_backup_before_publication()
 }
 
 #[test]
+fn t68_modified_rejection_reason_cannot_survive_recovery_or_backup() {
+    let (temp, path, mut store, project, _goal) = setup();
+    assert!(matches!(
+        store.register_goal(project, "conflicting title", "source:human-1",
+            "owner:team", "goal-create-1"),
+        Err(Error::IdempotencyConflict)
+    ));
+    let rejection = store.rejected_proposals(project, None, 10).unwrap().remove(0);
+    assert_eq!(rejection.reason, "IDEMPOTENCY_KEY_REUSE");
+
+    // Simulate offline tampering while retaining an intact event hash chain
+    // and reinstalling the normal protective SQL trigger.
+    let raw = Connection::open(&path).unwrap();
+    raw.execute_batch("DROP TRIGGER protect_rejection_update;").unwrap();
+    raw.execute("UPDATE rejected_proposals SET reason='APPROVED'
+                 WHERE id=?1", params![rejection.id.to_string()]).unwrap();
+    raw.execute_batch(
+        "CREATE TRIGGER protect_rejection_update
+         BEFORE UPDATE ON rejected_proposals
+         BEGIN SELECT RAISE(ABORT,'append-only'); END;"
+    ).unwrap();
+    drop(raw);
+    assert_eq!(store.verify_event_chain(project).unwrap(),
+        store.events(project).unwrap().len());
+    assert!(matches!(
+        store.verify_integrity(),
+        Err(Error::IntegrityFailure("rejection provenance differs from audit event"))
+    ));
+    let backup = temp.path().join("untrusted-rejection-reason.sqlite");
+    assert!(matches!(
+        store.backup_into(&backup),
+        Err(Error::IntegrityFailure("rejection provenance differs from audit event"))
+    ));
+    assert!(!backup.exists());
+    drop(store);
+    assert!(matches!(
+        Store::open(&path),
+        Err(Error::IntegrityFailure("rejection provenance differs from audit event"))
+    ));
+}
+
+#[test]
+fn t69_modified_rejection_original_payload_is_rejected_after_trigger_restored() {
+    let (_temp, path, mut store, project, _goal) = setup();
+    assert!(matches!(
+        store.register_goal(project, "different content", "source:human-1",
+            "owner:team", "goal-create-1"),
+        Err(Error::IdempotencyConflict)
+    ));
+    let rejection = store.rejected_proposals(project, None, 10).unwrap().remove(0);
+    let raw = Connection::open(&path).unwrap();
+    raw.execute_batch("DROP TRIGGER protect_rejection_update;").unwrap();
+    raw.execute(
+        "UPDATE rejected_proposals SET payload_json='{}' WHERE id=?1",
+        params![rejection.id.to_string()],
+    ).unwrap();
+    raw.execute_batch(
+        "CREATE TRIGGER protect_rejection_update BEFORE UPDATE ON rejected_proposals
+         BEGIN SELECT RAISE(ABORT,'append-only'); END;"
+    ).unwrap();
+    drop(raw);
+    assert_eq!(store.rejection_count(project).unwrap(), 1);
+    assert!(matches!(
+        store.verify_integrity(),
+        Err(Error::IntegrityFailure("rejection provenance differs from audit event"))
+    ));
+    drop(store);
+    assert!(matches!(
+        Store::open(&path),
+        Err(Error::IntegrityFailure("rejection provenance differs from audit event"))
+    ));
+}
+
+#[test]
+fn t70_rebound_rejection_id_no_longer_matches_original_audit_witness() {
+    let (_temp, path, mut store, project, _goal) = setup();
+    assert!(matches!(
+        store.register_goal(project, "conflict", "source:human-1",
+            "owner:team", "goal-create-1"),
+        Err(Error::IdempotencyConflict)
+    ));
+    let rejection = store.rejected_proposals(project, None, 10).unwrap().remove(0);
+    let raw = Connection::open(&path).unwrap();
+    raw.execute_batch("DROP TRIGGER protect_rejection_update;").unwrap();
+    raw.execute(
+        "UPDATE rejected_proposals SET id=?1 WHERE id=?2",
+        params![uuid::Uuid::new_v4().to_string(), rejection.id.to_string()],
+    ).unwrap();
+    raw.execute_batch(
+        "CREATE TRIGGER protect_rejection_update BEFORE UPDATE ON rejected_proposals
+         BEGIN SELECT RAISE(ABORT,'append-only'); END;"
+    ).unwrap();
+    drop(raw);
+    assert!(matches!(
+        store.verify_integrity(),
+        Err(Error::IntegrityFailure("rejection provenance differs from audit event"))
+    ));
+}
+
+#[test]
+fn t71_legacy_raw_rejection_event_remains_recoverable_without_forged_reason() {
+    use sha2::{Digest, Sha256};
+
+    let (_temp, path, mut store, project, _goal) = setup();
+    assert!(matches!(
+        store.register_goal(project, "conflict", "source:human-1",
+            "owner:team", "goal-create-1"),
+        Err(Error::IdempotencyConflict)
+    ));
+    let rejection = store.rejected_proposals(project, None, 10).unwrap().remove(0);
+    let events = store.events(project).unwrap();
+    let final_event = events.last().unwrap();
+    assert_eq!(final_event.event_kind, "REJECTED_PROPOSAL");
+
+    // Reconstruct the older WK-03 event shape, which stored only the request
+    // payload. The historical reason was not included in that event and must
+    // never be presented as independently proven by legacy audit data.
+    let project_key = project.to_string();
+    let mut h = Sha256::new();
+    for field in [
+        final_event.previous_digest.as_str(), project_key.as_str(),
+        final_event.object_kind.as_str(), final_event.object_id.as_str(),
+        final_event.event_kind.as_str(), rejection.payload_json.as_str(),
+    ] {
+        h.update((field.len() as u64).to_be_bytes());
+        h.update(field.as_bytes());
+    }
+    let legacy_digest = format!("{:x}", h.finalize());
+    drop(store);
+    let raw = Connection::open(&path).unwrap();
+    raw.execute_batch("DROP TRIGGER protect_event_update;").unwrap();
+    raw.execute(
+        "UPDATE events SET payload_json=?1,digest=?2 WHERE seq=?3",
+        params![rejection.payload_json, legacy_digest, final_event.seq],
+    ).unwrap();
+    raw.execute_batch(
+        "CREATE TRIGGER protect_event_update BEFORE UPDATE ON events
+         BEGIN SELECT RAISE(ABORT,'append-only'); END;"
+    ).unwrap();
+    drop(raw);
+    let recovered = Store::open(&path).unwrap();
+    recovered.verify_integrity().unwrap();
+    assert_eq!(recovered.rejected_proposals(project, None, 10).unwrap().len(), 1);
+}
+#[test]
 fn t19_memory_database_cannot_masquerade_as_a_durable_wal_store() {
     let result=Store::initialize(":memory:");
     assert!(matches!(
