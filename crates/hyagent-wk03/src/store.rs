@@ -2463,10 +2463,14 @@ impl Store {
     /// fail closed without exposing the staging backup as a valid result.
     /// This is a local filesystem contract, not distributed durability.
     pub fn backup_into(&self,destination:impl AsRef<Path>)->Result<()> {
-        self.verify_integrity()?;
         let destination=destination.as_ref();
-        if destination.exists() {
-            return Err(Error::InvalidInput("Backup destination already exists"));
+        // Path::exists() follows symlinks and returns false for a dangling
+        // link. Reject ANY existing directory entry, even one pointing to a
+        // missing target, before scanning or publishing an authority backup.
+        match std::fs::symlink_metadata(destination) {
+            Ok(_) => return Err(Error::InvalidInput("Backup destination already exists")),
+            Err(error) if error.kind()==std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(Error::Io(error)),
         }
         let parent=destination.parent().unwrap_or_else(||Path::new("."));
         // Backup is an external filesystem side effect even though it is not
@@ -2475,6 +2479,8 @@ impl Store {
         // Refuse before reserving ANY staging file. The preflight is not a
         // substitute for protected parent directories against TOCTOU attacks.
         reject_initializer_symlink_components(parent)?;
+        // Reject invalid output paths before the expensive full-source scan.
+        self.verify_integrity()?;
         // Reserve the staging name exclusively; never use a shared predictable
         // path that could resolve to another project's file or a symlink.
         let mut reserved=None;
