@@ -856,6 +856,19 @@ fn append_event_at(
     created_at_ms: i64,
 ) -> Result<()> {
     let project_key = project.to_string();
+    // Every NEW Event binds its SQLite timestamp into the hashed payload,
+    // so offline changes to created_at_ms cannot retain the original chain.
+    // Older Events lack this marker and retain their honest legacy boundary.
+    let mut document: serde_json::Value = serde_json::from_str(payload)
+        .map_err(|_| Error::InvalidInput("Audit event payload must be JSON"))?;
+    let fields = document.as_object_mut().ok_or(Error::InvalidInput(
+        "Audit event payload must be a JSON object"
+    ))?;
+    if fields.contains_key("wk03_event_time_v1") {
+        return Err(Error::InvalidInput("Audit event timestamp witness is reserved"));
+    }
+    fields.insert("wk03_event_time_v1".to_owned(), json!(created_at_ms));
+    let payload = document.to_string();
     let previous: Option<String> = tx.query_row(
         "SELECT digest FROM events WHERE project_id=?1 ORDER BY seq DESC LIMIT 1",
         params![project_key],
@@ -2451,7 +2464,7 @@ impl Store {
         let project_key=project.to_string();
         let mut stmt=self.conn.prepare(
             "SELECT seq,object_kind,object_id,event_kind,payload_json,
-                    previous_digest,digest FROM events
+                    previous_digest,digest,created_at_ms FROM events
              WHERE project_id=?1 ORDER BY seq"
         )?;
         let mut rows=stmt.query(params![&project_key])?;
@@ -2465,6 +2478,19 @@ impl Store {
             let payload:String=row.get(4)?;
             let prior:String=row.get(5)?;
             let digest:String=row.get(6)?;
+            let created_at_ms:i64=row.get(7)?;
+            // Legacy payloads have no timestamp witness. New records do:
+            // validate within the existing streaming chain walk instead
+            // of adding a second full-table verification pass.
+            if payload.contains("\"wk03_event_time_v1\"") {
+                let parsed: serde_json::Value = serde_json::from_str(&payload)
+                    .map_err(|_| Error::AuditMismatch(seq))?;
+                if let Some(witness) = parsed.get("wk03_event_time_v1") {
+                    if witness.as_i64() != Some(created_at_ms) {
+                        return Err(Error::AuditMismatch(seq));
+                    }
+                }
+            }
             let expected=digest_fields(&[
                 &previous,&project_key,&kind,&object_id,&event_kind,&payload,
             ]);
