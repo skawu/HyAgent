@@ -200,96 +200,93 @@ fn verify_v5_rejection_index(conn: &Connection) -> Result<()> {
 /// historical reasons can be cryptographically reconstructed. New events
 /// bind rejection ID, reason and request exactly.
 fn verify_rejection_audit_links(conn: &Connection) -> Result<()> {
-    // Avoid a per-event correlated query over rejected_proposals. That table
-    // intentionally has no content-wide index on potentially large payloads:
-    // verification uses two linear scans and in-memory bounded-by-ledger
-    // multisets, not quadratic nested scans as rejection history grows.
-    type RefusalFact = (String, String, String, String, String, i64);
+    // Reconcile event witnesses with PRIMARY KEY lookups instead of loading
+    // every rejection's potentially large original payload into a Rust HashMap.
+    // Only compact UUIDs of V1/V2-bound records and multiset keys for truly
+    // legacy payload-only records must remain in memory.
     type LegacyKey = (String, String, String, String);
     const MISMATCH: Error =
         Error::IntegrityFailure("rejection provenance differs from audit event");
-
-    let refusals: HashMap<String, RefusalFact> = {
-        let mut stmt = conn.prepare(
-            "SELECT id,project_id,object_kind,object_id,reason,payload_json,created_at_ms
-             FROM rejected_proposals"
-        )?;
-        let rows = stmt.query_map([], |r| Ok((
-            r.get::<_, String>(0)?, r.get::<_, String>(1)?,
-            r.get::<_, String>(2)?, r.get::<_, String>(3)?,
-            r.get::<_, String>(4)?, r.get::<_, String>(5)?,
-            r.get::<_, i64>(6)?,
-        )))?;
-        let mut records = HashMap::new();
-        for row in rows {
-            let (id, project, kind, object, reason, payload, created_at_ms) = row?;
-            if records.insert(id, (project, kind, object, reason, payload, created_at_ms)).is_some() {
-                return Err(MISMATCH);
-            }
-        }
-        records
-    };
-    let mut bound_ids = HashSet::new();
+    let mut bound_ids: HashSet<uuid::Uuid> = HashSet::new();
     let mut legacy_counts: HashMap<LegacyKey, usize> = HashMap::new();
     {
         let mut stmt = conn.prepare(
             "SELECT project_id,object_kind,object_id,payload_json,created_at_ms
              FROM events WHERE event_kind='REJECTED_PROPOSAL'"
         )?;
-        let rows = stmt.query_map([], |r| Ok((
-            r.get::<_, String>(0)?, r.get::<_, String>(1)?,
-            r.get::<_, String>(2)?, r.get::<_, String>(3)?,
-            r.get::<_, i64>(4)?,
-        )))?;
-        for row in rows {
-            let (project, kind, object, witness, event_ms) = row?;
+        let mut rows = stmt.query([])?;
+        while let Some(row) = rows.next()? {
+            let project: String = row.get(0)?;
+            let kind: String = row.get(1)?;
+            let object: String = row.get(2)?;
+            let witness: String = row.get(3)?;
+            let event_ms: i64 = row.get(4)?;
             let document: serde_json::Value =
                 serde_json::from_str(&witness).map_err(|_| MISMATCH)?;
-            // V2 binds the persisted refusal timestamp in addition to the
-            // V1 identity/reason/request fields. Older V1 witnesses genuinely
-            // lacked a time field, so preserve that historical uncertainty.
+            // V2 binds the row and Event timestamps to the same clock sample.
+            // V1 binds ID/reason/request but did not authenticate the time.
             let binding = document.get("wk03_rejection_v2")
                 .map(|value| (value, true))
                 .or_else(|| document.get("wk03_rejection_v1")
                     .map(|value| (value, false)));
             if let Some((binding, has_bound_time)) = binding {
                 let id = binding.get("id").and_then(|v| v.as_str()).ok_or(MISMATCH)?;
+                let typed_id = uuid::Uuid::parse_str(id).map_err(|_| MISMATCH)?;
                 let reason = binding.get("reason").and_then(|v| v.as_str()).ok_or(MISMATCH)?;
                 let payload = binding.get("request_payload").and_then(|v| v.as_str())
                     .ok_or(MISMATCH)?;
-                let (stored_project, stored_kind, stored_object, stored_reason,
-                     stored_payload, stored_ms) = refusals.get(id).ok_or(MISMATCH)?;
-                if stored_project != &project || stored_kind != &kind ||
-                    stored_object != &object || stored_reason.as_str() != reason ||
-                    stored_payload.as_str() != payload ||
+                let stored:Option<(String,String,String,String,String,i64)>=conn.query_row(
+                    "SELECT project_id,object_kind,object_id,reason,payload_json,created_at_ms
+                     FROM rejected_proposals WHERE id=?1",
+                    params![id],
+                    |r|Ok((
+                        r.get(0)?,r.get(1)?,r.get(2)?,
+                        r.get(3)?,r.get(4)?,r.get(5)?
+                    )),
+                ).optional()?;
+                let (stored_project,stored_kind,stored_object,stored_reason,
+                     stored_payload,stored_ms)=stored.ok_or(MISMATCH)?;
+                if stored_project!=project || stored_kind!=kind ||
+                    stored_object!=object || stored_reason!=reason ||
+                    stored_payload!=payload ||
                     (has_bound_time &&
-                     (binding.get("created_at_ms").and_then(|v| v.as_i64()) != Some(*stored_ms)
-                      || event_ms != *stored_ms)) ||
-                    !bound_ids.insert(id.to_owned())
+                     (binding.get("created_at_ms").and_then(|v|v.as_i64())!=Some(stored_ms)
+                      || event_ms!=stored_ms)) ||
+                    !bound_ids.insert(typed_id)
                 {
                     return Err(MISMATCH);
                 }
             } else {
-                let key = (project, kind, object, witness);
-                *legacy_counts.entry(key).or_insert(0) += 1;
+                *legacy_counts.entry((project,kind,object,witness)).or_insert(0)+=1;
             }
         }
     }
-    // Legacy rejection events predate the ID/reason witness. Verify the exact
-    // multiset of their recorded (project, kind, object, request_payload)
-    // tuples, but do not claim that their reasons are independently proven.
-    for (id, (project, kind, object, _reason, payload, _created_at_ms)) in refusals {
-        if bound_ids.contains(&id) {
+
+    // One sequential scan enforces that every persisted refusal is accounted
+    // for by exactly one bound witness or one historical raw-payload witness.
+    let mut stmt=conn.prepare(
+        "SELECT id,project_id,object_kind,object_id,payload_json
+         FROM rejected_proposals"
+    )?;
+    let mut rows=stmt.query([])?;
+    while let Some(row)=rows.next()? {
+        let id:String=row.get(0)?;
+        let parsed=uuid::Uuid::parse_str(&id).map_err(|_| MISMATCH)?;
+        if bound_ids.contains(&parsed) {
             continue;
         }
-        let key = (project, kind, object, payload);
-        let count = legacy_counts.get_mut(&key).ok_or(MISMATCH)?;
-        if *count == 0 {
+        let project:String=row.get(1)?;
+        let kind:String=row.get(2)?;
+        let object:String=row.get(3)?;
+        let payload:String=row.get(4)?;
+        let count=legacy_counts.get_mut(&(project,kind,object,payload))
+            .ok_or(MISMATCH)?;
+        if *count==0 {
             return Err(MISMATCH);
         }
-        *count -= 1;
+        *count-=1;
     }
-    if legacy_counts.values().any(|&count| count != 0) {
+    if legacy_counts.values().any(|count| *count!=0) {
         return Err(MISMATCH);
     }
     Ok(())
