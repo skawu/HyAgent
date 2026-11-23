@@ -2182,6 +2182,50 @@ fn t103_backup_refuses_redirected_directory_without_staging_side_effects() {
 }
 
 #[test]
+fn t104_current_schema_open_does_not_require_exclusive_writer_access() {
+    let (_temp,path,store,project,goal)=setup();
+    store.verify_integrity().unwrap();
+    drop(store);
+
+    // Another process/actor is already holding a RESERVED WAL writer lock.
+    // Reopen should use only a consistent read snapshot, NOT BEGIN IMMEDIATE,
+    // and must not see uncommitted objects in that other writer's transaction.
+    let writer=Connection::open(&path).unwrap();
+    writer.execute_batch("BEGIN IMMEDIATE;").unwrap();
+    let uncommitted=uuid::Uuid::new_v4().to_string();
+    writer.execute(
+        "INSERT INTO projects(id,name,created_at_ms) VALUES(?1,'uncommitted',0)",
+        params![uncommitted],
+    ).unwrap();
+
+    let reopened=Store::open(&path).expect(
+        "current schema must reopen without acquiring the existing writer lock"
+    );
+    assert_eq!(reopened.goal(project,goal.id).unwrap().id,goal.id);
+    reopened.verify_integrity().unwrap();
+    // Neither source authority nor read snapshot admits uncommitted Project.
+    assert_eq!(
+        writer.query_row::<i64,_,_>(
+            "SELECT COUNT(*) FROM projects WHERE name='uncommitted'",
+            [],|r|r.get(0)
+        ).unwrap(),
+        1
+    );
+    drop(reopened);
+    writer.execute_batch("ROLLBACK;").unwrap();
+    drop(writer);
+
+    let restored=Store::open(&path).unwrap();
+    restored.verify_integrity().unwrap();
+    let raw=Connection::open(&path).unwrap();
+    let remaining:i64=raw.query_row(
+        "SELECT COUNT(*) FROM projects WHERE name='uncommitted'",
+        [],|r|r.get(0),
+    ).unwrap();
+    assert_eq!(remaining,0);
+}
+
+#[test]
 fn t19_memory_database_cannot_masquerade_as_a_durable_wal_store() {
     let result=Store::initialize(":memory:");
     assert!(matches!(
