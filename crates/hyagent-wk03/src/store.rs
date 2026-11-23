@@ -1418,14 +1418,25 @@ impl Store {
     /// promote DRAFT objects into verified or approved engineering goals.
     pub fn goals_for_project(&self,project:ProjectId)->Result<Vec<Goal>> {
         self.project(project)?;
+        // One SELECT is one consistent SQLite statement snapshot. The older
+        // ID list followed by N individual goal() queries could interleave
+        // versions committed by another actor and incurred N+1 queries.
         let mut stmt=self.conn.prepare(
-            "SELECT id FROM goals WHERE project_id=?1 ORDER BY created_at_ms,id"
+            "SELECT id,revision,title,source_ref,owner_ref,state
+             FROM goals WHERE project_id=?1 ORDER BY created_at_ms,id"
         )?;
-        let rows=stmt.query_map(params![project.to_string()],|r|r.get::<_,String>(0))?;
+        let rows=stmt.query_map(params![project.to_string()],|r|Ok((
+            r.get::<_,String>(0)?,r.get::<_,i64>(1)?,
+            r.get::<_,String>(2)?,r.get::<_,String>(3)?,
+            r.get::<_,String>(4)?,r.get::<_,String>(5)?,
+        )))?;
         let mut goals=Vec::new();
         for row in rows {
-            let id:GoalId=row?.parse()?;
-            goals.push(self.goal(project,id)?);
+            let (raw_id,revision,title,source_ref,owner_ref,state)=row?;
+            goals.push(Goal {
+                id:raw_id.parse()?,project_id:project,revision,
+                title,source_ref,owner_ref,state,
+            });
         }
         Ok(goals)
     }
@@ -1802,17 +1813,25 @@ impl Store {
     ) -> Result<Vec<WorkItem>> {
         self.goal(project,goal)?;
         let mut stmt=self.conn.prepare(
-            "SELECT id FROM work_items
-             WHERE project_id=?1 AND goal_id=?2 ORDER BY created_at_ms,id"
+            "SELECT id,goal_revision,revision,title,state
+             FROM work_items WHERE project_id=?1 AND goal_id=?2
+             ORDER BY created_at_ms,id"
         )?;
         let rows=stmt.query_map(
             params![project.to_string(),goal.to_string()],
-            |r|r.get::<_,String>(0),
+            |r|Ok((
+                r.get::<_,String>(0)?,r.get::<_,i64>(1)?,
+                r.get::<_,i64>(2)?,r.get::<_,String>(3)?,
+                r.get::<_,String>(4)?,
+            )),
         )?;
         let mut items=Vec::new();
         for row in rows {
-            let id:WorkItemId=row?.parse()?;
-            items.push(self.work_item(project,id)?);
+            let (raw_id,goal_revision,revision,title,state)=row?;
+            items.push(WorkItem {
+                id:raw_id.parse()?,project_id:project,goal_id:goal,
+                goal_revision,revision,title,state,
+            });
         }
         Ok(items)
     }
@@ -1848,17 +1867,26 @@ impl Store {
     ) -> Result<Vec<Attempt>> {
         self.work_item(project,id)?;
         let mut stmt=self.conn.prepare(
-            "SELECT id FROM attempts WHERE project_id=?1 AND work_item_id=?2
+            "SELECT id,work_item_revision,predecessor_id,state
+             FROM attempts WHERE project_id=?1 AND work_item_id=?2
              ORDER BY created_at_ms,id"
         )?;
         let rows=stmt.query_map(
             params![project.to_string(),id.to_string()],
-            |r|r.get::<_,String>(0),
+            |r|Ok((
+                r.get::<_,String>(0)?,r.get::<_,i64>(1)?,
+                r.get::<_,Option<String>>(2)?,r.get::<_,String>(3)?,
+            )),
         )?;
         let mut result=Vec::new();
         for row in rows {
-            let attempt_id:AttemptId=row?.parse()?;
-            result.push(self.attempt(project,attempt_id)?);
+            let (raw_id,work_item_revision,predecessor_id,state)=row?;
+            result.push(Attempt {
+                id:raw_id.parse()?,project_id:project,work_item_id:id,
+                work_item_revision,
+                predecessor:predecessor_id.map(|v|v.parse()).transpose()?,
+                state,
+            });
         }
         Ok(result)
     }
