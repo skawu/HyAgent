@@ -2400,23 +2400,21 @@ fn t109_same_replay_key_in_different_projects_has_distinct_audit_digest() {
         other_project.id,"shared title","source:same","owner:same",key
     ).unwrap();
     assert_ne!(goal1.id,goal2.id);
-    let read_digest=|project_id| {
+    let read_digest=|project_id,expected_id:&str| {
         let evs=store.events(project_id).unwrap();
         let event=evs.iter().find(|e|
             e.event_kind=="GOAL_DRAFT_REGISTERED" &&
-            e.object_id==if project_id==project {
-                goal1.id.to_string()
-            } else {
-                goal2.id.to_string()
-            }
+            e.object_id.as_str()==expected_id
         ).unwrap();
         let value:serde_json::Value=
             serde_json::from_str(&event.payload_json).unwrap();
         assert!(value.get("idempotency_key").is_none());
         value["idempotency_key_digest"].as_str().unwrap().to_string()
     };
-    let a=read_digest(project);
-    let b=read_digest(other_project.id);
+    let expected1=goal1.id.to_string();
+    let expected2=goal2.id.to_string();
+    let a=read_digest(project,&expected1);
+    let b=read_digest(other_project.id,&expected2);
     assert_ne!(a,b,"the replay-key witness must be scoped to its Project");
     assert_eq!(a.len(),64);
     store.verify_integrity().unwrap();
