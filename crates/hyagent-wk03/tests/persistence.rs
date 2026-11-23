@@ -704,6 +704,120 @@ fn t62_rejection_readback_pages_are_stable_and_project_isolated() {
 }
 
 #[test]
+fn t63_v4_to_v5_migrates_rejection_index_without_changing_history() {
+    let (_temp, path, mut store, project, goal) = setup();
+    assert!(matches!(
+        store.register_goal(project, "t63-conflict", "source:human-1",
+            "owner:team", "goal-create-1"),
+        Err(Error::IdempotencyConflict)
+    ));
+    let before_events = store.events(project).unwrap();
+    let before_rejections = store.rejected_proposals(project, None, 10).unwrap();
+    let before_goal = store.goal(project, goal.id).unwrap();
+    drop(store);
+
+    // Remove only the V5 index and adjust the schema version to obtain a
+    // faithful prior V4 database without rewriting any engineering facts.
+    let raw = Connection::open(&path).unwrap();
+    raw.execute_batch(
+        "BEGIN IMMEDIATE;
+         DROP INDEX rejected_project_time_id;
+         PRAGMA user_version = 4;
+         COMMIT;"
+    ).unwrap();
+    drop(raw);
+    let restored = Store::open(&path).unwrap();
+    assert_eq!(restored.events(project).unwrap(), before_events);
+    assert_eq!(restored.rejected_proposals(project, None, 10).unwrap(), before_rejections);
+    assert_eq!(restored.goal(project, goal.id).unwrap(), before_goal);
+    restored.verify_integrity().unwrap();
+    drop(restored);
+
+    let raw = Connection::open(&path).unwrap();
+    let version: i64 = raw.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
+    assert_eq!(version, 5);
+    let columns: Vec<String> = {
+        let mut stmt = raw.prepare("PRAGMA index_info(rejected_project_time_id)").unwrap();
+        stmt.query_map([], |r| r.get::<_,String>(2)).unwrap()
+            .collect::<rusqlite::Result<Vec<_>>>().unwrap()
+    };
+    assert_eq!(columns, vec![
+        "project_id".to_string(), "created_at_ms".to_string(),
+        "id".to_string(),
+    ]);
+}
+
+#[test]
+fn t64_v5_missing_rejection_index_rejects_recovery_and_backup() {
+    let (temp, path, store, _project, _goal) = setup();
+    let raw = Connection::open(&path).unwrap();
+    raw.execute_batch("DROP INDEX rejected_project_time_id;").unwrap();
+    drop(raw);
+    let backup = temp.path().join("untrusted-rejection-backup.sqlite");
+    assert!(matches!(
+        store.backup_into(&backup),
+        Err(Error::IntegrityFailure("V5 rejection lookup index missing or modified"))
+    ));
+    assert!(!backup.exists());
+    drop(store);
+    assert!(matches!(
+        Store::open(&path),
+        Err(Error::IntegrityFailure("V5 rejection lookup index missing or modified"))
+    ));
+}
+
+#[test]
+fn t65_v5_reordered_rejection_index_does_not_masquerade_as_valid() {
+    let (_temp, path, store, _project, _goal) = setup();
+    drop(store);
+    let raw = Connection::open(&path).unwrap();
+    raw.execute_batch(
+        "DROP INDEX rejected_project_time_id;
+         CREATE INDEX rejected_project_time_id
+           ON rejected_proposals(project_id,id,created_at_ms);"
+    ).unwrap();
+    drop(raw);
+    assert!(matches!(
+        Store::open(&path),
+        Err(Error::IntegrityFailure("V5 rejection lookup index missing or modified"))
+    ));
+}
+
+#[test]
+fn t66_failed_v4_to_v5_migration_preserves_original_version() {
+    let (_temp, path, store, project, _goal) = setup();
+    drop(store);
+    let raw = Connection::open(&path).unwrap();
+    raw.execute_batch(
+        "BEGIN IMMEDIATE;
+         DROP INDEX rejected_project_time_id;
+         PRAGMA user_version = 4;
+         COMMIT;
+         DROP TRIGGER protect_event_update;
+         UPDATE events SET payload_json='t66-bad-audit'
+           WHERE event_kind='GOAL_DRAFT_REGISTERED';
+         CREATE TRIGGER protect_event_update BEFORE UPDATE ON events
+           BEGIN SELECT RAISE(ABORT,'append-only'); END;"
+    ).unwrap();
+    drop(raw);
+    assert!(matches!(Store::open(&path), Err(Error::AuditMismatch(_))));
+    let check = Connection::open(&path).unwrap();
+    let version: i64 = check.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
+    assert_eq!(version, 4);
+    let index_count: i64 = check.query_row(
+        "SELECT COUNT(*) FROM sqlite_master WHERE type='index'
+          AND name='rejected_project_time_id'",
+        [], |r| r.get(0)
+    ).unwrap();
+    assert_eq!(index_count, 0, "failed migration must roll back the V5 index");
+    let event_count: i64 = check.query_row(
+        "SELECT COUNT(*) FROM events WHERE project_id=?1",
+        params![project.to_string()], |r| r.get(0)
+    ).unwrap();
+    assert!(event_count > 0, "failure must not delete legacy events");
+}
+
+#[test]
 fn t19_memory_database_cannot_masquerade_as_a_durable_wal_store() {
     let result=Store::initialize(":memory:");
     assert!(matches!(
