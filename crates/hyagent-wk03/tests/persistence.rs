@@ -1436,6 +1436,32 @@ fn t84_intermediate_goal_revision_content_must_match_its_own_event() {
 }
 
 #[test]
+fn t85_project_name_tamper_is_rejected_against_original_event() {
+    let (_temp,path,store,project,goal)=setup();
+    assert_eq!(store.goal(project,goal.id).unwrap().id,goal.id);
+    drop(store);
+
+    // Project names are mutable SQLite fields in V1, unlike append-only
+    // revision rows. The untouched creation event nevertheless authenticates
+    // the original name, so recovery must reject an offline rename.
+    let raw=Connection::open(&path).unwrap();
+    raw.execute(
+        "UPDATE projects SET name='forged-project-identity' WHERE id=?1",
+        params![project.to_string()],
+    ).unwrap();
+    let audit_count:i64=raw.query_row(
+        "SELECT COUNT(*) FROM events WHERE project_id=?1",
+        params![project.to_string()],|r|r.get(0),
+    ).unwrap();
+    assert!(audit_count>=2);
+    drop(raw);
+    assert!(matches!(
+        Store::open(&path),
+        Err(Error::IntegrityFailure("project identity differs from creation event"))
+    ));
+}
+
+#[test]
 fn t19_memory_database_cannot_masquerade_as_a_durable_wal_store() {
     let result=Store::initialize(":memory:");
     assert!(matches!(
