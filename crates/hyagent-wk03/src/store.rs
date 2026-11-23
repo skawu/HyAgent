@@ -621,7 +621,23 @@ impl Store {
                     "Authority database path must be a regular file, not a symlink"
                 ));
             }
-            Ok(_) => {}
+            Ok(metadata) => {
+                // Hard links to one SQLite database under two names can cause
+                // each alias to use distinct WAL/-shm sidecar paths. Beyond
+                // identity confusion this can invalidate SQLite's locking
+                // assumptions. Refuse multi-linked authority files on Unix.
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::MetadataExt;
+                    if metadata.nlink() != 1 {
+                        return Err(Error::InvalidInput(
+                            "Authority database must not have hard-link aliases"
+                        ));
+                    }
+                }
+                #[cfg(not(unix))]
+                let _ = metadata;
+            }
             // Preserve the existing SQLite NotFound error contract: open()
             // must never create a missing engineering history.
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
