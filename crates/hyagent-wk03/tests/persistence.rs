@@ -819,6 +819,32 @@ fn t66_failed_v4_to_v5_migration_preserves_original_version() {
 }
 
 #[test]
+fn t67_live_schema_version_drift_fails_integrity_and_backup_before_publication() {
+    let (temp, path, store, project, goal) = setup();
+    let raw = Connection::open(&path).unwrap();
+    raw.execute_batch("PRAGMA user_version = 4;").unwrap();
+
+    let destination = temp.path().join("t67-version-drift-backup.sqlite");
+    assert!(matches!(
+        store.verify_integrity(),
+        Err(Error::IntegrityFailure("active database schema version mismatch"))
+    ));
+    assert!(matches!(
+        store.backup_into(&destination),
+        Err(Error::IntegrityFailure("active database schema version mismatch"))
+    ));
+    assert!(!destination.exists());
+    raw.execute_batch("PRAGMA user_version = 5;").unwrap();
+    drop(raw);
+    assert_eq!(store.goal(project, goal.id).unwrap().id, goal.id);
+    store.verify_integrity().unwrap();
+    drop(store);
+
+    let recovered = Store::open(&path).unwrap();
+    recovered.verify_integrity().unwrap();
+}
+
+#[test]
 fn t19_memory_database_cannot_masquerade_as_a_durable_wal_store() {
     let result=Store::initialize(":memory:");
     assert!(matches!(
