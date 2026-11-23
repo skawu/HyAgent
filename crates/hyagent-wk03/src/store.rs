@@ -835,6 +835,22 @@ fn digest_fields(fields: &[&str]) -> String {
     format!("{:x}", h.finalize())
 }
 
+/// Match an Event's timestamp against its hashed witness when one exists.
+/// Old events deliberately have no such witness, and the local digest is not
+/// an independently trusted signature against a privileged database writer.
+fn verify_event_timestamp_witness(seq: i64, payload: &str, created_at_ms: i64) -> Result<()> {
+    if payload.contains("\"wk03_event_time_v1\"") {
+        let parsed: serde_json::Value =
+            serde_json::from_str(payload).map_err(|_| Error::AuditMismatch(seq))?;
+        if let Some(witness) = parsed.get("wk03_event_time_v1") {
+            if witness.as_i64() != Some(created_at_ms) {
+                return Err(Error::AuditMismatch(seq));
+            }
+        }
+    }
+    Ok(())
+}
+
 fn append_event(
     tx: &Transaction<'_>,
     project: ProjectId,
@@ -857,7 +873,7 @@ fn append_event_at(
 ) -> Result<()> {
     let project_key = project.to_string();
     // Every NEW Event binds its SQLite timestamp into the hashed payload,
-    // so offline changes to created_at_ms cannot retain the original chain.
+    // so an isolated offline timestamp rewrite breaks the event witness.
     // Older Events lack this marker and retain their honest legacy boundary.
     let mut document: serde_json::Value = serde_json::from_str(payload)
         .map_err(|_| Error::InvalidInput("Audit event payload must be JSON"))?;
@@ -975,7 +991,7 @@ fn validate_migrated_image(tx: &Transaction<'_>) -> Result<()> {
         let project_key=project.to_string();
         let mut stmt=tx.prepare(
             "SELECT seq,object_kind,object_id,event_kind,payload_json,
-                    previous_digest,digest
+                    previous_digest,digest,created_at_ms
              FROM events WHERE project_id=?1 ORDER BY seq"
         )?;
         let rows=stmt.query_map(params![&project_key],|r|{
@@ -983,12 +999,13 @@ fn validate_migrated_image(tx: &Transaction<'_>) -> Result<()> {
                 r.get::<_,i64>(0)?,r.get::<_,String>(1)?,
                 r.get::<_,String>(2)?,r.get::<_,String>(3)?,
                 r.get::<_,String>(4)?,r.get::<_,String>(5)?,
-                r.get::<_,String>(6)?,
+                r.get::<_,String>(6)?,r.get::<_,i64>(7)?,
             ))
         })?;
         let mut previous=String::from("GENESIS");
         for row in rows {
-            let (seq,kind,id,event_kind,payload,prior,digest)=row?;
+            let (seq,kind,id,event_kind,payload,prior,digest,created_at_ms)=row?;
+            verify_event_timestamp_witness(seq, &payload, created_at_ms)?;
             let computed=digest_fields(&[
                 &previous,&project_key,&kind,&id,&event_kind,&payload,
             ]);
@@ -2479,18 +2496,7 @@ impl Store {
             let prior:String=row.get(5)?;
             let digest:String=row.get(6)?;
             let created_at_ms:i64=row.get(7)?;
-            // Legacy payloads have no timestamp witness. New records do:
-            // validate within the existing streaming chain walk instead
-            // of adding a second full-table verification pass.
-            if payload.contains("\"wk03_event_time_v1\"") {
-                let parsed: serde_json::Value = serde_json::from_str(&payload)
-                    .map_err(|_| Error::AuditMismatch(seq))?;
-                if let Some(witness) = parsed.get("wk03_event_time_v1") {
-                    if witness.as_i64() != Some(created_at_ms) {
-                        return Err(Error::AuditMismatch(seq));
-                    }
-                }
-            }
+            verify_event_timestamp_witness(seq, &payload, created_at_ms)?;
             let expected=digest_fields(&[
                 &previous,&project_key,&kind,&object_id,&event_kind,&payload,
             ]);
