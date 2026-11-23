@@ -1116,6 +1116,75 @@ fn t73_prior_v1_rejection_witness_remains_readable() {
     assert_eq!(recovered[0].reason, rejection.reason);
 }
 #[test]
+fn t74_changed_event_timestamp_is_rejected_despite_valid_event_digest() {
+    let (temp, path, mut store, project, _goal) = setup();
+    assert!(matches!(
+        store.register_goal(project, "t74-conflicting-request", "source:human-1",
+            "owner:team", "goal-create-1"),
+        Err(Error::IdempotencyConflict)
+    ));
+    let last = store.events(project).unwrap().pop().unwrap();
+    assert_eq!(last.event_kind, "REJECTED_PROPOSAL");
+    let raw = Connection::open(&path).unwrap();
+    raw.execute_batch("DROP TRIGGER protect_event_update;").unwrap();
+    raw.execute(
+        "UPDATE events SET created_at_ms=created_at_ms+60000 WHERE seq=?1",
+        params![last.seq],
+    ).unwrap();
+    raw.execute_batch(
+        "CREATE TRIGGER protect_event_update BEFORE UPDATE ON events
+         BEGIN SELECT RAISE(ABORT,'append-only'); END;"
+    ).unwrap();
+    drop(raw);
+
+    // The legacy per-Event digest did not include created_at_ms, so the hash
+    // chain alone cannot detect this. The explicit V2 rejection binding must.
+    assert_eq!(store.verify_event_chain(project).unwrap(),
+        store.events(project).unwrap().len());
+    assert!(matches!(
+        store.verify_integrity(),
+        Err(Error::IntegrityFailure("rejection provenance differs from audit event"))
+    ));
+    let destination = temp.path().join("t74-untrusted-backup.sqlite");
+    assert!(matches!(
+        store.backup_into(&destination),
+        Err(Error::IntegrityFailure("rejection provenance differs from audit event"))
+    ));
+    assert!(!destination.exists());
+    drop(store);
+    assert!(matches!(
+        Store::open(&path),
+        Err(Error::IntegrityFailure("rejection provenance differs from audit event"))
+    ));
+}
+
+#[test]
+fn t75_rejection_row_and_audit_event_share_one_capture_timestamp() {
+    let (_temp, path, mut store, project, _goal) = setup();
+    assert!(matches!(
+        store.register_goal(project, "t75-conflicting-request", "source:human-1",
+            "owner:team", "goal-create-1"),
+        Err(Error::IdempotencyConflict)
+    ));
+    let rejection = store.rejected_proposals(project, None, 10).unwrap().remove(0);
+    let raw = Connection::open(&path).unwrap();
+    let (time, payload):(i64,String) = raw.query_row(
+        "SELECT created_at_ms,payload_json FROM events
+         WHERE project_id=?1 AND event_kind='REJECTED_PROPOSAL'
+         ORDER BY seq DESC LIMIT 1",
+        params![project.to_string()],
+        |r| Ok((r.get(0)?,r.get(1)?)),
+    ).unwrap();
+    assert_eq!(time, rejection.created_at_ms);
+    let witness:serde_json::Value=serde_json::from_str(&payload).unwrap();
+    assert_eq!(witness["wk03_rejection_v2"]["created_at_ms"].as_i64(),Some(time));
+    drop(raw);
+    store.verify_integrity().unwrap();
+    drop(store);
+    Store::open(&path).unwrap().verify_integrity().unwrap();
+}
+
+#[test]
 fn t19_memory_database_cannot_masquerade_as_a_durable_wal_store() {
     let result=Store::initialize(":memory:");
     assert!(matches!(
