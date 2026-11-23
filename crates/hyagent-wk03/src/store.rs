@@ -379,6 +379,36 @@ fn verify_attempt_creation_witness(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// EffectIntent stores only non-executing write-ahead metadata. Its exact
+/// scope is still an immutable engineering fact: rewriting the row plus the
+/// replay receipt cannot change what its creation Event originally recorded.
+fn verify_effect_intent_creation_witness(conn: &Connection) -> Result<()> {
+    const MISMATCH: Error =
+        Error::IntegrityFailure("EffectIntent scope differs from creation event");
+    let mut stmt=conn.prepare(
+        "SELECT e.payload_json,i.attempt_id,i.goal_revision,i.scope_digest
+         FROM events e JOIN effect_intents i ON i.id=e.object_id
+           AND i.project_id=e.project_id
+         WHERE e.event_kind='EFFECT_INTENT_RECORDED_NOT_SENT'"
+    )?;
+    let mut rows=stmt.query([])?;
+    while let Some(row)=rows.next()? {
+        let raw:String=row.get(0)?;
+        let attempt:String=row.get(1)?;
+        let goal_revision:i64=row.get(2)?;
+        let scope:String=row.get(3)?;
+        let payload:serde_json::Value=
+            serde_json::from_str(&raw).map_err(|_|MISMATCH)?;
+        if payload.get("attempt_id").and_then(|v|v.as_str())!=Some(attempt.as_str())
+            || payload.get("goal_revision").and_then(|v|v.as_i64())!=Some(goal_revision)
+            || payload.get("scope_digest").and_then(|v|v.as_str())!=Some(scope.as_str())
+        {
+            return Err(MISMATCH);
+        }
+    }
+    Ok(())
+}
+
 /// An append-only digest alone does not make an arbitrary Event a valid
 /// engineering fact. Unknown kinds (including anything claiming approval)
 /// and known kinds bound to nonexistent/wrongly-typed objects are refused
@@ -701,6 +731,7 @@ fn validate_migrated_image(tx: &Transaction<'_>) -> Result<()> {
     verify_revision_audit_links(tx)?;
     verify_event_vocabulary(tx)?;
     verify_attempt_creation_witness(tx)?;
+    verify_effect_intent_creation_witness(tx)?;
     verify_project_creation_witness(tx)?;
     verify_creation_audit_links(tx)?;
     let projects={
@@ -1073,6 +1104,7 @@ impl Store {
         verify_revision_audit_links(&self.conn)?;
         verify_event_vocabulary(&self.conn)?;
         verify_attempt_creation_witness(&self.conn)?;
+        verify_effect_intent_creation_witness(&self.conn)?;
         verify_project_creation_witness(&self.conn)?;
         verify_creation_audit_links(&self.conn)?;
 
