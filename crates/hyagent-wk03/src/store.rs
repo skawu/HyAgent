@@ -409,6 +409,44 @@ fn verify_effect_intent_creation_witness(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// The DecisionSource is UNVERIFIED, but its declared original source
+/// and Goal reference are still immutable facts. Legacy GoalRevision may
+/// remain UNKNOWN (NULL) and must not be invented during recovery.
+fn verify_decision_source_witness(conn: &Connection) -> Result<()> {
+    const MISMATCH: Error =
+        Error::IntegrityFailure("Decision source differs from creation event");
+    let mut stmt=conn.prepare(
+        "SELECT e.payload_json,d.goal_id,d.goal_revision,d.source_ref
+         FROM events e JOIN decisions d ON d.id=e.object_id
+           AND d.project_id=e.project_id
+         WHERE e.event_kind='DECISION_SOURCE_UNVERIFIED'"
+    )?;
+    let mut rows=stmt.query([])?;
+    while let Some(row)=rows.next()? {
+        let raw:String=row.get(0)?;
+        let goal:String=row.get(1)?;
+        let revision:Option<i64>=row.get(2)?;
+        let source:String=row.get(3)?;
+        let payload:serde_json::Value=
+            serde_json::from_str(&raw).map_err(|_|MISMATCH)?;
+        if payload.get("goal_id").and_then(|v|v.as_str())!=Some(goal.as_str())
+            || payload.get("source_ref").and_then(|v|v.as_str())!=Some(source.as_str())
+        {
+            return Err(MISMATCH);
+        }
+        // Earlier schema revisions had no GoalRevision provenance. A NULL
+        // decision binding stays UNKNOWN rather than taking the current Goal.
+        if let Some(recorded_revision)=payload.get("goal_revision").and_then(|v|v.as_i64()) {
+            if let Some(stored_revision)=revision {
+                if recorded_revision!=stored_revision {
+                    return Err(MISMATCH);
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 /// An append-only digest alone does not make an arbitrary Event a valid
 /// engineering fact. Unknown kinds (including anything claiming approval)
 /// and known kinds bound to nonexistent/wrongly-typed objects are refused
@@ -732,6 +770,7 @@ fn validate_migrated_image(tx: &Transaction<'_>) -> Result<()> {
     verify_event_vocabulary(tx)?;
     verify_attempt_creation_witness(tx)?;
     verify_effect_intent_creation_witness(tx)?;
+    verify_decision_source_witness(tx)?;
     verify_project_creation_witness(tx)?;
     verify_creation_audit_links(tx)?;
     let projects={
@@ -1105,6 +1144,7 @@ impl Store {
         verify_event_vocabulary(&self.conn)?;
         verify_attempt_creation_witness(&self.conn)?;
         verify_effect_intent_creation_witness(&self.conn)?;
+        verify_decision_source_witness(&self.conn)?;
         verify_project_creation_witness(&self.conn)?;
         verify_creation_audit_links(&self.conn)?;
 
