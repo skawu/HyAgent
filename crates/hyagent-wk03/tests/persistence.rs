@@ -1270,6 +1270,30 @@ fn t79_hard_link_alias_cannot_open_a_second_name_for_one_wal_database() {
     Store::open(&path).unwrap().verify_integrity().unwrap();
 }
 
+#[cfg(unix)]
+#[test]
+fn t80_sqlite_nofollow_rejects_symlink_in_parent_directory() {
+    use std::os::unix::fs::symlink;
+
+    let (_temp, path, store, project, goal) = setup();
+    let parent = path.parent().unwrap();
+    let alias_root = tempfile::tempdir().unwrap();
+    let linked_dir = alias_root.path().join("linked-directory");
+    symlink(parent, &linked_dir).unwrap();
+    let indirect_path = linked_dir.join(path.file_name().unwrap());
+
+    // symlink_metadata checks the last file component only and would see a
+    // regular file here. SQLite's SQLITE_OPEN_NOFOLLOW must additionally
+    // reject the symlink in the parent directory before touching the store.
+    assert!(std::fs::symlink_metadata(&indirect_path)
+        .unwrap().file_type().is_file());
+    assert!(matches!(Store::open(&indirect_path), Err(Error::Sql(_))));
+    assert_eq!(store.goal(project, goal.id).unwrap().id, goal.id);
+    store.verify_integrity().unwrap();
+    drop(store);
+    Store::open(&path).unwrap().verify_integrity().unwrap();
+}
+
 #[test]
 fn t19_memory_database_cannot_masquerade_as_a_durable_wal_store() {
     let result=Store::initialize(":memory:");
