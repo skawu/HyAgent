@@ -2204,13 +2204,11 @@ fn t104_current_schema_open_does_not_require_exclusive_writer_access() {
     assert_eq!(reopened.goal(project,goal.id).unwrap().id,goal.id);
     reopened.verify_integrity().unwrap();
     // Neither source authority nor read snapshot admits uncommitted Project.
-    assert_eq!(
-        writer.query_row::<i64,_,_>(
-            "SELECT COUNT(*) FROM projects WHERE name='uncommitted'",
-            [],|r|r.get(0)
-        ).unwrap(),
-        1
-    );
+    let pending:i64=writer.query_row(
+        "SELECT COUNT(*) FROM projects WHERE name='uncommitted'",
+        [],|r|r.get(0),
+    ).unwrap();
+    assert_eq!(pending,1);
     drop(reopened);
     writer.execute_batch("ROLLBACK;").unwrap();
     drop(writer);
