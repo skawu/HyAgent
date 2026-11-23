@@ -495,20 +495,20 @@ fn idempotent_lookup(
 /// The key itself was not in legacy creation events: two *identical*
 /// source requests cannot be distinguished without an external anchor.
 fn verify_idempotency_fingerprints(conn:&Connection)->Result<()> {
-    let receipts={
-        let mut stmt=conn.prepare(
-            "SELECT project_id,operation,key,fingerprint,object_id FROM idempotency"
-        )?;
-        let rows=stmt.query_map([],|r|{
-            Ok((
-                r.get::<_,String>(0)?,r.get::<_,String>(1)?,
-                r.get::<_,String>(2)?,r.get::<_,String>(3)?,
-                r.get::<_,String>(4)?,
-            ))
-        })?;
-        rows.collect::<std::result::Result<Vec<_>,_>>()?
-    };
-    for (project,operation,key,stored,object_id) in receipts {
+    // Keep only the current receipt in memory. Large projects may have a
+    // replay receipt for every Goal, WorkItem, Attempt and EffectIntent;
+    // materializing all five fields into a Vec inflated recovery memory.
+    // SQLite supports independent read statements on the same connection.
+    let mut stmt=conn.prepare(
+        "SELECT project_id,operation,key,fingerprint,object_id FROM idempotency"
+    )?;
+    let mut rows=stmt.query([])?;
+    while let Some(row)=rows.next()? {
+        let project:String=row.get(0)?;
+        let operation:String=row.get(1)?;
+        let key:String=row.get(2)?;
+        let stored:String=row.get(3)?;
+        let object_id:String=row.get(4)?;
         let expected=match operation.as_str() {
             "REGISTER_GOAL" => {
                 let origin:Option<(String,String,String)>=conn.query_row(
