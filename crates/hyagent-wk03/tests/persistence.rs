@@ -1462,6 +1462,90 @@ fn t85_project_name_tamper_is_rejected_against_original_event() {
 }
 
 #[test]
+fn t86_goal_owner_binding_cannot_change_between_draft_revisions() {
+    let (_temp,path,mut store,project,goal)=setup();
+    store.revise_goal_draft(project,goal.id,1,"updated-title","source:updated").unwrap();
+    store.verify_integrity().unwrap();
+    drop(store);
+    let raw=Connection::open(&path).unwrap();
+    raw.execute_batch("DROP TRIGGER protect_goal_revision_update;").unwrap();
+    // Materialize the same forged owner in the current Goal and latest
+    // revision to evade the former latest-revision equality check.
+    raw.execute(
+        "UPDATE goals SET owner_ref='owner:forged' WHERE id=?1",
+        params![goal.id.to_string()],
+    ).unwrap();
+    raw.execute(
+        "UPDATE goal_revisions SET owner_ref='owner:forged'
+         WHERE goal_id=?1 AND revision=2",
+        params![goal.id.to_string()],
+    ).unwrap();
+    raw.execute_batch(
+        "CREATE TRIGGER protect_goal_revision_update BEFORE UPDATE ON goal_revisions
+         BEGIN SELECT RAISE(ABORT,'append-only'); END;"
+    ).unwrap();
+    drop(raw);
+    assert!(matches!(
+        Store::open(&path),
+        Err(Error::IntegrityFailure("cross-object authority relationship invalid"))
+    ));
+}
+
+#[test]
+fn t87_work_item_historical_goal_binding_remains_immutable() {
+    let (_temp,path,mut store,project,goal)=setup();
+    let work=store.create_work_item(project,goal.id,1,"first-work","t87-work").unwrap();
+    store.revise_work_item_draft(project,work.id,1,1,"later-work").unwrap();
+    store.verify_integrity().unwrap();
+    drop(store);
+    let raw=Connection::open(&path).unwrap();
+    raw.execute_batch("DROP TRIGGER protect_work_item_revision_update;").unwrap();
+    // The WorkItem's current revision still binds Goal revision 1.
+    // A corrupt old revision must not claim Goal revision 2.
+    raw.execute(
+        "UPDATE work_item_revisions SET goal_revision=2
+         WHERE work_item_id=?1 AND revision=1",
+        params![work.id.to_string()],
+    ).unwrap();
+    raw.execute_batch(
+        "CREATE TRIGGER protect_work_item_revision_update
+         BEFORE UPDATE ON work_item_revisions
+         BEGIN SELECT RAISE(ABORT,'append-only'); END;"
+    ).unwrap();
+    drop(raw);
+    assert!(matches!(
+        Store::open(&path),
+        Err(Error::IntegrityFailure("cross-object authority relationship invalid"))
+    ));
+}
+
+#[test]
+fn t88_future_numbered_historical_goal_revision_is_not_admitted() {
+    let (_temp,path,mut store,project,goal)=setup();
+    store.revise_goal_draft(project,goal.id,1,"rev-two","source:two").unwrap();
+    store.revise_goal_draft(project,goal.id,2,"rev-three","source:three").unwrap();
+    store.verify_integrity().unwrap();
+    drop(store);
+    let raw=Connection::open(&path).unwrap();
+    raw.execute_batch("DROP TRIGGER protect_goal_revision_update;").unwrap();
+    raw.execute(
+        "UPDATE goal_revisions SET revision=4 WHERE goal_id=?1 AND revision=2",
+        params![goal.id.to_string()],
+    ).unwrap();
+    raw.execute_batch(
+        "CREATE TRIGGER protect_goal_revision_update BEFORE UPDATE ON goal_revisions
+         BEGIN SELECT RAISE(ABORT,'append-only'); END;"
+    ).unwrap();
+    drop(raw);
+    // Three rows remain and the current revision 3 still exists. This is
+    // not a contiguous history, despite passing the original count checks.
+    assert!(matches!(
+        Store::open(&path),
+        Err(Error::IntegrityFailure("cross-object authority relationship invalid"))
+    ));
+}
+
+#[test]
 fn t19_memory_database_cannot_masquerade_as_a_durable_wal_store() {
     let result=Store::initialize(":memory:");
     assert!(matches!(
