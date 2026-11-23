@@ -883,6 +883,7 @@ fn t26_v1_database_migration_backfills_the_original_work_revision() {
          ALTER TABLE grant_records DROP COLUMN goal_revision;
          ALTER TABLE evidence DROP COLUMN goal_revision;
          DROP INDEX events_project_object_kind;
+         DROP INDEX rejected_project_time_id;
          PRAGMA user_version=1;"
     ).unwrap();
     drop(raw);
@@ -1056,6 +1057,7 @@ fn t32_v2_migration_marks_legacy_decision_grant_evidence_revision_unknown() {
          ALTER TABLE grant_records DROP COLUMN goal_revision;
          ALTER TABLE evidence DROP COLUMN goal_revision;
          DROP INDEX events_project_object_kind;
+         DROP INDEX rejected_project_time_id;
          PRAGMA user_version=2;"
     ).unwrap();
     drop(conn);
@@ -1140,6 +1142,7 @@ fn t37_failed_legacy_migration_rolls_back_schema_and_preserves_original_version(
          ALTER TABLE grant_records DROP COLUMN goal_revision;
          ALTER TABLE evidence DROP COLUMN goal_revision;
          DROP INDEX events_project_object_kind;
+         DROP INDEX rejected_project_time_id;
          PRAGMA user_version=2;"
     ).unwrap();
     conn.execute(
@@ -1187,6 +1190,7 @@ fn t38_audit_mismatch_during_migration_does_not_change_old_schema_version() {
          ALTER TABLE grant_records DROP COLUMN goal_revision;
          ALTER TABLE evidence DROP COLUMN goal_revision;
          DROP INDEX events_project_object_kind;
+         DROP INDEX rejected_project_time_id;
          PRAGMA user_version=2;
          DROP TRIGGER protect_event_update;
          UPDATE events SET payload_json='tampered-history'
@@ -1614,6 +1618,7 @@ fn t51_v3_event_lookup_index_migrates_without_changing_history() {
     raw.execute_batch(
         "BEGIN IMMEDIATE;
          DROP INDEX events_project_object_kind;
+         DROP INDEX rejected_project_time_id;
          PRAGMA user_version = 3;
          COMMIT;"
     ).unwrap();
@@ -1631,7 +1636,7 @@ fn t51_v3_event_lookup_index_migrates_without_changing_history() {
     let version:i64=raw.query_row(
         "PRAGMA user_version",[],|r|r.get(0)
     ).unwrap();
-    assert_eq!(version,4);
+    assert_eq!(version,5);
     let columns:Vec<String>={
         let mut stmt=raw.prepare("PRAGMA index_info(events_project_object_kind)").unwrap();
         // Bind the collected Vec before the Statement goes out of scope:
