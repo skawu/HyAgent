@@ -1295,6 +1295,147 @@ fn t80_sqlite_nofollow_rejects_symlink_in_parent_directory() {
 }
 
 #[test]
+fn t81_revised_goal_content_cannot_be_changed_behind_valid_event_chain() {
+    let (_temp, path, mut store, project, goal) = setup();
+    let original = store.revise_goal_draft(project, goal.id, 1,
+        "approved-for-draft-only", "source:revision-two").unwrap();
+    assert_eq!(original.revision, 2);
+    store.verify_integrity().unwrap();
+    drop(store);
+
+    // These two SQL changes deliberately keep the Goal's current materialized
+    // fields equal to its latest immutable revision. Legacy relationship
+    // checks and original idempotency fingerprints would still pass.
+    let raw = Connection::open(&path).unwrap();
+    raw.execute_batch("DROP TRIGGER protect_goal_revision_update;").unwrap();
+    raw.execute("UPDATE goals SET title='forged-revision-two' WHERE id=?1",
+        params![goal.id.to_string()]).unwrap();
+    raw.execute("UPDATE goal_revisions SET title='forged-revision-two'
+                 WHERE goal_id=?1 AND revision=2",
+        params![goal.id.to_string()]).unwrap();
+    raw.execute_batch(
+        "CREATE TRIGGER protect_goal_revision_update
+         BEFORE UPDATE ON goal_revisions
+         BEGIN SELECT RAISE(ABORT,'append-only'); END;"
+    ).unwrap();
+    drop(raw);
+
+    let raw = Connection::open(&path).unwrap();
+    let remaining_event_count: i64 = raw.query_row(
+        "SELECT COUNT(*) FROM events WHERE project_id=?1",
+        params![project.to_string()], |r| r.get(0),
+    ).unwrap();
+    assert!(remaining_event_count >= 3);
+    drop(raw);
+    assert!(matches!(
+        Store::open(&path),
+        Err(Error::IntegrityFailure("revision content differs from audit witness"))
+    ));
+}
+
+#[test]
+fn t82_work_item_latest_title_forgery_is_detected_on_reopen() {
+    let (_temp, path, mut store, project, goal) = setup();
+    let work = store.create_work_item(project, goal.id, 1,
+        "original-work", "t82-work").unwrap();
+    let revised = store.revise_work_item_draft(project, work.id, 1, 1,
+        "real-revision-two").unwrap();
+    assert_eq!(revised.revision, 2);
+    store.verify_integrity().unwrap();
+    drop(store);
+
+    let raw = Connection::open(&path).unwrap();
+    raw.execute_batch("DROP TRIGGER protect_work_item_revision_update;").unwrap();
+    raw.execute("UPDATE work_items SET title='forged-work-title' WHERE id=?1",
+        params![work.id.to_string()]).unwrap();
+    raw.execute(
+        "UPDATE work_item_revisions SET title='forged-work-title'
+         WHERE work_item_id=?1 AND revision=2",
+        params![work.id.to_string()],
+    ).unwrap();
+    raw.execute_batch(
+        "CREATE TRIGGER protect_work_item_revision_update
+         BEFORE UPDATE ON work_item_revisions
+         BEGIN SELECT RAISE(ABORT,'append-only'); END;"
+    ).unwrap();
+    drop(raw);
+    assert!(matches!(
+        Store::open(&path),
+        Err(Error::IntegrityFailure("revision content differs from audit witness"))
+    ));
+}
+
+#[test]
+fn t83_legacy_revision_without_title_witness_stays_recoverable() {
+    use sha2::{Digest, Sha256};
+
+    let (_temp, path, mut store, project, goal) = setup();
+    store.revise_goal_draft(project, goal.id, 1,
+        "historical-goal-revision", "source:old-revision").unwrap();
+    let prior = store.events(project).unwrap().pop().unwrap();
+    assert_eq!(prior.event_kind, "GOAL_DRAFT_REVISED");
+    let mut payload:serde_json::Value=serde_json::from_str(&prior.payload_json).unwrap();
+    payload.as_object_mut().unwrap().remove("wk03_revision_v1");
+    payload.as_object_mut().unwrap().remove("title");
+    let old_payload = payload.to_string();
+    let mut hasher = Sha256::new();
+    let project_key = project.to_string();
+    for field in [
+        prior.previous_digest.as_str(),project_key.as_str(),
+        prior.object_kind.as_str(),prior.object_id.as_str(),
+        prior.event_kind.as_str(),old_payload.as_str(),
+    ] {
+        hasher.update((field.len() as u64).to_be_bytes());
+        hasher.update(field.as_bytes());
+    }
+    let legacy_digest=format!("{:x}",hasher.finalize());
+    drop(store);
+
+    let raw=Connection::open(&path).unwrap();
+    raw.execute_batch("DROP TRIGGER protect_event_update;").unwrap();
+    raw.execute(
+        "UPDATE events SET payload_json=?1,digest=?2 WHERE seq=?3",
+        params![old_payload,legacy_digest,prior.seq],
+    ).unwrap();
+    raw.execute_batch(
+        "CREATE TRIGGER protect_event_update BEFORE UPDATE ON events
+         BEGIN SELECT RAISE(ABORT,'append-only'); END;"
+    ).unwrap();
+    drop(raw);
+
+    let recovered=Store::open(&path).unwrap();
+    recovered.verify_integrity().unwrap();
+    assert_eq!(recovered.goal(project,goal.id).unwrap().title,
+        "historical-goal-revision");
+}
+
+#[test]
+fn t84_intermediate_goal_revision_content_must_match_its_own_event() {
+    let (_temp,path,mut store,project,goal)=setup();
+    store.revise_goal_draft(project,goal.id,1,"revision-two","source:r2").unwrap();
+    store.revise_goal_draft(project,goal.id,2,"revision-three","source:r3").unwrap();
+    store.verify_integrity().unwrap();
+    drop(store);
+
+    let raw=Connection::open(&path).unwrap();
+    raw.execute_batch("DROP TRIGGER protect_goal_revision_update;").unwrap();
+    raw.execute(
+        "UPDATE goal_revisions SET source_ref='source:forged'
+         WHERE goal_id=?1 AND revision=2",
+        params![goal.id.to_string()],
+    ).unwrap();
+    raw.execute_batch(
+        "CREATE TRIGGER protect_goal_revision_update BEFORE UPDATE ON goal_revisions
+         BEGIN SELECT RAISE(ABORT,'append-only'); END;"
+    ).unwrap();
+    drop(raw);
+    assert!(matches!(
+        Store::open(&path),
+        Err(Error::IntegrityFailure("revision content differs from audit witness"))
+    ));
+}
+
+#[test]
 fn t19_memory_database_cannot_masquerade_as_a_durable_wal_store() {
     let result=Store::initialize(":memory:");
     assert!(matches!(
