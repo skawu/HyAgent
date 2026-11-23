@@ -1236,6 +1236,40 @@ fn t78_directory_cannot_be_treated_as_an_authority_sqlite_file() {
     ));
 }
 
+#[cfg(unix)]
+#[test]
+fn t79_hard_link_alias_cannot_open_a_second_name_for_one_wal_database() {
+    let (temp, path, store, project, goal) = setup();
+    // Unlike a symlink, both names are ordinary regular files, but they
+    // share one inode while SQLite derives separate WAL/-shm sidecar names.
+    let alias = temp.path().join("same-inode-different-authority.sqlite");
+    std::fs::hard_link(&path, &alias).unwrap();
+    use std::os::unix::fs::MetadataExt;
+    assert_eq!(std::fs::metadata(&path).unwrap().ino(),
+               std::fs::metadata(&alias).unwrap().ino());
+    assert_eq!(std::fs::metadata(&path).unwrap().nlink(), 2);
+    assert!(matches!(
+        Store::open(&alias),
+        Err(Error::InvalidInput(
+            "Authority database must not have hard-link aliases"
+        ))
+    ));
+    assert!(matches!(
+        Store::open(&path),
+        Err(Error::InvalidInput(
+            "Authority database must not have hard-link aliases"
+        ))
+    ));
+
+    // Removing the untrusted alias restores the original file's single name.
+    std::fs::remove_file(&alias).unwrap();
+    assert_eq!(std::fs::metadata(&path).unwrap().nlink(), 1);
+    assert_eq!(store.goal(project, goal.id).unwrap().id, goal.id);
+    store.verify_integrity().unwrap();
+    drop(store);
+    Store::open(&path).unwrap().verify_integrity().unwrap();
+}
+
 #[test]
 fn t19_memory_database_cannot_masquerade_as_a_durable_wal_store() {
     let result=Store::initialize(":memory:");
