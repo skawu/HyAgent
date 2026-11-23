@@ -51,6 +51,28 @@ pub struct Store {
     conn: Connection,
 }
 
+/// Refuse a redirected parent before initialize() CREATE_NEW can leave a
+/// database file in an unintended location. This preflight is deliberately
+/// conservative and does not claim to defeat concurrent path swapping:
+/// deployments must restrict write access to every ancestor directory.
+fn reject_initializer_symlink_components(path: &Path) -> Result<()> {
+    let mut prefix = std::path::PathBuf::new();
+    for component in path.components() {
+        prefix.push(component.as_os_str());
+        match std::fs::symlink_metadata(&prefix) {
+            Ok(metadata) if metadata.file_type().is_symlink() => {
+                return Err(Error::InvalidInput(
+                    "New authority path must not traverse a symbolic link"
+                ));
+            }
+            Ok(_) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(Error::Io(error)),
+        }
+    }
+    Ok(())
+}
+
 /// Atomically create a new local authority file without exposing it to
 /// unrelated OS users on Unix. On Windows the containing directory's ACL
 /// remains the access-control authority; that must be validated on Windows.
@@ -695,6 +717,7 @@ impl Store {
         if path==Path::new(":memory:") {
             return Err(Error::InvalidInput("in-memory database is not a durable Store"));
         }
+        reject_initializer_symlink_components(path)?;
         let file=create_private_new_file(path)?;
         drop(file);
         Self::open_internal(path,true)
