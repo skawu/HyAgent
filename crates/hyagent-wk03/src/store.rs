@@ -462,6 +462,120 @@ fn verify_decision_source_witness(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// GrantReference is never a permit. Its original decision and scope are
+/// still facts: an offline rewrite must not change an unverified reference
+/// into a different grant claim. V3 legacy GoalRevision NULL remains UNKNOWN.
+fn verify_grant_reference_witness(conn: &Connection) -> Result<()> {
+    const MISMATCH: Error =
+        Error::IntegrityFailure("GrantReference differs from creation event");
+    let mut stmt=conn.prepare(
+        "SELECT e.payload_json,g.goal_id,g.decision_id,g.goal_revision,g.scope_digest
+         FROM events e JOIN grant_records g ON g.id=e.object_id
+           AND g.project_id=e.project_id
+         WHERE e.event_kind='GRANT_REFERENCE_UNVERIFIED'"
+    )?;
+    let mut rows=stmt.query([])?;
+    while let Some(row)=rows.next()? {
+        let raw:String=row.get(0)?;
+        let goal:String=row.get(1)?;
+        let decision:String=row.get(2)?;
+        let revision:Option<i64>=row.get(3)?;
+        let scope:String=row.get(4)?;
+        let payload:serde_json::Value=
+            serde_json::from_str(&raw).map_err(|_|MISMATCH)?;
+        let marker=payload.get("wk03_grant_v1");
+        let strict=marker.is_some();
+        if strict && marker.and_then(|v|v.as_bool())!=Some(true) {
+            return Err(MISMATCH);
+        }
+        if (strict || payload.get("goal_id").is_some())
+            && payload.get("goal_id").and_then(|v|v.as_str())!=Some(goal.as_str()) {
+            return Err(MISMATCH);
+        }
+        if (strict || payload.get("decision_id").is_some())
+            && payload.get("decision_id").and_then(|v|v.as_str())!=Some(decision.as_str()) {
+            return Err(MISMATCH);
+        }
+        if (strict || payload.get("scope_digest").is_some())
+            && payload.get("scope_digest").and_then(|v|v.as_str())!=Some(scope.as_str()) {
+            return Err(MISMATCH);
+        }
+        if let Some(recorded)=revision {
+            if (strict || payload.get("goal_revision").is_some())
+                && payload.get("goal_revision").and_then(|v|v.as_i64())!=Some(recorded) {
+                return Err(MISMATCH);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Evidence is an unverified claim, not a validated external result. New
+/// entries record the claimed digest, parent Goal and optional Attempt in the
+/// Event. Old events are checked only for fields that existed in their record.
+fn verify_evidence_creation_witness(conn: &Connection) -> Result<()> {
+    const MISMATCH: Error =
+        Error::IntegrityFailure("Evidence provenance differs from creation event");
+    let mut stmt=conn.prepare(
+        "SELECT e.payload_json,v.goal_id,v.goal_revision,v.attempt_id,
+                v.source_kind,v.source_ref,v.claimed_digest
+         FROM events e JOIN evidence v ON v.id=e.object_id
+           AND v.project_id=e.project_id
+         WHERE e.event_kind='EVIDENCE_UNVERIFIED'"
+    )?;
+    let mut rows=stmt.query([])?;
+    while let Some(row)=rows.next()? {
+        let raw:String=row.get(0)?;
+        let goal:String=row.get(1)?;
+        let revision:Option<i64>=row.get(2)?;
+        let attempt:Option<String>=row.get(3)?;
+        let kind:String=row.get(4)?;
+        let source:String=row.get(5)?;
+        let digest:String=row.get(6)?;
+        let payload:serde_json::Value=
+            serde_json::from_str(&raw).map_err(|_|MISMATCH)?;
+        let marker=payload.get("wk03_evidence_v1");
+        let strict=marker.is_some();
+        if strict && marker.and_then(|v|v.as_bool())!=Some(true) {
+            return Err(MISMATCH);
+        }
+        if (strict || payload.get("goal_id").is_some())
+            && payload.get("goal_id").and_then(|v|v.as_str())!=Some(goal.as_str()) {
+            return Err(MISMATCH);
+        }
+        if (strict || payload.get("source_kind").is_some())
+            && payload.get("source_kind").and_then(|v|v.as_str())!=Some(kind.as_str()) {
+            return Err(MISMATCH);
+        }
+        if (strict || payload.get("source_ref").is_some())
+            && payload.get("source_ref").and_then(|v|v.as_str())!=Some(source.as_str()) {
+            return Err(MISMATCH);
+        }
+        if (strict || payload.get("claimed_digest").is_some())
+            && payload.get("claimed_digest").and_then(|v|v.as_str())!=Some(digest.as_str()) {
+            return Err(MISMATCH);
+        }
+        if strict || payload.get("attempt_id").is_some() {
+            let claimed=payload.get("attempt_id").ok_or(MISMATCH)?;
+            let claimed_attempt=match claimed {
+                serde_json::Value::Null => None,
+                serde_json::Value::String(id) => Some(id.as_str()),
+                _ => return Err(MISMATCH),
+            };
+            if claimed_attempt!=attempt.as_deref() {
+                return Err(MISMATCH);
+            }
+        }
+        if let Some(recorded)=revision {
+            if (strict || payload.get("goal_revision").is_some())
+                && payload.get("goal_revision").and_then(|v|v.as_i64())!=Some(recorded) {
+                return Err(MISMATCH);
+            }
+        }
+    }
+    Ok(())
+}
+
 /// An append-only digest alone does not make an arbitrary Event a valid
 /// engineering fact. Unknown kinds (including anything claiming approval)
 /// and known kinds bound to nonexistent/wrongly-typed objects are refused
@@ -786,6 +900,8 @@ fn validate_migrated_image(tx: &Transaction<'_>) -> Result<()> {
     verify_attempt_creation_witness(tx)?;
     verify_effect_intent_creation_witness(tx)?;
     verify_decision_source_witness(tx)?;
+    verify_grant_reference_witness(tx)?;
+    verify_evidence_creation_witness(tx)?;
     verify_project_creation_witness(tx)?;
     verify_creation_audit_links(tx)?;
     let projects={
@@ -1160,6 +1276,8 @@ impl Store {
         verify_attempt_creation_witness(&self.conn)?;
         verify_effect_intent_creation_witness(&self.conn)?;
         verify_decision_source_witness(&self.conn)?;
+        verify_grant_reference_witness(&self.conn)?;
+        verify_evidence_creation_witness(&self.conn)?;
         verify_project_creation_witness(&self.conn)?;
         verify_creation_audit_links(&self.conn)?;
 
@@ -1989,7 +2107,8 @@ impl Store {
         )?;
         append_event(&tx,project,"GrantRecord",&id.to_string(),"GRANT_REFERENCE_UNVERIFIED",
             &json!({"decision_id":decision.to_string(),
-                "goal_revision":bound_revision,"scope_digest":scope_digest}).to_string())?;
+                "goal_revision":bound_revision,"scope_digest":scope_digest,
+                "goal_id":goal.to_string(),"wk03_grant_v1":true}).to_string())?;
         tx.commit()?;
         Ok(id)
     }
@@ -2035,7 +2154,9 @@ impl Store {
         )?;
         append_event(&tx,project,"Evidence",&id.to_string(),"EVIDENCE_UNVERIFIED",
             &json!({"goal_revision":evidence_revision,
-                "source_kind":source_kind,"source_ref":source_ref}).to_string())?;
+                "source_kind":source_kind,"source_ref":source_ref,
+                "goal_id":goal.to_string(),"attempt_id":attempt.map(|x|x.to_string()),
+                "claimed_digest":claimed_digest,"wk03_evidence_v1":true}).to_string())?;
         tx.commit()?;
         Ok(id)
     }
