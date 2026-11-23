@@ -624,6 +624,86 @@ fn t60_unversioned_mutating_trigger_blocks_recovery_and_backup() {
 }
 
 #[test]
+fn t61_rejected_proposal_details_survive_reopen_without_promoting_them() {
+    let (_temp, path, mut store, project, goal) = setup();
+    assert!(matches!(
+        store.register_goal(project, "changed-key-request", "source:original",
+            "owner:team", "goal-create-1"),
+        Err(Error::IdempotencyConflict)
+    ));
+    store.revise_goal_draft(project, goal.id, 1,
+        "legitimate-update", "source:new").unwrap();
+    assert!(matches!(
+        store.revise_goal_draft(project, goal.id, 1,
+            "stale-proposal", "source:rejected"),
+        Err(Error::RevisionConflict{..})
+    ));
+    assert_eq!(store.rejection_count(project).unwrap(), 2);
+    drop(store);
+
+    let reopened = Store::open(&path).unwrap();
+    let rejections = reopened.rejected_proposals(project, None, 10).unwrap();
+    assert_eq!(rejections.len(), 2);
+    assert!(rejections.iter().all(|r| r.project_id == project));
+    let idem = rejections.iter()
+        .find(|r| r.reason == "IDEMPOTENCY_KEY_REUSE").unwrap();
+    assert_eq!(idem.object_kind, "Goal");
+    assert!(idem.payload_json.contains("changed-key-request"));
+    let stale = rejections.iter()
+        .find(|r| r.reason == "STALE_REVISION").unwrap();
+    assert_eq!(stale.object_id, goal.id.to_string());
+    assert!(stale.payload_json.contains("stale-proposal"));
+    assert!(stale.payload_json.contains("current_revision"));
+    assert!(reopened.rejected_proposals(project, None, 10).unwrap()
+        .iter().all(|r| r.reason != "APPROVED"));
+    reopened.verify_integrity().unwrap();
+}
+
+#[test]
+fn t62_rejection_readback_pages_are_stable_and_project_isolated() {
+    use std::collections::BTreeSet;
+    let (_temp, path, mut store, project, _goal) = setup();
+    for n in 0..9 {
+        assert!(matches!(
+            store.register_goal(project, &format!("different-{n}"),
+                "source:human-1", "owner:team", "goal-create-1"),
+            Err(Error::IdempotencyConflict)
+        ));
+    }
+    let foreign = store.create_project("foreign-project").unwrap();
+    assert_eq!(store.rejection_count(project).unwrap(), 9);
+    drop(store);
+
+    let reopened = Store::open(&path).unwrap();
+    let mut visited = BTreeSet::new();
+    let mut cursor = None;
+    loop {
+        let page = reopened.rejected_proposals(project, cursor, 2).unwrap();
+        if page.is_empty() { break; }
+        for record in &page {
+            assert_eq!(record.project_id, project);
+            assert!(visited.insert(record.id), "duplicate rejection across pages");
+        }
+        cursor = page.last().map(|r| r.id);
+    }
+    assert_eq!(visited.len(), 9);
+    assert!(reopened.rejected_proposals(foreign.id, None, 2).unwrap().is_empty());
+    assert!(matches!(
+        reopened.rejected_proposals(foreign.id, cursor, 2),
+        Err(Error::NotFound("RejectedProposal cursor"))
+    ));
+    assert!(matches!(
+        reopened.rejected_proposals(project, None, 0),
+        Err(Error::InvalidInput(_))
+    ));
+    assert!(matches!(
+        reopened.rejected_proposals(project, None, 501),
+        Err(Error::InvalidInput(_))
+    ));
+    reopened.verify_integrity().unwrap();
+}
+
+#[test]
 fn t19_memory_database_cannot_masquerade_as_a_durable_wal_store() {
     let result=Store::initialize(":memory:");
     assert!(matches!(
