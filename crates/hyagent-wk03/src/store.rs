@@ -2443,6 +2443,12 @@ impl Store {
             return Err(Error::InvalidInput("Backup destination already exists"));
         }
         let parent=destination.parent().unwrap_or_else(||Path::new("."));
+        // Backup is an external filesystem side effect even though it is not
+        // Agent dispatch. A symlinked parent can redirect sensitive engineering
+        // history to a different directory before VACUUM INTO is attempted.
+        // Refuse before reserving ANY staging file. The preflight is not a
+        // substitute for protected parent directories against TOCTOU attacks.
+        reject_initializer_symlink_components(parent)?;
         // Reserve the staging name exclusively; never use a shared predictable
         // path that could resolve to another project's file or a symlink.
         let mut reserved=None;
