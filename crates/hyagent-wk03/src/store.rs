@@ -118,6 +118,19 @@ fn verify_append_only_guards(conn: &Connection) -> Result<()> {
     if count != 20 {
         return Err(Error::IntegrityFailure("append-only trigger set incomplete"));
     }
+    // Only the 20 versioned immutable-record guards are authorized. An extra
+    // trigger can silently rewrite mutable project/goal fields during otherwise
+    // valid Store transactions, bypassing the expected event semantics.
+    let all_triggers: i64 = conn.query_row(
+        "SELECT COUNT(*) FROM sqlite_master WHERE type='trigger'",
+        [],
+        |row| row.get(0),
+    )?;
+    if all_triggers != 20 {
+        return Err(Error::IntegrityFailure(
+            "unexpected SQLite trigger outside versioned schema"
+        ));
+    }
 
     // SQLite retains the original CREATE TRIGGER SQL in sqlite_master.
     // Only insignificant ASCII whitespace and keyword case may vary.
