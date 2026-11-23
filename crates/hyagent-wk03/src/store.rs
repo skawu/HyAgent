@@ -1738,19 +1738,38 @@ impl Store {
     }
 
     pub fn verify_event_chain(&self,project:ProjectId)->Result<usize> {
-        let mut prev="GENESIS".to_string();
-        let events=self.events(project)?;
-        for e in &events {
+        // Verification must not materialize the full audit ledger in memory.
+        // Keep events() as an explicit readback API, but stream rows during
+        // open/recovery/backup integrity checking. The same per-project digest
+        // contract and ordered sequence are verified on every record.
+        self.project(project)?;
+        let project_key=project.to_string();
+        let mut stmt=self.conn.prepare(
+            "SELECT seq,object_kind,object_id,event_kind,payload_json,
+                    previous_digest,digest FROM events
+             WHERE project_id=?1 ORDER BY seq"
+        )?;
+        let mut rows=stmt.query(params![&project_key])?;
+        let mut previous=String::from("GENESIS");
+        let mut count=0usize;
+        while let Some(row)=rows.next()? {
+            let seq:i64=row.get(0)?;
+            let kind:String=row.get(1)?;
+            let object_id:String=row.get(2)?;
+            let event_kind:String=row.get(3)?;
+            let payload:String=row.get(4)?;
+            let prior:String=row.get(5)?;
+            let digest:String=row.get(6)?;
             let expected=digest_fields(&[
-                &prev,&project.to_string(),&e.object_kind,&e.object_id,
-                &e.event_kind,&e.payload_json,
+                &previous,&project_key,&kind,&object_id,&event_kind,&payload,
             ]);
-            if e.previous_digest!=prev || e.digest!=expected {
-                return Err(Error::AuditMismatch(e.seq));
+            if prior!=previous || digest!=expected {
+                return Err(Error::AuditMismatch(seq));
             }
-            prev=e.digest.clone();
+            previous=digest;
+            count+=1;
         }
-        Ok(events.len())
+        Ok(count)
     }
 
     pub fn rejection_count(&self,project:ProjectId)->Result<i64> {
