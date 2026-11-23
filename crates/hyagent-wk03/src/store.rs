@@ -876,7 +876,7 @@ fn append_event_at(
     ).optional()?;
     let prev = previous.unwrap_or_else(|| "GENESIS".to_string());
     let digest = digest_fields(&[
-        &prev, &project_key, object_kind, object_id, event_kind, payload,
+        &prev, &project_key, object_kind, object_id, event_kind, &payload,
     ]);
     tx.execute(
         "INSERT INTO events (id,project_id,object_kind,object_id,event_kind,payload_json,previous_digest,digest,created_at_ms)
