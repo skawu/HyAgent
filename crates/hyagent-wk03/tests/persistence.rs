@@ -1872,6 +1872,59 @@ fn t95_hash_valid_unknown_or_unowned_events_are_not_engineering_facts() {
 }
 
 #[test]
+fn t96_replay_receipt_rewrite_cannot_change_attempt_retry_predecessor() {
+    use sha2::{Digest,Sha256};
+    let (_temp,path,mut store,project,goal)=setup();
+    let work=store.create_work_item(project,goal.id,1,"retry chain","t96-work").unwrap();
+    let a=store.create_attempt(project,work.id,None,"t96-a").unwrap();
+    let b=store.create_attempt(project,work.id,None,"t96-b").unwrap();
+    let c=store.create_attempt(project,work.id,Some(a.id),"t96-c").unwrap();
+    store.verify_integrity().unwrap();
+    let project_key=project.to_string();
+    let work_key=work.id.to_string();
+    let b_key=b.id.to_string();
+    let c_key=c.id.to_string();
+    let mut h=Sha256::new();
+    for field in [
+        project_key.as_str(),work_key.as_str(),"1",b_key.as_str(),
+    ] {
+        h.update((field.len() as u64).to_be_bytes());
+        h.update(field.as_bytes());
+    }
+    let forged_fingerprint=format!("{:x}",h.finalize());
+    drop(store);
+
+    // Both predecessors belong to the SAME WorkItem, so the original
+    // relationship and scope checks remain valid. Coordinate the mutation
+    // with the idempotency receipt to evade the original fingerprint check.
+    let raw=Connection::open(&path).unwrap();
+    raw.execute_batch(
+        "DROP TRIGGER protect_attempt_update;
+         DROP TRIGGER protect_idempotency_update;"
+    ).unwrap();
+    raw.execute("UPDATE attempts SET predecessor_id=?1 WHERE id=?2",
+        params![b_key,c_key]).unwrap();
+    raw.execute(
+        "UPDATE idempotency SET fingerprint=?1
+         WHERE project_id=?2 AND operation='ATTEMPT' AND object_id=?3",
+        params![forged_fingerprint,project_key,c.id.to_string()],
+    ).unwrap();
+    raw.execute_batch(
+        "CREATE TRIGGER protect_attempt_update BEFORE UPDATE ON attempts
+         BEGIN SELECT RAISE(ABORT,'append-only'); END;
+         CREATE TRIGGER protect_idempotency_update BEFORE UPDATE ON idempotency
+         BEGIN SELECT RAISE(ABORT,'append-only'); END;"
+    ).unwrap();
+    drop(raw);
+    assert!(matches!(
+        Store::open(&path),
+        Err(Error::IntegrityFailure(
+            "Attempt provenance differs from creation event"
+        ))
+    ));
+}
+
+#[test]
 fn t19_memory_database_cannot_masquerade_as_a_durable_wal_store() {
     let result=Store::initialize(":memory:");
     assert!(matches!(
