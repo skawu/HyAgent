@@ -1925,6 +1925,62 @@ fn t96_replay_receipt_rewrite_cannot_change_attempt_retry_predecessor() {
 }
 
 #[test]
+fn t97_effect_intent_exact_scope_cannot_be_rewritten_with_replay_receipt() {
+    use sha2::{Digest,Sha256};
+    let (_temp,path,mut store,project,goal)=setup();
+    let work=store.create_work_item(project,goal.id,1,"intent work","t97-work").unwrap();
+    let attempt=store.create_attempt(project,work.id,None,"t97-attempt").unwrap();
+    let intent=store.record_effect_intent(
+        project,goal.id,attempt.id,"t97-intent","scope:original"
+    ).unwrap();
+    store.verify_integrity().unwrap();
+    let scope="scope:forged-external-write";
+    let project_key=project.to_string();
+    let goal_key=goal.id.to_string();
+    let attempt_key=attempt.id.to_string();
+    let mut hash=Sha256::new();
+    for field in [
+        project_key.as_str(),goal_key.as_str(),"1",attempt_key.as_str(),scope,
+    ] {
+        hash.update((field.len() as u64).to_be_bytes());
+        hash.update(field.as_bytes());
+    }
+    let matching_forged_receipt=format!("{:x}",hash.finalize());
+    drop(store);
+
+    // Corrupt BOTH the immutable local intent and replay receipt in the same
+    // permitted project; all old scope, FK and fingerprint checks agree,
+    // but the non-executing creation Event still records the original scope.
+    let raw=Connection::open(&path).unwrap();
+    raw.execute_batch(
+        "DROP TRIGGER protect_intent_update;
+         DROP TRIGGER protect_idempotency_update;"
+    ).unwrap();
+    raw.execute(
+        "UPDATE effect_intents SET scope_digest=?1 WHERE id=?2",
+        params![scope,intent.id.to_string()],
+    ).unwrap();
+    raw.execute(
+        "UPDATE idempotency SET fingerprint=?1
+         WHERE project_id=?2 AND operation='EFFECT_INTENT' AND object_id=?3",
+        params![matching_forged_receipt,project_key,intent.id.to_string()],
+    ).unwrap();
+    raw.execute_batch(
+        "CREATE TRIGGER protect_intent_update BEFORE UPDATE ON effect_intents
+         BEGIN SELECT RAISE(ABORT,'append-only'); END;
+         CREATE TRIGGER protect_idempotency_update BEFORE UPDATE ON idempotency
+         BEGIN SELECT RAISE(ABORT,'append-only'); END;"
+    ).unwrap();
+    drop(raw);
+    assert!(matches!(
+        Store::open(&path),
+        Err(Error::IntegrityFailure(
+            "EffectIntent scope differs from creation event"
+        ))
+    ));
+}
+
+#[test]
 fn t19_memory_database_cannot_masquerade_as_a_durable_wal_store() {
     let result=Store::initialize(":memory:");
     assert!(matches!(
