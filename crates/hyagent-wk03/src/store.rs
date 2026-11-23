@@ -608,6 +608,25 @@ impl Store {
     }
 
     fn open_internal(path: &Path, initializing: bool) -> Result<Self> {
+        // SQLite follows a symlink at the final path component. Silently
+        // opening another engineering authority's file through an alias can
+        // violate the caller's explicit data-location choice, even though
+        // both database images are individually valid. Refuse non-regular
+        // files and final-component symlinks before SQLite can alter WAL.
+        // This is a defensive preflight, NOT a TOCTOU-safe file handle
+        // binding: concurrent filesystem adversaries need OS-level sandboxing.
+        match std::fs::symlink_metadata(path) {
+            Ok(metadata) if !metadata.file_type().is_file() => {
+                return Err(Error::InvalidInput(
+                    "Authority database path must be a regular file, not a symlink"
+                ));
+            }
+            Ok(_) => {}
+            // Preserve the existing SQLite NotFound error contract: open()
+            // must never create a missing engineering history.
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(Error::Io(error)),
+        }
         let mut conn = Connection::open_with_flags(
             path,OpenFlags::SQLITE_OPEN_READ_WRITE,
         )?;
