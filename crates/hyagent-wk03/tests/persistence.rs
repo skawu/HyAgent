@@ -1786,7 +1786,8 @@ fn t94_legacy_goal_creation_without_title_witness_remains_recoverable() {
     let mut content:serde_json::Value=
         serde_json::from_str(&prior.payload_json).unwrap();
     for key in ["title","wk03_creation_v1",
-                "idempotency_key","wk03_replay_key_v1"] {
+                "idempotency_key","idempotency_key_digest",
+                "wk03_replay_key_v1"] {
         content.as_object_mut().unwrap().remove(key);
     }
     let legacy_payload=content.to_string();
