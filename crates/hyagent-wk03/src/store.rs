@@ -416,7 +416,7 @@ fn verify_decision_source_witness(conn: &Connection) -> Result<()> {
     const MISMATCH: Error =
         Error::IntegrityFailure("Decision source differs from creation event");
     let mut stmt=conn.prepare(
-        "SELECT e.payload_json,d.goal_id,d.goal_revision,d.source_ref
+        "SELECT e.payload_json,d.goal_id,d.goal_revision,d.source_ref,d.kind
          FROM events e JOIN decisions d ON d.id=e.object_id
            AND d.project_id=e.project_id
          WHERE e.event_kind='DECISION_SOURCE_UNVERIFIED'"
@@ -427,20 +427,35 @@ fn verify_decision_source_witness(conn: &Connection) -> Result<()> {
         let goal:String=row.get(1)?;
         let revision:Option<i64>=row.get(2)?;
         let source:String=row.get(3)?;
+        let kind:String=row.get(4)?;
         let payload:serde_json::Value=
             serde_json::from_str(&raw).map_err(|_|MISMATCH)?;
-        if payload.get("goal_id").and_then(|v|v.as_str())!=Some(goal.as_str())
-            || payload.get("source_ref").and_then(|v|v.as_str())!=Some(source.as_str())
+        let marker=payload.get("wk03_decision_v1");
+        let strict=marker.is_some();
+        if strict && marker.and_then(|v|v.as_bool())!=Some(true) {
+            return Err(MISMATCH);
+        }
+        // Older decision Events may not have all present-day provenance
+        // fields. Check every field actually present, but do not falsely
+        // invent absent historical claims or UNKNOWN revision provenance.
+        if (strict || payload.get("goal_id").is_some())
+            && payload.get("goal_id").and_then(|v|v.as_str())!=Some(goal.as_str())
         {
             return Err(MISMATCH);
         }
-        // Earlier schema revisions had no GoalRevision provenance. A NULL
-        // decision binding stays UNKNOWN rather than taking the current Goal.
-        if let Some(recorded_revision)=payload.get("goal_revision").and_then(|v|v.as_i64()) {
-            if let Some(stored_revision)=revision {
-                if recorded_revision!=stored_revision {
-                    return Err(MISMATCH);
-                }
+        if (strict || payload.get("source_ref").is_some())
+            && payload.get("source_ref").and_then(|v|v.as_str())!=Some(source.as_str())
+        {
+            return Err(MISMATCH);
+        }
+        if strict && payload.get("kind").and_then(|v|v.as_str())!=Some(kind.as_str()) {
+            return Err(MISMATCH);
+        }
+        if let Some(stored_revision)=revision {
+            let claimed=payload.get("goal_revision").and_then(|v|v.as_i64());
+            if (strict || payload.get("goal_revision").is_some())
+                && claimed!=Some(stored_revision) {
+                return Err(MISMATCH);
             }
         }
     }
@@ -1922,7 +1937,7 @@ impl Store {
         )?;
         append_event(&tx,project,"Decision",&id.to_string(),"DECISION_SOURCE_UNVERIFIED",
             &json!({"goal_id":goal.to_string(),"goal_revision":goal_revision,
-                "source_ref":source_ref}).to_string())?;
+                "source_ref":source_ref,"kind":kind,"wk03_decision_v1":true}).to_string())?;
         tx.commit()?;
         Ok(id)
     }
