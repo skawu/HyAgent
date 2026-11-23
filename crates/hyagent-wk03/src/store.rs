@@ -204,25 +204,26 @@ fn verify_rejection_audit_links(conn: &Connection) -> Result<()> {
     // intentionally has no content-wide index on potentially large payloads:
     // verification uses two linear scans and in-memory bounded-by-ledger
     // multisets, not quadratic nested scans as rejection history grows.
-    type RefusalFact = (String, String, String, String, String);
+    type RefusalFact = (String, String, String, String, String, i64);
     type LegacyKey = (String, String, String, String);
     const MISMATCH: Error =
         Error::IntegrityFailure("rejection provenance differs from audit event");
 
     let refusals: HashMap<String, RefusalFact> = {
         let mut stmt = conn.prepare(
-            "SELECT id,project_id,object_kind,object_id,reason,payload_json
+            "SELECT id,project_id,object_kind,object_id,reason,payload_json,created_at_ms
              FROM rejected_proposals"
         )?;
         let rows = stmt.query_map([], |r| Ok((
             r.get::<_, String>(0)?, r.get::<_, String>(1)?,
             r.get::<_, String>(2)?, r.get::<_, String>(3)?,
             r.get::<_, String>(4)?, r.get::<_, String>(5)?,
+            r.get::<_, i64>(6)?,
         )))?;
         let mut records = HashMap::new();
         for row in rows {
-            let (id, project, kind, object, reason, payload) = row?;
-            if records.insert(id, (project, kind, object, reason, payload)).is_some() {
+            let (id, project, kind, object, reason, payload, created_at_ms) = row?;
+            if records.insert(id, (project, kind, object, reason, payload, created_at_ms)).is_some() {
                 return Err(MISMATCH);
             }
         }
@@ -243,16 +244,26 @@ fn verify_rejection_audit_links(conn: &Connection) -> Result<()> {
             let (project, kind, object, witness) = row?;
             let document: serde_json::Value =
                 serde_json::from_str(&witness).map_err(|_| MISMATCH)?;
-            if let Some(binding) = document.get("wk03_rejection_v1") {
+            // V2 binds the persisted refusal timestamp in addition to the
+            // V1 identity/reason/request fields. Older V1 witnesses genuinely
+            // lacked a time field, so preserve that historical uncertainty.
+            let binding = document.get("wk03_rejection_v2")
+                .map(|value| (value, true))
+                .or_else(|| document.get("wk03_rejection_v1")
+                    .map(|value| (value, false)));
+            if let Some((binding, has_bound_time)) = binding {
                 let id = binding.get("id").and_then(|v| v.as_str()).ok_or(MISMATCH)?;
                 let reason = binding.get("reason").and_then(|v| v.as_str()).ok_or(MISMATCH)?;
                 let payload = binding.get("request_payload").and_then(|v| v.as_str())
                     .ok_or(MISMATCH)?;
-                let (stored_project, stored_kind, stored_object, stored_reason, stored_payload) =
-                    refusals.get(id).ok_or(MISMATCH)?;
+                let (stored_project, stored_kind, stored_object, stored_reason,
+                     stored_payload, stored_ms) = refusals.get(id).ok_or(MISMATCH)?;
                 if stored_project != &project || stored_kind != &kind ||
                     stored_object != &object || stored_reason.as_str() != reason ||
-                    stored_payload.as_str() != payload || !bound_ids.insert(id.to_owned())
+                    stored_payload.as_str() != payload ||
+                    (has_bound_time &&
+                     binding.get("created_at_ms").and_then(|v| v.as_i64()) != Some(*stored_ms)) ||
+                    !bound_ids.insert(id.to_owned())
                 {
                     return Err(MISMATCH);
                 }
@@ -265,7 +276,7 @@ fn verify_rejection_audit_links(conn: &Connection) -> Result<()> {
     // Legacy rejection events predate the ID/reason witness. Verify the exact
     // multiset of their recorded (project, kind, object, request_payload)
     // tuples, but do not claim that their reasons are independently proven.
-    for (id, (project, kind, object, _reason, payload)) in refusals {
+    for (id, (project, kind, object, _reason, payload, _created_at_ms)) in refusals {
         if bound_ids.contains(&id) {
             continue;
         }
@@ -332,16 +343,18 @@ fn log_rejection(
     // that ID, the reason and the original request. Old events remain readable
     // with their historical raw-payload format; never invent legacy reasons.
     let rejection_id = uuid::Uuid::new_v4().to_string();
+    let created_at_ms = now_ms();
     tx.execute(
         "INSERT INTO rejected_proposals (id,project_id,object_kind,object_id,reason,payload_json,created_at_ms)
          VALUES (?1,?2,?3,?4,?5,?6,?7)",
         params![
             &rejection_id, project.to_string(), object_kind,
-            object_id, reason, payload, now_ms(),
+            object_id, reason, payload, created_at_ms,
         ],
     )?;
-    let witness = json!({"wk03_rejection_v1": {
-        "id": rejection_id, "reason": reason, "request_payload": payload
+    let witness = json!({"wk03_rejection_v2": {
+        "id": rejection_id, "reason": reason, "request_payload": payload,
+        "created_at_ms": created_at_ms
     }}).to_string();
     append_event(tx, project, object_kind, object_id, "REJECTED_PROPOSAL", &witness)
 }
