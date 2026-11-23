@@ -1773,6 +1773,53 @@ fn t93_work_item_first_title_change_cannot_hide_behind_replay_fingerprint() {
 }
 
 #[test]
+fn t94_legacy_goal_creation_without_title_witness_remains_recoverable() {
+    use sha2::{Digest,Sha256};
+    let (_temp,path,store,project,goal)=setup();
+    let prior=store.events(project).unwrap().pop().unwrap();
+    assert_eq!(prior.event_kind,"GOAL_DRAFT_REGISTERED");
+    let mut content:serde_json::Value=
+        serde_json::from_str(&prior.payload_json).unwrap();
+    content.as_object_mut().unwrap().remove("title");
+    content.as_object_mut().unwrap().remove("wk03_creation_v1");
+    let legacy_payload=content.to_string();
+    let project_key=project.to_string();
+    let mut hash=Sha256::new();
+    for field in [
+        prior.previous_digest.as_str(),project_key.as_str(),
+        prior.object_kind.as_str(),prior.object_id.as_str(),
+        prior.event_kind.as_str(),legacy_payload.as_str(),
+    ] {
+        hash.update((field.len() as u64).to_be_bytes());
+        hash.update(field.as_bytes());
+    }
+    let digest=format!("{:x}",hash.finalize());
+    drop(store);
+    let raw=Connection::open(&path).unwrap();
+    raw.execute_batch("DROP TRIGGER protect_event_update;").unwrap();
+    raw.execute(
+        "UPDATE events SET payload_json=?1,digest=?2 WHERE seq=?3",
+        params![legacy_payload,digest,prior.seq],
+    ).unwrap();
+    raw.execute_batch(
+        "CREATE TRIGGER protect_event_update BEFORE UPDATE ON events
+         BEGIN SELECT RAISE(ABORT,'append-only'); END;"
+    ).unwrap();
+    drop(raw);
+
+    let mut recovered=Store::open(&path).unwrap();
+    recovered.verify_integrity().unwrap();
+    assert_eq!(recovered.goal(project,goal.id).unwrap().title,"stable goal");
+    // New records created after legacy recovery do receive a title witness.
+    let next=recovered.register_goal(project,"new after legacy recovery",
+        "source:new","owner:team","t94-key").unwrap();
+    let new_event=recovered.events(project).unwrap().pop().unwrap();
+    assert_eq!(new_event.object_id,next.id.to_string());
+    assert!(new_event.payload_json.contains("wk03_creation_v1"));
+    recovered.verify_integrity().unwrap();
+}
+
+#[test]
 fn t19_memory_database_cannot_masquerade_as_a_durable_wal_store() {
     let result=Store::initialize(":memory:");
     assert!(matches!(
