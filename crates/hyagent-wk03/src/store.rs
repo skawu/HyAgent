@@ -2106,6 +2106,23 @@ SELECT
          AND r.revision=g.revision AND r.title=g.title
          AND r.source_ref=g.source_ref AND r.owner_ref=g.owner_ref)
   )
+  -- Revision counts plus a latest-row match are insufficient to reject
+  -- a forged future-numbered historical row. Every historical revision must
+  -- lie at or below the current revision. Owner binding is immutable across
+  -- Goal revisions; WorkItem-to-Goal revision binding is immutable too.
+  OR EXISTS (
+    SELECT 1 FROM goal_revisions r JOIN goals g ON g.id=r.goal_id
+    LEFT JOIN goal_revisions first
+      ON first.goal_id=r.goal_id AND first.revision=1
+    WHERE r.revision>g.revision OR first.goal_id IS NULL
+       OR r.owner_ref<>first.owner_ref
+  )
+  OR EXISTS (
+    SELECT 1 FROM work_item_revisions r
+      JOIN work_items w ON w.id=r.work_item_id
+    WHERE r.revision>w.revision
+       OR r.goal_revision<>w.goal_revision
+  )
   OR EXISTS (
     SELECT 1 FROM work_items w JOIN goals g ON g.id=w.goal_id
     WHERE w.project_id<>g.project_id
