@@ -1981,6 +1981,36 @@ fn t97_effect_intent_exact_scope_cannot_be_rewritten_with_replay_receipt() {
 }
 
 #[test]
+fn t98_unverified_decision_source_must_remain_original_during_recovery() {
+    let (_temp,path,mut store,project,goal)=setup();
+    let decision=store.record_decision_source(
+        project,goal.id,"PROPOSED_APPROVAL","source:human-original"
+    ).unwrap();
+    store.verify_integrity().unwrap();
+    drop(store);
+
+    // This source is still UNVERIFIED, but changing it to a different alleged
+    // Human source would misattribute the engineering responsibility chain.
+    let raw=Connection::open(&path).unwrap();
+    raw.execute_batch("DROP TRIGGER protect_decision_update;").unwrap();
+    raw.execute(
+        "UPDATE decisions SET source_ref='human:forged-approval'
+         WHERE id=?1",params![decision.to_string()],
+    ).unwrap();
+    raw.execute_batch(
+        "CREATE TRIGGER protect_decision_update BEFORE UPDATE ON decisions
+         BEGIN SELECT RAISE(ABORT,'append-only'); END;"
+    ).unwrap();
+    drop(raw);
+    assert!(matches!(
+        Store::open(&path),
+        Err(Error::IntegrityFailure(
+            "Decision source differs from creation event"
+        ))
+    ));
+}
+
+#[test]
 fn t19_memory_database_cannot_masquerade_as_a_durable_wal_store() {
     let result=Store::initialize(":memory:");
     assert!(matches!(
