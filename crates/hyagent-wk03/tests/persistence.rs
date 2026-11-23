@@ -444,11 +444,10 @@ fn t56_v4_same_named_wrong_column_order_index_fails_recovery() {
 
 #[test]
 fn t57_physical_index_mismatch_is_rejected_even_when_quick_check_says_ok() {
-    let (_temp, path, mut store, _project, _goal) = setup();
+    let (temp, path, mut store, _project, _goal) = setup();
     for n in 0..32 {
         store.create_project(&format!("t57-different-project-{n:03}")).unwrap();
     }
-    drop(store);
 
     // This test intentionally corrupts a disposable SQLite fixture. Two
     // secondary indexes with different key contents exchange their rootpages.
@@ -488,6 +487,15 @@ fn t57_physical_index_mismatch_is_rejected_even_when_quick_check_says_ok() {
     assert_eq!(quick, "ok", "fixture must demonstrate quick_check blind spot");
     assert_ne!(full, "ok", "fixture must have a real index/table mismatch");
     drop(raw);
+    // Already-open stores must refuse to publish a backup of newly detected
+    // physical corruption, not merely reject subsequent open/recovery calls.
+    let backup = temp.path().join("t57-rejected-physical-backup.sqlite");
+    assert!(matches!(
+        store.backup_into(&backup),
+        Err(Error::IntegrityFailure("SQLite integrity_check failed"))
+    ));
+    assert!(!backup.exists());
+    drop(store);
     assert!(matches!(
         Store::open(&path),
         Err(Error::IntegrityFailure("SQLite integrity_check failed"))
