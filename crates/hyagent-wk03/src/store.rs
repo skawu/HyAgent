@@ -79,6 +79,69 @@ fn required(value: &str, message: &'static str) -> Result<()> {
     }
 }
 
+
+/**
+ * The count of protection triggers alone is not an integrity check: a missing
+ * guard could be replaced by a no-op trigger with the same protect_* prefix,
+ * leaving the count unchanged. Check each immutable table's UPDATE and DELETE
+ * guard against the actual versioned schema definition.
+ *
+ * This is a fail-closed local schema check, not protection against an OS/DB
+ * administrator who can rewrite both the database and its external evidence.
+ */
+fn verify_append_only_guards(conn: &Connection) -> Result<()> {
+    const PROTECTED: &[(&str, &str)] = &[
+        ("idempotency", "idempotency"),
+        ("goal_revision", "goal_revisions"),
+        ("work_item_revision", "work_item_revisions"),
+        ("attempt", "attempts"),
+        ("decision", "decisions"),
+        ("grant", "grant_records"),
+        ("evidence", "evidence"),
+        ("intent", "effect_intents"),
+        ("event", "events"),
+        ("rejection", "rejected_proposals"),
+    ];
+    let count: i64 = conn.query_row(
+        "SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name LIKE 'protect_%'",
+        [],
+        |row| row.get(0),
+    )?;
+    if count != 20 {
+        return Err(Error::IntegrityFailure("append-only trigger set incomplete"));
+    }
+
+    // SQLite retains the original CREATE TRIGGER SQL in sqlite_master.
+    // Only insignificant ASCII whitespace and keyword case may vary.
+    let compact = |statement: &str| -> String {
+        statement
+            .chars()
+            .filter(|ch| !ch.is_ascii_whitespace())
+            .map(|ch| ch.to_ascii_lowercase())
+            .collect()
+    };
+    for &(stem, table) in PROTECTED {
+        for operation in ["UPDATE", "DELETE"] {
+            let name = format!("protect_{stem}_{}", operation.to_ascii_lowercase());
+            let actual: Option<String> = conn.query_row(
+                "SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?1 AND tbl_name=?2",
+                params![&name, table],
+                |row| row.get(0),
+            ).optional()?;
+            let expected = format!(
+                "CREATE TRIGGER {name} BEFORE {operation} ON {table} BEGIN SELECT RAISE(ABORT,'append-only'); END"
+            );
+            match actual {
+                Some(definition) if compact(&definition) == compact(&expected) => {}
+                _ => return Err(Error::IntegrityFailure(
+                    "append-only trigger definition mismatch"
+                )),
+            }
+        }
+    }
+    Ok(())
+}
+
 fn digest_fields(fields: &[&str]) -> String {
     let mut h = Sha256::new();
     for field in fields {
@@ -153,14 +216,7 @@ fn validate_migrated_image(tx: &Transaction<'_>) -> Result<()> {
     if fk_violation {
         return Err(Error::IntegrityFailure("SQLite foreign key violation"));
     }
-    let trigger_count:i64=tx.query_row(
-        "SELECT COUNT(*) FROM sqlite_master
-         WHERE type='trigger' AND name LIKE 'protect_%'",
-        [],|r|r.get(0),
-    )?;
-    if trigger_count!=20 {
-        return Err(Error::IntegrityFailure("append-only trigger set incomplete"));
-    }
+    verify_append_only_guards(tx)?;
     let mismatch:i64=tx.query_row(RELATION_INTEGRITY_SQL,[],|r|r.get(0))?;
     if mismatch!=0 {
         return Err(Error::IntegrityFailure("cross-object authority relationship invalid"));
@@ -445,14 +501,7 @@ impl Store {
         // sqlite version 1 must retain its immutable-record fence. The
         // guard is not an authorization service, but missing write barriers
         // must not be accepted as a valid persistence image.
-        let trigger_count:i64=self.conn.query_row(
-            "SELECT count(*) FROM sqlite_master
-             WHERE type='trigger' AND name LIKE 'protect_%'",
-            [],|r|r.get(0),
-        )?;
-        if trigger_count!=20 {
-            return Err(Error::IntegrityFailure("append-only trigger set incomplete"));
-        }
+        verify_append_only_guards(&self.conn)?;
 
         let fk_violation={
             let mut stmt=self.conn.prepare("PRAGMA foreign_key_check")?;
