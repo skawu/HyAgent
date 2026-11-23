@@ -738,8 +738,9 @@ fn t63_v4_to_v5_migrates_rejection_index_without_changing_history() {
     assert_eq!(version, 5);
     let columns: Vec<String> = {
         let mut stmt = raw.prepare("PRAGMA index_info(rejected_project_time_id)").unwrap();
-        stmt.query_map([], |r| r.get::<_,String>(2)).unwrap()
-            .collect::<rusqlite::Result<Vec<_>>>().unwrap()
+        let columns = stmt.query_map([], |r| r.get::<_,String>(2)).unwrap()
+            .collect::<rusqlite::Result<Vec<_>>>().unwrap();
+        columns
     };
     assert_eq!(columns, vec![
         "project_id".to_string(), "created_at_ms".to_string(),
