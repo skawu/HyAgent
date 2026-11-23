@@ -12,5 +12,5 @@ pub use types::{
     Attempt, AttemptId, DecisionId, DecisionSource, EffectIntent, EffectIntentId,
     Event, EvidenceId, EvidenceRecord, Goal, GoalId, GoalRevision, GoalSnapshot,
     GrantRecordId, GrantReference, Project, ProjectId, WorkItem, WorkItemId,
-    WorkItemRevision, WorkItemSnapshot,
+    WorkItemRevision, WorkItemSnapshot, RejectedProposal, RejectedProposalId,
 };
