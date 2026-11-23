@@ -686,6 +686,13 @@ impl Store {
     /// before a caller may rely on the reopened store or export a backup.
     /// This cannot establish protection against a privileged DB administrator.
     pub fn verify_integrity(&self)->Result<()> {
+        // Every physical, schema, ownership, refusal and event-chain check
+        // must observe ONE WAL snapshot. Without a read transaction, a
+        // concurrent legitimate writer could commit between independent
+        // checks, producing contradictory results from multiple snapshots.
+        // unchecked_transaction is available on &Connection and opens a
+        // DEFERRED transaction; no nested transaction is permitted here.
+        let read_tx=self.conn.unchecked_transaction()?;
         // A live Store is already migrated. A changed user_version is not a
         // recoverable fresh baseline and must not be accepted for backup.
         let version:i64=self.conn.query_row(
@@ -740,6 +747,9 @@ impl Store {
         for raw_id in project_ids {
             self.verify_event_chain(raw_id.parse()?)?;
         }
+        // All checks succeeded on the same read snapshot. A failing check
+        // drops read_tx and rolls back its read transaction automatically.
+        read_tx.commit()?;
         Ok(())
     }
 
