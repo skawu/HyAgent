@@ -576,6 +576,46 @@ fn verify_evidence_creation_witness(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// New creation events bind the original idempotency key, not just the
+/// submitted request fingerprint. A privileged offline edit of a receipt key
+/// otherwise leaves the stored object and fingerprint mutually consistent,
+/// yet silently changes what future replays will mean. Legacy events never
+/// recorded the key; they remain readable with that historical limitation.
+fn verify_creation_replay_key_witness(conn: &Connection) -> Result<()> {
+    const MISMATCH: Error =
+        Error::IntegrityFailure("idempotency key differs from creation event");
+    // The V4 event index (project_id,object_id,event_kind) serves this join.
+    // Driving from one receipt per original object avoids a per-event scan
+    // of the whole idempotency ledger as the project history grows.
+    let mut stmt=conn.prepare(
+        "SELECT i.key,e.payload_json FROM idempotency i
+         JOIN events e ON e.project_id=i.project_id
+           AND e.object_id=i.object_id
+           AND e.event_kind=CASE i.operation
+             WHEN 'REGISTER_GOAL' THEN 'GOAL_DRAFT_REGISTERED'
+             WHEN 'WORK_ITEM' THEN 'WORK_ITEM_DRAFT_CREATED'
+             WHEN 'ATTEMPT' THEN 'ATTEMPT_CREATED_NOT_DISPATCHED'
+             WHEN 'EFFECT_INTENT' THEN 'EFFECT_INTENT_RECORDED_NOT_SENT'
+           END"
+    )?;
+    let mut rows=stmt.query([])?;
+    while let Some(row)=rows.next()? {
+        let stored_key:String=row.get(0)?;
+        let raw:String=row.get(1)?;
+        let payload:serde_json::Value=
+            serde_json::from_str(&raw).map_err(|_|MISMATCH)?;
+        if let Some(marker)=payload.get("wk03_replay_key_v1") {
+            if marker.as_bool()!=Some(true)
+                || payload.get("idempotency_key").and_then(|v|v.as_str())
+                    !=Some(stored_key.as_str())
+            {
+                return Err(MISMATCH);
+            }
+        }
+    }
+    Ok(())
+}
+
 /// An append-only digest alone does not make an arbitrary Event a valid
 /// engineering fact. Unknown kinds (including anything claiming approval)
 /// and known kinds bound to nonexistent/wrongly-typed objects are refused
@@ -904,6 +944,7 @@ fn validate_migrated_image(tx: &Transaction<'_>) -> Result<()> {
     verify_evidence_creation_witness(tx)?;
     verify_project_creation_witness(tx)?;
     verify_creation_audit_links(tx)?;
+    verify_creation_replay_key_witness(tx)?;
     let projects={
         let mut stmt=tx.prepare("SELECT id FROM projects ORDER BY id")?;
         let rows=stmt.query_map([],|r|r.get::<_,String>(0))?;
@@ -1306,6 +1347,7 @@ impl Store {
         verify_evidence_creation_witness(&self.conn)?;
         verify_project_creation_witness(&self.conn)?;
         verify_creation_audit_links(&self.conn)?;
+        verify_creation_replay_key_witness(&self.conn)?;
 
         let project_ids={
             let mut stmt=self.conn.prepare("SELECT id FROM projects ORDER BY id")?;
@@ -1397,7 +1439,8 @@ impl Store {
             &fingerprint, &goal.id.to_string())?;
         append_event(&tx, project, "Goal", &goal.id.to_string(), "GOAL_DRAFT_REGISTERED",
             &json!({"revision":1,"source_ref":source_ref,"owner_ref":owner_ref,
-                "title":title,"wk03_creation_v1":true}).to_string())?;
+                "title":title,"wk03_creation_v1":true,
+                "idempotency_key":idempotency_key,"wk03_replay_key_v1":true}).to_string())?;
         tx.commit()?;
         Ok(goal)
     }
@@ -1789,7 +1832,8 @@ impl Store {
             &fingerprint,&item.id.to_string())?;
         append_event(&tx, project, "WorkItem", &item.id.to_string(), "WORK_ITEM_DRAFT_CREATED",
             &json!({"goal_id":goal.to_string(),"goal_revision":current,
-                "title":title,"wk03_creation_v1":true}).to_string())?;
+                "title":title,"wk03_creation_v1":true,
+                "idempotency_key":idempotency_key,"wk03_replay_key_v1":true}).to_string())?;
         tx.commit()?;
         Ok(item)
     }
@@ -2074,7 +2118,8 @@ impl Store {
             &fingerprint,&attempt.id.to_string())?;
         append_event(&tx, project, "Attempt", &attempt.id.to_string(), "ATTEMPT_CREATED_NOT_DISPATCHED",
             &json!({"work_item_id":item_id.to_string(),
-                "work_item_revision":item_revision,"predecessor":predecessor.map(|x|x.to_string())}).to_string())?;
+                "work_item_revision":item_revision,"predecessor":predecessor.map(|x|x.to_string()),
+                "idempotency_key":idempotency_key,"wk03_replay_key_v1":true}).to_string())?;
         tx.commit()?;
         Ok(attempt)
     }
@@ -2342,7 +2387,8 @@ impl Store {
             &intent.id.to_string())?;
         append_event(&tx,project,"EffectIntent",&intent.id.to_string(),"EFFECT_INTENT_RECORDED_NOT_SENT",
             &json!({"attempt_id":attempt.to_string(),"goal_revision":goal_revision,
-                "scope_digest":exact_scope_digest}).to_string())?;
+                "scope_digest":exact_scope_digest,
+                "idempotency_key":idempotency_key,"wk03_replay_key_v1":true}).to_string())?;
         tx.commit()?;
         Ok(intent)
     }
