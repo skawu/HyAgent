@@ -10,7 +10,7 @@ use crate::types::{
     Attempt, AttemptId, DecisionId, DecisionSource, EffectIntent, EffectIntentId,
     Event, EvidenceId, EvidenceRecord, Goal, GoalId, GoalRevision, GoalSnapshot,
     GrantRecordId, GrantReference, Project, ProjectId, WorkItem, WorkItemId,
-    WorkItemRevision, WorkItemSnapshot,
+    WorkItemRevision, WorkItemSnapshot, RejectedProposal, RejectedProposalId,
 };
 
 #[derive(Debug, Error)]
@@ -1622,6 +1622,60 @@ impl Store {
             "SELECT COUNT(*) FROM rejected_proposals WHERE project_id=?1",
             params![project.to_string()],|r|r.get(0),
         )?)
+    }
+
+    /// Return full refusal evidence, not just a count. The cursor is the ID of
+    /// the last record read in THIS project; ordering by (timestamp, ID) makes
+    /// same-millisecond entries deterministic across restarts. The bounded page
+    /// cannot issue grants or execute a proposal and provides no authorization
+    /// beyond the WK-03 project-scoped persistence contract.
+    pub fn rejected_proposals(
+        &self,
+        project: ProjectId,
+        after: Option<RejectedProposalId>,
+        limit: usize,
+    ) -> Result<Vec<RejectedProposal>> {
+        if !(1..=500).contains(&limit) {
+            return Err(Error::InvalidInput("Rejection page size must be within 1..=500"));
+        }
+        self.project(project)?;
+        let (after_ms, after_id) = match after {
+            Some(cursor) => {
+                let ms: Option<i64> = self.conn.query_row(
+                    "SELECT created_at_ms FROM rejected_proposals
+                     WHERE id=?1 AND project_id=?2",
+                    params![cursor.to_string(), project.to_string()],
+                    |r| r.get(0),
+                ).optional()?;
+                (ms.ok_or(Error::NotFound("RejectedProposal cursor"))?,
+                    cursor.to_string())
+            }
+            None => (i64::MIN, String::new()),
+        };
+        let mut stmt = self.conn.prepare(
+            "SELECT id,object_kind,object_id,reason,payload_json,created_at_ms
+             FROM rejected_proposals
+             WHERE project_id=?1
+               AND (created_at_ms>?2 OR (created_at_ms=?2 AND id>?3))
+             ORDER BY created_at_ms,id LIMIT ?4"
+        )?;
+        let rows = stmt.query_map(
+            params![project.to_string(),after_ms,after_id,limit as i64],
+            |r| Ok((
+                r.get::<_,String>(0)?,r.get::<_,String>(1)?,
+                r.get::<_,String>(2)?,r.get::<_,String>(3)?,
+                r.get::<_,String>(4)?,r.get::<_,i64>(5)?,
+            )),
+        )?;
+        let mut result = Vec::new();
+        for row in rows {
+            let (id,object_kind,object_id,reason,payload_json,created_at_ms)=row?;
+            result.push(RejectedProposal {
+                id:id.parse()?, project_id:project, object_kind, object_id,
+                reason, payload_json, created_at_ms,
+            });
+        }
+        Ok(result)
     }
 
     /// Creates a consistent SQLite point-in-time snapshot; does not replace an
