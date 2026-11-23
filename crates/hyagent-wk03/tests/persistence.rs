@@ -2319,6 +2319,76 @@ fn t107_one_query_lists_remain_project_scoped_without_cross_project_leaks() {
 }
 
 #[test]
+fn t108_all_four_creation_replay_keys_reject_coordinated_offline_rebinding() {
+    for operation in ["REGISTER_GOAL","WORK_ITEM","ATTEMPT","EFFECT_INTENT"] {
+        let (_temp,path,mut store,project,goal)=setup();
+        let work=store.create_work_item(
+            project,goal.id,1,"work for replay protection","t108-work"
+        ).unwrap();
+        let attempt=store.create_attempt(
+            project,work.id,None,"t108-attempt"
+        ).unwrap();
+        let intent=store.record_effect_intent(
+            project,goal.id,attempt.id,"t108-intent","scope:t108"
+        ).unwrap();
+        let object=match operation {
+            "REGISTER_GOAL" => goal.id.to_string(),
+            "WORK_ITEM" => work.id.to_string(),
+            "ATTEMPT" => attempt.id.to_string(),
+            "EFFECT_INTENT" => intent.id.to_string(),
+            _ => unreachable!(),
+        };
+        store.verify_integrity().unwrap();
+        let created=store.events(project).unwrap();
+        for event in created.iter().filter(|e|[
+            "GOAL_DRAFT_REGISTERED","WORK_ITEM_DRAFT_CREATED",
+            "ATTEMPT_CREATED_NOT_DISPATCHED","EFFECT_INTENT_RECORDED_NOT_SENT",
+        ].contains(&e.event_kind.as_str())) {
+            let payload:serde_json::Value=
+                serde_json::from_str(&event.payload_json).unwrap();
+            assert_eq!(payload["wk03_replay_key_v1"].as_bool(),Some(true));
+            assert!(payload["idempotency_key_digest"].as_str().is_some());
+            assert!(payload.get("idempotency_key").is_none(),
+                "raw replay keys must not be published in creation Events");
+        }
+        drop(store);
+        let raw=Connection::open(&path).unwrap();
+        raw.execute_batch("DROP TRIGGER protect_idempotency_update;").unwrap();
+        let forged=format!("offline-rebound-{operation}");
+        raw.execute(
+            "UPDATE idempotency SET key=?1
+             WHERE project_id=?2 AND operation=?3 AND object_id=?4",
+            params![&forged,project.to_string(),operation,&object],
+        ).unwrap();
+        if operation=="EFFECT_INTENT" {
+            // The EffectIntent retains a second copy of its key; change it
+            // too so the existing fingerprint/key consistency gate passes.
+            raw.execute_batch("DROP TRIGGER protect_intent_update;").unwrap();
+            raw.execute(
+                "UPDATE effect_intents SET idempotency_key=?1 WHERE id=?2",
+                params![&forged,&object],
+            ).unwrap();
+            raw.execute_batch(
+                "CREATE TRIGGER protect_intent_update BEFORE UPDATE ON effect_intents
+                 BEGIN SELECT RAISE(ABORT,'append-only'); END;"
+            ).unwrap();
+        }
+        raw.execute_batch(
+            "CREATE TRIGGER protect_idempotency_update
+             BEFORE UPDATE ON idempotency
+             BEGIN SELECT RAISE(ABORT,'append-only'); END;"
+        ).unwrap();
+        drop(raw);
+        assert!(matches!(
+            Store::open(&path),
+            Err(Error::IntegrityFailure(
+                "idempotency key differs from creation event"
+            ))
+        ),"rebound key should fail recovery for {operation}");
+    }
+}
+
+#[test]
 fn t19_memory_database_cannot_masquerade_as_a_durable_wal_store() {
     let result=Store::initialize(":memory:");
     assert!(matches!(
