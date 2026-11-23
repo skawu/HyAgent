@@ -583,6 +583,47 @@ fn t59_failed_revision_event_rolls_back_current_draft_and_history() {
 }
 
 #[test]
+fn t60_unversioned_mutating_trigger_blocks_recovery_and_backup() {
+    let (temp, path, store, project, _goal) = setup();
+    let raw = Connection::open(&path).unwrap();
+    // A rogue trigger would rewrite an authority object's current display
+    // fields without a corresponding WK-03 audit event during a later write.
+    // The valid 20 guards still exist; counting only protect_* is insufficient.
+    raw.execute_batch(
+        "CREATE TRIGGER t60_unversioned_project_rewrite AFTER INSERT ON goals
+         BEGIN UPDATE projects SET name='unaudited rewrite'
+           WHERE id=NEW.project_id; END;"
+    ).unwrap();
+    let guard_count: i64 = raw.query_row(
+        "SELECT COUNT(*) FROM sqlite_master
+         WHERE type='trigger' AND name LIKE 'protect_%'",
+        [], |row| row.get(0)
+    ).unwrap();
+    let total_count: i64 = raw.query_row(
+        "SELECT COUNT(*) FROM sqlite_master WHERE type='trigger'",
+        [], |row| row.get(0)
+    ).unwrap();
+    assert_eq!((guard_count, total_count), (20, 21));
+    drop(raw);
+
+    let backup = temp.path().join("t60-untrusted-backup.sqlite");
+    assert!(matches!(
+        store.backup_into(&backup),
+        Err(Error::IntegrityFailure("unexpected SQLite trigger outside versioned schema"))
+    ));
+    assert!(!backup.exists());
+    drop(store);
+    assert!(matches!(
+        Store::open(&path),
+        Err(Error::IntegrityFailure("unexpected SQLite trigger outside versioned schema"))
+    ));
+
+    // The test only models a corrupted disposable file, never issues an
+    // execution approval or writes an external project/system authority.
+    assert!(!project.to_string().is_empty());
+}
+
+#[test]
 fn t19_memory_database_cannot_masquerade_as_a_durable_wal_store() {
     let result=Store::initialize(":memory:");
     assert!(matches!(
