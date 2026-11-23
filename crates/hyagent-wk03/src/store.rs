@@ -1,3 +1,4 @@
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -199,11 +200,84 @@ fn verify_v5_rejection_index(conn: &Connection) -> Result<()> {
 /// historical reasons can be cryptographically reconstructed. New events
 /// bind rejection ID, reason and request exactly.
 fn verify_rejection_audit_links(conn: &Connection) -> Result<()> {
-    let mismatch: i64 = conn.query_row(REJECTION_AUDIT_SQL, [], |r| r.get(0))?;
-    if mismatch != 0 {
-        return Err(Error::IntegrityFailure(
-            "rejection provenance differs from audit event"
-        ));
+    // Avoid a per-event correlated query over rejected_proposals. That table
+    // intentionally has no content-wide index on potentially large payloads:
+    // verification uses two linear scans and in-memory bounded-by-ledger
+    // multisets, not quadratic nested scans as rejection history grows.
+    type RefusalFact = (String, String, String, String, String);
+    type LegacyKey = (String, String, String, String);
+    const MISMATCH: Error =
+        Error::IntegrityFailure("rejection provenance differs from audit event");
+
+    let refusals: HashMap<String, RefusalFact> = {
+        let mut stmt = conn.prepare(
+            "SELECT id,project_id,object_kind,object_id,reason,payload_json
+             FROM rejected_proposals"
+        )?;
+        let rows = stmt.query_map([], |r| Ok((
+            r.get::<_, String>(0)?, r.get::<_, String>(1)?,
+            r.get::<_, String>(2)?, r.get::<_, String>(3)?,
+            r.get::<_, String>(4)?, r.get::<_, String>(5)?,
+        )))?;
+        let mut records = HashMap::new();
+        for row in rows {
+            let (id, project, kind, object, reason, payload) = row?;
+            if records.insert(id, (project, kind, object, reason, payload)).is_some() {
+                return Err(MISMATCH);
+            }
+        }
+        records
+    };
+    let mut bound_ids = HashSet::new();
+    let mut legacy_counts: HashMap<LegacyKey, usize> = HashMap::new();
+    {
+        let mut stmt = conn.prepare(
+            "SELECT project_id,object_kind,object_id,payload_json
+             FROM events WHERE event_kind='REJECTED_PROPOSAL'"
+        )?;
+        let rows = stmt.query_map([], |r| Ok((
+            r.get::<_, String>(0)?, r.get::<_, String>(1)?,
+            r.get::<_, String>(2)?, r.get::<_, String>(3)?,
+        )))?;
+        for row in rows {
+            let (project, kind, object, witness) = row?;
+            let document: serde_json::Value =
+                serde_json::from_str(&witness).map_err(|_| MISMATCH)?;
+            if let Some(binding) = document.get("wk03_rejection_v1") {
+                let id = binding.get("id").and_then(|v| v.as_str()).ok_or(MISMATCH)?;
+                let reason = binding.get("reason").and_then(|v| v.as_str()).ok_or(MISMATCH)?;
+                let payload = binding.get("request_payload").and_then(|v| v.as_str())
+                    .ok_or(MISMATCH)?;
+                let (stored_project, stored_kind, stored_object, stored_reason, stored_payload) =
+                    refusals.get(id).ok_or(MISMATCH)?;
+                if stored_project != &project || stored_kind != &kind ||
+                    stored_object != &object || stored_reason != reason ||
+                    stored_payload != payload || !bound_ids.insert(id.to_owned())
+                {
+                    return Err(MISMATCH);
+                }
+            } else {
+                let key = (project, kind, object, witness);
+                *legacy_counts.entry(key).or_insert(0) += 1;
+            }
+        }
+    }
+    // Legacy rejection events predate the ID/reason witness. Verify the exact
+    // multiset of their recorded (project, kind, object, request_payload)
+    // tuples, but do not claim that their reasons are independently proven.
+    for (id, (project, kind, object, _reason, payload)) in refusals {
+        if bound_ids.contains(&id) {
+            continue;
+        }
+        let key = (project, kind, object, payload);
+        let count = legacy_counts.get_mut(&key).ok_or(MISMATCH)?;
+        if *count == 0 {
+            return Err(MISMATCH);
+        }
+        *count -= 1;
+    }
+    if legacy_counts.values().any(|&count| count != 0) {
+        return Err(MISMATCH);
     }
     Ok(())
 }
@@ -1815,42 +1889,7 @@ impl Store {
     }
 }
 
-/// V1 witness fields are explicit, so a rewritten refusal reason or
-/// request cannot silently survive after an append-only trigger is restored.
-/// The reverse check also rejects orphaned audit witnesses. Legacy events
-/// remain supported by exact raw-payload matching, without claiming that
-/// they prove a historical reason not present in the event.
-const REJECTION_AUDIT_SQL: &str = r#"
-SELECT
- EXISTS (
-   SELECT 1 FROM rejected_proposals r WHERE NOT EXISTS (
-     SELECT 1 FROM events e WHERE e.event_kind='REJECTED_PROPOSAL'
-       AND r.project_id=e.project_id AND r.object_kind=e.object_kind
-         AND r.object_id=e.object_id AND
-         (CASE WHEN json_valid(e.payload_json) THEN
-            CASE WHEN json_type(e.payload_json,'$.wk03_rejection_v1')='object' THEN
-               json_extract(e.payload_json,'$.wk03_rejection_v1.id')=r.id
-               AND json_extract(e.payload_json,'$.wk03_rejection_v1.reason')=r.reason
-               AND json_extract(e.payload_json,'$.wk03_rejection_v1.request_payload')=r.payload_json
-            ELSE e.payload_json=r.payload_json END
-          ELSE e.payload_json=r.payload_json END)
-   )
- )
- OR EXISTS (
-   SELECT 1 FROM events e WHERE e.event_kind='REJECTED_PROPOSAL'
-     AND NOT EXISTS (
-       SELECT 1 FROM rejected_proposals r WHERE r.project_id=e.project_id AND r.object_kind=e.object_kind
-         AND r.object_id=e.object_id AND
-         (CASE WHEN json_valid(e.payload_json) THEN
-            CASE WHEN json_type(e.payload_json,'$.wk03_rejection_v1')='object' THEN
-               json_extract(e.payload_json,'$.wk03_rejection_v1.id')=r.id
-               AND json_extract(e.payload_json,'$.wk03_rejection_v1.reason')=r.reason
-               AND json_extract(e.payload_json,'$.wk03_rejection_v1.request_payload')=r.payload_json
-            ELSE e.payload_json=r.payload_json END
-          ELSE e.payload_json=r.payload_json END)
-     )
- );
-"#;
+
 
 const RELATION_INTEGRITY_SQL: &str = r#"
 SELECT
