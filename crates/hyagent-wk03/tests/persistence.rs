@@ -2551,6 +2551,45 @@ fn t112_tampered_timestamp_blocks_migration_before_schema_commit() {
 }
 
 #[test]
+fn t113_bounded_event_cursor_is_project_scoped_and_keeps_raw_time() {
+    let (_temp, path, mut store, project, goal) = setup();
+    let other = store.create_project("unrelated-engineering").unwrap();
+    store.register_goal(other.id, "same display", "other:source",
+        "other:owner", "other:key").unwrap();
+    store.revise_goal_draft(project, goal.id, 1, "second-revision",
+        "source:second").unwrap();
+    let full = store.events(project).unwrap();
+    assert_eq!(full.len(), 3);
+    // Global SQLite sequence gaps from interleaved projects must remain
+    // gaps, never leaked as an unrelated event in a project read.
+    let first = store.events_after(project, None, 2).unwrap();
+    let second = store.events_after(project, Some(first.last().unwrap().seq), 2).unwrap();
+    assert_eq!(first.len(), 2);
+    assert_eq!(second.len(), 1);
+    let joined: Vec<_> = first.into_iter().chain(second).collect();
+    assert_eq!(joined, full);
+    assert!(joined.iter().all(|event| event.project_id == project));
+    assert!(joined.iter().all(|event| event.created_at_ms > 0));
+    let last = joined.last().unwrap().seq;
+    assert!(store.events_after(project, Some(last), 2).unwrap().is_empty());
+    assert!(matches!(
+        store.events_after(project, None, 0),
+        Err(Error::InvalidInput(_))
+    ));
+    assert!(matches!(
+        store.events_after(project, Some(-1), 1),
+        Err(Error::InvalidInput(_))
+    ));
+    assert!(matches!(
+        store.events_after(project, None, 501),
+        Err(Error::InvalidInput(_))
+    ));
+    drop(store);
+    let reopened = Store::open(&path).unwrap();
+    assert_eq!(reopened.events_after(project, None, 500).unwrap(), full);
+}
+
+#[test]
 fn t19_memory_database_cannot_masquerade_as_a_durable_wal_store() {
     let result=Store::initialize(":memory:");
     assert!(matches!(
