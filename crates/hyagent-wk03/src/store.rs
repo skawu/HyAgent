@@ -2489,6 +2489,21 @@ impl Store {
             return Err(Error::InvalidInput("Audit event cursor must not be negative"));
         }
         self.project(project)?;
+        // A cursor is the last Event of THIS Project, not an arbitrary global
+        // row number. Without a project-bound cursor check, passing an Event
+        // from another project could silently skip valid local history.
+        if after_seq.is_some() {
+            let belongs_to_project: i64 = self.conn.query_row(
+                "SELECT EXISTS(
+                    SELECT 1 FROM events WHERE seq=?1 AND project_id=?2
+                 )",
+                params![cursor, project.to_string()],
+                |r| r.get(0),
+            )?;
+            if belongs_to_project == 0 {
+                return Err(Error::NotFound("Event cursor"));
+            }
+        }
         // Existing events_project_seq(project_id,seq) supports a range seek,
         // so each page is bounded rather than scanning all project history.
         let mut stmt = self.conn.prepare(
