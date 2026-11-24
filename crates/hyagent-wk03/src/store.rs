@@ -1997,8 +1997,23 @@ impl Store {
             row.ok_or(Error::NotFound("WorkItem"))?;
         if actual_project!=project.to_string() {return Err(Error::ScopeMismatch);}
         let actual_goal_revision=current_goal_revision(&tx,project,goal_id.parse()?)?;
-        if bound_goal_revision!=actual_goal_revision ||
-            expected_goal_revision!=actual_goal_revision {
+        // Two distinct fences: the WorkItem is permanently bound to its
+        // original Goal revision, while the caller supplies an expected
+        // current revision. If the binding itself is stale, reporting the
+        // caller's expected==current hides the actual conflict.
+        if bound_goal_revision!=actual_goal_revision {
+            log_rejection(&tx,project,"WorkItem",&id.to_string(),
+                "GOAL_BINDING_STALE",
+                &json!({"expected_goal_revision":expected_goal_revision,
+                    "bound_goal_revision":bound_goal_revision,
+                    "current_goal_revision":actual_goal_revision,
+                    "proposed_title":new_title}).to_string())?;
+            tx.commit()?;
+            return Err(Error::RevisionConflict {
+                expected:bound_goal_revision,current:actual_goal_revision,
+            });
+        }
+        if expected_goal_revision!=actual_goal_revision {
             log_rejection(&tx,project,"WorkItem",&id.to_string(),
                 "GOAL_REVISION_STALE",
                 &json!({"expected_goal_revision":expected_goal_revision,
