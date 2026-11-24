@@ -1,4 +1,4 @@
-/* HyAgent Code-OSS webview candidate: readonly workspace names, no file contents or writes. */
+/* HyAgent Code-OSS webview: read-only workspace metadata and user-clicked native editor opening. */
 (function () {
   'use strict';
   const api = acquireVsCodeApi();
@@ -15,9 +15,9 @@
   content.hidden = true;
   const heading = document.createElement('div');
   heading.className = 'hyagent-host-heading';
-  heading.textContent = '真实工作区 · 仅目录信息';
+  heading.textContent = '真实工作区 · 本机编辑器';
   const disclaimer = document.createElement('p');
-  disclaimer.textContent = '以下信息由当前编辑器提供；页面其他文件和任务仍为演示数据，未获得真实工程执行权限。';
+  disclaimer.textContent = '单击文件可在 Code-OSS 原生编辑器中打开；目录只读，原型不读取文件内容、不写入工程，页面其他项目与任务仍是演示数据。';
   const refresh = document.createElement('button');
   refresh.type = 'button';
   refresh.id = 'hyagent-host-refresh';
@@ -26,12 +26,22 @@
   data.id = 'hyagent-host-data';
   data.setAttribute('aria-live', 'polite');
   data.textContent = '尚未读取';
-  content.append(heading, disclaimer, refresh, data);
+  const openFeedback = document.createElement('p');
+  openFeedback.id = 'hyagent-host-open-feedback';
+  openFeedback.setAttribute('role', 'status');
+  openFeedback.setAttribute('aria-live', 'polite');
+  content.append(heading, disclaimer, refresh, data, openFeedback);
   root.append(toggle, content);
   document.body.append(root);
   let generation = 0;
+  let snapshotId = null;
+  let openGeneration = 0;
+  let pendingOpenId = null;
   function request() {
     generation += 1;
+    pendingOpenId = null; // Old native-editor responses cannot confirm an invalidated selection.
+    snapshotId = null;
+    openFeedback.textContent = '';
     data.textContent = '正在读取已打开的工作区…';
     api.postMessage({type: 'hyagent.prototype.workspace.read', requestId: generation});
   }
@@ -44,7 +54,18 @@
   refresh.addEventListener('click', request);
   window.addEventListener('message', function (event) {
     const message = event.data;
-    if (!message || message.type !== 'hyagent.prototype.workspace.snapshot' || message.requestId !== generation) return;
+    if (!message) return;
+    if (message.type === 'hyagent.prototype.workspace.open.result') {
+      if (message.openId !== pendingOpenId) return;
+      pendingOpenId = null;
+      openFeedback.textContent = message.ok
+        ? '已在 Code-OSS 原生编辑器打开（原型未修改文件）'
+        : '打开失败：' + String(message.error || '请重新读取工程').slice(0, 120);
+      return;
+    }
+    if (message.type !== 'hyagent.prototype.workspace.snapshot' || message.requestId !== generation) return;
+    snapshotId = typeof message.snapshotId === 'string' && /^[a-f0-9]{36}$/.test(message.snapshotId)
+      ? message.snapshotId : null;
     data.replaceChildren();
     if (message.error) {
       const error = document.createElement('p');
@@ -59,16 +80,36 @@
       data.append(empty);
       return;
     }
-    for (const folder of folders) {
+    for (const [folderIndex, folder] of folders.entries()) {
       const group = document.createElement('section');
       const title = document.createElement('strong');
       title.textContent = String(folder.name || '未命名工作区');
       group.append(title);
       const entries = Array.isArray(folder.entries) ? folder.entries.slice(0, 40) : [];
       const list = document.createElement('ul');
-      for (const entry of entries) {
+      for (const [entryIndex, entry] of entries.entries()) {
         const line = document.createElement('li');
-        line.textContent = (entry.directory ? '▸ ' : '· ') + String(entry.name || '').slice(0, 120);
+        if (entry.directory) {
+          line.textContent = '▸ ' + String(entry.name || '').slice(0, 120);
+        } else {
+          const open = document.createElement('button');
+          open.type = 'button';
+          open.className = 'hyagent-host-file';
+          open.textContent = '· ' + String(entry.name || '').slice(0, 120);
+          open.title = '在 Code-OSS 原生编辑器中打开（本原型不写入文件）';
+          open.disabled = !snapshotId;
+          open.addEventListener('click', function () {
+            if (!snapshotId) return;
+            openGeneration += 1;
+            pendingOpenId = openGeneration;
+            openFeedback.textContent = '正在交给原生编辑器打开…';
+            api.postMessage({
+              type: 'hyagent.prototype.workspace.open', snapshotId,
+              folderIndex, entryIndex, openId: openGeneration
+            });
+          });
+          line.append(open);
+        }
         list.append(line);
       }
       group.append(list);
