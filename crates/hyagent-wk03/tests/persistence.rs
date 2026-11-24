@@ -2572,6 +2572,22 @@ fn t113_bounded_event_cursor_is_project_scoped_and_keeps_raw_time() {
     assert!(joined.iter().all(|event| event.created_at_ms > 0));
     let last = joined.last().unwrap().seq;
     assert!(store.events_after(project, Some(last), 2).unwrap().is_empty());
+    // A cursor from another Project used to silently skip local events,
+    // even though no cross-project records were returned. It is not a
+    // valid page token and must be refused rather than treated as an offset.
+    let foreign_seq = store.events(other.id).unwrap().last().unwrap().seq;
+    assert!(matches!(
+        store.events_after(project, Some(foreign_seq), 2),
+        Err(Error::NotFound("Event cursor"))
+    ));
+    assert!(matches!(
+        store.events_after(project, Some(i64::MAX), 2),
+        Err(Error::NotFound("Event cursor"))
+    ));
+    assert!(matches!(
+        store.events_after(project, Some(0), 2),
+        Err(Error::NotFound("Event cursor"))
+    ));
     assert!(matches!(
         store.events_after(project, None, 0),
         Err(Error::InvalidInput(_))
