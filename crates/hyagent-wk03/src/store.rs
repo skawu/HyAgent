@@ -2456,17 +2456,18 @@ impl Store {
     pub fn events(&self,project:ProjectId)->Result<Vec<Event>> {
         self.project(project)?;
         let mut stmt=self.conn.prepare(
-            "SELECT seq,project_id,object_kind,object_id,event_kind,payload_json,previous_digest,digest
+            "SELECT seq,project_id,object_kind,object_id,event_kind,payload_json,previous_digest,digest,created_at_ms
              FROM events WHERE project_id=?1 ORDER BY seq ASC")?;
         let rows=stmt.query_map(params![project.to_string()],|r|{
             Ok((r.get::<_,i64>(0)?,r.get::<_,String>(1)?,
                 r.get::<_,String>(2)?,r.get::<_,String>(3)?,r.get::<_,String>(4)?,
-                r.get::<_,String>(5)?,r.get::<_,String>(6)?,r.get::<_,String>(7)?))
+                r.get::<_,String>(5)?,r.get::<_,String>(6)?,r.get::<_,String>(7)?,
+                r.get::<_,i64>(8)?))
         })?;
         let mut out=Vec::new();
         for row in rows {
-            let (seq,p,kind,id,event_kind,payload,previous_digest,digest)=row?;
-            out.push(Event{seq,project_id:p.parse()?,object_kind:kind,object_id:id,
+            let (seq,p,kind,id,event_kind,payload,previous_digest,digest,created_at_ms)=row?;
+            out.push(Event{seq,created_at_ms,project_id:p.parse()?,object_kind:kind,object_id:id,
                 event_kind,payload_json:payload,previous_digest,digest});
         }
         Ok(out)
