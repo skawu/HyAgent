@@ -51,16 +51,50 @@ with tempfile.TemporaryDirectory(prefix='hyagent-webview-test-') as stage:
         page.locator('#hyagent-host-toggle').click()
         assert page.locator('#hyagent-host-toggle').get_attribute('aria-expanded') == 'true'
         assert page.evaluate('window.__hostMessages').pop() == {'type':'hyagent.prototype.workspace.read','requestId':1}
-        page.evaluate("""window.dispatchEvent(new MessageEvent('message',{data:{
-          type:'hyagent.prototype.workspace.snapshot',requestId:1,
-          folders:[{name:'work<script>alert(1)</script>',entries:[{name:'README.md',directory:false},{name:'.secret',directory:false}],truncated:false}]
-        }}))""")
+        sid = 'a' * 36
+        page.evaluate("""sid => window.dispatchEvent(new MessageEvent('message',{data:{
+          type:'hyagent.prototype.workspace.snapshot',requestId:1,snapshotId:sid,
+          folders:[{name:'work<script>alert(1)</script>',entries:[{name:'README.md',directory:false},{name:'src',directory:true}],truncated:false}]
+        }}))""", sid)
         assert page.locator('#hyagent-host-data strong').inner_text() == 'work<script>alert(1)</script>'
         assert page.locator('#hyagent-host-data script').count() == 0
-        assert page.locator('#hyagent-host-data li', has_text='README.md').count() == 1
+        assert page.locator('#hyagent-host-data .hyagent-host-file').count() == 1
+        assert page.locator('#hyagent-host-data li', has_text='src').count() == 1
+        page.locator('#hyagent-host-data .hyagent-host-file').click()
+        opened = page.evaluate('window.__hostMessages.at(-1)')
+        assert opened == {'type':'hyagent.prototype.workspace.open', 'snapshotId':sid,
+                          'folderIndex':0,'entryIndex':0,'openId':1}, opened
+        assert '正在交给原生编辑器打开' in page.locator('#hyagent-host-open-feedback').inner_text()
+        page.evaluate("""window.dispatchEvent(new MessageEvent('message',{data:{
+          type:'hyagent.prototype.workspace.open.result',openId:999,ok:true
+        }}))""")
+        assert '正在交给' in page.locator('#hyagent-host-open-feedback').inner_text(), 'wrong response ignored'
+        page.evaluate("""window.dispatchEvent(new MessageEvent('message',{data:{
+          type:'hyagent.prototype.workspace.open.result',openId:1,ok:true
+        }}))""")
+        assert '已在 Code-OSS 原生编辑器打开' in page.locator('#hyagent-host-open-feedback').inner_text()
         page.locator('#hyagent-host-refresh').click()
         assert page.evaluate('window.__hostMessages.at(-1).requestId') == 2
+        # Refresh removes old clickable rows, and pending open acknowledgements are invalidated.
+        before = page.evaluate('window.__hostMessages.length')
+        assert page.locator('#hyagent-host-data .hyagent-host-file').count() == 0
+        assert page.evaluate('window.__hostMessages.length') == before
+        # A result from an old open must not be shown after refresh.
+        page.evaluate("""window.dispatchEvent(new MessageEvent('message',{data:{
+          type:'hyagent.prototype.workspace.open.result',openId:1,ok:true
+        }}))""")
+        assert '已在 Code-OSS' not in page.locator('#hyagent-host-open-feedback').inner_text()
+        page.evaluate("""window.dispatchEvent(new MessageEvent('message',{data:{
+          type:'hyagent.prototype.workspace.snapshot',requestId:2,snapshotId:'b'.repeat(36),
+          folders:[{name:'work',entries:[{name:'README.md',directory:false}],truncated:false}]
+        }}))""")
+        page.locator('#hyagent-host-data .hyagent-host-file').click()
+        assert page.evaluate('window.__hostMessages.at(-1).openId') == 2
+        page.evaluate("""window.dispatchEvent(new MessageEvent('message',{data:{
+          type:'hyagent.prototype.workspace.open.result',openId:2,ok:false,error:'工程身份已变化，请重新读取'
+        }}))""")
+        assert '工程身份已变化' in page.locator('#hyagent-host-open-feedback').inner_text()
         assert errors == [], errors
         assert requests == [], requests
-        print('PASS: 8 Chromium webview assertions (CSP and VS Code API mocked); external calls 0; JS errors 0')
+        print('PASS: 20 Chromium webview interaction/security assertions (mock Code-OSS API); external calls 0; JS errors 0')
         browser.close()
