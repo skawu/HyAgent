@@ -2606,6 +2606,40 @@ fn t113_bounded_event_cursor_is_project_scoped_and_keeps_raw_time() {
 }
 
 #[test]
+fn t114_parent_goal_binding_conflict_reports_actual_stale_revision() {
+    let (_temp, path, mut store, project, goal) = setup();
+    let work = store.create_work_item(project, goal.id, 1,
+        "bound-to-first-goal-revision", "t114-work").unwrap();
+
+    // The caller's claimed Goal revision is wrong while the WorkItem
+    // still belongs to the current Goal. Report caller 2 vs current 1.
+    assert!(matches!(
+        store.revise_work_item_draft(project, work.id, 1, 2, "invalid-call"),
+        Err(Error::RevisionConflict { expected: 2, current: 1 })
+    ));
+
+    store.revise_goal_draft(project, goal.id, 1,
+        "second-goal-revision", "source:changed").unwrap();
+
+    // This time the caller correctly expects Goal revision 2, but the
+    // WorkItem is permanently bound to revision 1. The old behavior
+    // incorrectly reported expected=2/current=2 as a conflict.
+    assert!(matches!(
+        store.revise_work_item_draft(project, work.id, 1, 2, "invalid-binding"),
+        Err(Error::RevisionConflict { expected: 1, current: 2 })
+    ));
+    assert_eq!(store.work_item(project, work.id).unwrap().revision, 1);
+    assert_eq!(store.work_item_history(project, work.id).unwrap().len(), 1);
+    let refusals = store.rejected_proposals(project, None, 10).unwrap();
+    assert_eq!(refusals.len(), 2);
+    assert!(refusals.iter().any(|r| r.reason == "GOAL_REVISION_STALE"));
+    assert!(refusals.iter().any(|r| r.reason == "GOAL_BINDING_STALE"));
+    store.verify_integrity().unwrap();
+    drop(store);
+    Store::open(&path).unwrap().verify_integrity().unwrap();
+}
+
+#[test]
 fn t19_memory_database_cannot_masquerade_as_a_durable_wal_store() {
     let result=Store::initialize(":memory:");
     assert!(matches!(
