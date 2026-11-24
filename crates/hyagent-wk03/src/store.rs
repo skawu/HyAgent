@@ -2473,6 +2473,51 @@ impl Store {
         Ok(out)
     }
 
+    /// Project-scoped bounded audit readback. Use this for normal consumers
+    /// instead of events(), which retains its original unbounded legacy API.
+    /// The cursor is the global SQLite event sequence; gaps from other
+    /// projects are expected and must never be filled from another project.
+    /// Rows contain raw stored timestamps, not authoritative wall-clock proof.
+    pub fn events_after(
+        &self, project: ProjectId, after_seq: Option<i64>, limit: usize,
+    ) -> Result<Vec<Event>> {
+        if limit == 0 || limit > 500 {
+            return Err(Error::InvalidInput("Audit event page limit must be 1..=500"));
+        }
+        let cursor = after_seq.unwrap_or(0);
+        if cursor < 0 {
+            return Err(Error::InvalidInput("Audit event cursor must not be negative"));
+        }
+        self.project(project)?;
+        // Existing events_project_seq(project_id,seq) supports a range seek,
+        // so each page is bounded rather than scanning all project history.
+        let mut stmt = self.conn.prepare(
+            "SELECT seq,project_id,object_kind,object_id,event_kind,payload_json,
+                    previous_digest,digest,created_at_ms
+             FROM events WHERE project_id=?1 AND seq>?2
+             ORDER BY seq ASC LIMIT ?3"
+        )?;
+        let rows = stmt.query_map(
+            params![project.to_string(), cursor, limit as i64],
+            |r| Ok((
+                r.get::<_,i64>(0)?, r.get::<_,String>(1)?,
+                r.get::<_,String>(2)?, r.get::<_,String>(3)?,
+                r.get::<_,String>(4)?, r.get::<_,String>(5)?,
+                r.get::<_,String>(6)?, r.get::<_,String>(7)?,
+                r.get::<_,i64>(8)?,
+            )),
+        )?;
+        let mut page = Vec::with_capacity(limit);
+        for row in rows {
+            let (seq,p,kind,id,event_kind,payload,previous_digest,digest,created_at_ms)=row?;
+            page.push(Event {
+                seq,created_at_ms,project_id:p.parse()?,object_kind:kind,object_id:id,
+                event_kind,payload_json:payload,previous_digest,digest,
+            });
+        }
+        Ok(page)
+    }
+
     pub fn verify_event_chain(&self,project:ProjectId)->Result<usize> {
         // Verification must not materialize the full audit ledger in memory.
         // Keep events() as an explicit readback API, but stream rows during
