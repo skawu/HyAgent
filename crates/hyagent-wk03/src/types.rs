@@ -192,6 +192,10 @@ pub struct EffectIntent {
 #[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Event {
     pub seq: i64,
+    /// Raw SQLite event timestamp in milliseconds since the Unix epoch.
+    /// Legacy events have no independent timestamp witness. A timestamp
+    /// alone is not a verified external chronology or trusted authority.
+    pub created_at_ms: i64,
     pub project_id: ProjectId,
     pub object_kind: String,
     pub object_id: String,
