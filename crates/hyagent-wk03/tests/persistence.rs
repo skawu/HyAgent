@@ -2429,7 +2429,10 @@ fn t110_new_audit_event_timestamp_cannot_change_behind_valid_digest() {
     let event = store.events(project).unwrap().pop().unwrap();
     let payload: serde_json::Value = serde_json::from_str(&event.payload_json).unwrap();
     assert_eq!(event.event_kind, "GOAL_DRAFT_REGISTERED");
-    assert!(payload.get("wk03_event_time_v1").and_then(|v| v.as_i64()).is_some());
+    assert_eq!(
+        payload.get("wk03_event_time_v1").and_then(|v| v.as_i64()),
+        Some(event.created_at_ms)
+    );
     store.verify_integrity().unwrap();
 
     // A direct timestamp edit leaves payload, digest and predecessor unchanged.
@@ -2504,6 +2507,10 @@ fn t111_legacy_audit_event_without_time_witness_is_not_backfilled() {
     let recovered = Store::open(&path).unwrap();
     recovered.verify_integrity().unwrap();
     assert_eq!(recovered.verify_event_chain(project).unwrap(), 2);
+    let legacy = recovered.events(project).unwrap().pop().unwrap();
+    assert_eq!(legacy.created_at_ms, event.created_at_ms);
+    assert!(serde_json::from_str::<serde_json::Value>(&legacy.payload_json)
+        .unwrap().get("wk03_event_time_v1").is_none());
 }
 
 #[test]
