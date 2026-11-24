@@ -1,18 +1,35 @@
 {
   "name": "hyagent-workbench-prototype",
   "displayName": "HyAgent 工作台原型（只读集成）",
-  "description": "Code-OSS/VS Code 内的 HyAgent 可交互候选原型，提供本机工程顶层目录的只读投影，禁止实际写入和 Agent 派发",
-  "version": "0.0.1",
+  "description": "Code-OSS/VS Code 中的 HyAgent 工作台交互候选，顶层目录只读展示，显式点击后交给原生编辑器打开，不自动写盘或派发 Agent",
+  "version": "0.0.2",
   "publisher": "hyagent-prototype",
   "license": "UNLICENSED",
   "private": true,
-  "engines": {"vscode": "^1.90.0"},
-  "extensionKind": ["ui"],
-  "categories": ["Other"],
-  "main": "./extension.js",
-  "activationEvents": ["onCommand:hyagent.prototype.open"],
-  "contributes": {
-    "commands": [{"command": "hyagent.prototype.open", "title": "HyAgent: 打开交互原型（候选）", "category": "HyAgent"}]
+  "engines": {
+    "vscode": "^1.90.0"
   },
-  "scripts": {"test": "node --test test/*.test.cjs", "check": "node --check extension.js && node --check bridge.js"}
+  "extensionKind": [
+    "ui"
+  ],
+  "categories": [
+    "Other"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onCommand:hyagent.prototype.open"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "hyagent.prototype.open",
+        "title": "HyAgent: 打开交互原型（候选）",
+        "category": "HyAgent"
+      }
+    ]
+  },
+  "scripts": {
+    "test": "node --test test/*.test.cjs",
+    "check": "node --check extension.js && node --check bridge.js"
+  }
 }
