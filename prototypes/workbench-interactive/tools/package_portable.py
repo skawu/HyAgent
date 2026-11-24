@@ -4,6 +4,8 @@ Usage: python tools/package_portable.py [output.zip]
 """
 import hashlib
 import json
+import os
+import re
 import sys
 import zipfile
 from pathlib import Path
@@ -11,6 +13,9 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 OUTPUT=Path(sys.argv[1]).resolve() if len(sys.argv)>1 else ROOT.parent/'HyAgent_Workbench_Prototype_Portable_20261124.zip'
 BASENAME='HyAgent-Workbench-Prototype'
+SOURCE_SHA=os.environ.get('HYAGENT_SOURCE_SHA','UNBOUND_LOCAL_BUILD')
+if SOURCE_SHA!='UNBOUND_LOCAL_BUILD' and not re.fullmatch(r'[0-9a-f]{40}',SOURCE_SHA):
+    raise SystemExit('HYAGENT_SOURCE_SHA must be a 40-character commit SHA')
 REQUIRED=(
  'index.html','local-state.js','Start-HyAgent-Prototype.cmd',
  'Start-HyAgent-Prototype.ps1','README.md','tests/test_portable.py'
@@ -26,6 +31,7 @@ checksums={name:hashlib.sha256(data).hexdigest() for name,data in source.items()
 manifest={
  'artifact_type':'HYAGENT_OFFLINE_INTERACTIVE_PROTOTYPE_CANDIDATE',
  'build_id':'20261124-interactive-portable-r2',
+ 'source_commit':SOURCE_SHA,
  'release_status':'CANDIDATE_ONLY_NOT_GITHUB_RELEASE',
  'windows_native_installation':'NOT_PROVIDED',
  'windows_real_machine_verification':'NOT_RUN',
