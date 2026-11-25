@@ -203,7 +203,9 @@ function activate(context) {
       currentSnapshot = null;
       void emitEditor();
     });
-    panel.onDidDispose(() => listeners.forEach(disposable => disposable.dispose()));
+    if (typeof panel.onDidDispose === 'function') {
+      panel.onDidDispose(() => listeners.forEach(disposable => disposable.dispose()));
+    }
     panel.webview.onDidReceiveMessage(async message => {
       if (!message || typeof message !== 'object') return;
       if (message.type === 'hyagent.prototype.editor.read') {
