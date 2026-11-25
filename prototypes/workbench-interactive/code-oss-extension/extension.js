@@ -123,6 +123,47 @@ async function openNativeEditor(snapshot, folderIndex, entryIndex) {
   await vscode.window.showTextDocument(uri, {preview: true, preserveFocus: false});
 }
 
+
+// Active editor metadata is observational only: no document content, absolute path,
+// implicit write authority or on-disk revision is sent to the webview.
+function readNativeEditorState() {
+  const editor = vscode.window.activeTextEditor;
+  if (!editor || !editor.document || !editor.document.uri) {
+    return {state: 'no_active_editor'};
+  }
+  const document = editor.document;
+  let folder;
+  try {
+    folder = vscode.workspace.getWorkspaceFolder(document.uri);
+  } catch (_) {
+    return {state: 'workspace_unknown'};
+  }
+  const allowed = (vscode.workspace.workspaceFolders || []).some(
+    root => workspaceIdentity(root) === workspaceIdentity(folder));
+  if (!folder || !allowed) {
+    return {state: 'outside_workspace'};
+  }
+  const uriPath = document.uri.path;
+  if (typeof uriPath !== 'string' || !uriPath.length) {
+    return {state: 'workspace_unknown'};
+  }
+  const fileName = path.posix.basename(uriPath);
+  if (!fileName || fileName === '.' || fileName === '..') {
+    return {state: 'workspace_unknown'};
+  }
+  return {
+    state: 'tracked',
+    fileName: fileName.slice(0, 120),
+    workspaceName: String(folder.name || '工作区').slice(0, 120),
+    dirty: document.isDirty === true,
+    documentVersion: Number.isSafeInteger(document.version) && document.version >= 0
+      ? document.version : null,
+    // VS Code document.version is NOT an authoritative filesystem revision.
+    diskRevision: 'unverified',
+    writeAuthority: 'unverified'
+  };
+}
+
 function activate(context) {
   const disposable = vscode.commands.registerCommand('hyagent.prototype.open', () => {
     const panel = vscode.window.createWebviewPanel('hyagentPrototype',
@@ -132,9 +173,43 @@ function activate(context) {
     let newestRequest = 0;
     let newestOpen = 0;
     let currentSnapshot = null;
+    let editorSequence = 0;
+    const emitEditor = async () => {
+      const seq = ++editorSequence;
+      await panel.webview.postMessage({
+        type: 'hyagent.prototype.editor.snapshot',
+        sequence: seq,
+        ...readNativeEditorState()
+      });
+    };
+    const listeners = [];
+    const listen = (register, handler) => {
+      if (typeof register === 'function') listeners.push(register(handler));
+    };
+    listen(vscode.window.onDidChangeActiveTextEditor, () => { void emitEditor(); });
+    listen(vscode.workspace.onDidChangeTextDocument, event => {
+      const current = vscode.window.activeTextEditor;
+      if (current && current.document === event.document) void emitEditor();
+    });
+    listen(vscode.workspace.onDidSaveTextDocument, document => {
+      const current = vscode.window.activeTextEditor;
+      if (current && current.document === document) void emitEditor();
+    });
+    listen(vscode.workspace.onDidCloseTextDocument, document => {
+      const current = vscode.window.activeTextEditor;
+      if (current && current.document === document) void emitEditor();
+    });
+    listen(vscode.workspace.onDidChangeWorkspaceFolders, () => {
+      currentSnapshot = null;
+      void emitEditor();
+    });
+    panel.onDidDispose(() => listeners.forEach(disposable => disposable.dispose()));
     panel.webview.onDidReceiveMessage(async message => {
       if (!message || typeof message !== 'object') return;
-      if (message.type === 'hyagent.prototype.workspace.read') {
+      if (message.type === 'hyagent.prototype.editor.read') {
+        // Read-only and non-authoritative: never maps this request to a write.
+        await emitEditor();
+      } else if (message.type === 'hyagent.prototype.workspace.read') {
         const id = message.requestId;
         if (!Number.isSafeInteger(id) || id < 1 || id <= newestRequest) return;
         newestRequest = id;
@@ -183,4 +258,4 @@ function activate(context) {
 
 function deactivate() {}
 
-module.exports = {activate, deactivate, webviewHtml, listWorkspace, openNativeEditor};
+module.exports = {activate, deactivate, webviewHtml, listWorkspace, openNativeEditor, readNativeEditorState};
