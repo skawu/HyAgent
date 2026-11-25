@@ -30,6 +30,7 @@ def sha256(b: bytes) -> str:
 
 
 def load(src: Path) -> tuple[dict, dict[str, bytes]]:
+    src = src.resolve(strict=True)
     # The Git repository keeps the HTML/state one directory above the extension.
     # The previous development bundle puts all three resources under media/.
     # Both layouts must yield *identical* runtime bytes; never mix stale sources.
