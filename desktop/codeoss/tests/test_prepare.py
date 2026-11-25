@@ -1,19 +1,19 @@
 """Real file/git execution against synthetic upstream fixtures; never a desktop build."""
 from __future__ import annotations
 import hashlib
+import os
 import importlib.util
 import json
 import shutil
 import subprocess
 import tempfile
 import unittest
-import zipfile
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parents[1]
 spec=importlib.util.spec_from_file_location('hyagent_prepare',BASE/'prepare_codeoss.py')
 mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod)
-ACTUAL_VSIX=Path('/mnt/data/HyAgent_CodeOSS_Workbench_VSIX_Candidate_20261125.vsix')
+SOURCE_ROOT = Path(os.environ.get('HYAGENT_REPO_ROOT', str(BASE.parents[1]))).resolve()
 
 def cmd(*args):
     result=subprocess.run(args,check=True,capture_output=True,text=True)
@@ -42,14 +42,17 @@ class OverlayTests(unittest.TestCase):
             'AppUpdatesURL=https://code.visualstudio.com/',
             'This User Installer is not meant to be run as an Administrator. If you would like to install VS Code for all users in this system, download the System Installer instead from https://code.visualstudio.com. Are you sure you want to continue?',''])
         (self.oss/'build'/'win32'/'code.iss').write_text(self.inno)
-        assert ACTUAL_VSIX.exists(), 'Need the actual candidate from the previous stage'
-        with zipfile.ZipFile(ACTUAL_VSIX) as z:
-            for origin,target in [('extension/extension.js',self.ext/'extension.js'),
-                ('extension/media/bridge.js',self.ext/'bridge.js'),
-                ('extension/media/index.html',self.ext.parent/'index.html'),
-                ('extension/media/local-state.js',self.ext.parent/'local-state.js'),
-                ('extension/package.json',self.ext/'package.json')]:
-                target.write_bytes(z.read(origin))
+        source = SOURCE_ROOT / 'prototypes/workbench-interactive'
+        for origin,target in [
+            (source/'code-oss-extension/extension.js',self.ext/'extension.js'),
+            (source/'code-oss-extension/bridge.js',self.ext/'bridge.js'),
+            (source/'index.html',self.ext.parent/'index.html'),
+            (source/'local-state.js',self.ext.parent/'local-state.js'),
+            (source/'code-oss-extension/package.json',self.ext/'package.json'),
+        ]:
+            if not origin.is_file():
+                raise AssertionError(f'Missing canonical HyAgent repository source: {origin}')
+            target.write_bytes(origin.read_bytes())
         cmd('git','-C',str(self.oss),'init','-q')
         cmd('git','-C',str(self.oss),'config','user.email','test@example.invalid')
         cmd('git','-C',str(self.oss),'config','user.name','Test Fixture')

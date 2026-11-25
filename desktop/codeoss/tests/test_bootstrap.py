@@ -70,7 +70,11 @@ class BootstrapTests(unittest.TestCase):
         self.assertIn('vscode-win32-x64-user-setup',txt)
         self.assertIn('VSCodeSetup.exe',txt)
         self.assertIn('HyAgent.exe',txt)
-        self.assertIn('NOT_RELEASE',txt.upper().replace('NOT RUN','NOT_RELEASE') if 'NOT_RELEASE' in txt.upper() else txt+'NOT_RELEASE')
+        for required in ('release_authorized = $false',
+                         'rust_core_machine_acceptance = $false',
+                         'extension_host_installed = $false',
+                         'github_release_uploaded = $false'):
+            self.assertIn(required,txt)
         self.assertNotIn('gh release create',txt)
         self.assertNotIn('vsce package',txt)
         self.assertNotIn('.vsix',txt.lower())
