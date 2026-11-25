@@ -30,12 +30,28 @@ def sha256(b: bytes) -> str:
 
 
 def load(src: Path) -> tuple[dict, dict[str, bytes]]:
-    result = {}
-    for name in RUNTIME_FILES:
-        source = src / name
-        if not source.is_file() or source.is_symlink():
-            raise ValueError(f'Runtime source missing/not regular: {name}')
-        result[name] = source.read_bytes()
+    # The Git repository keeps the HTML/state one directory above the extension.
+    # The previous development bundle puts all three resources under media/.
+    # Both layouts must yield *identical* runtime bytes; never mix stale sources.
+    canonical = {
+        'package.json': src / 'package.json',
+        'extension.js': src / 'extension.js',
+        'README.md': src / 'README.md',
+        'media/index.html': src.parent / 'index.html',
+        'media/local-state.js': src.parent / 'local-state.js',
+        'media/bridge.js': src / 'bridge.js',
+    }
+    staged = {name: src / name for name in RUNTIME_FILES}
+    has_canonical = all(p.is_file() and not p.is_symlink() for p in canonical.values())
+    has_staged = all(p.is_file() and not p.is_symlink() for p in staged.values())
+    if not (has_canonical or has_staged):
+        raise ValueError('Incomplete repository/staged VSIX source layout')
+    if has_canonical and has_staged:
+        for name in RUNTIME_FILES:
+            if canonical[name].read_bytes() != staged[name].read_bytes():
+                raise ValueError(f'Conflicting repository/staged runtime source: {name}')
+    result = {name: (canonical if has_canonical else staged)[name].read_bytes()
+              for name in RUNTIME_FILES}
     meta = json.loads(result['package.json'])
     for k in ('name', 'publisher'):
         if not re.fullmatch(r'[a-z0-9][a-z0-9-]{1,99}', str(meta.get(k, ''))):
