@@ -32,7 +32,7 @@ python test/webview_smoke.py
 python tools/build_stage.py /tmp/hyagent-codeoss-dev-stage.zip
 ```
 
-- `npm test` 运行 Node Mock 宿主的 16 项测试，覆盖真实文件选择的安全拒绝分支；**不是实际 Code-OSS Extension Host 测试**。
+- `npm test` 运行 Node Mock 宿主的 15 项测试，覆盖真实文件选择的安全拒绝分支；**不是实际 Code-OSS Extension Host 测试**。
 - `test/webview_smoke.py` 用真实 Chromium DOM 点击验证 Webview CSP、快照/打开回执和刷新后的旧结果拒绝；Code-OSS API 为注入模拟，**不是 Windows 或 Code-OSS 安装测试**。
 - `tools/build_stage.py` 产生源码阶段包（ZIP）；这不是 `.vsix`、独立桌面应用或正式发行包。
 
