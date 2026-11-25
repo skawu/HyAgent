@@ -48,7 +48,7 @@ const mock = {
     showTextDocument: async (uri, options) => {opened.push({uri,options});return {}},
     createWebviewPanel: (_id,_title,_column,options) => {
       const sent=[];
-      const panel={options,sent,webview:{html:'',onDidReceiveMessage:(callback)=>{handler=callback;},postMessage:async msg=>{sent.push(msg);}}};
+      const panel={options,sent,onDidDispose:()=>({dispose(){}}),webview:{html:'',onDidReceiveMessage:(callback)=>{handler=callback;},postMessage:async msg=>{sent.push(msg);}}};
       panels.push(panel);
       return panel;
     }
