@@ -22,6 +22,10 @@
   refresh.type = 'button';
   refresh.id = 'hyagent-host-refresh';
   refresh.textContent = '重新读取';
+  const editorStatus = document.createElement('section');
+  editorStatus.id = 'hyagent-native-editor-status';
+  editorStatus.setAttribute('aria-live', 'polite');
+  editorStatus.textContent = '原生编辑器状态尚未读取';
   const data = document.createElement('div');
   data.id = 'hyagent-host-data';
   data.setAttribute('aria-live', 'polite');
@@ -30,9 +34,13 @@
   openFeedback.id = 'hyagent-host-open-feedback';
   openFeedback.setAttribute('role', 'status');
   openFeedback.setAttribute('aria-live', 'polite');
-  content.append(heading, disclaimer, refresh, data, openFeedback);
+  content.append(heading, disclaimer, editorStatus, refresh, data, openFeedback);
   root.append(toggle, content);
   document.body.append(root);
+  let editorSequence = 0;
+  function requestEditor() {
+    api.postMessage({type: 'hyagent.prototype.editor.read'});
+  }
   let generation = 0;
   let snapshotId = null;
   let openGeneration = 0;
@@ -49,12 +57,42 @@
     const opened = content.hidden;
     content.hidden = !opened;
     toggle.setAttribute('aria-expanded', String(opened));
-    if (opened) request();
+    if (opened) { request(); requestEditor(); }
   });
-  refresh.addEventListener('click', request);
+  refresh.addEventListener('click', function () { request(); requestEditor(); });
   window.addEventListener('message', function (event) {
     const message = event.data;
     if (!message) return;
+    if (message.type === 'hyagent.prototype.editor.snapshot') {
+      // Out-of-order async postMessage completions must not roll back editor state.
+      if (!Number.isSafeInteger(message.sequence) ||
+          message.sequence <= editorSequence) return;
+      editorSequence = message.sequence;
+      editorStatus.replaceChildren();
+      const label = document.createElement('strong');
+      label.textContent = '原生编辑器状态';
+      const details = document.createElement('p');
+      if (message.state === 'tracked' &&
+          typeof message.fileName === 'string' &&
+          typeof message.workspaceName === 'string') {
+        const version = Number.isSafeInteger(message.documentVersion)
+          ? `缓冲修订 ${message.documentVersion}` : '缓冲修订未知';
+        const name = message.fileName.slice(0, 120);
+        const workspace = message.workspaceName.slice(0, 120);
+        details.textContent = `${workspace} / ${name} · ` +
+          (message.dirty === true ? '未保存' : '编辑缓冲无未保存改动') +
+          ` · ${version} · 磁盘修订及写入权限未核验`;
+      } else {
+        const reasons = {
+          no_active_editor: '当前没有活动的文本编辑器',
+          outside_workspace: '活动文件不属于当前工程，已隐藏其信息',
+          workspace_unknown: '无法核验活动文件所属工程'
+        };
+        details.textContent = reasons[message.state] || '编辑器状态未知';
+      }
+      editorStatus.append(label, details);
+      return;
+    }
     if (message.type === 'hyagent.prototype.workspace.open.result') {
       if (message.openId !== pendingOpenId) return;
       pendingOpenId = null;
