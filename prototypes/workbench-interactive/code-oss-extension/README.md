@@ -31,7 +31,7 @@ python test/webview_smoke.py
 python tools/build_stage.py /tmp/hyagent-codeoss-dev-stage.zip
 ```
 
-- `npm test` 运行 Node Mock 宿主的 9 项测试，覆盖真实文件选择的安全拒绝分支；**不是实际 Code-OSS Extension Host 测试**。
+- `npm test` 运行 Node Mock 宿主的 16 项测试，覆盖真实文件选择的安全拒绝分支；**不是实际 Code-OSS Extension Host 测试**。
 - `test/webview_smoke.py` 用真实 Chromium DOM 点击验证 Webview CSP、快照/打开回执和刷新后的旧结果拒绝；Code-OSS API 为注入模拟，**不是 Windows 或 Code-OSS 安装测试**。
 - `tools/build_stage.py` 产生源码阶段包（ZIP）；这不是 `.vsix`、独立桌面应用或正式发行包。
 
@@ -40,3 +40,23 @@ python tools/build_stage.py /tmp/hyagent-codeoss-dev-stage.zip
 ## 设计来源和发布门禁
 
 设计依据为可读取的《HyAgent 完整原型设计大纲》评审稿 V1、《HyAgent 产品原型与交互设计说明书》历史整改资料及已批准的产品设计原则；正式 V22 原件仍待独立核验。保留独立分支/PR；不合并、不宣称 G5 已解锁，不用私有仓库 GitHub Actions CI。
+
+## 离线 VSIX 格式候选与可复现验证（2026-11-25）
+
+从 GitHub 仓库克隆后，可直接在本目录运行：
+
+    python3 tools/build_vsix.py --source . --output hyagent-workbench-prototype-0.0.2.vsix
+    python3 test/test_build_vsix.py
+    node --test test/*.test.cjs
+
+打包器自动将上级原型目录的 `index.html`、`local-state.js` 与本目录的
+`bridge.js` 装配为扩展运行时的 `media/`，无需手工复制或保存第二份原型。
+它也接受已整理好的阶段包 `media/` 目录；若仓库原始资源与阶段资源同时存在、
+却有任何字节冲突，将拒绝打包。
+
+测试会核对 VSIX 的入口清单、ZIP 完整性、严格文件白名单、重复构建哈希，
+以及故意删除、污染和篡改资源时的失败路径。此产物是**扩展格式候选**，
+不含 Code-OSS 桌面主程序，不能独立作为 Windows 安装包。
+本执行环境没有 Code-OSS/VS Code 真正的 Extension Host，也没有 Rust/Cargo，
+因此安装、真实工作区 E2E、Rust 核心及正式 Release 均仍为 **NOT_RUN**。
+私有仓库不使用 GitHub Actions CI。
