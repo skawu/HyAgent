@@ -11,10 +11,11 @@
 3. 单击蓝色文件名，**只有经过宿主重新验证后**才在原生编辑器中打开。目录不可点开，隐藏名称与符号链接不展示。
 4. 文件的实际读取、编辑、撤销和保存由 Code-OSS 原生编辑器承担；HyAgent 扩展不会复制文件字节到 Webview，也不会独立写入工作区。
 5. 切换工作区或目录有变化时选择“重新读取”。旧快照、伪造路径、非法索引、符号链接和已消失文件均被拒绝。
+6. 原生编辑器状态反馈仅包含活动文件名、所属工程、未保存标记与缓冲修订；磁盘修订及写入权限均标记为未核验。
 
 ## 安全和权威边界
 
-- Webview 不能调用文件系统 API；只发送 `workspace.read` 和 `workspace.open` 两类受限消息。`open` 仅携带**本次快照随机标识和数字索引**，不接受 Webview 传入的路径和 URI。
+- Webview 不能调用文件系统 API；只发送 `workspace.read`、`workspace.open` 和 `editor.read` 三类受限消息。`open` 仅携带**本次快照随机标识和数字索引**，不接受 Webview 传入的路径和 URI。
 - 宿主以当前编辑器的 `workspaceFolders` 为权威，重新核对工作区身份、目录项及 `stat` 文件类型，防止目录项换位、已删除文件与路径注入。符号链接不展示/不打开；快照有效期最多 2 分钟。
 - Host 调用 `vscode.window.showTextDocument` 只是用户明确点击后的原生打开操作。用户后续**手动编辑、保存**属于 Code-OSS 原生行为，不是 HyAgent 自动执行/写入授权。
 - Webview CSP 使用随机 nonce；`connect-src 'none'`，不加载外部网络资源，也不允许任意 `localResourceRoots`。
