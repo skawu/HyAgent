@@ -3,6 +3,15 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const Module = require('node:module');
 const path = require('node:path');
+const fs = require('node:fs');
+const os = require('node:os');
+const staged = fs.mkdtempSync(path.join(os.tmpdir(), 'hyagent-editor-status-fixture-'));
+fs.mkdirSync(path.join(staged, 'media'));
+for (const file of ['index.html', 'local-state.js']) {
+  fs.copyFileSync(path.join(__dirname, '../..', file), path.join(staged, 'media', file));
+}
+fs.copyFileSync(path.join(__dirname, '../bridge.js'), path.join(staged, 'media/bridge.js'));
+test.after(() => fs.rmSync(staged, {recursive:true, force:true}));
 function fixture() {
   const hooks = {};
   const messages = [];
@@ -21,7 +30,7 @@ function fixture() {
   Module._load=function(name,...args){return name==='vscode'?api:original.call(this,name,...args)};
   const id=path.resolve(__dirname,'../extension.js');delete require.cache[id];
   const ext=require(id);Module._load=original;
-  return {ext,api,doc,folder,messages,hooks,start(){ext.activate({extensionPath:path.resolve(__dirname,'..'),subscriptions:[]});hooks.command();}};
+  return {ext,api,doc,folder,messages,hooks,start(){ext.activate({extensionPath:staged,subscriptions:[]});hooks.command();}};
 }
 test('native active editor state is metadata only',()=>{
   const f=fixture(), state=f.ext.readNativeEditorState();
