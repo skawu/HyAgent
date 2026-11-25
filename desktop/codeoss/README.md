@@ -31,3 +31,11 @@ pwsh -File .\desktop\codeoss\build_windows.ps1 `
 **Windows Release 必须另行通过：** 经验证的 Code-OSS 构建、Windows 实际安装/启动/重启/卸载、独立用户数据目录和文件冲突保护、已机器验收 Rust 工程核心、受控真实工程执行闭环与授权拒绝、独立验收与发布许可。任何缺项都保持 `NOT_RELEASE_READY`，禁止将候选 setup 上传 GitHub Releases。未实现的能力不以演示成功覆盖。
 
 本目录不提供 CI、不构造伪造安装包，也不请求 Human 现在参与日常开发测试。
+
+## 独立 Windows 实机安装冒烟（只限一次性测试虚拟机）
+
+安装器构建成功后，开发测试环境执行 `smoke_windows.ps1`。该脚本**只允许一次性 Windows x64 虚拟机**（环境变量 `HYAGENT_EPHEMERAL_WINDOWS_VM=I_AM_A_DISPOSABLE_VM`），会以当前用户真实安装 Inno 安装器、检查 `HyAgent.exe` 与内置 HyAgent 工作台、实际启动程序、检测提前崩溃、执行卸载并保存机器证据。拒绝已存在的 HyAgent 安装及证据目录复用，避免破坏日常电脑上的真实工作。
+
+即便该脚本全部通过，也只表示 **INSTALL_LAUNCH_UNINSTALL_PASS_PENDING_PRODUCT_E2E**，并不代表 Rust 核心、工程协作、撤权、文件冲突或产品验收通过；GitHub Release 仍保持阻断。
+
+本地对源码使用 Node/Python 运行的 18 项自动化回归已通过，包含启动错误反馈、品牌隔离、无权覆盖拒绝和安装脚本静态安全门禁；这些**不是** Windows 实机执行结果。
