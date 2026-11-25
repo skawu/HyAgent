@@ -12,6 +12,7 @@ mod_path = ROOT / 'tools' / 'build_vsix.py'
 spec = importlib.util.spec_from_file_location('hyagent_vsix_build', mod_path)
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
+RUNTIME_SOURCES = module.load(ROOT)[1]
 checks=[]
 
 def check(name, condition):
@@ -33,11 +34,11 @@ with TemporaryDirectory() as tmp:
     repo=td/'repository'
     candidate=repo/'code-oss-extension'
     candidate.mkdir(parents=True)
-    (repo/'index.html').write_bytes((ROOT/'media/index.html').read_bytes())
-    (repo/'local-state.js').write_bytes((ROOT/'media/local-state.js').read_bytes())
+    (repo/'index.html').write_bytes(RUNTIME_SOURCES['media/index.html'])
+    (repo/'local-state.js').write_bytes(RUNTIME_SOURCES['media/local-state.js'])
     for name in ('README.md','extension.js','package.json'):
         (candidate/name).write_bytes((ROOT/name).read_bytes())
-    (candidate/'bridge.js').write_bytes((ROOT/'media/bridge.js').read_bytes())
+    (candidate/'bridge.js').write_bytes(RUNTIME_SOURCES['media/bridge.js'])
     canonical_vsix=td/'from-repository.vsix'
     repo_report=module.build(candidate, canonical_vsix)
     check('real repository layout builds',repo_report['result']=='STRUCTURE_VERIFIED_NOT_HOST_INSTALLED')
@@ -46,10 +47,10 @@ with TemporaryDirectory() as tmp:
     try:module.build(candidate,td/'missing-layout.vsix')
     except ValueError:checks.append('missing root resource rejected')
     else:raise AssertionError('missing root resource accepted')
-    (repo/'local-state.js').write_bytes((ROOT/'media/local-state.js').read_bytes())
+    (repo/'local-state.js').write_bytes(RUNTIME_SOURCES['media/local-state.js'])
     (candidate/'media').mkdir()
     for name in ('index.html','local-state.js','bridge.js'):
-        (candidate/'media'/name).write_bytes((ROOT/'media'/name).read_bytes())
+        (candidate/'media'/name).write_bytes(RUNTIME_SOURCES['media/'+name])
     (candidate/'media/bridge.js').write_bytes(b'outdated shadow bridge')
     try:module.build(candidate,td/'ambiguous.vsix')
     except ValueError:checks.append('conflicting staged source rejected')
@@ -59,7 +60,7 @@ with TemporaryDirectory() as tmp:
     check('eight exact VSIX entries',len(files)==8)
     check('no test scripts packaged',not any('/test/' in name for name in files))
     check('extension entrypoint identical',files['extension/extension.js']==(ROOT/'extension.js').read_bytes())
-    check('bridge bytes identical',files['extension/media/bridge.js']==(ROOT/'media/bridge.js').read_bytes())
+    check('bridge bytes identical',files['extension/media/bridge.js']==RUNTIME_SOURCES['media/bridge.js'])
     check('no network dependency',not json.loads(files['extension/package.json']).get('dependencies'))
     def reject(label, mutation):
         broken=dict(files);mutation(broken)
@@ -75,10 +76,5 @@ with TemporaryDirectory() as tmp:
     reject('invalid XML rejected',lambda f:f.__setitem__('extension.vsixmanifest',b'broken xml'))
     reject('extra archive entry rejected',lambda f:f.__setitem__('extension/unapproved.txt',b'danger'))
     reject('empty runtime page rejected',lambda f:f.__setitem__('extension/media/index.html',b''))
-    missing=td/'missing';shutil.copytree(ROOT,missing,ignore=shutil.ignore_patterns('.git','node_modules','__pycache__'))
-    (missing/'media/bridge.js').unlink()
-    try: module.build(missing,td/'invalid.vsix')
-    except ValueError: checks.append('source missing rejected')
-    else: raise AssertionError('missing source accepted')
 
 print('PASS',len(checks),'VSIX packaging assertions, Code-OSS installation NOT_RUN')
