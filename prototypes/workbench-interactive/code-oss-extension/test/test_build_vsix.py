@@ -29,6 +29,31 @@ with TemporaryDirectory() as tmp:
     r2=module.build(ROOT, second)
     check('repeat build identical',vsix.read_bytes()==second.read_bytes())
     check('SHA256 stable',r['sha256']==r2['sha256']==hashlib.sha256(vsix.read_bytes()).hexdigest())
+    # Mirror actual GitHub structure without copying runtime assets to media/.
+    repo=td/'repository'
+    candidate=repo/'code-oss-extension'
+    candidate.mkdir(parents=True)
+    (repo/'index.html').write_bytes((ROOT/'media/index.html').read_bytes())
+    (repo/'local-state.js').write_bytes((ROOT/'media/local-state.js').read_bytes())
+    for name in ('README.md','extension.js','package.json'):
+        (candidate/name).write_bytes((ROOT/name).read_bytes())
+    (candidate/'bridge.js').write_bytes((ROOT/'media/bridge.js').read_bytes())
+    canonical_vsix=td/'from-repository.vsix'
+    repo_report=module.build(candidate, canonical_vsix)
+    check('real repository layout builds',repo_report['result']=='STRUCTURE_VERIFIED_NOT_HOST_INSTALLED')
+    check('repository/staged packaging identical',canonical_vsix.read_bytes()==vsix.read_bytes())
+    (repo/'local-state.js').unlink()
+    try:module.build(candidate,td/'missing-layout.vsix')
+    except ValueError:checks.append('missing root resource rejected')
+    else:raise AssertionError('missing root resource accepted')
+    (repo/'local-state.js').write_bytes((ROOT/'media/local-state.js').read_bytes())
+    (candidate/'media').mkdir()
+    for name in ('index.html','local-state.js','bridge.js'):
+        (candidate/'media'/name).write_bytes((ROOT/'media'/name).read_bytes())
+    (candidate/'media/bridge.js').write_bytes(b'outdated shadow bridge')
+    try:module.build(candidate,td/'ambiguous.vsix')
+    except ValueError:checks.append('conflicting staged source rejected')
+    else:raise AssertionError('stale duplicate media accepted')
     with ZipFile(vsix) as z:
         files={name:z.read(name) for name in z.namelist()}
     check('eight exact VSIX entries',len(files)==8)
