@@ -54,6 +54,48 @@ white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
       `<script nonce="${nonce}">\n${escapeForInlineScript(bridge)}\n</script>`);
 }
 
+// Observe the native Git extension's read model only. Do not activate it, run Git,
+// enumerate remote URLs or infer a clean repository from unavailable information.
+function readGitSummary(folder) {
+  try {
+    const extension = vscode.extensions?.getExtension('vscode.git');
+    if (!extension || !extension.isActive || extension.exports?.enabled !== true) {
+      return {state: 'unavailable'};
+    }
+    const api = extension.exports.getAPI(1);
+    if (api.state !== 'initialized' || !Array.isArray(api.repositories)) {
+      return {state: 'unavailable'};
+    }
+    const identity = workspaceIdentity(folder);
+    if (!identity) return {state: 'unavailable'};
+    const matches = api.repositories.filter(repo => repo.rootUri &&
+      workspaceIdentity({uri: repo.rootUri}) === identity);
+    // An absent exact root is not proof that a folder has no Git repository.
+    // Nested repositories are not silently attributed to the selected workspace.
+    if (matches.length !== 1) return {state: 'root_unverified'};
+    const state = matches[0].state;
+    if (!state) return {state: 'unavailable'};
+    const count = key => Array.isArray(state[key]) ? state[key].length : null;
+    const head = state.HEAD;
+    const commit = typeof head?.commit === 'string' &&
+      /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i.test(head.commit) ? head.commit.toLowerCase() : null;
+    const branch = typeof head?.name === 'string' && head.name.length
+      ? head.name.slice(0, 120) : null;
+    return {
+      state: 'observed',
+      headState: branch ? 'branch' : commit ? 'detached' : 'unknown',
+      branch,
+      commit,
+      staged: count('indexChanges'),
+      working: count('workingTreeChanges'),
+      untracked: count('untrackedChanges'),
+      conflicts: count('mergeChanges')
+    };
+  } catch (_) {
+    return {state: 'unavailable'};
+  }
+}
+
 async function listWorkspace(rootFolders) {
   // Only user-opened workspace *root entry names*, never file bytes, hidden names, credentials or paths.
   const folders = (rootFolders || vscode.workspace.workspaceFolders || []).slice(0, MAX_FOLDERS);
@@ -65,12 +107,12 @@ async function listWorkspace(rootFolders) {
         !n.startsWith('.') && !(t & vscode.FileType.SymbolicLink) &&
         Boolean(t & (vscode.FileType.File | vscode.FileType.Directory)))
         .sort(([a], [b]) => a.localeCompare(b, 'zh-CN'));
-      return {name, entries: visible.slice(0, MAX_ENTRIES)
+      return {name, git: readGitSummary(folder), entries: visible.slice(0, MAX_ENTRIES)
         .map(([name, type]) => ({name: name.slice(0, 120), directory: type === vscode.FileType.Directory})),
         truncated: visible.length > MAX_ENTRIES};
     } catch (err) {
       // Don't expose platform errors or paths in the webview.
-      return {name, entries: [], error: '工程目录不可读取', truncated: false};
+      return {name, git: {state: 'unavailable'}, entries: [], error: '工程目录不可读取', truncated: false};
     }
   }));
 }
@@ -288,4 +330,4 @@ function activate(context) {
 
 function deactivate() {}
 
-module.exports = {activate, deactivate, webviewHtml, listWorkspace, openNativeEditor, readNativeEditorState};
+module.exports = {activate, deactivate, webviewHtml, listWorkspace, openNativeEditor, readNativeEditorState, readGitSummary};
