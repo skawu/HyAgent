@@ -96,6 +96,72 @@ function readGitSummary(folder) {
   }
 }
 
+// Subscribe to native Git state only. No polling, Git command, activation or write.
+// Rebind on extension/API/repository topology changes and release all listeners.
+function observeGitState(onChanged) {
+  let closed = false;
+  let pending = false;
+  let scoped = [];
+  let global;
+  const notify = () => {
+    if (closed || pending) return;
+    pending = true;
+    void Promise.resolve().then(() => {
+      pending = false;
+      if (!closed) onChanged();
+    });
+  };
+  const clear = () => {
+    for (const subscription of scoped.splice(0)) subscription.dispose();
+  };
+  const listen = (owner, key, handler) => {
+    if (typeof owner?.[key] === 'function') scoped.push(owner[key](handler));
+  };
+  const rebind = () => {
+    if (closed) return;
+    clear();
+    try {
+      const extension = vscode.extensions?.getExtension('vscode.git');
+      if (!extension?.isActive) return;
+      const git = extension.exports;
+      listen(git, 'onDidChangeEnablement', rebindAndNotify);
+      if (git?.enabled !== true) return;
+      const api = git.getAPI(1);
+      listen(api, 'onDidChangeState', rebindAndNotify);
+      listen(api, 'onDidOpenRepository', rebindAndNotify);
+      listen(api, 'onDidCloseRepository', rebindAndNotify);
+      if (api.state !== 'initialized' || !Array.isArray(api.repositories)) return;
+      const roots = new Set((vscode.workspace.workspaceFolders || []).slice(0, MAX_FOLDERS)
+        .map(workspaceIdentity));
+      for (const repo of api.repositories) {
+        if (repo.rootUri && roots.has(workspaceIdentity({uri: repo.rootUri}))) {
+          listen(repo.state, 'onDidChange', notify);
+        }
+      }
+    } catch (_) {
+      // A disabled or unavailable Git API is not a clean repository.
+    }
+  };
+  function rebindAndNotify() {
+    rebind();
+    notify();
+  }
+  try {
+    if (typeof vscode.extensions?.onDidChange === 'function') {
+      global = vscode.extensions.onDidChange(rebindAndNotify);
+    }
+  } catch (_) { /* Extension discovery may be unavailable. */ }
+  rebind();
+  return {
+    refresh: rebindAndNotify,
+    dispose() {
+      closed = true;
+      clear();
+      global?.dispose();
+    }
+  };
+}
+
 async function listWorkspace(rootFolders) {
   // Only user-opened workspace *root entry names*, never file bytes, hidden names, credentials or paths.
   const folders = (rootFolders || vscode.workspace.workspaceFolders || []).slice(0, MAX_FOLDERS);
@@ -230,6 +296,16 @@ function activate(context) {
     let newestOpen = 0;
     let currentSnapshot = null;
     let editorSequence = 0;
+    let gitSequence = 0;
+    const gitObserver = observeGitState(() => {
+      const snapshot = currentSnapshot;
+      if (disposed || !snapshot) return;
+      const git = snapshot.roots.map(readGitSummary);
+      void Promise.resolve(panel.webview.postMessage({
+        type: 'hyagent.prototype.git.snapshot', requestId: newestRequest,
+        snapshotId: snapshot.snapshotId, sequence: ++gitSequence, git
+      })).catch(() => { /* A closing panel may reject a notification. */ });
+    });
     const emitEditor = async () => {
       if (disposed) return;
       const seq = ++editorSequence;
@@ -259,6 +335,7 @@ function activate(context) {
     listen(vscode.workspace.onDidChangeWorkspaceFolders, () => {
       ++workspaceEpoch;
       currentSnapshot = null;
+      gitObserver.refresh();
       if (!disposed && newestRequest > 0) {
         void panel.webview.postMessage({type: 'hyagent.prototype.workspace.invalidated'});
       }
@@ -270,6 +347,7 @@ function activate(context) {
         ++workspaceEpoch;
         currentSnapshot = null;
         if (activePanel === panel) activePanel = null;
+        gitObserver.dispose();
         listeners.forEach(disposable => disposable.dispose());
       });
     }
@@ -330,4 +408,4 @@ function activate(context) {
 
 function deactivate() {}
 
-module.exports = {activate, deactivate, webviewHtml, listWorkspace, openNativeEditor, readNativeEditorState, readGitSummary};
+module.exports = {activate, deactivate, webviewHtml, listWorkspace, openNativeEditor, readNativeEditorState, readGitSummary, observeGitState};
