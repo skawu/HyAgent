@@ -63,6 +63,17 @@
   window.addEventListener('message', function (event) {
     const message = event.data;
     if (!message) return;
+    if (message.type === 'hyagent.prototype.workspace.invalidated') {
+      if (!content.hidden) request();
+      else {
+        generation += 1;
+        snapshotId = null;
+        pendingOpenId = null;
+        data.textContent = '工程已切换，请重新读取';
+        openFeedback.textContent = '';
+      }
+      return;
+    }
     if (message.type === 'hyagent.prototype.editor.snapshot') {
       // Out-of-order async postMessage completions must not roll back editor state.
       if (!Number.isSafeInteger(message.sequence) ||
