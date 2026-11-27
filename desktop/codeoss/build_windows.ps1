@@ -10,6 +10,7 @@
 param(
     [Parameter(Mandatory = $true)][string]$CodeOssRoot,
     [Parameter(Mandatory = $true)][string]$HyAgentRoot,
+    [Parameter(Mandatory = $true)][ValidatePattern('^[0-9a-f]{40}$')][string]$HyAgentCommit,
     [Parameter(Mandatory = $true)][string]$OutputDirectory
 )
 Set-StrictMode -Version Latest
@@ -33,6 +34,12 @@ function Run-Checked([string]$name, [string[]]$arguments) {
 $pythonExe = (Get-Command python -ErrorAction Stop).Source
 $pnpmExe = (Get-Command pnpm -ErrorAction Stop).Source
 $gitExe = (Get-Command git -ErrorAction Stop).Source
+$hyagentHead = (& $gitExe -C $hyagent rev-parse --verify HEAD).Trim()
+if ($LASTEXITCODE -ne 0 -or $hyagentHead -cne $HyAgentCommit) {throw 'HyAgent source differs from the specified commit'}
+$hyagentStatus = & $gitExe -C $hyagent status --porcelain --untracked-files=all
+if ($LASTEXITCODE -ne 0 -or $hyagentStatus) {throw 'HyAgent source must be clean'}
+$expectedScriptRoot = (Resolve-Path -LiteralPath (Join-Path $hyagent 'desktop/codeoss')).Path
+if ($scriptRoot -ne $expectedScriptRoot) {throw 'Use the build script from the specified HyAgent checkout'}
 
 $config = Get-Content -LiteralPath (Join-Path $scriptRoot 'desktop-config.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 $head = (& $gitExe -C $source rev-parse --verify HEAD).Trim()
@@ -40,8 +47,13 @@ if ($LASTEXITCODE -ne 0 -or $head -cne $config.upstream.commit) {throw 'Code-OSS
 
 if (-not (Test-Path -LiteralPath $OutputDirectory)) {New-Item -ItemType Directory -Path $OutputDirectory | Out-Null}
 $output = (Resolve-Path -LiteralPath $OutputDirectory).Path
+$appFolder = Join-Path (Split-Path -Parent $source) 'VSCode-win32-x64'
+$setupDir = Join-Path $source '.build/win32-x64/user-setup'
+foreach ($oldOutput in @($appFolder, $setupDir)) {
+    if (Test-Path -LiteralPath $oldOutput) {throw "Use a fresh build directory; old build output exists: $oldOutput"}
+}
+if ((Get-ChildItem -LiteralPath $output -Force | Measure-Object).Count -ne 0) {throw 'Use a clean output directory'}
 $receipt = Join-Path $output 'hyagent-codeoss-overlay-receipt.json'
-if (Test-Path -LiteralPath $receipt) {throw 'Use a clean output directory; old receipt exists'}
 
 Run-Checked $pythonExe @((Join-Path $scriptRoot 'prepare_codeoss.py'), '--codeoss-root', $source,
     '--hyagent-root', $hyagent, '--config', (Join-Path $scriptRoot 'desktop-config.json'),
@@ -53,7 +65,6 @@ Push-Location $source
 try {
     Run-Checked $pnpmExe @('install', '--frozen-lockfile')
     Run-Checked $pnpmExe @('run', 'gulp', 'vscode-win32-x64')
-    $appFolder = Join-Path (Split-Path -Parent $source) 'VSCode-win32-x64'
     $appExe = Join-Path $appFolder 'HyAgent.exe'
     $bundledManifest = Join-Path $appFolder 'resources/app/extensions/hyagent-workbench/package.json'
     $bundledPage = Join-Path $appFolder 'resources/app/extensions/hyagent-workbench/media/index.html'
@@ -69,6 +80,11 @@ try {
     if ($builtIn.name -cne 'hyagent-workbench' -or $builtIn.main -cne './boot.js') {
         throw 'Built-in startup workbench is missing'
     }
+    $payloadProof = & $pythonExe (Join-Path $scriptRoot 'verify_packaged_workbench.py') --source $source --app (Join-Path $appFolder 'resources/app') --receipt $receipt
+    if ($LASTEXITCODE -ne 0) {throw 'Packaged HyAgent workbench payload verification failed'}
+    $payload = $payloadProof | ConvertFrom-Json
+    if ($payload.status -cne 'WORKBENCH_PAYLOAD_VERIFIED_NOT_LAUNCHED') {throw 'Invalid payload verification result'}
+    $payloadProof | Set-Content -LiteralPath (Join-Path $output 'workbench-payload.json') -Encoding utf8
     Run-Checked $pnpmExe @('run', 'gulp', 'vscode-win32-x64-user-setup')
     $setup = Join-Path $source '.build/win32-x64/user-setup/VSCodeSetup.exe'
     if (-not (Test-Path -LiteralPath $setup -PathType Leaf)) {
@@ -86,6 +102,8 @@ try {
     $report = [ordered]@{
         schema = 'hyagent.desktop.windows.build-candidate.v1'
         upstream_codeoss_sha = $head
+        hyagent_source_sha = $hyagentHead
+        workbench_payload_verified = $true
         stage = 'WINDOWS_INSTALLER_BUILT_REAL_INSTALLATION_NOT_RUN'
         artifact = 'HyAgent-Windows-x64-Setup-UNTESTED.exe'
         artifact_sha256 = $digest
