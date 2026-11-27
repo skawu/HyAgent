@@ -226,3 +226,41 @@ test('workspace switch during stat prevents opening the previous project file',a
     assert.equal(opened.length,count);
   } finally {mock.workspace.fs.stat=old;mock.workspace.workspaceFolders=[rootA,rootB];}
 });
+
+test('read-only Git projection uses exact workspace identity and native state',()=>{
+  const before=mock.extensions;
+  let activationCalls=0;
+  const commit='a'.repeat(40);
+  const repo={rootUri:rootA.uri,state:{HEAD:{name:'feature/demo',commit},
+    indexChanges:[{}],workingTreeChanges:[{},{}],untrackedChanges:[{}],mergeChanges:[],
+    remotes:[{fetchUrl:'private-remote'}]}};
+  const api={state:'initialized',repositories:[repo]};
+  mock.extensions={getExtension:id=>id==='vscode.git'?{isActive:true,
+    activate(){activationCalls++;throw Error('must not activate');},
+    exports:{enabled:true,getAPI:version=>{assert.equal(version,1);return api;}}}:null};
+  try {
+    assert.deepEqual(extension.readGitSummary(rootA),{state:'observed',headState:'branch',
+      branch:'feature/demo',commit,staged:1,working:2,untracked:1,conflicts:0});
+    assert.deepEqual(extension.readGitSummary(rootB),{state:'root_unverified'});
+    delete repo.state.untrackedChanges;
+    repo.state.HEAD={commit};
+    const detached=extension.readGitSummary(rootA);
+    assert.equal(detached.headState,'detached');
+    assert.equal(detached.untracked,null);
+    assert.ok(!JSON.stringify(detached).includes('private-remote'));
+    api.state='uninitialized';
+    assert.deepEqual(extension.readGitSummary(rootA),{state:'unavailable'});
+    assert.equal(activationCalls,0);
+  } finally {mock.extensions=before;}
+});
+test('Git projection never fabricates clean state when disabled or failed',()=>{
+  const before=mock.extensions;
+  try {
+    mock.extensions={getExtension:()=>({isActive:false,exports:{enabled:true}})};
+    assert.deepEqual(extension.readGitSummary(rootA),{state:'unavailable'});
+    mock.extensions={getExtension:()=>({isActive:true,exports:{enabled:false}})};
+    assert.deepEqual(extension.readGitSummary(rootA),{state:'unavailable'});
+    mock.extensions={getExtension:()=>({isActive:true,exports:{enabled:true,getAPI(){throw Error('private path');}}})};
+    assert.deepEqual(extension.readGitSummary(rootA),{state:'unavailable'});
+  } finally {mock.extensions=before;}
+});
