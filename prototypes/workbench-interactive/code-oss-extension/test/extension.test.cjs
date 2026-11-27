@@ -264,3 +264,33 @@ test('Git projection never fabricates clean state when disabled or failed',()=>{
     assert.deepEqual(extension.readGitSummary(rootA),{state:'unavailable'});
   } finally {mock.extensions=before;}
 });
+
+test('native Git state events update only the selected workspace and release subscriptions',async()=>{
+  const before=mock.extensions;
+  const event=()=>{const hooks=new Set();return {hooks,register(fn){hooks.add(fn);return {dispose(){hooks.delete(fn);}};},fire(){for(const fn of [...hooks])fn();}};};
+  const repoEvents=event(), otherEvents=event(), topology=event(), enabled=event(), extensionEvents=event();
+  const repo={rootUri:rootA.uri,state:{onDidChange:fn=>repoEvents.register(fn)}};
+  const outside={rootUri:toUri('/not-open'),state:{onDidChange:fn=>otherEvents.register(fn)}};
+  const api={state:'initialized',repositories:[repo,outside],onDidOpenRepository:fn=>topology.register(fn)};
+  const git={enabled:true,getAPI:()=>api,onDidChangeEnablement:fn=>enabled.register(fn)};
+  mock.extensions={getExtension:()=>({isActive:true,exports:git}),onDidChange:fn=>extensionEvents.register(fn)};
+  let updates=0; const observer=extension.observeGitState(()=>updates++);
+  try {
+    assert.equal(repoEvents.hooks.size,1);
+    assert.equal(otherEvents.hooks.size,0);
+    repoEvents.fire();repoEvents.fire();await Promise.resolve();
+    assert.equal(updates,1);
+    git.enabled=false;enabled.fire();await Promise.resolve();
+    assert.equal(repoEvents.hooks.size,0);
+    assert.equal(updates,2);
+    git.enabled=true;enabled.fire();await Promise.resolve();
+    assert.equal(repoEvents.hooks.size,1);
+    assert.equal(updates,3);
+    api.repositories=[];topology.fire();await Promise.resolve();
+    assert.equal(repoEvents.hooks.size,0);
+    assert.equal(updates,4);
+  } finally {observer.dispose();mock.extensions=before;}
+  assert.equal(topology.hooks.size,0);
+  assert.equal(enabled.hooks.size,0);
+  assert.equal(extensionEvents.hooks.size,0);
+});
