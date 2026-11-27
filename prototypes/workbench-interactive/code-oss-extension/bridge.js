@@ -134,6 +134,21 @@
       const title = document.createElement('strong');
       title.textContent = String(folder.name || '未命名工作区');
       group.append(title);
+      const git = folder.git;
+      const summary = document.createElement('p');
+      if (git?.state === 'observed') {
+        const head = git.headState === 'branch' && typeof git.branch === 'string'
+          ? git.branch.slice(0, 120) : git.headState === 'detached' ? '分离 HEAD' : 'HEAD 未核验';
+        const revision = typeof git.commit === 'string' && /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(git.commit)
+          ? git.commit.slice(0, 12) : '提交未知';
+        const count = key => Number.isSafeInteger(git[key]) && git[key] >= 0 ? git[key] : '未知';
+        summary.textContent = `Git 快照 · ${head} · ${revision} · 暂存 ${count('staged')} / 工作树 ${count('working')} / 未跟踪 ${count('untracked')} / 冲突 ${count('conflicts')}`;
+      } else {
+        summary.textContent = git?.state === 'root_unverified'
+          ? 'Git 根目录未核验（可能存在嵌套仓库）'
+          : 'Git 状态不可用，请在源代码管理初始化后重新读取';
+      }
+      group.append(summary);
       const entries = Array.isArray(folder.entries) ? folder.entries.slice(0, 40) : [];
       const list = document.createElement('ul');
       for (const [entryIndex, entry] of entries.entries()) {
