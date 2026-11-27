@@ -17,12 +17,13 @@
 pwsh -File .\desktop\codeoss\build_windows.ps1 `
   -CodeOssRoot C:\work\code-oss-source `
   -HyAgentRoot C:\work\HyAgent `
+  -HyAgentCommit (git -C C:\work\HyAgent rev-parse HEAD) `
   -OutputDirectory C:\work\hyagent-build-output
 ```
 
-过程：精确 `git HEAD` 与上游版本核对 → 完整原型来源与授权字段核验 → 在 Code-OSS checkout 中生成 HyAgent 发行覆盖及内置工作台 → `pnpm install --frozen-lockfile` → `pnpm run gulp vscode-win32-x64` → 检查真实 `HyAgent.exe`、品牌 `product.json` 与内置资源 → `pnpm run gulp vscode-win32-x64-user-setup` → 只输出带 SHA256 的 `HyAgent-Windows-x64-Setup-UNTESTED.exe`，同时写明实际未完成的验收。
+过程：精确 `git HEAD` 与上游版本核对 → 完整原型来源与授权字段核验 → 在 Code-OSS checkout 中生成 HyAgent 发行覆盖及内置工作台 → `pnpm install --frozen-lockfile` → `pnpm run gulp vscode-win32-x64` → 检查真实 `HyAgent.exe`、品牌 `product.json` 与全部七项内置工作台资源（脚本及 HTML 字节一致、JSON 清单语义一致）→ `pnpm run gulp vscode-win32-x64-user-setup` → 只输出带 SHA256 的 `HyAgent-Windows-x64-Setup-UNTESTED.exe`，同时写明实际未完成的验收。
 
-`prepare_codeoss.py` 只接受 **HEAD 精确匹配且完全干净**的 Code-OSS checkout，产品字段/上游 Inno 模板发生意外变化时拒绝继续；重复执行前必须重新准备干净 checkout，不会静默覆盖旧产品。生成的清单含四个 HyAgent 源文件的 SHA256，不会把任何模拟测试记为真实工程运行。
+`prepare_codeoss.py` 只接受 **HEAD 精确匹配且完全干净**的 Code-OSS checkout，产品字段/上游 Inno 模板发生意外变化时拒绝继续；重复执行前必须重新准备干净 checkout，不会静默覆盖旧产品。生成的清单含四个 HyAgent 源文件及覆盖输出的 SHA256。构建入口还要求 HyAgent checkout 干净且 exact commit 匹配，不接受已有桌面构建输出或非空候选输出目录；只有实际包内七项工作台资源核对通过，才进入 Inno 安装器任务。该验证不代表 Electron 已启动或 Windows 实机通过。
 
 ## 测试与不可假冒的交付门禁
 
