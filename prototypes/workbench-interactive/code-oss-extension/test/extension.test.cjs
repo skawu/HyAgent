@@ -17,6 +17,9 @@ const rootA = {name:'工程 <script>! &', uri:toUri('/hidden/private/path')};
 const rootB = {name:'拒绝读取',uri:toUri('/secret')};
 let registered = null;
 let handler = null;
+let onFoldersChanged = null;
+let onDispose = null;
+let revealCount = 0;
 const panels = [];
 const readCalls = [];
 const statCalls = [];
@@ -28,6 +31,7 @@ const mock = {
   Uri: {joinPath:(rootUri,name) => toUri(rootUri.fsPath + '/' + name)},
   workspace: {
     workspaceFolders: [rootA,rootB],
+    onDidChangeWorkspaceFolders: fn => {onFoldersChanged = fn;return {dispose(){}};},
     fs: {
       readDirectory:async uri => {
         readCalls.push(uri.fsPath);
@@ -48,7 +52,7 @@ const mock = {
     showTextDocument: async (uri, options) => {opened.push({uri,options});return {}},
     createWebviewPanel: (_id,_title,_column,options) => {
       const sent=[];
-      const panel={options,sent,onDidDispose:()=>({dispose(){}}),webview:{html:'',onDidReceiveMessage:(callback)=>{handler=callback;},postMessage:async msg=>{sent.push(msg);}}};
+      const panel={options,sent,reveal:()=>{revealCount++;},onDidDispose:fn=>{onDispose=fn;return {dispose(){}};},webview:{html:'',onDidReceiveMessage:(callback)=>{handler=callback;},postMessage:async msg=>{sent.push(msg);}}};
       panels.push(panel);
       return panel;
     }
@@ -177,4 +181,48 @@ test('extension has no file write, tool execution, agent dispatch or network pri
     assert.ok(!code.includes(op),`unexpected write/dispatch primitive ${op}`);
   assert.ok(statCalls.length>0,'file type checked before native open');
   assert.ok(readCalls.length>0,'live workspace metadata inspected');
+});
+
+test('reopening workbench preserves the existing panel; closing permits a new one',()=>{
+  const panel=activate(), count=panels.length, before=revealCount;
+  registered.fn();
+  assert.equal(panels.length,count);
+  assert.equal(revealCount,before+1);
+  onDispose();
+  registered.fn();
+  assert.equal(panels.length,count+1);
+  assert.notEqual(panels.at(-1),panel);
+});
+
+test('workspace switch during directory read discards old result',async()=>{
+  const panel=activate();
+  const old=mock.workspace.fs.readDirectory;
+  let release;
+  mock.workspace.fs.readDirectory=()=>new Promise(resolve=>{const previous=release;release=()=>{if(previous)previous();resolve([['old.rs',1]]);};});
+  try {
+    const pending=handler({type:'hyagent.prototype.workspace.read',requestId:1});
+    mock.workspace.workspaceFolders=[];
+    onFoldersChanged();
+    release();
+    await pending;
+    assert.ok(panel.sent.some(x=>x.type==='hyagent.prototype.workspace.invalidated'));
+    assert.ok(!panel.sent.some(x=>x.type==='hyagent.prototype.workspace.snapshot'));
+  } finally {mock.workspace.fs.readDirectory=old;mock.workspace.workspaceFolders=[rootA,rootB];}
+});
+
+test('workspace switch during stat prevents opening the previous project file',async()=>{
+  const panel=activate(), snapshot=await refresh(panel), count=opened.length;
+  const old=mock.workspace.fs.stat;
+  let release, entered;
+  const waiting=new Promise(resolve=>{entered=resolve;});
+  mock.workspace.fs.stat=()=>new Promise(resolve=>{release=()=>resolve({type:1});entered();});
+  try {
+    const pending=open(panel,snapshot.snapshotId,0,0);
+    await waiting;
+    mock.workspace.workspaceFolders=[];
+    onFoldersChanged();
+    release();
+    assert.equal((await pending).ok,false);
+    assert.equal(opened.length,count);
+  } finally {mock.workspace.fs.stat=old;mock.workspace.workspaceFolders=[rootA,rootB];}
 });
