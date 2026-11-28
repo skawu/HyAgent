@@ -30,7 +30,7 @@ class OverlayTests(unittest.TestCase):
         self.ext=self.hy/'prototypes'/'workbench-interactive'/'code-oss-extension'
         self.ext.mkdir(parents=True)
         self.receipt=self.base/'receipt.json'
-        self.cfg=json.loads((BASE/'desktop-config.json').read_text())
+        self.cfg=json.loads((BASE/'desktop-config.json').read_text(encoding='utf-8'))
         self.product={k:'stock' for k in mod.PRODUCT_FIELDS}
         self.product.update({'nameShort':'Code - OSS','applicationName':'code-oss','licenseName':'MIT'})
         (self.oss/'product.json').write_text(json.dumps(self.product),encoding='utf-8')
@@ -41,7 +41,7 @@ class OverlayTests(unittest.TestCase):
             'AppSupportURL=https://code.visualstudio.com/',
             'AppUpdatesURL=https://code.visualstudio.com/',
             'This User Installer is not meant to be run as an Administrator. If you would like to install VS Code for all users in this system, download the System Installer instead from https://code.visualstudio.com. Are you sure you want to continue?',''])
-        (self.oss/'build'/'win32'/'code.iss').write_text(self.inno)
+        (self.oss/'build'/'win32'/'code.iss').write_text(self.inno,encoding='utf-8')
         source = SOURCE_ROOT / 'prototypes/workbench-interactive'
         for origin,target in [
             (source/'code-oss-extension/extension.js',self.ext/'extension.js'),
@@ -71,20 +71,20 @@ class OverlayTests(unittest.TestCase):
     def test_real_runtime_embedded_and_distinct_identity(self):
         r=self.run_overlay()
         self.assertEqual(r['result'],'PREPARED_SOURCE_NOT_COMPILED_NOT_RELEASE')
-        branded=json.loads((self.oss/'product.json').read_text())
+        branded=json.loads((self.oss/'product.json').read_text(encoding='utf-8'))
         self.assertEqual(branded['nameShort'],'HyAgent')
         self.assertEqual(branded['applicationName'],'hyagent')
         self.assertEqual(branded['dataFolderName'],'.hyagent')
         self.assertEqual(branded['licenseName'],'MIT')
         self.assertNotEqual(branded['win32x64AppId'],self.product['win32x64AppId'])
-        inno=(self.oss/'build'/'win32'/'code.iss').read_text()
+        inno=(self.oss/'build'/'win32'/'code.iss').read_text(encoding='utf-8')
         self.assertNotIn('AppPublisher=Microsoft',inno)
         self.assertIn('AppPublisher=HyAgent Project',inno)
         self.assertIn('This HyAgent User Installer',inno)
         self.assertNotIn('install VS Code for all users',inno)
-        self.assertEqual(r, json.loads(self.receipt.read_text()))
+        self.assertEqual(r, json.loads(self.receipt.read_text(encoding='utf-8')))
         dest=self.oss/'extensions/hyagent-workbench'
-        package=json.loads((dest/'package.json').read_text())
+        package=json.loads((dest/'package.json').read_text(encoding='utf-8'))
         self.assertEqual(package['main'],'./boot.js')
         self.assertEqual(package['activationEvents'][0],'onStartupFinished')
         self.assertEqual(package['extensionKind'],['ui'])
@@ -99,21 +99,21 @@ class OverlayTests(unittest.TestCase):
     def test_exact_head_mismatch_blocked_and_no_mutation(self):
         self.cfg['upstream']['commit']='f'*40;self.persist_config()
         with self.assertRaisesRegex(ValueError,'HEAD'):self.run_overlay()
-        self.assertEqual(json.loads((self.oss/'product.json').read_text())['nameShort'],'Code - OSS')
+        self.assertEqual(json.loads((self.oss/'product.json').read_text(encoding='utf-8'))['nameShort'],'Code - OSS')
         self.assertFalse(self.receipt.exists())
 
     def test_dirty_source_blocked(self):
-        (self.oss/'product.json').write_text('{}')
+        (self.oss/'product.json').write_text('{}',encoding='utf-8')
         with self.assertRaisesRegex(ValueError,'dirty'):self.run_overlay()
         self.assertFalse((self.oss/'extensions').exists())
 
     def test_unexpected_brand_template_fails_closed(self):
         p=self.oss/'build/win32/code.iss'
-        p.write_text(self.inno.replace('AppPublisher=Microsoft Corporation','AppPublisher=Someone Else'))
+        p.write_text(self.inno.replace('AppPublisher=Microsoft Corporation','AppPublisher=Someone Else'),encoding='utf-8')
         cmd('git','-C',str(self.oss),'add','-A');cmd('git','-C',str(self.oss),'commit','-q','-m','updated')
         self.cfg['upstream']['commit']=cmd('git','-C',str(self.oss),'rev-parse','HEAD');self.persist_config()
         with self.assertRaisesRegex(ValueError,'template drift'):self.run_overlay()
-        self.assertEqual(json.loads((self.oss/'product.json').read_text())['nameShort'],'Code - OSS')
+        self.assertEqual(json.loads((self.oss/'product.json').read_text(encoding='utf-8'))['nameShort'],'Code - OSS')
 
     def test_repeat_refused_without_clean_upstream(self):
         self.run_overlay()
@@ -122,19 +122,19 @@ class OverlayTests(unittest.TestCase):
     def test_missing_required_html_blocks_without_writing(self):
         (self.ext.parent/'index.html').unlink()
         with self.assertRaisesRegex(ValueError,'Missing'):self.run_overlay()
-        self.assertEqual(json.loads((self.oss/'product.json').read_text())['nameShort'],'Code - OSS')
+        self.assertEqual(json.loads((self.oss/'product.json').read_text(encoding='utf-8'))['nameShort'],'Code - OSS')
 
     def test_untrusted_extension_command_blocks(self):
         p=self.ext/'package.json'
-        d=json.loads(p.read_text())
+        d=json.loads(p.read_text(encoding='utf-8'))
         d['contributes']['commands'][0]['command']='malicious.command'
-        p.write_text(json.dumps(d))
+        p.write_text(json.dumps(d),encoding='utf-8')
         with self.assertRaisesRegex(ValueError,'Boot command'):self.run_overlay()
         self.assertFalse((self.oss/'extensions').exists())
 
     def test_extension_preexistence_blocks(self):
         (self.oss/'extensions/hyagent-workbench').mkdir(parents=True)
-        (self.oss/'extensions/hyagent-workbench/README').write_text('existing')
+        (self.oss/'extensions/hyagent-workbench/README').write_text('existing',encoding='utf-8')
         cmd('git','-C',str(self.oss),'add','-A');cmd('git','-C',str(self.oss),'commit','-q','-m','installed')
         self.cfg['upstream']['commit']=cmd('git','-C',str(self.oss),'rev-parse','HEAD');self.persist_config()
         with self.assertRaisesRegex(ValueError,'existing'):self.run_overlay()

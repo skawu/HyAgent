@@ -48,25 +48,25 @@ const assert=require('node:assert/strict');
 class BootstrapTests(unittest.TestCase):
     def test_bootstrap_activates_internal_workbench_once(self):
         with tempfile.TemporaryDirectory() as td:
-            boot=Path(td)/'boot.js';boot.write_text(mod.BOOTSTRAP)
-            probe=Path(td)/'probe.cjs';probe.write_text(SCRIPT)
-            p=subprocess.run(['node',str(probe),str(boot)],capture_output=True,text=True)
+            boot=Path(td)/'boot.js';boot.write_text(mod.BOOTSTRAP,encoding='utf-8')
+            probe=Path(td)/'probe.cjs';probe.write_text(SCRIPT,encoding='utf-8')
+            p=subprocess.run(['node',str(probe),str(boot)],capture_output=True,text=True,encoding='utf-8')
             self.assertEqual(p.returncode,0,p.stderr)
             trace=json.loads(p.stdout)
             self.assertEqual(trace,['register','register','open:hyagent.prototype.open','deactivate'])
 
     def test_bootstrap_failure_is_not_reported_as_success(self):
         with tempfile.TemporaryDirectory() as td:
-            boot=Path(td)/'boot.js';boot.write_text(mod.BOOTSTRAP)
-            probe=Path(td)/'probe.cjs';probe.write_text(SCRIPT)
-            p=subprocess.run(['node',str(probe),str(boot),'reject'],capture_output=True,text=True)
+            boot=Path(td)/'boot.js';boot.write_text(mod.BOOTSTRAP,encoding='utf-8')
+            probe=Path(td)/'probe.cjs';probe.write_text(SCRIPT,encoding='utf-8')
+            p=subprocess.run(['node',str(probe),str(boot),'reject'],capture_output=True,text=True,encoding='utf-8')
             self.assertEqual(p.returncode,0,p.stderr)
             trace=json.loads(p.stdout)
             self.assertTrue(any(x.startswith('warning:') for x in trace))
             self.assertEqual(sum(x.startswith('open:') for x in trace),1)
 
     def test_windows_script_has_no_vsix_or_ci_release_shortcut(self):
-        txt=(BASE/'build_windows.ps1').read_text()
+        txt=(BASE/'build_windows.ps1').read_text(encoding='utf-8')
         self.assertIn('vscode-win32-x64-user-setup',txt)
         self.assertIn('VSCodeSetup.exe',txt)
         self.assertIn('HyAgent.exe',txt)

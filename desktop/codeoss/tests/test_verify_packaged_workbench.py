@@ -25,10 +25,10 @@ class PackagedWorkbenchTests(unittest.TestCase):
             src.write_bytes(data)
             dst.write_bytes(data)
             expected[relative] = hashlib.sha256(data).hexdigest()
-        self.receipt.write_text(json.dumps({'result': 'PREPARED_SOURCE_NOT_COMPILED_NOT_RELEASE', 'output_sha256': expected}))
+        self.receipt.write_text(json.dumps({'result': 'PREPARED_SOURCE_NOT_COMPILED_NOT_RELEASE', 'output_sha256': expected}),encoding='utf-8')
 
     def test_valid_and_upstream_json_minification(self):
-        (self.app/PREFIX/'package.json').write_text('{"name":"hyagent-workbench","main":"./boot.js"}')
+        (self.app/PREFIX/'package.json').write_text('{"name":"hyagent-workbench","main":"./boot.js"}',encoding='utf-8')
         result = verify(self.source, self.app, self.receipt)
         self.assertEqual(result['status'], 'WORKBENCH_PAYLOAD_VERIFIED_NOT_LAUNCHED')
         self.assertEqual(len(result['packaged_sha256']), 7)
@@ -55,7 +55,7 @@ class PackagedWorkbenchTests(unittest.TestCase):
             verify(self.source, self.app, self.receipt)
 
     def test_changed_entrypoint(self):
-        (self.app/PREFIX/'package.json').write_text('{"name":"hyagent-workbench","main":"./wrong.js"}')
+        (self.app/PREFIX/'package.json').write_text('{"name":"hyagent-workbench","main":"./wrong.js"}',encoding='utf-8')
         with self.assertRaisesRegex(ValueError, 'manifest differs'):
             verify(self.source, self.app, self.receipt)
 
@@ -70,9 +70,9 @@ class PackagedWorkbenchTests(unittest.TestCase):
             verify(self.source, self.app, self.receipt)
 
     def test_missing_receipt_hash(self):
-        proof = json.loads(self.receipt.read_text())
+        proof = json.loads(self.receipt.read_text(encoding='utf-8'))
         del proof['output_sha256'][PREFIX+'boot.js']
-        self.receipt.write_text(json.dumps(proof))
+        self.receipt.write_text(json.dumps(proof),encoding='utf-8')
         with self.assertRaisesRegex(ValueError, 'Overlay source changed'):
             verify(self.source, self.app, self.receipt)
 
