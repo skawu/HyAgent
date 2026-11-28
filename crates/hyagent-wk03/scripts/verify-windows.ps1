@@ -6,7 +6,10 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $crate = Split-Path -Parent $PSScriptRoot
-$root = (& git -C $crate rev-parse --show-toplevel | Select-Object -First 1).Trim()
+# Select-Object -First 1 closes the native git pipe early on PowerShell 5.1,
+# which sets $LASTEXITCODE to -1 and falsely blocks every Windows run.
+# Out-String consumes the full stream so the exit code remains truthful.
+$root = (& git -C $crate rev-parse --show-toplevel | Out-String).Trim()
 if ($LASTEXITCODE -ne 0) { throw 'WK03 source is not in a Git checkout' }
 if ([string]::IsNullOrWhiteSpace($EvidenceDir)) {
     $EvidenceDir = Join-Path $env:TEMP ('hyagent-wk03-windows-' + [guid]::NewGuid().ToString('N'))
@@ -20,7 +23,7 @@ if (Test-Path -LiteralPath $EvidenceDir) {
 New-Item -ItemType Directory -Path $EvidenceDir -ErrorAction Stop | Out-Null
 $resultPath = Join-Path $EvidenceDir 'results.tsv'
 'step' + "`t" + 'exit_code' + "`t" + 'stdout' + "`t" + 'stderr' | Set-Content -Path $resultPath
-$sourceSha = (& git -C $root rev-parse HEAD | Select-Object -First 1).Trim()
+$sourceSha = (& git -C $root rev-parse HEAD | Out-String).Trim()
 $status = 'NOT_RUN'
 $lockStatus = 'UNDETERMINED'
 $exitCode = 0
@@ -119,7 +122,7 @@ try {
         $exitCode = 28
         throw ('WK03 machine commands failed: ' + ($script:failedSteps -join ', '))
     }
-    $headAfter = (& git -C $root rev-parse HEAD | Select-Object -First 1).Trim()
+    $headAfter = (& git -C $root rev-parse HEAD | Out-String).Trim()
     if ($headAfter -ne $sourceSha) {
         $status = 'BLOCKED_SHA_CHANGED_DURING_RUN'
         $exitCode = 23
@@ -141,7 +144,7 @@ try {
     if ($exitCode -eq 0) { $exitCode = 1; $status = 'RUNNER_ERROR' }
     $_.Exception.Message | Set-Content -Path (Join-Path $EvidenceDir 'error.txt')
 } finally {
-    $endSha = (& git -C $root rev-parse HEAD | Select-Object -First 1).Trim()
+    $endSha = (& git -C $root rev-parse HEAD | Out-String).Trim()
     @(
         ('source_sha=' + $sourceSha),
         ('end_sha=' + $endSha),
