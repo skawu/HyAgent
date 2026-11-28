@@ -1,0 +1,32 @@
+{
+  "schema": "hyagent.desktop.codeoss-build-candidate.v1",
+  "upstream": {
+    "repository": "https://github.com/microsoft/vscode",
+    "commit": "d8b0b6fc93e3027e3dae61d348d73f8b3f33c59c",
+    "version": "1.149.0",
+    "license": "MIT"
+  },
+  "product": {
+    "nameShort": "HyAgent",
+    "nameLong": "HyAgent 智能软件工程工作台",
+    "applicationName": "hyagent",
+    "dataFolderName": ".hyagent",
+    "sharedDataFolderName": ".hyagent-shared",
+    "win32MutexName": "hyagent-workbench",
+    "win32DirName": "HyAgent",
+    "win32NameVersion": "HyAgent",
+    "win32RegValueName": "HyAgent",
+    "win32ShellNameShort": "HyAgent",
+    "win32AppUserModelId": "HyAgent.Workbench",
+    "win32x64AppId": "{{DE5D7A26-FDBA-5803-B5F9-6E35FA0D6EC4}",
+    "win32x64UserAppId": "{{7E8C92D4-A992-5C45-A815-EC682BE74555}",
+    "win32arm64AppId": "{{3FEFCA7A-9D1B-55E9-90E6-B55D54F00987}",
+    "win32arm64UserAppId": "{{92AA7ACE-A65F-5A51-A392-CE303E120689}",
+    "urlProtocol": "hyagent",
+    "reportIssueUrl": "https://github.com/skawu/HyAgent/issues/new"
+  },
+  "publisher": "HyAgent Project",
+  "support_url": "https://github.com/skawu/HyAgent",
+  "built_in_extension": "hyagent-workbench",
+  "stage": "DESKTOP_BUILD_SOURCE_ONLY_NOT_RELEASE_AUTHORIZED"
+}

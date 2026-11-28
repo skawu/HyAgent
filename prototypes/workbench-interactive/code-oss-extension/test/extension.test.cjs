@@ -17,6 +17,9 @@ const rootA = {name:'工程 <script>! &', uri:toUri('/hidden/private/path')};
 const rootB = {name:'拒绝读取',uri:toUri('/secret')};
 let registered = null;
 let handler = null;
+let onFoldersChanged = null;
+let onDispose = null;
+let revealCount = 0;
 const panels = [];
 const readCalls = [];
 const statCalls = [];
@@ -28,6 +31,7 @@ const mock = {
   Uri: {joinPath:(rootUri,name) => toUri(rootUri.fsPath + '/' + name)},
   workspace: {
     workspaceFolders: [rootA,rootB],
+    onDidChangeWorkspaceFolders: fn => {onFoldersChanged = fn;return {dispose(){}};},
     fs: {
       readDirectory:async uri => {
         readCalls.push(uri.fsPath);
@@ -48,7 +52,7 @@ const mock = {
     showTextDocument: async (uri, options) => {opened.push({uri,options});return {}},
     createWebviewPanel: (_id,_title,_column,options) => {
       const sent=[];
-      const panel={options,sent,onDidDispose:()=>({dispose(){}}),webview:{html:'',onDidReceiveMessage:(callback)=>{handler=callback;},postMessage:async msg=>{sent.push(msg);}}};
+      const panel={options,sent,reveal:()=>{revealCount++;},onDidDispose:fn=>{onDispose=fn;return {dispose(){}};},webview:{html:'',onDidReceiveMessage:(callback)=>{handler=callback;},postMessage:async msg=>{sent.push(msg);}}};
       panels.push(panel);
       return panel;
     }
@@ -177,4 +181,116 @@ test('extension has no file write, tool execution, agent dispatch or network pri
     assert.ok(!code.includes(op),`unexpected write/dispatch primitive ${op}`);
   assert.ok(statCalls.length>0,'file type checked before native open');
   assert.ok(readCalls.length>0,'live workspace metadata inspected');
+});
+
+test('reopening workbench preserves the existing panel; closing permits a new one',()=>{
+  const panel=activate(), count=panels.length, before=revealCount;
+  registered.fn();
+  assert.equal(panels.length,count);
+  assert.equal(revealCount,before+1);
+  onDispose();
+  registered.fn();
+  assert.equal(panels.length,count+1);
+  assert.notEqual(panels.at(-1),panel);
+});
+
+test('workspace switch during directory read discards old result',async()=>{
+  const panel=activate();
+  const old=mock.workspace.fs.readDirectory;
+  let release;
+  mock.workspace.fs.readDirectory=()=>new Promise(resolve=>{const previous=release;release=()=>{if(previous)previous();resolve([['old.rs',1]]);};});
+  try {
+    const pending=handler({type:'hyagent.prototype.workspace.read',requestId:1});
+    mock.workspace.workspaceFolders=[];
+    onFoldersChanged();
+    release();
+    await pending;
+    assert.ok(panel.sent.some(x=>x.type==='hyagent.prototype.workspace.invalidated'));
+    assert.ok(!panel.sent.some(x=>x.type==='hyagent.prototype.workspace.snapshot'));
+  } finally {mock.workspace.fs.readDirectory=old;mock.workspace.workspaceFolders=[rootA,rootB];}
+});
+
+test('workspace switch during stat prevents opening the previous project file',async()=>{
+  const panel=activate(), snapshot=await refresh(panel), count=opened.length;
+  const old=mock.workspace.fs.stat;
+  let release, entered;
+  const waiting=new Promise(resolve=>{entered=resolve;});
+  mock.workspace.fs.stat=()=>new Promise(resolve=>{release=()=>resolve({type:1});entered();});
+  try {
+    const pending=open(panel,snapshot.snapshotId,0,0);
+    await waiting;
+    mock.workspace.workspaceFolders=[];
+    onFoldersChanged();
+    release();
+    assert.equal((await pending).ok,false);
+    assert.equal(opened.length,count);
+  } finally {mock.workspace.fs.stat=old;mock.workspace.workspaceFolders=[rootA,rootB];}
+});
+
+test('read-only Git projection uses exact workspace identity and native state',()=>{
+  const before=mock.extensions;
+  let activationCalls=0;
+  const commit='a'.repeat(40);
+  const repo={rootUri:rootA.uri,state:{HEAD:{name:'feature/demo',commit},
+    indexChanges:[{}],workingTreeChanges:[{},{}],untrackedChanges:[{}],mergeChanges:[],
+    remotes:[{fetchUrl:'private-remote'}]}};
+  const api={state:'initialized',repositories:[repo]};
+  mock.extensions={getExtension:id=>id==='vscode.git'?{isActive:true,
+    activate(){activationCalls++;throw Error('must not activate');},
+    exports:{enabled:true,getAPI:version=>{assert.equal(version,1);return api;}}}:null};
+  try {
+    assert.deepEqual(extension.readGitSummary(rootA),{state:'observed',headState:'branch',
+      branch:'feature/demo',commit,staged:1,working:2,untracked:1,conflicts:0});
+    assert.deepEqual(extension.readGitSummary(rootB),{state:'root_unverified'});
+    delete repo.state.untrackedChanges;
+    repo.state.HEAD={commit};
+    const detached=extension.readGitSummary(rootA);
+    assert.equal(detached.headState,'detached');
+    assert.equal(detached.untracked,null);
+    assert.ok(!JSON.stringify(detached).includes('private-remote'));
+    api.state='uninitialized';
+    assert.deepEqual(extension.readGitSummary(rootA),{state:'unavailable'});
+    assert.equal(activationCalls,0);
+  } finally {mock.extensions=before;}
+});
+test('Git projection never fabricates clean state when disabled or failed',()=>{
+  const before=mock.extensions;
+  try {
+    mock.extensions={getExtension:()=>({isActive:false,exports:{enabled:true}})};
+    assert.deepEqual(extension.readGitSummary(rootA),{state:'unavailable'});
+    mock.extensions={getExtension:()=>({isActive:true,exports:{enabled:false}})};
+    assert.deepEqual(extension.readGitSummary(rootA),{state:'unavailable'});
+    mock.extensions={getExtension:()=>({isActive:true,exports:{enabled:true,getAPI(){throw Error('private path');}}})};
+    assert.deepEqual(extension.readGitSummary(rootA),{state:'unavailable'});
+  } finally {mock.extensions=before;}
+});
+
+test('native Git state events update only the selected workspace and release subscriptions',async()=>{
+  const before=mock.extensions;
+  const event=()=>{const hooks=new Set();return {hooks,register(fn){hooks.add(fn);return {dispose(){hooks.delete(fn);}};},fire(){for(const fn of [...hooks])fn();}};};
+  const repoEvents=event(), otherEvents=event(), topology=event(), enabled=event(), extensionEvents=event();
+  const repo={rootUri:rootA.uri,state:{onDidChange:fn=>repoEvents.register(fn)}};
+  const outside={rootUri:toUri('/not-open'),state:{onDidChange:fn=>otherEvents.register(fn)}};
+  const api={state:'initialized',repositories:[repo,outside],onDidOpenRepository:fn=>topology.register(fn)};
+  const git={enabled:true,getAPI:()=>api,onDidChangeEnablement:fn=>enabled.register(fn)};
+  mock.extensions={getExtension:()=>({isActive:true,exports:git}),onDidChange:fn=>extensionEvents.register(fn)};
+  let updates=0; const observer=extension.observeGitState(()=>updates++);
+  try {
+    assert.equal(repoEvents.hooks.size,1);
+    assert.equal(otherEvents.hooks.size,0);
+    repoEvents.fire();repoEvents.fire();await Promise.resolve();
+    assert.equal(updates,1);
+    git.enabled=false;enabled.fire();await Promise.resolve();
+    assert.equal(repoEvents.hooks.size,0);
+    assert.equal(updates,2);
+    git.enabled=true;enabled.fire();await Promise.resolve();
+    assert.equal(repoEvents.hooks.size,1);
+    assert.equal(updates,3);
+    api.repositories=[];topology.fire();await Promise.resolve();
+    assert.equal(repoEvents.hooks.size,0);
+    assert.equal(updates,4);
+  } finally {observer.dispose();mock.extensions=before;}
+  assert.equal(topology.hooks.size,0);
+  assert.equal(enabled.hooks.size,0);
+  assert.equal(extensionEvents.hooks.size,0);
 });

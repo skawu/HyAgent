@@ -45,8 +45,14 @@
   let snapshotId = null;
   let openGeneration = 0;
   let pendingOpenId = null;
+  let gitRows = [];
+  let gitSequence = 0;
+  let pendingGit = null;
   function request() {
     generation += 1;
+    gitRows = [];
+    pendingGit = null;
+    gitSequence = 0;
     pendingOpenId = null; // Old native-editor responses cannot confirm an invalidated selection.
     snapshotId = null;
     openFeedback.textContent = '';
@@ -60,9 +66,52 @@
     if (opened) { request(); requestEditor(); }
   });
   refresh.addEventListener('click', function () { request(); requestEditor(); });
+  function renderGit(summary, git) {
+  if (git?.state === 'observed') {
+    const head = git.headState === 'branch' && typeof git.branch === 'string'
+      ? git.branch.slice(0, 120) : git.headState === 'detached' ? '分离 HEAD' : 'HEAD 未核验';
+    const revision = typeof git.commit === 'string' && /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(git.commit)
+      ? git.commit.slice(0, 12) : '提交未知';
+    const count = key => Number.isSafeInteger(git[key]) && git[key] >= 0 ? git[key] : '未知';
+    summary.textContent = `Git 快照 · ${head} · ${revision} · 暂存 ${count('staged')} / 工作树 ${count('working')} / 未跟踪 ${count('untracked')} / 冲突 ${count('conflicts')}`;
+  } else {
+    summary.textContent = git?.state === 'root_unverified'
+      ? 'Git 根目录未核验（可能存在嵌套仓库）'
+      : 'Git 状态不可用，请在源代码管理初始化后重新读取';
+  }
+  }
+  function applyGit(message) {
+    if (!snapshotId || message.snapshotId !== snapshotId ||
+        message.requestId !== generation || !Number.isSafeInteger(message.sequence) ||
+        message.sequence <= gitSequence || !Array.isArray(message.git) ||
+        message.git.length !== gitRows.length) return;
+    gitSequence = message.sequence;
+    gitRows.forEach((row, index) => renderGit(row, message.git[index]));
+  }
   window.addEventListener('message', function (event) {
     const message = event.data;
     if (!message) return;
+    if (message.type === 'hyagent.prototype.workspace.invalidated') {
+      if (!content.hidden) request();
+      else {
+        generation += 1;
+        gitRows = [];
+        pendingGit = null;
+        gitSequence = 0;
+        snapshotId = null;
+        pendingOpenId = null;
+        data.textContent = '工程已切换，请重新读取';
+        openFeedback.textContent = '';
+      }
+      return;
+    }
+    if (message.type === 'hyagent.prototype.git.snapshot') {
+      if (message.requestId !== generation || !Number.isSafeInteger(message.sequence)) return;
+      if (!snapshotId) {
+        if (!pendingGit || message.sequence > pendingGit.sequence) pendingGit = message;
+      } else applyGit(message);
+      return;
+    }
     if (message.type === 'hyagent.prototype.editor.snapshot') {
       // Out-of-order async postMessage completions must not roll back editor state.
       if (!Number.isSafeInteger(message.sequence) ||
@@ -105,6 +154,7 @@
     snapshotId = typeof message.snapshotId === 'string' && /^[a-f0-9]{36}$/.test(message.snapshotId)
       ? message.snapshotId : null;
     data.replaceChildren();
+    gitRows = [];
     if (message.error) {
       const error = document.createElement('p');
       error.textContent = '只读读取失败：' + String(message.error).slice(0, 160);
@@ -123,6 +173,11 @@
       const title = document.createElement('strong');
       title.textContent = String(folder.name || '未命名工作区');
       group.append(title);
+      const git = folder.git;
+      const summary = document.createElement('p');
+      renderGit(summary, git);
+      gitRows.push(summary);
+      group.append(summary);
       const entries = Array.isArray(folder.entries) ? folder.entries.slice(0, 40) : [];
       const list = document.createElement('ul');
       for (const [entryIndex, entry] of entries.entries()) {
@@ -157,6 +212,10 @@
         group.append(limit);
       }
       data.append(group);
+    }
+    if (pendingGit) {
+      applyGit(pendingGit);
+      pendingGit = null;
     }
   });
 })();

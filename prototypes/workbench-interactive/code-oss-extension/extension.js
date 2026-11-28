@@ -54,6 +54,114 @@ white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
       `<script nonce="${nonce}">\n${escapeForInlineScript(bridge)}\n</script>`);
 }
 
+// Observe the native Git extension's read model only. Do not activate it, run Git,
+// enumerate remote URLs or infer a clean repository from unavailable information.
+function readGitSummary(folder) {
+  try {
+    const extension = vscode.extensions?.getExtension('vscode.git');
+    if (!extension || !extension.isActive || extension.exports?.enabled !== true) {
+      return {state: 'unavailable'};
+    }
+    const api = extension.exports.getAPI(1);
+    if (api.state !== 'initialized' || !Array.isArray(api.repositories)) {
+      return {state: 'unavailable'};
+    }
+    const identity = workspaceIdentity(folder);
+    if (!identity) return {state: 'unavailable'};
+    const matches = api.repositories.filter(repo => repo.rootUri &&
+      workspaceIdentity({uri: repo.rootUri}) === identity);
+    // An absent exact root is not proof that a folder has no Git repository.
+    // Nested repositories are not silently attributed to the selected workspace.
+    if (matches.length !== 1) return {state: 'root_unverified'};
+    const state = matches[0].state;
+    if (!state) return {state: 'unavailable'};
+    const count = key => Array.isArray(state[key]) ? state[key].length : null;
+    const head = state.HEAD;
+    const commit = typeof head?.commit === 'string' &&
+      /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i.test(head.commit) ? head.commit.toLowerCase() : null;
+    const branch = typeof head?.name === 'string' && head.name.length
+      ? head.name.slice(0, 120) : null;
+    return {
+      state: 'observed',
+      headState: branch ? 'branch' : commit ? 'detached' : 'unknown',
+      branch,
+      commit,
+      staged: count('indexChanges'),
+      working: count('workingTreeChanges'),
+      untracked: count('untrackedChanges'),
+      conflicts: count('mergeChanges')
+    };
+  } catch (_) {
+    return {state: 'unavailable'};
+  }
+}
+
+// Subscribe to native Git state only. No polling, Git command, activation or write.
+// Rebind on extension/API/repository topology changes and release all listeners.
+function observeGitState(onChanged) {
+  let closed = false;
+  let pending = false;
+  let scoped = [];
+  let global;
+  const notify = () => {
+    if (closed || pending) return;
+    pending = true;
+    void Promise.resolve().then(() => {
+      pending = false;
+      if (!closed) onChanged();
+    });
+  };
+  const clear = () => {
+    for (const subscription of scoped.splice(0)) subscription.dispose();
+  };
+  const listen = (owner, key, handler) => {
+    if (typeof owner?.[key] === 'function') scoped.push(owner[key](handler));
+  };
+  const rebind = () => {
+    if (closed) return;
+    clear();
+    try {
+      const extension = vscode.extensions?.getExtension('vscode.git');
+      if (!extension?.isActive) return;
+      const git = extension.exports;
+      listen(git, 'onDidChangeEnablement', rebindAndNotify);
+      if (git?.enabled !== true) return;
+      const api = git.getAPI(1);
+      listen(api, 'onDidChangeState', rebindAndNotify);
+      listen(api, 'onDidOpenRepository', rebindAndNotify);
+      listen(api, 'onDidCloseRepository', rebindAndNotify);
+      if (api.state !== 'initialized' || !Array.isArray(api.repositories)) return;
+      const roots = new Set((vscode.workspace.workspaceFolders || []).slice(0, MAX_FOLDERS)
+        .map(workspaceIdentity));
+      for (const repo of api.repositories) {
+        if (repo.rootUri && roots.has(workspaceIdentity({uri: repo.rootUri}))) {
+          listen(repo.state, 'onDidChange', notify);
+        }
+      }
+    } catch (_) {
+      // A disabled or unavailable Git API is not a clean repository.
+    }
+  };
+  function rebindAndNotify() {
+    rebind();
+    notify();
+  }
+  try {
+    if (typeof vscode.extensions?.onDidChange === 'function') {
+      global = vscode.extensions.onDidChange(rebindAndNotify);
+    }
+  } catch (_) { /* Extension discovery may be unavailable. */ }
+  rebind();
+  return {
+    refresh: rebindAndNotify,
+    dispose() {
+      closed = true;
+      clear();
+      global?.dispose();
+    }
+  };
+}
+
 async function listWorkspace(rootFolders) {
   // Only user-opened workspace *root entry names*, never file bytes, hidden names, credentials or paths.
   const folders = (rootFolders || vscode.workspace.workspaceFolders || []).slice(0, MAX_FOLDERS);
@@ -65,12 +173,12 @@ async function listWorkspace(rootFolders) {
         !n.startsWith('.') && !(t & vscode.FileType.SymbolicLink) &&
         Boolean(t & (vscode.FileType.File | vscode.FileType.Directory)))
         .sort(([a], [b]) => a.localeCompare(b, 'zh-CN'));
-      return {name, entries: visible.slice(0, MAX_ENTRIES)
+      return {name, git: readGitSummary(folder), entries: visible.slice(0, MAX_ENTRIES)
         .map(([name, type]) => ({name: name.slice(0, 120), directory: type === vscode.FileType.Directory})),
         truncated: visible.length > MAX_ENTRIES};
     } catch (err) {
       // Don't expose platform errors or paths in the webview.
-      return {name, entries: [], error: '工程目录不可读取', truncated: false};
+      return {name, git: {state: 'unavailable'}, entries: [], error: '工程目录不可读取', truncated: false};
     }
   }));
 }
@@ -87,7 +195,7 @@ function isSafeFileName(name) {
     !name.includes('/') && !name.includes('\\') && !name.includes('\0');
 }
 
-async function openNativeEditor(snapshot, folderIndex, entryIndex) {
+async function openNativeEditor(snapshot, folderIndex, entryIndex, stillCurrent = () => true) {
   if (!snapshot || Date.now() - snapshot.createdAt > MAX_SNAPSHOT_AGE_MS) {
     throw new Error('目录信息已过期，请重新读取');
   }
@@ -119,6 +227,7 @@ async function openNativeEditor(snapshot, folderIndex, entryIndex) {
   if (!(stat.type & vscode.FileType.File) || (stat.type & vscode.FileType.SymbolicLink)) {
     throw new Error('文件已变化或不是普通文件，请重新读取');
   }
+  if (!stillCurrent()) throw new Error('目录信息已过期，请重新读取');
   // Native VS Code editor handles its own dirty buffers and writes; HyAgent never writes.
   await vscode.window.showTextDocument(uri, {preview: true, preserveFocus: false});
 }
@@ -165,16 +274,40 @@ function readNativeEditorState() {
 }
 
 function activate(context) {
+  let activePanel = null;
   const disposable = vscode.commands.registerCommand('hyagent.prototype.open', () => {
+    if (activePanel) {
+      activePanel.reveal(vscode.ViewColumn.One);
+      return;
+    }
     const panel = vscode.window.createWebviewPanel('hyagentPrototype',
       'HyAgent · 工作台交互候选', vscode.ViewColumn.One,
       {enableScripts: true, retainContextWhenHidden: true, localResourceRoots: []});
-    panel.webview.html = webviewHtml(panel.webview, context.extensionPath);
+    try {
+      panel.webview.html = webviewHtml(panel.webview, context.extensionPath);
+    } catch (error) {
+      panel.dispose();
+      throw error;
+    }
+    activePanel = panel;
+    let disposed = false;
+    let workspaceEpoch = 0;
     let newestRequest = 0;
     let newestOpen = 0;
     let currentSnapshot = null;
     let editorSequence = 0;
+    let gitSequence = 0;
+    const gitObserver = observeGitState(() => {
+      const snapshot = currentSnapshot;
+      if (disposed || !snapshot) return;
+      const git = snapshot.roots.map(readGitSummary);
+      void Promise.resolve(panel.webview.postMessage({
+        type: 'hyagent.prototype.git.snapshot', requestId: newestRequest,
+        snapshotId: snapshot.snapshotId, sequence: ++gitSequence, git
+      })).catch(() => { /* A closing panel may reject a notification. */ });
+    });
     const emitEditor = async () => {
+      if (disposed) return;
       const seq = ++editorSequence;
       await panel.webview.postMessage({
         type: 'hyagent.prototype.editor.snapshot',
@@ -200,14 +333,26 @@ function activate(context) {
       if (current && current.document === document) void emitEditor();
     });
     listen(vscode.workspace.onDidChangeWorkspaceFolders, () => {
+      ++workspaceEpoch;
       currentSnapshot = null;
+      gitObserver.refresh();
+      if (!disposed && newestRequest > 0) {
+        void panel.webview.postMessage({type: 'hyagent.prototype.workspace.invalidated'});
+      }
       void emitEditor();
     });
     if (typeof panel.onDidDispose === 'function') {
-      panel.onDidDispose(() => listeners.forEach(disposable => disposable.dispose()));
+      panel.onDidDispose(() => {
+        disposed = true;
+        ++workspaceEpoch;
+        currentSnapshot = null;
+        if (activePanel === panel) activePanel = null;
+        gitObserver.dispose();
+        listeners.forEach(disposable => disposable.dispose());
+      });
     }
     panel.webview.onDidReceiveMessage(async message => {
-      if (!message || typeof message !== 'object') return;
+      if (disposed || !message || typeof message !== 'object') return;
       if (message.type === 'hyagent.prototype.editor.read') {
         // Read-only and non-authoritative: never maps this request to a write.
         await emitEditor();
@@ -216,17 +361,18 @@ function activate(context) {
         if (!Number.isSafeInteger(id) || id < 1 || id <= newestRequest) return;
         newestRequest = id;
         currentSnapshot = null; // A refresh invalidates every prior clickable row.
+        const epoch = workspaceEpoch;
         try {
           const roots = (vscode.workspace.workspaceFolders || []).slice(0, MAX_FOLDERS);
           const folders = await listWorkspace(roots);
-          if (id !== newestRequest) return;
+          if (disposed || epoch !== workspaceEpoch || id !== newestRequest) return;
           const snapshotId = crypto.randomBytes(18).toString('hex');
           currentSnapshot = {snapshotId, createdAt: Date.now(), roots, folders};
           await panel.webview.postMessage({
             type: 'hyagent.prototype.workspace.snapshot', requestId: id, snapshotId, folders
           });
         } catch (_err) {
-          if (id === newestRequest) await panel.webview.postMessage({
+          if (!disposed && epoch === workspaceEpoch && id === newestRequest) await panel.webview.postMessage({
             type: 'hyagent.prototype.workspace.snapshot', requestId: id, error: '无法读取工作区信息'
           });
         }
@@ -240,7 +386,9 @@ function activate(context) {
               message.snapshotId !== currentSnapshot.snapshotId) {
             throw new Error('目录信息已过期，请重新读取');
           }
-          await openNativeEditor(currentSnapshot, message.folderIndex, message.entryIndex);
+          const selected = currentSnapshot;
+          await openNativeEditor(selected, message.folderIndex, message.entryIndex,
+            () => !disposed && currentSnapshot === selected && newestOpen === openId);
           result = {...result, ok: true};
         } catch (err) {
           // UI receives a bounded reason, never raw paths, workspace URIs or stack traces.
@@ -251,7 +399,7 @@ function activate(context) {
           ]);
           result.error = safe.has(err.message) ? err.message : '无法打开文件，请在原生编辑器中检查';
         }
-        await panel.webview.postMessage(result);
+        if (!disposed) await panel.webview.postMessage(result);
       }
     });
   });
@@ -260,4 +408,4 @@ function activate(context) {
 
 function deactivate() {}
 
-module.exports = {activate, deactivate, webviewHtml, listWorkspace, openNativeEditor, readNativeEditorState};
+module.exports = {activate, deactivate, webviewHtml, listWorkspace, openNativeEditor, readNativeEditorState, readGitSummary, observeGitState};
