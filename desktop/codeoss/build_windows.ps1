@@ -65,6 +65,10 @@ Push-Location $source
 try {
     Run-Checked $pnpmExe @('install', '--frozen-lockfile')
     Run-Checked $pnpmExe @('run', 'gulp', 'vscode-win32-x64')
+    # Upstream Inno template has a mandatory Source: "tools\*" entry. The
+    # inno_updater/vcruntime pair is emitted by a separate gulp task; without
+    # it ISCC aborts with "No files found matching ...\tools\*".
+    Run-Checked $pnpmExe @('run', 'gulp', 'vscode-win32-x64-inno-updater')
     $appExe = Join-Path $appFolder 'HyAgent.exe'
     $bundledManifest = Join-Path $appFolder 'resources/app/extensions/hyagent-workbench/package.json'
     $bundledPage = Join-Path $appFolder 'resources/app/extensions/hyagent-workbench/media/index.html'

@@ -3,6 +3,7 @@ from pathlib import Path
 import unittest
 
 SCRIPT=Path(__file__).resolve().parents[1]/'smoke_windows.ps1'
+BUILD=Path(__file__).resolve().parents[1]/'build_windows.ps1'
 
 class WindowsSmokeSource(unittest.TestCase):
     def test_smoke_requires_disposable_vm_and_installer(self):
@@ -27,5 +28,13 @@ class WindowsSmokeSource(unittest.TestCase):
                      'authorized_for_release = $false'):
             self.assertIn(term,s)
         self.assertIn('INSTALL_LAUNCH_UNINSTALL_PASS_PENDING_PRODUCT_E2E',s)
+
+class WindowsBuildSource(unittest.TestCase):
+    def test_inno_updater_task_runs_before_user_setup(self):
+        s=BUILD.read_text(encoding='utf-8')
+        updater="'vscode-win32-x64-inno-updater'"
+        setup="'vscode-win32-x64-user-setup'"
+        self.assertIn(updater,s)
+        self.assertLess(s.index(updater),s.index(setup))
 
 if __name__=='__main__':unittest.main()
