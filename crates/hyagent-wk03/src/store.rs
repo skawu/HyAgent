@@ -59,9 +59,23 @@ pub struct Store {
 /// database file in an unintended location. This preflight is deliberately
 /// conservative and does not claim to defeat concurrent path swapping:
 /// deployments must restrict write access to every ancestor directory.
-fn reject_initializer_symlink_components(path: &Path) -> Result<()> {
+fn reject_initializer_symlink_components(path: &Path, include_leaf: bool) -> Result<()> {
+    // When the caller passes a database file path, only ancestor directory
+    // components are inspected here: the leaf is validated in
+    // open_internal(), which reports the more specific "must be a regular
+    // file, not a symlink" contract for a redirected authority database.
+    // When the caller passes a directory path (a backup output directory),
+    // the leaf IS the directory of interest and must be inspected too.
+    let scanned = if include_leaf {
+        path
+    } else {
+        match path.parent() {
+            Some(parent) => parent,
+            None => return Ok(()),
+        }
+    };
     let mut prefix = std::path::PathBuf::new();
-    for component in path.components() {
+    for component in scanned.components() {
         prefix.push(component.as_os_str());
         match std::fs::symlink_metadata(&prefix) {
             Ok(metadata) if metadata.file_type().is_symlink() => {
@@ -1333,7 +1347,7 @@ impl Store {
                 "in-memory database is not a durable Store",
             ));
         }
-        reject_initializer_symlink_components(path)?;
+        reject_initializer_symlink_components(path, false)?;
         let file = create_private_new_file(path)?;
         drop(file);
         Self::open_internal(path, true)
@@ -1351,7 +1365,7 @@ impl Store {
         // SQLite opens or toggles WAL. This additionally protects Windows
         // paths where a VFS may not implement Unix-style NOFOLLOW traversal.
         // The VFS NOFOLLOW flag below remains mandatory for in-open checks.
-        reject_initializer_symlink_components(path)?;
+        reject_initializer_symlink_components(path, false)?;
         // SQLite follows a symlink at the final path component. Silently
         // opening another engineering authority's file through an alias can
         // violate the caller's explicit data-location choice, even though
@@ -3392,7 +3406,7 @@ impl Store {
         // history to a different directory before VACUUM INTO is attempted.
         // Refuse before reserving ANY staging file. The preflight is not a
         // substitute for protected parent directories against TOCTOU attacks.
-        reject_initializer_symlink_components(parent)?;
+        reject_initializer_symlink_components(parent, true)?;
         // Reject invalid output paths before the expensive full-source scan.
         self.verify_integrity()?;
         // Reserve the staging name exclusively; never use a shared predictable
