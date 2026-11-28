@@ -9,8 +9,8 @@ mod types;
 
 pub use store::{Error, Result, Store};
 pub use types::{
-    Attempt, AttemptId, DecisionId, DecisionSource, EffectIntent, EffectIntentId,
-    Event, EvidenceId, EvidenceRecord, Goal, GoalId, GoalRevision, GoalSnapshot,
-    GrantRecordId, GrantReference, Project, ProjectId, WorkItem, WorkItemId,
-    WorkItemRevision, WorkItemSnapshot, RejectedProposal, RejectedProposalId,
+    Attempt, AttemptId, DecisionId, DecisionSource, EffectIntent, EffectIntentId, Event,
+    EvidenceId, EvidenceRecord, Goal, GoalId, GoalRevision, GoalSnapshot, GrantRecordId,
+    GrantReference, Project, ProjectId, RejectedProposal, RejectedProposalId, WorkItem, WorkItemId,
+    WorkItemRevision, WorkItemSnapshot,
 };

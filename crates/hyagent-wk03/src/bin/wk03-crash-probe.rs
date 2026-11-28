@@ -15,13 +15,15 @@ fn main() {
     assert!(args.next().is_none(), "unexpected argument");
 
     let connection = Connection::open(path).expect("SQLite open");
-    connection.execute_batch(
-        "PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; BEGIN IMMEDIATE;",
-    ).expect("begin immediate transaction");
-    connection.execute(
-        "INSERT INTO projects (id,name,created_at_ms) VALUES (?1,'crash-in-progress',0)",
-        params!["crash-test-project"],
-    ).expect("insert uncommitted project");
+    connection
+        .execute_batch("PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; BEGIN IMMEDIATE;")
+        .expect("begin immediate transaction");
+    connection
+        .execute(
+            "INSERT INTO projects (id,name,created_at_ms) VALUES (?1,'crash-in-progress',0)",
+            params!["crash-test-project"],
+        )
+        .expect("insert uncommitted project");
     connection.execute(
         "INSERT INTO goals (id,project_id,revision,title,source_ref,owner_ref,state,created_at_ms)
          VALUES ('crash-test-goal',?1,1,'incomplete','source:probe','owner:probe','DRAFT',0)",
@@ -30,5 +32,7 @@ fn main() {
 
     // This marker signals that both inserts happened but transaction is NOT committed.
     fs::write(marker, b"UNCOMMITTED").expect("ready marker");
-    loop { thread::sleep(Duration::from_secs(2)); }
+    loop {
+        thread::sleep(Duration::from_secs(2));
+    }
 }
