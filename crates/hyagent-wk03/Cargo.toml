@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 description = "HyAgent WK-03: durable engineering identities, revisions and local transaction record"
+license = "LicenseRef-HyAgent-Proprietary"
 
 [dependencies]
 rusqlite = { version = "0.32", features = ["bundled"] }
