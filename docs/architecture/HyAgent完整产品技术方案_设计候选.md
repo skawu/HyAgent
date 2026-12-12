@@ -278,6 +278,44 @@ Mastra 文档明确说明恢复时中断步骤可能再次运行，因此不能�
 
 不建立固定“架构师 Agent / 开发 Agent / 测试 Agent”人格清单。角色是任务能力描述，执行者根据能力和约束动态选择。
 
+### 5.6 端到端执行时序
+
+~~~mermaid
+sequenceDiagram
+    actor Human
+    participant UI as Theia Workbench
+    participant Core as Rust Core
+    participant Owner as Mastra Owner
+    participant Host as ahpd Agent Host
+    participant Guard as Rust Execution Guard
+    participant Agent as Native Agent
+    participant Verify as Test and Review
+
+    Human->>UI: 提出目标与约束
+    UI->>Core: 创建/修订 Goal
+    Core-->>Owner: GoalChanged 事件
+    Owner->>Core: 读取项目事实和授权
+    Owner->>Core: 提交需求理解与计划提案
+    Core-->>UI: 需要决策时请求 Human 审批
+    UI-->>Core: Human 决策/授权
+    Owner->>Core: 创建 WorkItem、Attempt、Grant、BudgetReservation
+    Owner->>Host: 创建 Agent Session
+    Host->>Guard: 请求隔离工作区和执行许可
+    Guard-->>Host: Workspace / Permit
+    Host->>Agent: 启动 Harness 并发送任务
+    Agent->>Guard: 文件/命令/测试操作
+    Guard-->>Agent: 执行结果
+    Agent-->>Host: 会话事件和结果
+    Host-->>Core: Session、Usage、ChangeSet、Artifact
+    Verify->>Guard: 独立测试/只读审查
+    Guard-->>Verify: 测试与审查 Evidence
+    Verify-->>Core: Verification Evidence
+    Owner->>Core: 综合审查和交付候选
+    Core-->>UI: 交付结果、风险和验收请求
+    Human->>UI: 最终验收
+    UI->>Core: 记录 Acceptance
+~~~
+
 ---
 
 ## 6. Agent Host 与成熟技术复用
@@ -593,7 +631,34 @@ Attempt 至少区分：
 
 超时或连接断开不能直接推定失败；必须读取 Host/Execution Node 状态并对账。任何未知副作用在确认前不得盲目重试。
 
-### 9.6 Rust Core 与 TypeScript Control Plane 的独立比较
+### 9.6 核心对象关系
+
+| 对象 | 关键关系 | 说明 |
+|---|---|---|
+| Project | 包含多个 Goal 和项目知识 | 项目级授权、资源和环境范围 |
+| Goal | 关联 Requirement、Decision、WorkItem | Human 目标及其修订、范围和验收目标 |
+| Requirement / Decision | 关联来源和版本 | 需求、产品/技术设计、正式决策和批准记录 |
+| WorkItem | Goal 下的 DAG 节点 | 输入、输出、依赖、能力要求和验收条件 |
+| Attempt | WorkItem 的一次执行尝试 | Agent/Model/Host/Environment/Workspace 的实际绑定 |
+| AgentResource | 由 Harness、Model、Capability 和 Skill 组合 | 可替换资源，不等于固定角色 |
+| Host / Environment / Workspace | Attempt 的执行承载 | 位置、版本、权限、隔离和资源限制 |
+| Grant / Approval / BudgetReservation | 约束 Attempt 和 EffectIntent | 授权、审批、预算预留和撤销 |
+| AgentSession | 关联一个或多个 Attempt | Host 的会话事实，不决定 WorkItem 验收 |
+| EffectIntent | 关联外部写操作 | 幂等、回读和未知状态对账 |
+| ChangeSet / Evidence / Verification | 关联 Attempt 和 WorkItem | 代码变化、测试、审查和运行证据 |
+| Artifact | 内容哈希和来源 | 文档、报告、安装包、SBOM、日志和截图 |
+| Acceptance | 关联 Goal/Requirement/Artifact | Human 或授权验收者的正式验收 |
+| Usage / AuditEvent | 关联 Actor、Goal、Attempt、Provider | 成本、资源和审计记录 |
+
+核心不变量：
+- 每个正式 WorkItem 必须属于一个 Goal；每个 Attempt 必须属于一个 WorkItem。
+- Attempt 的执行者、模型、Host、环境、Workspace、授权和预算必须可追溯。
+- Agent Session 可以跨窗口/客户端继续，但不能代替 Attempt 或 Acceptance。
+- Evidence 不可被模型文本覆盖；原始来源和哈希必须保留。
+- 正式验收必须关联明确的 Requirement/Acceptance Criteria 和 Evidence。
+- 派生知识、Embedding 和 Runtime Checkpoint 不得覆盖权威业务对象。
+
+### 9.7 Rust Core 与 TypeScript Control Plane 的独立比较
 
 不能因为现有 V8 选择 Rust 就默认它永远是唯一正确答案。两条路线需要用同一业务合同进行比较：
 
@@ -627,6 +692,19 @@ Attempt 至少区分：
 不为追求协议数量引入 gRPC。内部请求优先使用类型明确、可版本化的 HTTP/JSON；只有实测证明高频二进制流或性能成为瓶颈时再评估 gRPC。
 
 本地 IPC 使用 Windows Named Pipe / Linux Unix Domain Socket，绑定 OS ACL 和一次性握手凭证；不默认开放本机 TCP 端口。远程节点主动向控制面建立 TLS/mTLS 连接，使用短期凭证和证书轮换。
+
+### 10.1 业务 API 和命令合同
+
+Core API 采用 Query / Command 分离，禁止客户端直接 PATCH 正式状态：
+
+- 查询：Project、Goal、Requirement、Decision、WorkItem、Attempt、Grant、Evidence、Artifact、Acceptance、Agent Resource、Host、Environment、Usage。
+- 命令：CreateGoal、ReviseGoal、ProposeRequirement、ProposeDesignDecision、ApproveDecision、CreateWorkPlan、DispatchAttempt、CancelAttempt、GrantPermission、RevokeGrant、SubmitEvidence、RequestAcceptance、RecordAcceptance。
+- 每个命令携带 Actor、Scope、ExpectedRevision、IdempotencyKey 和 CorrelationId。
+- Core 校验状态机、权限、范围、预算和并发后再提交事务。
+- 事件通过 Outbox 发布，例如 GoalChanged、WorkItemReady、AttemptStateChanged、ApprovalRequested、EvidenceAdded、HostLost、BudgetThresholdReached。
+- 外部系统的写操作由 Connector Command 执行，必须有回读结果。
+
+这些是接口能力分组，不在设计候选阶段冻结最终 URL 或 JSON Schema；正式冻结前应形成版本化 OpenAPI/AsyncAPI 合同和契约测试。
 
 所有协议版本均需要能力协商和向后兼容测试。协议层的 Session ID、Task ID、Resource URI 不得直接替代 HyAgent 的 Goal/WorkItem/Attempt 主键。
 
@@ -732,7 +810,16 @@ flowchart TB
 
 默认不把整个源码库或凭据上传到云端。数据最小化和用户可见性优先。
 
-### 12.5 本地离线与团队数据同步
+### 12.5 身份、凭据和安装运行时
+
+- 本地个人模式使用当前 OS 用户身份和本地授权策略；团队/企业模式使用 OIDC/OAuth2、组织/团队/项目角色和 ABAC 条件。
+- Windows 凭据优先存 Windows Credential Manager/DPAPI；macOS 使用 Keychain；Linux 使用 Secret Service/libsecret；服务端使用受管 Secret Manager/KMS。
+- Agent 只接收当前 Attempt 所需的短期凭据；不将长期 API Key、SSH 私钥、PAT 或完整用户环境变量写入 Prompt、Skill、日志和 Artifact。
+- Windows/Linux 安装包应包含受支持的 Node/Rust 运行组件和必要依赖，不要求普通用户自行配置开发工具链。
+- 安装、升级、修复和卸载都必须处理桌面应用、Owner Worker、Agent Host、Execution Node、用户数据和后台服务生命周期。
+- 安装包和自动更新使用代码签名、签名清单、SHA-256、SBOM 和版本回滚保护；具体打包工具在 Theia/Electron PoC 后冻结。
+
+### 12.6 本地离线与团队数据同步
 
 - 个人本地模式以本机 Core 为权威。
 - 团队模式以服务端 Core/PostgreSQL 为权威；桌面端保留只读缓存和离线待提交命令。
@@ -797,6 +884,7 @@ Goal → Plan → WorkItem → Attempt → Agent Session → Model Call → Tool
 - Recovery：进程崩溃、网络断开、主机重启、重复事件、未知副作用。
 - Security Negative：越权、路径逃逸、提示注入、秘密泄露、插件恶意行为、容器和网络逃逸。
 - E2E：从自然语言需求到代码差异、测试、审查、交付和重启恢复。
+- UI E2E：使用 Playwright 等工具覆盖真实桌面/浏览器工作流、键盘操作、可访问性树、弹窗、长内容和错误态。
 - Compatibility：Windows、Linux、WSL2、远程 SSH、不同 Agent/Model/Host 版本。
 
 不要求每次提交全量测试。测试范围按风险和变更影响选择；正式试用和发布门执行完整适用验收。
