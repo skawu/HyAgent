@@ -87,21 +87,22 @@ HyAgent 面向需要较强项目上下文、领域知识和验证能力的专业
 - ARM64 / Docker / 设备集成 / 离线部署；
 - 构建失败、性能退化、运行异常、兼容迁移等复杂诊断任务。
 
-## 当前阶段
+## 当前正式设计与研发状态
 
-当前仓库只推进 **HyAgent Business Functional Design V1**。
+产品设计内容基线为 Human 已批准的 V2；总体架构 V3、开源复用与技术选型 V8、完整产品工程实施方案 V5 也已有明确批准记录。精确原件 SHA、审批来源和有效门禁统一以 [#149](https://github.com/skawu/HyAgent/issues/149) 为准。
 
-业务设计必须先把产品定位、需求理解、用户场景、责任模型、主运行方式、业务对象、Workspace、业务规则、产品切片和验收方式设计清楚。Business Design Gate 通过后，才进入技术架构和技术选型。
+本仓库中的《HyAgent 产品设计文档 V1》及早期 Business Functional Design 是历史候选，不是当前正式产品设计基线。当前 V2 正式版候选仍有 Windows WPS / OfficeKit 签发缺口，不能把内容批准与文档签发混为一谈。
 
-当前 Business Design Gate：**REWORK**。
+当前工程边界：
 
-详细设计入口：
+- F01 / SRS 仍按 Human 决定暂停；F02 / V22 原始来源尚未核实。
+- G5 完整产品实施尚未授权；WK-03 仅有明确的有限实施例外。
+- C1 桌面工作台与 Rust 核心集成处于条件批准、尚未实施准入状态。
+- 首个 Windows 试用交付以 [#155](https://github.com/skawu/HyAgent/issues/155) 为唯一发布门；没有真实用户旅程和验收证据，不得宣称产品可试用。
 
-- [业务功能设计 V1](business-functional-design.md)
-- [需求理解与设计综合模型](requirement-understanding-and-design-synthesis.md)
-- [需求证据与设计基线模型](requirement-evidence-and-design-baseline.md)
-- [用户与责任模型](user-and-responsibility-model.md)
-- [Goal 交付生命周期](goal-delivery-lifecycle.md)
-- [领域解决方案模型](domain-solution-model.md)
-- [Engineering Workspace 信息架构](workspace-information-architecture.md)
-- [HyAgent 递归自验证](self-recursive-validation.md)
+## 详细设计与项目事实入口
+
+- [产品设计与基线索引](README.md)
+- [产品设计文档事实状态映射](product-design-document-map.md)
+- [研发基线、授权与纠偏记录](https://github.com/skawu/HyAgent/issues/149)
+- [首个 Windows 试用交付门](https://github.com/skawu/HyAgent/issues/155)
