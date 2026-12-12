@@ -1,7 +1,9 @@
 # HyAgent 负责人能力设计
 
-> 状态：产品设计 P0 / REWORK INPUT  
+> 状态：SUPPORTING DESIGN INPUT / NON-CANONICAL  
 > 目的：明确“负责人（Owner）”既是稳定责任角色，也是 HyAgent 必须提供的核心产品能力，避免产品最后退化成一个只能靠 Human 自己承担 Owner 工作的治理平台。
+>
+> 当前产品责任与用户行为以 Human 批准的产品设计 V2 为准。本文件只展开 Owner Capability，不构成技术实现合同；Owner 智能运行层的技术承载仍是 #149 中 TR-01 / DIRECTION-02 的待纠偏事项。
 
 ## 1. 关键结论
 
