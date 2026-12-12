@@ -4,9 +4,11 @@
 
 ![从一句需求到可验收产品结果](../assets/marketing/hyagent-demand-to-delivery-v1.svg)
 
-当前状态：**HUMAN REVIEW CANDIDATE**。
+当前产品设计内容基线：**V2 / HUMAN CONTENT APPROVED**。
 
-技术架构、技术选型、Capability/WBS 和大规模迁移继续 HOLD，直到 Human Product Design Gate 通过。
+Human 于 2026-10-31 批准产品设计 V2 内容原件（SHA-256 `e3cda9ebe1a4d5f8dc6b5370f61861d603d2eaefbcfc27af5b6f84c1a3588bd5`）。后续保全式正式版候选 SHA-256 为 `c3e342e3b222c5e56f20b032412ad458da6d7e01f6f6f188bdb4113074c5ca7a`；Windows WPS 实机与 OfficeKit 受控签发尚未完成。产品设计内容批准、文档正式签发和产品代码实施授权是三个不同状态。
+
+当前架构 V3、技术选型 V8、工程实施方案 V5 的批准状态与精确来源见 [#149](https://github.com/skawu/HyAgent/issues/149)。SRS/F01 仍暂停、V22/F02 来源仍未核、G5 尚未授权；不得因产品设计 V2 内容批准推定这些门禁解除。
 
 ## 一、Human 主入口
 
@@ -14,11 +16,11 @@ Human 正式 Review 只需要优先阅读：
 
 | 文档 | 用途 |
 | --- | --- |
-| [HyAgent 产品设计文档 V1](hyagent-product-design-v1.md) | **唯一产品设计主基线，也是本轮 Human Product Design Gate 的正式验收对象** |
-| [Human Design Review Summary](human-design-review-summary.md) | 用较短篇幅说明负责人怎样理解 HyAgent、关键产品取舍、当前 Non-goals 和 Human 本轮真正需要判断的问题 |
-| [产品概览](product-overview.md) | 一眼理解 HyAgent 是什么、解决什么问题 |
+| Human 批准的《HyAgent 产品设计说明书 V2》 | **当前唯一产品设计内容基线**；原件与批准记录保存在项目 Library，精确 SHA 和状态见 [#149](https://github.com/skawu/HyAgent/issues/149) |
+| [产品概览](product-overview.md) | 面向首次阅读者的产品定位、完整生命周期和当前有效状态 |
 
-Human 不需要为了完成本轮产品设计验收遍历全部 supporting 文档。
+
+Human 无需遍历全部 supporting 文档；本仓库中的 V1 文件是历史候选，不得作为当前 V2 正式基线。
 
 ## 二、产品设计专项文档
 
@@ -58,7 +60,7 @@ Human 不需要为了完成本轮产品设计验收遍历全部 supporting 文�
 | [第二轮场景验证](product-design-validation-round-2.md) | 发现 HyAgent 负责人能力 P0 |
 | [第三轮最终场景验证](product-design-validation-round-3.md) | 最新模型最终回放，P0 Product Model PASS |
 | [最终 Product Design Quality Gate](product-design-quality-gate-final.md) | Understanding / Coverage / Coherence / Reality / Editorial / Actionability / Recursive 七类 Gate |
-| [产品设计 Gap Tracker](product-design-gap-tracker.md) | P0 已关闭，剩余为 P1 非阻塞项 |
+| [产品设计 Gap Tracker](product-design-gap-tracker.md) | V1 产品模型评审的历史证据，不代表 V2 实施或 G5 验收 |
 | [产品设计文档状态映射](product-design-document-map.md) | 固定主文档、supporting、validation、working plan 的事实状态 |
 | [HyAgent 递归自验证](self-recursive-validation.md) | 用 HyAgent 自身真实失误验证产品能力 |
 
@@ -71,10 +73,12 @@ Human 不需要为了完成本轮产品设计验收遍历全部 supporting 文�
 
 Human-facing 内容中文为主；代码和机器字段英文为主；代码注释中文为主；Chat 只用于沟通，正式成果必须落 GitHub / Project Facts。
 
-## 六、当前 Product Design Gate
+## 六、当前产品与工程状态
 
-当前质量结论：**PASS CANDIDATE / READY FOR HUMAN PRODUCT DESIGN REVIEW**。
+- 产品设计 V2：Human 内容批准；正式版 WPS / OfficeKit 签发未完成。
+- 总体架构 V3、技术选型 V8、完整产品工程实施方案 V5：内容批准，精确来源与授权见 [#149](https://github.com/skawu/HyAgent/issues/149)。
+- 需求规格 SRS / F01：Human 暂停；正式交互原型 V22 / F02：来源未核实。
+- G5：完整产品实施尚未授权；WK-03 有限实施例外及 C1 条件批准不得扩展解释。
+- 首个 Windows 试用交付以 [#155](https://github.com/skawu/HyAgent/issues/155) 为准；未通过真实产品验收前不发布。
 
-Human 通过产品设计后，下一阶段顺序固定为：
-
-`技术架构设计 → 技术选型 → Capability Map → Slice 0 WBS → 实现`
+本索引是导航，不产生新的产品定义、授权或验收结论。
