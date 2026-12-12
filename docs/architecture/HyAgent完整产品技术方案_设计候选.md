@@ -351,6 +351,18 @@ HyAgent 应提供自己的 Core Work API / MCP Server，Agent 只能在分配的
 
 MCP 必须进行协议版本协商；2026-07-28 规格已调整为无状态核心并将 Tasks 作为扩展，不能简单沿用旧版有状态会话假设。
 
+### 6.5 Harness 接入等级与 CodeBuddy 状态
+
+每个 Agent 的接入方式必须按能力等级登记，不能只显示“已连接”：
+
+1. Native SDK：可获得结构化事件、取消、会话恢复和用量时优先采用。
+2. App Server：使用官方会话服务协议，核对审批、恢复、权限和事件完整性。
+3. ACP：适用于提供 ACP Server 的独立 Coding Agent；必须做版本和能力协商。
+4. CLI：只有具备稳定非交互输入、机器可读事件、退出码、取消和会话恢复能力时，才可进入受控自动化等级。
+5. GUI 自动化：只作为人工辅助或最后备选，不作为核心研发调度基础。
+
+CodeBuddy 的公开、稳定 CLI/SDK/App Server 能力尚未由当前项目证据确认。接入状态必须标为 UNKNOWN，等待核验实际版本和官方接口；不得因为本地桌面客户端可用就宣称具备可调度集成。没有稳定接口时，不能把坐标点击或非公开协议当作正式产品能力。
+
 ---
 
 ## 7. 执行环境与安全架构
@@ -424,6 +436,18 @@ Execution Node 是操作系统执行边界，不拥有 Goal/WorkItem 的业务�
 
 Prompt 不是安全边界。必须通过操作系统、执行代理、连接器、授权核心和审计证据实施。
 
+### 7.6 工具调用的强制执行路径
+
+受控工具的调用链固定为：
+
+模型/Agent 提出 Tool Call → Agent Host 解析并校验 Schema → Core Policy Broker 校验 Goal、Attempt、Grant、数据范围和预算 → Execution Guard 或原生 Connector 执行 → 回传结果和 Evidence → Core 记录结果并更新 Attempt。
+
+- MCP Server 不直接向 Agent 暴露宿主机任意文件和 Shell。
+- 对原生 SDK 可替换工具的 Harness，工具调用必须经过 HyAgent Broker。
+- 对自带 Shell/文件工具且无法逐次拦截的 CLI/Harness，必须将整个进程树放进受限环境；无法强制隔离时只能标记为 Trusted Local Execution。
+- 外部副作用（推送、PR、发布、删除、权限变更）由 Core Connector 执行，Coding Agent 的工作区凭据不具备这些权限。
+- 工具清单、授权结果、实际执行环境和结果摘要必须与 Attempt 关联。
+
 ---
 
 ## 8. 模型、Agent、Skills 与项目知识
@@ -495,6 +519,18 @@ Skill 中的脚本和命令仍需经过 Execution Guard；Skill 文本本身不�
 6. 返回原始来源、版本、行号或链接，便于核验。
 
 向量索引和搜索索引都是可重建派生数据，不是权威事实。错误推断不得自动晋升为项目记忆或正式设计。
+
+### 8.5 Model Gateway 与凭据管理
+
+Model Gateway 提供统一目录和路由，但保留 Provider 原生能力：
+
+- Provider Adapter 覆盖原生 Responses API、Anthropic Messages、Gemini API、OpenAI-compatible、本地 Ollama/vLLM 等。
+- 模型目录按能力描述工具调用、结构化输出、上下文、多模态、推理、流式和 Embedding，不只按名称匹配。
+- Router 先应用用户固定选择、组织策略、数据区域、授权和预算硬约束，再按任务质量、时延、费用和历史表现排序。
+- 模型/Provider/账号的实际解析结果写入 Attempt；未经授权不得静默降级或跨账号切换。
+- 用户可使用 BYOK、组织托管密钥或本地模型；凭据存 OS Vault/服务端 Secret Manager，不进入 Prompt、Skill、日志或 Artifact。
+- 对支持短期凭证的 Provider 优先使用短期 Token；需要代理的请求由 Model Gateway 处理，模型账单回读与 Core 预算账本分开记录。
+- ahpd Model Gateway 可以作为候选 Provider Proxy，但不能直接承担 HyAgent 的预算权威；它的用量记录需与 Provider 账单和 Core Reservation 对账。
 
 ---
 
@@ -695,6 +731,15 @@ flowchart TB
 - 日志/Trace 是否保存提示词正文、工具输入和文件片段。
 
 默认不把整个源码库或凭据上传到云端。数据最小化和用户可见性优先。
+
+### 12.5 本地离线与团队数据同步
+
+- 个人本地模式以本机 Core 为权威。
+- 团队模式以服务端 Core/PostgreSQL 为权威；桌面端保留只读缓存和离线待提交命令。
+- 离线命令携带 ExpectedRevision、Actor、Scope 和 IdempotencyKey；重新联网后由服务端重新校验，不允许直接覆盖共享事实。
+- 版本冲突进入明确的 Conflict/Review 流程，不做无提示的最后写入覆盖。
+- Artifact 按内容哈希增量上传；默认不同步整个工作区和无关文件。
+- 本地缓存可清理重建，不能成为团队项目的第二事实库。
 
 ---
 
