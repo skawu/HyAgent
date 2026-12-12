@@ -10,15 +10,14 @@ Human 于 2026-10-31 批准产品设计 V2 内容原件（SHA-256 `e3cda9ebe1a4d
 
 当前架构 V3、技术选型 V8、工程实施方案 V5 的批准状态与精确来源见 [#149](https://github.com/skawu/HyAgent/issues/149)。SRS/F01 仍暂停、V22/F02 来源仍未核、G5 尚未授权；不得因产品设计 V2 内容批准推定这些门禁解除。
 
-## 一、Human 主入口
+## 一、Human 阅读主入口
 
-Human 正式 Review 只需要优先阅读：
+当前产品设计与产品概览的优先阅读入口：
 
 | 文档 | 用途 |
 | --- | --- |
 | Human 批准的《HyAgent 产品设计说明书 V2》 | **当前唯一产品设计内容基线**；原件与批准记录保存在项目 Library，精确 SHA 和状态见 [#149](https://github.com/skawu/HyAgent/issues/149) |
 | [产品概览](product-overview.md) | 面向首次阅读者的产品定位、完整生命周期和当前有效状态 |
-
 
 Human 无需遍历全部 supporting 文档；本仓库中的 V1 文件是历史候选，不得作为当前 V2 正式基线。
 
