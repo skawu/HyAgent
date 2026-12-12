@@ -1,0 +1,956 @@
+# HyAgent 完整产品技术方案（设计候选）
+
+> **状态：DESIGN CANDIDATE / FOR HUMAN REVIEW / NO IMPLEMENTATION AUTHORIZATION**
+>
+> **产品定位：** HyAgent 是一款面向软件研发的 AI 应用，能够组织和管理多个 AI 助手组成协作团队，帮助用户完成从需求分析、产品设计、软件开发、测试验证到产品交付的全过程，让软件研发变得更加智能、高效和简单。
+>
+> **基准日期：** 2026-12-12
+>
+> **权威门禁：** GitHub skawu/HyAgent #149（正式基线、授权与纠偏）及 #155（首个 Windows 试用交付门）。
+>
+> 本文从产品定位和当前行业技术能力重新形成技术方案。已批准的 V2/V3/V8/V5 是重要输入，不是技术研究的先验限制。本文不修改正式原件、不解除任何门禁、不授权产品代码实施。
+
+---
+
+## 1. 方案结论
+
+### 1.1 产品技术定位
+
+HyAgent 的技术目标不是开发一个集成聊天窗口的 IDE，也不是把多个 Coding Agent 放进一个管理面板，而是构建一个**目标驱动、AI Owner 负责、异构助手协作、可在本地与远程工程环境执行、以可验证交付为终点的软件研发工作空间**。
+
+产品的核心竞争力由五项能力共同形成：
+
+1. **持续项目理解**：准确掌握项目需求、架构、代码、环境、决策和历史工作，不要求 Human 反复提供上下文。
+2. **自主研发组织**：Owner 理解目标、制定计划、动态选择助手和模型、协调并行工作、审查结果并持续纠偏。
+3. **真实工程执行**：能够在受控的本地、远程和云端环境中操作真实代码、构建、测试及研发工具。
+4. **可信质量与交付**：每项成果具有可复核的代码差异、测试、审查、制品和证据。
+5. **连续可靠运行**：应用关闭、进程崩溃、网络中断、执行器离线后仍能恢复任务并对账，不重复产生危险副作用。
+
+### 1.2 推荐总体技术组合
+
+| 子系统 | 推荐技术路线 | 主要职责 | 选型状态 |
+|---|---|---|---|
+| 桌面产品与 IDE 工作台 | Eclipse Theia Platform + Electron | 自主产品 UI、代码编辑、调试、终端、扩展 | 第一候选，须 PoC |
+| 产品工程事实核心 | Rust Engineering Core | Goal、WorkItem、授权、事务、审计、Evidence、Acceptance | 保留现有候选，重新核验边界 |
+| AI Owner Runtime | TypeScript + Mastra OSS | 需求理解、规划、动态委派、结果综合、Replan | 第一候选，须 PoC |
+| Agent Host | ahpd 的 @ahpd/sdk + 选定 Agent 插件 | 会话生命周期、AHP 同步、原生 Harness 适配 | 第一复用候选，须源码验证 |
+| 本地/远程执行节点 | Rust Execution Guard + 受控容器/VM/SSH | 工作区、进程、资源、权限和隔离 | 产品自有安全边界 |
+| 模型接入 | Provider Adapter + Model Registry/Router | 模型能力、账号、路由、成本和用量 | 自有统一接口，复用原生 SDK |
+| 项目知识 | Tree-sitter + LSP + Git/文档索引 + 混合检索 | 项目理解、来源追溯、上下文装配 | 自有领域模型，复用成熟索引组件 |
+| 工具和平台集成 | 原生连接器 + MCP | Git、Issue、文档、设计、构建、测试、CI/CD | 分层采用 |
+| 远程 Agent 互操作 | A2A | 跨系统、跨组织的独立 Agent 协作 | 需要时启用 |
+
+以上是推荐目标组合，不表示所有组件已经完成兼容性验证。Theia 1.78.0、ahpd 0.16.0 和 Mastra 当前版本应作为技术验证基线，不在 PoC 前冻结为最终发行依赖。
+
+### 1.3 三项重要架构决定
+
+- **不再以 Code-OSS Fork 作为默认产品主体。** 优先验证 Theia Platform。保留 Code-OSS 作为现有资产和对照方案。
+- **不从零建设 Agent Host。** 优先复用 ahpd SDK 和成熟 Agent 适配器；HyAgent 自己负责 Owner、工程事实、授权和产品体验。
+- **不让 Agent 框架成为工程事实库。** Rust Core 是工程事实和授权的唯一权威；Mastra 只负责智能运行与工作流检查点；AHP Host 只负责 Agent 会话状态。
+
+---
+
+## 2. 产品能力与用户工作方式
+
+### 2.1 用户与 AI 团队的责任边界
+
+| 角色 | 应承担的责任 | 不应承担的工作 |
+|---|---|---|
+| Human | 提出目标、约束、重大决策、授权和最终验收 | 日常任务拆分、逐个 Agent 调度、反复催办、代替研发测试 |
+| AI Owner | 理解目标、组织研发、选择资源、综合结果、质量审查、持续推进 | 自行扩大授权、伪造证据、代替 Human 作重大决策 |
+| 专业 AI 助手 | 按能力完成需求、设计、编码、测试、审查和文档等工作 | 自行创建不受控的正式项目事实或突破任务范围 |
+| 工程执行节点 | 提供工作区、运行环境、工具、隔离和证据采集 | 自行决定业务目标和验收结论 |
+| 工程核心 | 管理权威事实、事务、权限、预算、审计和状态转换 | 代替模型做语义推理 |
+
+Owner 是持续责任，不是一个固定模型、固定 Agent 名称或长期打开的聊天窗口。一个 Goal 始终有一个权威 Owner 责任归属，但 Owner 可以调用不同模型、不同 Harness 和不同专业助手。
+
+### 2.2 用户主工作空间
+
+产品采用 Goal-first，而不是 IDE-first。默认启动进入项目和目标工作区；需要查看代码时才进入代码工作面。
+
+| 工作面 | 主要内容 |
+|---|---|
+| 项目首页 | 项目状态、目标进度、当前 AI 工作、风险、待决策事项、最近成果 |
+| 需求与设计 | 需求澄清、需求基线、产品设计、架构方案、设计决策和原型 |
+| AI 团队 | 当前参与的助手、能力、任务分工、运行状态、成本和异常 |
+| 工程执行 | 代码、差异、终端、构建、测试、工作区和执行环境 |
+| 质量与审查 | 需求追溯、测试证据、独立审查、缺陷和风险 |
+| 成果交付 | 交付物、版本、安装包、发布记录、用户文档和验收 |
+| 项目知识 | 架构、规范、技术决策、历史经验、Skills 和来源 |
+| 资源与策略 | 模型、Agent、Host、环境、凭据、预算、授权和集成 |
+
+这些是同一项目工作流的不同工作面，不是相互独立的管理模块。用户看到目标、进展、风险和成果；Goal、WorkItem、Attempt、Evidence 等内部对象不应直接成为用户必须学习的产品语言。
+
+### 2.3 完整研发闭环
+
+1. Human 用自然语言提出目标、问题和约束。
+2. Owner 检索项目事实，理解需求，识别不确定性；只有重大歧义才向 Human 澄清。
+3. Owner 形成需求理解、范围、假设、验收条件和设计建议。
+4. 按权限要求形成正式设计基线或等待 Human 决策。
+5. Owner 生成带依赖关系的工作计划，评估是否需要并行助手。
+6. 调度器依据能力、可用性、历史质量、环境、权限和预算选择执行资源。
+7. 工程核心创建 Attempt、授权凭证和预算预留；执行节点准备隔离工作区。
+8. Agent Host 启动原生 Harness，助手完成分析、设计、代码、测试或文档工作。
+9. 收集代码差异、命令记录、构建和测试结果、制品及其他 Evidence。
+10. 独立验证者和 Owner 对照验收条件进行审查；失败时生成新的 Attempt 或调整计划。
+11. 形成可交付成果，展示已完成、未完成、风险和证据。
+12. Human 执行需要其权限的最终验收；项目知识只从可信、可追溯的来源晋升。
+
+简单任务允许 Owner 直接完成；复杂任务才使用多助手并行。并行工作必须具有独立范围和隔离工作区，不允许多个 Agent 无约束地同时修改同一工作树。
+
+---
+
+## 3. 总体系统架构
+
+### 3.1 逻辑架构
+
+~~~mermaid
+flowchart TB
+    H[Human] --> C[HyAgent Workbench]
+    C --> CORE[Rust Engineering Core]
+    C --> AHPC[AHP Client / Session UI]
+
+    CORE <--> OWNER[Owner Runtime - TypeScript / Mastra]
+    OWNER <--> MR[Model Registry / Router]
+    OWNER <--> HOST[Agent Host - ahpd SDK]
+
+    HOST --> AD[Native SDK / App Server / ACP / CLI Adapters]
+    AD --> EX[Execution Guard - Rust]
+    EX --> ENV[Local / WSL / Remote / Cloud Execution Environments]
+
+    OWNER --> KNOW[Project Knowledge and Skills]
+    CORE <--> INT[Git / Issue / Design / Docs / CI Integrations]
+
+    HOST --> EVID[Session Events / ChangeSets / Artifacts]
+    EX --> EVID
+    EVID --> CORE
+
+    CORE --> DB[(SQLite Local / PostgreSQL Team)]
+    CORE --> BLOB[(Local Artifact Store / S3)]
+    OWNER --> RT[(Runtime Checkpoints)]
+    KNOW --> IDX[(Derived Search Index)]
+~~~
+
+### 3.2 子系统职责边界
+
+| 子系统 | 唯一职责 | 明确禁止 |
+|---|---|---|
+| Workbench | 用户体验、项目工作面、人工决策入口 | 保存第二份权威 Goal/Task 状态 |
+| Engineering Core | 工程对象、事务、授权、审计、预算、证据和验收 | 承担 LLM 推理和 Agent Loop |
+| Owner Runtime | 需求理解、计划、选择、委派、审查和 Replan | 直接获得无限文件、Shell 或网络权限 |
+| Agent Host | Harness 生命周期、会话、消息、流、取消、重连 | 代替 Core 决定任务是否验收 |
+| Execution Guard | 工作区、进程、沙箱、资源和凭据注入 | 自行创建业务授权 |
+| Model Gateway | Provider 访问、模型目录、路由和用量采集 | 静默替换模型或绕过预算预留 |
+| Knowledge Service | 建立可追溯的检索索引和上下文 | 把向量结果当成权威事实 |
+| Integration Service | 对外部平台执行受控读写和回读 | 仅凭本地提交推定外部操作成功 |
+
+### 3.3 进程和信任边界
+
+逻辑分层不等于必须拆成大量微服务。首期采用模块化服务，只有在独立部署、资源隔离、扩展或安全边界确有需要时才拆分。
+
+建议的运行边界：
+
+- Theia Electron：前端与 Theia Node Backend。
+- HyAgent Core：独立 Rust 服务，拥有唯一工程数据库。
+- Owner Worker：独立 TypeScript 进程，负责长任务和恢复。
+- Agent Host：独立 Node 服务，加载经过审核的 Agent 插件。
+- Execution Node：每台执行机器上的 Rust 服务，按短期许可执行进程和工作区操作。
+- 数据库和对象存储：按个人本地、团队服务和企业部署选择。
+
+Agent Host 插件不应和 Core 处于同一权限域；执行 Agent 的进程不应拥有 Core 数据库文件、管理员凭据或其他项目的文件权限。
+
+---
+
+## 4. 桌面工作台与产品前端
+
+### 4.1 推荐 Theia Platform，而不是直接 Fork Code-OSS
+
+Theia 的优势是可定制的 IDE/工具平台，而不是只能在既有 VS Code 布局中添加插件。它支持 Electron 桌面和浏览器/远程模式，前后端分离，通过 JSON-RPC/WebSocket 和 HTTP API 通信；扩展可以同时贡献前端和后端能力。
+
+推荐以 Theia Platform 构建 HyAgent 自有产品：
+
+- 默认首页和导航由 HyAgent 定义，不沿用传统 IDE 默认入口。
+- 项目、Goal、AI 团队、质量和交付是主导航。
+- Editor、Terminal、Debug、Git、Diff 是按需打开的专业工作面。
+- 自有扩展实现 Owner、项目知识、Agent Host、Evidence、审批和交付视图。
+- 通过 Open VSX 评估和管理扩展，建立兼容性白名单；不假设可以使用 Microsoft Visual Studio Marketplace。
+- Theia AI 可作为编辑器内辅助能力和上下文接口候选，不作为 Owner Runtime 或工程事实核心。
+
+Theia 1.78.0 于 2026-12-11 发布，适合作为 PoC 版本基线，但需要评估扩展兼容、启动/内存、桌面打包、Theia AI API 稳定性和长期升级成本。
+
+### 4.2 为什么不继续默认采用 Code-OSS
+
+Code-OSS 源码采用 MIT 许可，但 Microsoft 不授权 Code-OSS Fork 使用 Visual Studio Marketplace，微软及关联方扩展的可用性也不能默认继承。当前 #156 只是 Code-OSS 独立桌面构建候选，不代表完整 AI Owner 产品已经形成。
+
+现有 #154/#156 应保留为可复用代码和对照样本，不因本方案自动废弃，也不继续将其作为不可替换的产品基础。
+
+### 4.3 桌面产品运行方式
+
+- Windows：Theia Electron 安装包，内置 Node Backend、HyAgent Core、Owner Worker 和 Agent Host 运行组件。
+- Linux：Theia Electron 安装包，按目标发行版提供 AppImage、DEB 或 RPM，具体组合以真实环境验证。
+- Web/远程：浏览器前端连接远程 Theia Backend 和 HyAgent Control Plane；执行可留在用户本机，也可调度到远程 Node。
+- IDE 外部集成：VS Code/JetBrains 等通过扩展、URI、AHP Client 或受控 API 进入同一个项目和 Goal，不强迫用户迁移全部开发习惯。
+
+### 4.4 UI 技术原则
+
+- React/TypeScript 仅在 Theia 自身扩展架构允许的范围内使用；优先遵循 Theia Widget/DI/命令体系，避免引入第二套工作台框架。
+- 统一 Design Tokens、布局、字号、图标、空状态、错误态、加载态和可访问性规范。
+- 页面优先展示业务语义和结果，不显示研发内部协议、字节数、数据库字段或调试状态。
+- 运行状态通过统一事件流驱动；禁止界面用模拟数据冒充真实运行。
+- 所有交互必须有对应真实后端能力；不存在的能力不得用可点击空壳表示。
+
+---
+
+## 5. AI Owner 与智能运行层
+
+### 5.1 Owner Runtime
+
+推荐采用 TypeScript + Mastra OSS 作为 Owner Harness 和工作流基础，业务编排逻辑由 HyAgent 自己实现。
+
+Mastra 适合的职责：
+
+- Agent Loop、工具调用、结构化输出和流式响应；
+- Supervisor/子 Agent 等协作模式；
+- Workflow、条件分支、并行、等待、暂停和恢复；
+- Memory、MCP、模型 Provider 和评估/Tracing 能力；
+- 使用持久化存储保存 Workflow 和 Agent Runtime Checkpoint。
+
+不应直接使用 Mastra 的企业专有 ee 目录功能；必须按 Apache-2.0 开源部分及依赖许可证审查。
+
+### 5.2 Owner 工作循环
+
+Owner 以事件触发和可恢复工作流运行：
+
+1. **Observe**：从 Core 读取 Goal、最新决策、授权、WorkItem、Attempt 和 Evidence。
+2. **Understand**：装配项目上下文，识别目标、约束、依赖、未知项和风险。
+3. **Propose**：生成结构化需求理解、设计建议或任务计划。
+4. **Validate**：Core 检查对象关系、权限、预算、范围和状态转换；需要 Human 决策的项目进入等待。
+5. **Plan**：生成 DAG 工作计划，明确每项工作输入、输出、依赖、能力、环境和验收条件。
+6. **Select**：根据 Agent Capability Registry 选择助手、模型、Skills、Host 和 Execution Environment。
+7. **Dispatch**：Core 创建 Attempt、Grant、BudgetReservation 和 EffectIntent，Agent Host 创建会话。
+8. **Observe Execution**：收集会话事件、进度、工具结果、代码变化和运行状态。
+9. **Review**：独立验证结果，检查需求覆盖、代码质量、测试和安全边界。
+10. **Replan**：失败时定位原因，调整计划、资源或环境；不重复执行未知副作用。
+11. **Deliver**：汇总成果、Evidence、剩余风险和需要 Human 的决定。
+12. **Recover**：进程或机器重启后，从 Core 重新读取权威事实，从 Mastra Checkpoint 恢复运行，先对账再继续。
+
+### 5.3 Owner 与工程核心的边界
+
+Owner 只能通过结构化工具提出意图或提案：
+
+- ReadProjectContext
+- ReadGoal / ReadDecision / ReadWorkItem
+- ProposeRequirement
+- ProposeDesignDecision
+- ProposeWorkPlan
+- RequestAgentDispatch
+- RequestApproval
+- SubmitReview
+- SubmitDeliveryCandidate
+
+Core 负责验证和提交正式状态转换。模型生成的 JSON、计划、文本或工具调用不能直接修改授权、正式设计基线或 Acceptance。
+
+### 5.4 持久化和副作用
+
+Mastra Workflow Checkpoint 是运行恢复数据，不是工程事实。Core 中的 Attempt、EffectIntent、Event、Evidence 和 Acceptance 才是权威事实。
+
+所有外部副作用必须具备：
+- 幂等键；
+- 操作前授权；
+- 操作意图持久化；
+- 操作后回读；
+- 超时后的 Unknown 状态；
+- 重试前对账；
+- 可审计的操作者、范围和结果。
+
+Mastra 文档明确说明恢复时中断步骤可能再次运行，因此不能依赖“Workflow 只执行一次”；必须在 Core 和 Connector 层落实幂等与对账。
+
+### 5.5 多助手调度
+
+调度器由确定性约束和模型辅助决策组成：
+
+- 硬约束：授权、能力、数据范围、环境、预算、并发、供应商可用性。
+- 评分因素：任务能力匹配、历史质量、成功率、时延、成本、上下文容量和资源负载。
+- 资源选择：Agent Instance + Harness + Model + Skill + Host + Environment 的组合。
+- 并行条件：工作依赖可拆分、文件写范围不重叠、预算足够、结果可独立验证。
+- 冲突处理：使用独立 Worktree 和写租约；合并由 Owner/Review 负责。
+- 失败处理：保留 Attempt 和证据，不覆盖失败记录；可重新分配执行者。
+
+不建立固定“架构师 Agent / 开发 Agent / 测试 Agent”人格清单。角色是任务能力描述，执行者根据能力和约束动态选择。
+
+---
+
+## 6. Agent Host 与成熟技术复用
+
+### 6.1 第一复用候选：ahpd
+
+对 ahpio/ahpd 仓库进行了源码和官方文档初步核对：
+
+- 当前主分支审查点：8019ca59b396c84bc3a7728b31fc7f50f386b69c。
+- 包版本：@ahpd/sdk、@ahpd/server、Agent ACP、Computer 等为 0.16.0。
+- AHP：1.1.0。
+- 许可证：MIT。
+- 技术栈：TypeScript，Node >= 22.18。
+- 提供 SDK、AHP Host、Agent 插件、ACP 适配、会话持久化、重连/恢复、多客户端、模型网关、Vault、Computer、SSH/VM 和自动化等能力。
+
+推荐优先验证和复用：
+
+- @ahpd/sdk：构建 HyAgent 自有 AHP Host。
+- @ahpd/agent-claude：Claude Agent SDK 适配。
+- @ahpd/agent-acp：Codex、Copilot、Gemini 等 ACP Agent 适配。
+- @ahpd/agent-pi：Pi Harness 适配。
+- @ahpd/computer：容器、SSH、VM 生命周期的候选参考/适配。
+- AHP TypeScript 客户端库：Theia 自定义 AHP Session View。
+
+优先采用 SDK 和单独插件，而不是直接嵌入 ahpd 的 Web/Desktop UI。先做一个独立 Host 进程，Host 插件只加载经过审核、版本固定和供应链验证的模块。
+
+### 6.2 ahpd 不应成为 HyAgent 的产品 Owner 或事实核心
+
+以下功能不应直接作为 HyAgent 权威业务能力：
+
+- ahpd Tasks/Plans：不作为 HyAgent WorkItem 权威库；避免第二套任务状态。
+- ahpd Policies/Usage：不作为 HyAgent 唯一授权与预算账本；其文档说明策略开关默认关闭，且并发限额存在检查与记账之间的超额窗口。
+- ahpd Computer：不能把项目路径目录登记等同文件系统沙箱。
+- ahpd Plugin：插件在 daemon 权限下运行，不能加载不可信代码。
+- ahpd Model Gateway：可评估作为 Provider 代理和凭据转发，但预算预留与最终账单对账仍由 Core 负责。
+
+HyAgent 应提供自己的 Core Work API / MCP Server，Agent 只能在分配的 WorkItem 范围内读取任务和提交进度/成果，不得绕过 Owner 创建正式工作项或修改验收状态。
+
+### 6.3 ahpd 安全限制和加固条件
+
+源码和官方文档发现以下明确边界：
+
+- 默认 Host 目录是资源目录，不是沙箱；Agent 进程可能访问 Host 用户有权访问的其他路径。
+- Docker 容器默认共享 Host Kernel；只有明确使用 gVisor 等 OCI Runtime 才能获得额外系统调用隔离。
+- Docker 容器本身不隔离网络；网络出口需要单独限制。
+- Computer 插件的某些配置允许广泛镜像、Dev Container 和挂载；必须显式 allowlist。
+- computer:write 等高权限能力可能触及 Host 资源；不能向普通 Agent 暴露。
+- Host 插件执行于 daemon 权限域；不可信插件必须隔离进程或拒绝加载。
+- 策略系统默认关闭；并发预算检查存在超额窗口。
+
+因此集成必须满足：
+
+1. Agent Host 使用独立低权限运行身份。
+2. 仅允许审核并固定哈希的 Agent/Host 插件。
+3. 默认每个 Attempt 使用独立工作区和隔离执行环境。
+4. Docker/OCI 镜像按 digest allowlist，禁止任意镜像和任意 bind mount。
+5. 默认关闭不必要的外网、宿主机目录、Docker Socket、SSH Agent 和凭据访问。
+6. 使用独立 Execution Guard 执行文件/进程权限；不能仅依赖 Host 插件 Policy。
+7. 预算由 Core 预留和结算，Agent Host 用量只作为采集来源。
+8. 在权限拒绝、越权访问、恶意项目配置、符号链接逃逸、容器逃逸尝试和并发超额等负例上完成真实验证。
+
+### 6.4 协议分层
+
+| 协议 | 适用层 | 不承担的职责 |
+|---|---|---|
+| AHP | 多客户端与 Agent Host 的会话状态同步、快照、重连和动作序列 | 不负责 Owner 计划和项目工程事实 |
+| ACP | Agent Host 与单个 Coding Agent 的消息、工具和权限交互 | 不负责多客户端会话协调 |
+| MCP | Agent 与工具/数据服务连接 | 不作为 Agent-to-Agent 或项目任务状态协议 |
+| A2A | 独立远程 Agent 的发现、任务和 Artifact 交换 | 不强制用于同一 Owner 内部的子 Agent |
+| Agent Skills | 专业知识和工作流程能力包 | 不作为权限或可信执行边界 |
+
+MCP 必须进行协议版本协商；2026-07-28 规格已调整为无状态核心并将 Tasks 作为扩展，不能简单沿用旧版有状态会话假设。
+
+---
+
+## 7. 执行环境与安全架构
+
+### 7.1 Execution Node
+
+每个本地或远程执行节点运行 HyAgent Execution Node，负责：
+
+- 发现操作系统、CPU、内存、磁盘、编译器、SDK、容器运行时和工具版本；
+- 创建/回收 Git Worktree、临时目录和测试环境；
+- 按 Grant 启动 Agent/Harness 进程树；
+- 文件系统访问控制、命令执行、网络限制和凭据注入；
+- CPU、内存、磁盘、进程数、执行时长和并发限制；
+- 采集 stdout/stderr、进程退出码、文件变化、测试报告和资源使用；
+- 取消、清理、恢复和异常回收。
+
+Execution Node 是操作系统执行边界，不拥有 Goal/WorkItem 的业务决策权。
+
+### 7.2 工作区隔离
+
+- 每个可写 Attempt 独立 Worktree 或独立容器卷。
+- 分析/审查任务默认只读挂载。
+- 多 Agent 并行时每个 Agent 拥有自己的写范围。
+- 工作区必须进行真实路径解析和符号链接检查，防止路径穿越。
+- 共享 Git 对象可以只读复用；不同 Agent 的 refs/index/worktree 写操作必须隔离。
+- 合并前审查嵌套 Git、Git hooks、submodule、配置和脚本等可能影响 Host 的文件。
+- Worktree 只提供文件版本隔离，不等于操作系统安全沙箱。
+
+### 7.3 不同操作系统的执行策略
+
+**Windows：**
+
+- 普通用户权限运行，不要求日常使用管理员身份。
+- 使用受限访问令牌、文件 ACL、Job Objects 和受控进程启动。
+- 对兼容的任务评估 AppContainer；不能满足隔离时使用 WSL2/容器/受控 VM。
+- 需要访问宿主机目录时使用明确挂载清单，禁止任意目录访问。
+- 对不能被强制约束的第三方 Harness 标记为 Trusted Local Execution，不宣称具备强沙箱能力。
+
+**Linux：**
+
+- 使用非 root 用户、user/mount/pid/network namespace、seccomp、Landlock、cgroups v2。
+- 优先 rootless OCI Runtime；根据兼容性和风险选择 gVisor。
+- 高风险、不可信代码或多租户云任务使用 Firecracker/Kata 等 microVM 路线。
+- 默认无外网；按任务授权域名/代理出口。
+- 禁止挂载宿主机 Docker Socket、SSH Agent 和宿主机敏感目录。
+
+**WSL2 / Remote SSH：**
+
+- 在对应 Linux/远程机器运行 Execution Node。
+- Windows UI 只负责连接和展示，不假设 Windows 文件路径与 Linux 路径语义相同。
+- 远程节点通过主动出站 mTLS/HTTPS 连接控制面，不要求用户开放公网入站端口。
+- 远程主机的 Host Key、证书、凭据、环境和工具版本必须可核验。
+
+### 7.4 分级授权
+
+| 动作 | 默认策略 |
+|---|---|
+| 项目只读、代码检索、文档读取 | 自动执行 |
+| 授权工作区内文件修改 | 按 Goal/Attempt 授权 |
+| 构建、测试和临时进程 | 按环境策略和资源预算执行 |
+| 访问网络、外部 API、第三方服务 | 最小 allowlist，按连接器授权 |
+| Git Commit / Push、Issue/PR 写入 | 分级授权和回读 |
+| 发布、删除、权限变更、重要数据操作 | 严格审批 |
+| 越权文件访问、未知命令或策略不确定 | Fail Closed |
+
+授权凭证必须短期、限范围、可撤销，包含 Subject、Action、Resource、Workspace、Goal/Attempt、Budget、Expiry、Policy Revision 和 Idempotency Key。
+
+### 7.5 安全威胁模型
+
+覆盖提示注入、恶意仓库配置、Skill 供应链、Agent 插件、工具越权、秘密泄露、文件路径逃逸、子进程逃逸、网络外传、模型替换、预算绕过、记忆污染、重放攻击和跨租户数据访问。
+
+Prompt 不是安全边界。必须通过操作系统、执行代理、连接器、授权核心和审计证据实施。
+
+---
+
+## 8. 模型、Agent、Skills 与项目知识
+
+### 8.1 模型注册和路由
+
+模型目录不能只保存模型名称，必须记录：
+
+- Provider、Endpoint、Account/Subscription、Region；
+- 实际模型 ID、版本和可用性；
+- Context Window、输入/输出模态；
+- Tool Calling、Structured Output、Reasoning、Streaming、Embeddings 等能力；
+- 价格、限流、配额、数据保留和隐私属性；
+- 支持的 Agent Harness 和运行环境。
+
+模型选择遵循任务能力、质量历史、延迟、预算、数据合规和用户固定偏好。模型/Provider/账号切换必须可见；未经授权不得静默降级或切换付费来源。
+
+Provider Adapter 优先调用原生 API/SDK；统一抽象不得抹掉模型特有能力。支持 OpenAI、Anthropic、Gemini、Azure/OpenAI-compatible、OpenRouter、Ollama/vLLM 等，实际接入按许可证和真实兼容验证。
+
+### 8.2 Agent Capability Registry
+
+Agent 资源不等同于模型。每个可执行 Agent Instance 需要描述：
+
+- Harness 类型和版本；
+- Provider/Model 能力；
+- 支持的任务类别；
+- 文件、Shell、浏览器、MCP、Git、测试和子 Agent 能力；
+- 上下文长度、并发、取消和恢复能力；
+- 会话持久化、事件可观测性、成本数据质量；
+- 支持的操作系统和执行环境；
+- 权限需求、沙箱兼容性、认证方式；
+- 历史任务质量和已知限制。
+
+同一模型可通过不同 Harness 运行；同一 Harness 可绑定不同模型。两者不能混为一个 Agent 名称。
+
+### 8.3 Skills
+
+采用开放 Agent Skills 格式作为可移植专业能力包的基础。每个 Skill 至少包含：
+
+- 目标和适用范围；
+- 前置条件和输入输出；
+- 执行步骤、参考资料和脚本；
+- 所需工具和权限；
+- 版本、来源、许可证和维护责任；
+- 验证样例、回归结果和已知限制。
+
+Skill 中的脚本和命令仍需经过 Execution Guard；Skill 文本本身不产生授权。项目级 Skills 可以覆盖通用 Skills，但必须保留来源和版本。
+
+### 8.4 项目知识系统
+
+知识不能退化为聊天摘要或单一向量数据库。建立以下知识类型：
+
+| 类型 | 内容 | 权威来源 |
+|---|---|---|
+| 项目事实 | 模块、依赖、环境、构建和测试方式 | 实际源码、构建结果、环境探测 |
+| 需求与设计 | 需求、原型、架构、决策和基线 | Human 批准原件和正式记录 |
+| 工程历史 | PR、Commit、Attempt、Review、故障 | Git 与工程核心 |
+| 运行经验 | 失败原因、修复方法、验证结果 | 已审查 Evidence |
+| 用户偏好 | 工作方式、资源和交互偏好 | Human 明确确认 |
+| 候选记忆 | Agent 推断、待确认经验 | 必须标记未验证 |
+
+检索使用混合方式：
+
+1. Git/文件名/路径/符号精确检索。
+2. Tree-sitter AST 与语言服务器符号/引用索引。
+3. BM25/全文检索。
+4. 向量语义检索和 Reranker。
+5. 元数据过滤和版本/来源约束。
+6. 返回原始来源、版本、行号或链接，便于核验。
+
+向量索引和搜索索引都是可重建派生数据，不是权威事实。错误推断不得自动晋升为项目记忆或正式设计。
+
+---
+
+## 9. 工程核心、数据和持久化
+
+### 9.1 唯一工程事实核心
+
+保留 Rust Core 作为权威工程事实服务的优先路线，但将职责明确限定为：
+
+- Project、Goal、Requirement、Decision、WorkItem、Dependency；
+- Agent Resource、Model Binding、Skill、Host、Environment；
+- Workspace、Lease、Attempt、Grant、Approval；
+- EffectIntent、ChangeSet、Evidence、Verification、Acceptance；
+- BudgetReservation、Usage、Artifact、Audit Event；
+- 事务、CAS、幂等、状态转换、授权判定和外部对账。
+
+Rust Core 不执行 LLM 推理，不管理 Agent 内部聊天，不承担模型 Provider 适配，不成为 UI 逻辑层。
+
+### 9.2 数据权威关系
+
+| 数据 | 权威位置 | 备注 |
+|---|---|---|
+| Goal/WorkItem/Attempt/Grant/Acceptance | Rust Core DB | 唯一业务事实 |
+| Agent Session/Chat/Turn/Stream | Agent Host | 会话事实，不等同任务验收 |
+| Owner Workflow Checkpoint | Mastra Storage | 可恢复运行状态，不等同业务事实 |
+| 文件/测试/构建/安装包 | Artifact Store | 内容哈希和来源 |
+| 项目搜索索引 | Knowledge Index | 派生，可重建 |
+| GitHub/GitLab/CI 等状态 | 对应外部平台 | 本地记录保存引用和回读快照 |
+
+### 9.3 数据库和存储
+
+- 个人本地模式：SQLite WAL 保存 Core 业务状态；运行检查点使用独立 SQLite 数据库/表域；不把 SQLite 文件放在网络共享盘。
+- 团队/企业模式：PostgreSQL 保存共享业务状态；Mastra Runtime 使用独立 Schema 或独立数据库。
+- 本地 Artifact：内容寻址目录，按 SHA-256 校验。
+- 云端 Artifact：S3-compatible 对象存储，元数据仍保存在 Core。
+- 事件：事务内写入 Event + Outbox，保证状态和待处理事件一致。
+- 检索：本地 FTS5/BM25 与代码索引；团队模式 PostgreSQL FTS/pgvector。向量组件保持可替换，不为引入向量库而改变权威数据模型。
+- 迁移：版本化 Schema、备份、迁移前快照、向前迁移和可验证恢复。
+
+### 9.4 事件和消息
+
+首期不引入 Kafka 等重型基础设施。Core 事务 Outbox + Worker Claim/Lease 足以承载初始任务调度。团队规模和吞吐量经实测达到瓶颈后，再评估 NATS JetStream 等消息系统。
+
+消息总线只负责投递，不成为 Goal、授权、预算和验收的事实库。所有消费必须幂等，所有任务必须有可恢复的业务状态。
+
+### 9.5 关键状态机
+
+Attempt 至少区分：
+
+- CREATED
+- AUTHORIZED
+- DISPATCHING
+- RUNNING
+- WAITING_APPROVAL
+- SUCCEEDED
+- FAILED
+- CANCEL_REQUESTED
+- CANCELLED
+- UNKNOWN / RECONCILIATION_REQUIRED
+
+超时或连接断开不能直接推定失败；必须读取 Host/Execution Node 状态并对账。任何未知副作用在确认前不得盲目重试。
+
+---
+
+## 10. API 与协议设计
+
+| 接口 | 技术 | 主要用途 |
+|---|---|---|
+| Workbench → Core | 版本化 REST/JSON + OpenAPI | 查询和命令 |
+| Owner → Core | 受认证内部 API / 本地 IPC | 读取事实、提交提案和申请执行 |
+| Core → Owner | Outbox/Event + SSE/内部消息 | Goal/WorkItem/Approval 事件 |
+| Workbench → Agent Host | AHP WebSocket | 会话、流、审批、重连和多客户端同步 |
+| Agent Host → Harness | Native SDK / App Server / ACP / CLI | 原生 Agent 交互 |
+| Agent → Tools | MCP | 受控工具和数据访问 |
+| HyAgent ↔ Remote Agent | A2A | 独立远程 Agent 互操作 |
+| Core/Owner → Execution Node | 本地 Named Pipe/Unix Domain Socket；远程 mTLS HTTPS/WebSocket | 执行许可、环境和证据 |
+
+不为追求协议数量引入 gRPC。内部请求优先使用类型明确、可版本化的 HTTP/JSON；只有实测证明高频二进制流或性能成为瓶颈时再评估 gRPC。
+
+本地 IPC 使用 Windows Named Pipe / Linux Unix Domain Socket，绑定 OS ACL 和一次性握手凭证；不默认开放本机 TCP 端口。远程节点主动向控制面建立 TLS/mTLS 连接，使用短期凭证和证书轮换。
+
+所有协议版本均需要能力协商和向后兼容测试。协议层的 Session ID、Task ID、Resource URI 不得直接替代 HyAgent 的 Goal/WorkItem/Attempt 主键。
+
+---
+
+## 11. 外部研发平台与交付集成
+
+采用“核心平台原生连接器 + MCP 扩展”的双层方案。
+
+### 11.1 原生连接器
+
+优先实现并维护具有权威状态、强类型操作和审计需求的连接器：
+
+- GitHub/GitLab：仓库、分支、Commit、Issue、PR、Review、Release。
+- 构建/测试：本地 CLI、构建系统、测试报告、CI 平台。
+- 文档：Markdown、Office 文档、知识库和项目文档。
+- 设计：原型、图表、架构图、设计源文件。
+- 发布：安装包、版本、签名、SBOM、发布说明和交付记录。
+
+外部系统保持自己的权威性。写操作使用 EffectIntent、授权、幂等键和回读；仅收到 HTTP 成功不能推定业务完成。
+
+### 11.2 MCP 扩展
+
+通用第三方工具可通过 MCP 接入，但所有工具必须注册：
+
+- 来源、版本和许可证；
+- 输入输出 Schema；
+- 副作用等级；
+- 所需授权；
+- 数据分类和网络范围；
+- 超时、重试和幂等能力；
+- Evidence 采集方式。
+
+MCP 工具不应绕过 Core 直接修改工程权威状态。
+
+### 11.3 交付体系
+
+每个交付候选建立 Artifact Manifest：
+
+- 来源 Goal / WorkItem / Attempt；
+- 源码 Commit 和工作区快照；
+- 构建环境和依赖版本；
+- 构建/测试/安全检查结果；
+- 制品 SHA-256；
+- SBOM、许可证和供应链证明；
+- Review、验收和未解决风险。
+
+产品不能把“Agent 回复完成”或“构建命令退出码为 0”当作最终交付。
+
+---
+
+## 12. 部署形态
+
+### 12.1 独立桌面模式
+
+~~~mermaid
+flowchart TB
+    UI[Theia Electron Workbench]
+    UI --> API[Local Rust Core]
+    API --> DB[(SQLite)]
+    API <--> OWNER[Mastra Owner Worker]
+    OWNER <--> HOST[ahpd SDK Agent Host]
+    HOST --> EXEC[Rust Execution Node]
+    EXEC --> WORK[Local Worktree / Container / WSL]
+    OWNER --> MODEL[Cloud or Local Model Providers]
+    HOST --> MODEL
+    API --> ART[Local Artifact Store]
+~~~
+
+特点：
+- 不要求用户先部署云服务器。
+- 项目代码和工程事实可以留在本机。
+- Owner Worker、Agent Host 可在窗口关闭后继续运行，用户可通过托盘/服务控制。
+- 模型可使用用户自己的订阅/API Key 或本地模型。
+- 远程能力不启用时仍可完成本地工程任务。
+
+### 12.2 混合协作模式
+
+- 团队 Control Plane 保存共享项目、Goal、WorkItem、授权、审计和预算。
+- PostgreSQL 为共享事实库。
+- 每个用户可将本地 Windows/Linux、WSL、SSH 主机注册为 Execution Node。
+- 节点主动出站连接控制面；控制面不直接访问用户本机文件。
+- Owner 可以选择本地或远程 Node 执行任务。
+- 客户端可在不同设备查看同一 Goal 和 Agent Session。
+
+### 12.3 企业自托管/云端模式
+
+- Rust Core API 和 TypeScript Owner Worker 容器化部署。
+- PostgreSQL、对象存储、身份认证和审计服务集中部署。
+- Agent Host/Execution Node 按项目或安全域部署。
+- 云端任务使用 OCI 容器；高风险多租户场景评估 gVisor/Firecracker。
+- 通过租户 ID、RBAC/ABAC、独立密钥和存储策略实现租户隔离。
+- 企业可选择自有模型 Provider、私有模型和网络出口策略。
+
+### 12.4 数据位置和隐私
+
+用户必须能够清楚选择：
+- 源码仅本地；
+- 源码在企业远程节点；
+- 允许同步选定文件或索引到云端；
+- 模型请求使用哪家 Provider、哪个区域和哪个账号；
+- 日志/Trace 是否保存提示词正文、工具输入和文件片段。
+
+默认不把整个源码库或凭据上传到云端。数据最小化和用户可见性优先。
+
+---
+
+## 13. 可观测性、成本和质量评价
+
+### 13.1 全链路 Trace
+
+统一关联：
+
+Goal → Plan → WorkItem → Attempt → Agent Session → Model Call → Tool Call → Execution → Test Run → Evidence → Review → Delivery。
+
+每个节点记录：
+- 时间、耗时、状态和错误；
+- 模型、Harness、Agent、Host、环境和版本；
+- 输入/输出 Token、模型费用、执行时间和资源用量；
+- 授权决策、审批和拒绝原因；
+- Evidence 和 Artifact 引用。
+
+敏感内容按数据分类脱敏；Trace 不默认记录密钥、完整环境变量和不必要的源代码。
+
+### 13.2 成本账本
+
+至少分别记录：
+- 模型输入/输出和缓存 Token；
+- Agent/Host 运行时长；
+- 本地/云端 CPU、内存和存储；
+- 容器/VM 资源；
+- 网络出口和制品存储；
+- 第三方连接器或商业服务费用。
+
+区分估算值、Provider 实际用量、账单回读和未知费用。预算采用预留—执行—结算模式；并发预留必须原子化。
+
+### 13.3 产品价值评价
+
+对同一真实工程任务，对比原生 Coding Agent 与 HyAgent 协作：
+
+- 最终需求验收质量；
+- 端到端完成时间；
+- Human 介入次数和等待时间；
+- 返工和失败恢复次数；
+- 模型与执行环境总成本；
+- 任务重启恢复率；
+- 证据完整率；
+- 权限违规和数据泄露负例。
+
+同时比较单 Agent、Owner + 单 Executor、Owner + 多 Executor，只有多 Agent 的质量/时间收益超过其协调成本时才采用并行。
+
+外部基准（如 SWE-Bench Pro、Terminal-Bench）只作为参考，必须建立 HyAgent 自己的真实项目回归集。
+
+### 13.4 测试体系
+
+- Unit：核心状态机、权限决策、调度评分、解析和转换。
+- Contract：Core API、AHP、ACP、MCP、Provider Adapter。
+- Integration：真实模型、Agent Host、执行节点、数据库和外部平台。
+- Recovery：进程崩溃、网络断开、主机重启、重复事件、未知副作用。
+- Security Negative：越权、路径逃逸、提示注入、秘密泄露、插件恶意行为、容器和网络逃逸。
+- E2E：从自然语言需求到代码差异、测试、审查、交付和重启恢复。
+- Compatibility：Windows、Linux、WSL2、远程 SSH、不同 Agent/Model/Host 版本。
+
+不要求每次提交全量测试。测试范围按风险和变更影响选择；正式试用和发布门执行完整适用验收。
+
+---
+
+## 14. 关键技术选型与取舍
+
+| 技术 | 本方案判断 | 采用方式/边界 |
+|---|---|---|
+| Eclipse Theia Platform | 优先采用候选 | 构建自有桌面/远程工作台；验证 API、扩展和许可证 |
+| Code-OSS | 保留为对照与既有资产 | 不再默认作为产品主体 |
+| Tauri | 暂不作为首选 | 如果 Theia 不能满足资源/体验要求，再与自建 Electron 对照 |
+| Electron | 通过 Theia 采用 | 利用一致 Chromium 桌面运行时，不重复自建 IDE |
+| Rust | 保留核心职责 | 工程事实、事务、授权、系统执行和本地安全边界 |
+| TypeScript | AI 与工作台主语言 | Owner、Mastra、Agent Host 适配、前端 |
+| Python | 按需 | 模型评估和特定 AI 工具；不作为桌面强制依赖 |
+| Mastra OSS | Owner 第一候选 | 使用持久化 Workflow/Agent；外部副作用仍由 Core 幂等控制 |
+| Google ADK 2.0 | 对照候选 | 用同一任务评估动态协作和多语言能力 |
+| Restate Harness | 技术对照，不作为默认依赖 | Server 为 BUSL-1.1，存在 Public Restate Platform Service 限制，需法律评估 |
+| Temporal | 规模化备选 | 若 Mastra 恢复/分布式调度无法满足，再评估其持久化工作流能力 |
+| ahpd SDK | Agent Host 第一复用候选 | 复用 AHP Host 和插件，不复用其产品 UI/权威任务/授权账本 |
+| OpenHands SDK/Server | 可选 Executor | 对特定编码执行和沙箱能力进行对照，不替代 Owner |
+| MCP | 工具连接标准 | 版本协商、权限和副作用审查 |
+| ACP | Coding Agent 适配 | 保留原生 Harness 能力 |
+| AHP | 会话同步 | 多客户端和远程 Session |
+| A2A | 远程 Agent 互操作 | 不强制用于内部 Subagent |
+| Agent Skills | 专业能力包 | 版本、来源、许可和安全检查 |
+
+### 14.1 许可证与供应链
+
+- Theia：EPL-2.0 或 GPL-2.0-only WITH Classpath-exception-2.0；Theia 商标属于 Eclipse Foundation。需要核对每个分发组件、修改文件、扩展和第三方依赖。
+- ahpd：主仓和核心包 MIT；仍需逐项核对 Agent SDK、运行时、插件、模型和容器依赖的许可证。
+- Mastra：大部分核心代码 Apache-2.0；任何 ee 目录属于 Mastra Enterprise License，不纳入未经授权的商业发行。
+- Restate Server：BUSL-1.1，不按普通 OSI 开源组件处理。
+- 所有依赖固定版本和哈希，生成 SBOM，执行许可证、漏洞、来源和构建产物审查。
+- 第三方扩展和 Skills 不因“开源”就自动可信；默认不允许未经审核的运行时代码安装。
+
+---
+
+## 15. 现有 HyAgent 资产的处理建议
+
+| 资产 | 当前事实 | 本方案处置 |
+|---|---|---|
+| 正式产品设计 V2 | Human 已批准内容基线 | 保留完整生命周期和责任模型；按新方案做差异修订 |
+| 总体架构 V3 | 已批准 | 重新审查组件边界和部署拓扑，必要时正式变更 |
+| 技术选型 V8 | 已批准 | 重新评估 Code-OSS、Rust Core 和 Agent 接入路线 |
+| 工程实施方案 V5 | 内容已批准 | 重新映射工作包、接口和依赖 |
+| PR #152 Rust Core | open/Draft，HEAD b95feb375d79781f01d378914a8a2f4d35d59c1c | 保留为工程核心候选；审查 SQLite、PostgreSQL、Workspace Binding 和接口完整性 |
+| PR #154 工作台原型 | open/Draft，HEAD 3af507be24077fdb5963ec4909250f0c306994ba | 保留 UI/业务原型资产，不能当作产品验收 |
+| PR #156 Code-OSS 桌面 | open/Draft，HEAD 9797542018aaa666ff414110b05bd7e463cab825 | 保留安装构建候选；与 Theia PoC 对照后决定保留或迁移 |
+| PR #157 产品定位/文档索引 | open，HEAD 472767eca51299a9b8106a4185f234dc961f9199 | 继续独立审查，不与本技术方案混合 |
+
+复用规则：必须按 exact SHA 审查源码、实际依赖、许可证、技术语义和真实测试证据。旧 Issue 的 PASS 不自动迁移为新架构验收。
+
+---
+
+## 16. 技术验证和实施顺序
+
+以下是完整产品建设的工程依赖顺序，不是缩小产品目标的发布版本划分。
+
+### 阶段 A：架构候选验证
+
+1. Theia 1.78.0 自定义 Goal-first 工作台 PoC，与当前 Code-OSS 1.149.0 同任务对照。
+2. Mastra OSS 与 Google ADK 2.0 的 Owner 任务对照；Restate 只作为受许可证约束的技术比较。
+3. ahpd SDK + Claude/ACP Agent 的 Host 接入；验证 AHP 会话恢复、取消、多客户端和插件边界。
+4. Execution Node 在 Windows/Linux 的真实权限负例、容器、WSL2、SSH 和远程执行验证。
+5. SQLite/PostgreSQL Core 与 Mastra Checkpoint 的分离、恢复、并发和迁移验证。
+
+### 阶段 B：核心纵向集成
+
+完成一个真实项目的端到端旅程：
+
+自然语言需求 → Owner 理解 → 计划 → Core 授权 → Agent Host → 真实 Agent → 隔离工作区 → 代码差异 → 构建/测试 → 独立审查 → Evidence → 交付 → 应用重启恢复。
+
+该旅程必须使用真实模型、真实 Harness、真实代码和真实测试，不允许模拟结果替代。
+
+### 阶段 C：完整产品能力扩展
+
+在同一架构和事实模型上扩展：
+- 多 Agent 和动态协作；
+- 需求与产品设计工作区；
+- 项目知识与 Skills；
+- 多模型与成本路由；
+- 本地/远程/云端执行；
+- Git/Issue/文档/设计/CI/CD 集成；
+- 团队协作、身份、授权、审计和企业部署；
+- 完整测试、发布和维护能力。
+
+### 阶段 D：产品化与正式交付
+
+- Windows/Linux 安装、升级、修复和卸载；
+- 首次启动、项目导入、环境发现和模型配置；
+- 真实工程旅程验收；
+- 崩溃、断网和重启恢复；
+- 安全负例、资源和成本验证；
+- 用户文档、SBOM、许可证和签名；
+- 独立源码审查、制品哈希和正式验收。
+
+---
+
+## 17. PoC 必须通过的关键验证
+
+| 编号 | 验证问题 | 通过证据 |
+|---|---|---|
+| POC-01 | Theia 是否能承载 Goal-first 产品体验，而不退化为 IDE 插件布局？ | 可运行桌面程序、真实工作台流程、Windows/Linux 渲染与资源报告 |
+| POC-02 | ahpd SDK 是否能满足 HyAgent Agent Host 需求？ | Claude/Codex 等真实会话、AHP 重连、取消、恢复、多客户端证据 |
+| POC-03 | ahpd 的权限与计算机插件是否可安全收敛？ | 审核后的插件清单、镜像/挂载/网络 allowlist、越权拒绝日志 |
+| POC-04 | Mastra 是否能承载持续 Owner 工作流？ | 进程崩溃恢复、人工等待恢复、重复步骤幂等、长任务记录 |
+| POC-05 | Rust Core 是否仍是最佳工程事实核心？ | 事务/CAS、SQLite/Postgres、授权负例、外部状态对账和性能证据 |
+| POC-06 | Execution Node 是否能真正限制 Agent？ | Windows/Linux 文件/命令/网络/进程越权负例全部拒绝 |
+| POC-07 | 多 Agent 并行是否带来实际收益？ | 同任务单 Agent/多 Agent 对照的质量、时间、成本和返工数据 |
+| POC-08 | 应用退出或节点断线后是否能恢复？ | 重启后恢复 Goal、Attempt、Session、Artifact 和未知副作用对账 |
+| POC-09 | 产品是否比直接使用原生 Agent 更有价值？ | 同项目对照的质量、时长、Human 介入、成本和交付证据 |
+
+任何 PoC 的 PASS 只代表明确的验证范围，不自动代表正式架构批准或产品试用验收。
+
+---
+
+## 18. 主要风险和控制措施
+
+| 风险 | 影响 | 控制措施 |
+|---|---|---|
+| Theia 扩展兼容性不足 | 编辑器生态和工具能力缺失 | 建立扩展兼容清单和关键语言/调试矩阵 |
+| Theia AI API 演进较快 | 依赖接口变化 | 不把 Owner 建立在未稳定接口上；自有 Provider/Owner API |
+| ahpd 快速演进 | SDK/插件接口变化和维护负担 | 固定 Commit/包版本，建立适配边界和升级回归 |
+| ahpd 默认安全策略不足 | Agent 可能访问宿主资源 | 独立 Execution Guard、低权限 Host、容器/VM 和安全负例 |
+| Mastra 恢复重复执行 | 外部副作用重复 | Core EffectIntent、幂等键、回读和未知状态对账 |
+| Rust/TypeScript 状态分裂 | 业务事实不一致 | Rust Core 唯一业务权威；其他状态只作运行投影 |
+| 模型和 Harness 静默切换 | 质量、费用和隐私不可控 | 绑定实际 Provider/Model/Account，显式授权和审计 |
+| 多 Agent 协作成本过高 | 时间和费用反而增加 | 动态并行、独立工作区、收益对照和预算限制 |
+| 外部协议快速演进 | 适配器维护成本 | 版本协商、协议适配层、契约测试 |
+| 多租户和远程执行风险 | 数据泄露和权限越界 | 租户隔离、短期凭证、出站连接、沙箱和审计 |
+
+---
+
+## 19. 与当前正式门禁的关系
+
+截至本方案设计时，权威事实如下：
+
+- #149 仍为 DESIGN-ONLY / BLOCKED；F-01 正式 SRS 原件、F-02 V22 原型来源、F-05 G5 实施授权等门禁未关闭。
+- #155 首个 Windows 试用交付门仍有效。
+- C1 桌面工作台与 Rust 核心有限集成已条件批准，但仍为 IMPLEMENTATION_NOT_ADMITTED；WK-03 独立证据审查和退出门未完成。
+- #152、#154、#156 仍为 open/Draft，不能当作已集成产品。
+- 本地 CodeBuddy 新环境初始化任务已登记，尚不能视为环境已完成。
+- 测试虚拟机按 Human 最新决定暂缓。
+- 私有仓库 GitHub Actions CI 停用。
+
+本方案仅作为新的完整技术设计候选。是否替换 V3/V8、是否调整 C1、是否正式授权实施，均须按 #149 的正式决策流程处理。
+
+---
+
+## 20. 本方案的独立自审结论
+
+### 20.1 完整性审查
+
+已覆盖产品定位与用户旅程、桌面/IDE 工作台、Owner 智能运行、多 Agent、模型和 Skills、Agent Host 与协议、本地/远程/云端执行、工程事实、事务和持久化、项目知识、外部研发工具、安全、授权、预算、审计、团队部署、可观测性、测试、交付和维护。
+
+### 20.2 方向性审查
+
+本方案没有将产品缩小为 AI IDE、Agent 管理面板或 Coding Agent 编排器。需求分析、产品设计、软件开发、测试验证、产品交付和持续维护仍属于完整产品目标。
+
+### 20.3 技术复用审查
+
+重点复用 Theia Platform、Mastra OSS、ahpd SDK/Agent 插件、AHP/ACP/MCP/A2A 和 Agent Skills；没有把成熟项目直接当作完整产品，也没有在没有证据时宣称兼容或安全通过。
+
+### 20.4 事实和授权审查
+
+所有未完成的技术验证明确标记为候选；正式设计原件、产品代码和发布门禁没有被本方案修改；没有将 PoC、文档或候选技术包装成已实现成果。
+
+### 20.5 最终审查结论
+
+**本方案达到进入正式技术方案评审的完整度，但尚未达到技术基线冻结条件。**
+
+冻结前必须取得 POC-01 至 POC-09 的适用证据，完成许可证/供应链审查，并由 Human 审议涉及产品架构和正式技术基线的重大取舍。
+
+---
+
+## 21. 参考资料与源码审查入口
+
+### 产品和桌面平台
+- [Eclipse Theia](https://theia-ide.org/)
+- [Theia Architecture](https://github.com/eclipse-theia/theia-website/blob/master/src/docs/architecture.md)
+- [Theia AI](https://theia-ide.org/docs/theia_ai/)
+- [Theia 1.78.0 Release](https://projects.eclipse.org/projects/ecd.theia/releases/1.78.0)
+- [Theia License / NOTICE](https://github.com/eclipse-theia/theia/blob/master/NOTICE.md)
+- [Code-OSS / VS Code Fork Marketplace FAQ](https://code.visualstudio.com/docs/supporting/faq)
+
+### Owner Runtime / Agent
+- [Mastra Agents](https://mastra.ai/ai-agent-framework)
+- [Mastra Storage](https://mastra.ai/docs/storage)
+- [Mastra Workflows](https://mastra.ai/docs/workflows/overview)
+- [Mastra Durable Agents](https://mastra.ai/docs/harness/durable-agents)
+- [Mastra License](https://github.com/mastra-ai/mastra/blob/main/LICENSE.md)
+- [Google ADK 2.0](https://google.github.io/adk-docs/2.0/)
+- [Temporal TypeScript SDK](https://docs.temporal.io/develop/typescript)
+- [Restate License](https://github.com/restatedev/restate/blob/main/LICENSE)
+
+### Agent Host / 协议
+- [ahpd Repository](https://github.com/ahpio/ahpd)
+- [ahpd exact inspected commit](https://github.com/ahpio/ahpd/commit/8019ca59b396c84bc3a7728b31fc7f50f386b69c)
+- [ahpd AGENTS.md / Package map](https://github.com/ahpio/ahpd/blob/main/AGENTS.md)
+- [ahpd Agent Claude](https://ahpio.github.io/ahpd/plugins/agent-claude)
+- [ahpd Agent ACP](https://ahpio.github.io/ahpd/plugins/agent-acp)
+- [ahpd Computer](https://ahpio.github.io/ahpd/plugins/COMPUTERS)
+- [ahpd Policies](https://ahpio.github.io/ahpd/sdk/POLICY)
+- [ahpd Model Gateway](https://ahpio.github.io/ahpd/server/GATEWAY)
+- [AHP Specification](https://github.com/microsoft/agent-host-protocol)
+- [AHP and ACP Layering](https://microsoft.github.io/agent-host-protocol/guide/ahp-and-acp.html)
+- [MCP Specification](https://modelcontextprotocol.io/specification/)
+- [A2A Specification](https://a2a-protocol.org/latest/specification/)
+- [Agent Skills](https://agentskills.io/)
+
+### 执行环境和安全
+- [gVisor Architecture](https://gvisor.dev/docs/architecture_guide/intro/)
+- [Firecracker Design](https://github.com/firecracker-microvm/firecracker/blob/main/docs/design.md)
+- [Linux Landlock](https://docs.kernel.org/security/landlock.html)
+- [OWASP Agentic Applications](https://genai.owasp.org/)
