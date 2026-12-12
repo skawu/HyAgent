@@ -286,8 +286,7 @@ Mastra 文档明确说明恢复时中断步骤可能再次运行，因此不能�
 
 对 ahpio/ahpd 仓库进行了源码和官方文档初步核对：
 
-- 当前主分支审查点：8019ca59b396c84bc3a7728b31fc7f50f386b69c。
-- 包版本：@ahpd/sdk、@ahpd/server、Agent ACP、Computer 等为 0.16.0。
+- 当前主分支审查点：8019ca59b396c84bc3a7728b31fc7f50f386b69c。该快照的包元数据报告 0.16.0，主分支同时包含尚在演进的 0.17 相关工作；集成必须固定 Commit 和包哈希，不能仅按 semver 假设代码一致。
 - AHP：1.1.0。
 - 许可证：MIT。
 - 技术栈：TypeScript，Node >= 22.18。
@@ -309,7 +308,7 @@ Mastra 文档明确说明恢复时中断步骤可能再次运行，因此不能�
 以下功能不应直接作为 HyAgent 权威业务能力：
 
 - ahpd Tasks/Plans：不作为 HyAgent WorkItem 权威库；避免第二套任务状态。
-- ahpd Policies/Usage：不作为 HyAgent 唯一授权与预算账本；其文档说明策略开关默认关闭，且并发限额存在检查与记账之间的超额窗口。
+- ahpd Policies/Usage：不作为 HyAgent 唯一授权与预算账本；其策略开关默认关闭。源码显示模型 USD/Token 用量在调用结束后记账，并发模型调用可能同时通过剩余额度检查；Calls/Turns 则在调用开始时计数，部分 Session Tool 已有调用前预留。
 - ahpd Computer：不能把项目路径目录登记等同文件系统沙箱。
 - ahpd Plugin：插件在 daemon 权限下运行，不能加载不可信代码。
 - ahpd Model Gateway：可评估作为 Provider 代理和凭据转发，但预算预留与最终账单对账仍由 Core 负责。
@@ -326,17 +325,17 @@ HyAgent 应提供自己的 Core Work API / MCP Server，Agent 只能在分配的
 - Computer 插件的某些配置允许广泛镜像、Dev Container 和挂载；必须显式 allowlist。
 - computer:write 等高权限能力可能触及 Host 资源；不能向普通 Agent 暴露。
 - Host 插件执行于 daemon 权限域；不可信插件必须隔离进程或拒绝加载。
-- 策略系统默认关闭；并发预算检查存在超额窗口。
+- 策略系统默认关闭，必须显式启用并验证部署配置。其模型 USD/Token 限额仍存在并发在途调用的超额窗口（实际用量在调用后入账）；Calls/Turns 在调用开始时计数，部分 Session Tool 已实现调用前预留。
 
 因此集成必须满足：
 
 1. Agent Host 使用独立低权限运行身份。
 2. 仅允许审核并固定哈希的 Agent/Host 插件。
 3. 默认每个 Attempt 使用独立工作区和隔离执行环境。
-4. Docker/OCI 镜像按 digest allowlist，禁止任意镜像和任意 bind mount。
+4. 复用其已有的 fetch-mode Git 对象只读挂载、符号链接检查、镜像 allowlist 等防护；Docker/OCI 镜像按 digest allowlist，禁止任意镜像和任意 bind mount。
 5. 默认关闭不必要的外网、宿主机目录、Docker Socket、SSH Agent 和凭据访问。
 6. 使用独立 Execution Guard 执行文件/进程权限；不能仅依赖 Host 插件 Policy。
-7. 预算由 Core 预留和结算，Agent Host 用量只作为采集来源。
+7. 预算由 Core 预留和结算；对模型 USD/Token 这类调用后才知道的实际费用，执行前按保守估算预留并限制在途并发，执行后按 Provider/Host 回报和账单回读结算。Agent Host 用量只作为采集来源。
 8. 在权限拒绝、越权访问、恶意项目配置、符号链接逃逸、容器逃逸尝试和并发超额等负例上完成真实验证。
 
 ### 6.4 协议分层
