@@ -557,6 +557,22 @@ Attempt 至少区分：
 
 超时或连接断开不能直接推定失败；必须读取 Host/Execution Node 状态并对账。任何未知副作用在确认前不得盲目重试。
 
+### 9.6 Rust Core 与 TypeScript Control Plane 的独立比较
+
+不能因为现有 V8 选择 Rust 就默认它永远是唯一正确答案。两条路线需要用同一业务合同进行比较：
+
+| 维度 | Rust Engineering Core | TypeScript Control Plane |
+|---|---|---|
+| 与 Owner/Mastra/Theia/ahpd 的集成 | 需要明确 IPC/API 边界 | 语言和类型生态一致 |
+| 事务、CAS、审计 | 可提供强类型、明确事务边界 | Node/PostgreSQL/SQLite 同样可实现 |
+| OS 和进程安全 | 可复用 Rust 系统能力，但业务 Core 不应拥有管理员权限 | 由独立 Rust Execution Guard 实现，不要求 Control Plane 本身是 Rust |
+| 开发与调试成本 | 双语言、协议和构建链增加成本 | Owner 与 Control Plane 共用 TypeScript 生态 |
+| 本地/云端复用 | Rust 服务可在两种模式运行 | Node 服务也可在两种模式运行 |
+| 现有资产 | #152 有真实候选源码和测试 | 需要重新建立领域核心 |
+| 主要风险 | IPC/Schema 演进、PostgreSQL 后端尚需验证 | 业务权限边界容易与 Owner Runtime 混合，需严格模块隔离 |
+
+**当前推荐仍保留 Rust Core 为优先候选，但不是冻结决定。** 理由是已有 #152 可复用、可将工程事实和授权边界与模型推理隔离；代价是跨语言 API 和数据库后端适配。POC-05 必须用同一组事务、并发、恢复、授权拒绝、SQLite/PostgreSQL 和调用延迟测试比较两种实现。如果 TypeScript 能以更低的系统复杂度达到同等事务和安全边界，应允许调整为 TypeScript Control Plane + Rust Execution Guard。语言本身不构成安全保证，真正的安全边界是最小权限、不可绕过的执行代理和数据库授权。
+
 ---
 
 ## 10. API 与协议设计
@@ -773,6 +789,44 @@ Goal → Plan → WorkItem → Attempt → Agent Session → Model Call → Tool
 - Restate Server：BUSL-1.1，不按普通 OSI 开源组件处理。
 - 所有依赖固定版本和哈希，生成 SBOM，执行许可证、漏洞、来源和构建产物审查。
 - 第三方扩展和 Skills 不因“开源”就自动可信；默认不允许未经审核的运行时代码安装。
+
+### 14.2 关键路线比较与推荐理由
+
+**桌面平台**
+
+| 路线 | 优点 | 主要代价 | 判断 |
+|---|---|---|---|
+| Theia Platform + Electron | 可定制工作台、桌面/浏览器双形态、编辑器/调试/终端成熟 | EPL 许可证审查、扩展兼容、平台 API 升级 | 第一候选 |
+| Code-OSS Fork | MIT 源码、成熟 VS Code 内核 | Marketplace 限制、Fork 维护、IDE 心智容易主导产品 | 对照和既有资产 |
+| Tauri 自建客户端 | 体积较小、Rust 系统集成 | 需自行建设大量 IDE/编辑能力，WebView 平台差异 | 暂不优先 |
+
+**Owner Runtime**
+
+| 路线 | 优点 | 主要代价 | 判断 |
+|---|---|---|---|
+| Mastra OSS | TypeScript、Agent/Workflow/Memory/Tracing、持久化和暂停恢复 | 恢复步骤可能重跑；需要 Core 幂等和对账 | 第一候选 |
+| Google ADK 2.0 | 多语言、图/动态/协作工作流 | 需验证与现有 TypeScript 产品栈和持久化需求的匹配 | 同任务对照 |
+| Restate Harness | Durable Execution 与 Agent Loop 紧密结合 | Restate Server 为 BUSL-1.1；Windows 本地分发和平台授权需法律/工程审查 | 研究对照，不作为默认依赖 |
+| Temporal | 成熟的长时持久化 Workflow、信号、子流程和重试 | 独立服务部署和本地桌面运行成本较高 | 云端规模化备选 |
+
+**Agent Host**
+
+| 路线 | 优点 | 主要代价 | 判断 |
+|---|---|---|---|
+| 自研 AHP Host | 可完全控制产品和安全边界 | 重复开发会话、流、快照、重连和多客户端状态同步 | 仅在 SDK 不满足时补足 |
+| ahpd SDK + 插件 | 已有 AHP Host、Claude/ACP 适配和 Computer/SSH/VM 能力，MIT | 版本演进快；插件权限和 Computer 默认安全边界不足 | 优先复用并加固 |
+| 直接部署 ahpd Server | 最快获得完整 Agent Host | 其 Tasks/Policy/Usage/Computer 不等于 HyAgent 产品事实和安全控制 | 可用于隔离 PoC，不直接成为产品核心 |
+
+**执行隔离**
+
+| 级别 | 适用场景 | 技术路径 |
+|---|---|---|
+| Trusted Local | 用户明确授权的个人可信工具 | 当前用户权限、限定目录、进程监控；明确标注非强沙箱 |
+| Restricted Local | 日常编码和测试 | 受限 OS Token/ACL、Job Objects 或 Linux namespaces/seccomp/Landlock/cgroups |
+| Container Sandbox | 可复现的隔离工程执行 | Rootless OCI、镜像 digest allowlist、只读根文件系统、受限挂载和网络 |
+| High Isolation | 不可信代码、多租户和高风险任务 | gVisor 或 Firecracker/Kata microVM，单任务销毁 |
+
+不能把 Docker 容器、Git Worktree 或 Prompt 限制单独称为安全沙箱。
 
 ---
 
