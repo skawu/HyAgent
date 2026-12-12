@@ -307,9 +307,10 @@ Mastra 文档明确说明恢复时中断步骤可能再次运行，因此不能�
 
 以下功能不应直接作为 HyAgent 权威业务能力：
 
-- ahpd Tasks/Plans：不作为 HyAgent WorkItem 权威库；避免第二套任务状态。
+- ahpd Tasks/Plans：不作为 HyAgent WorkItem 权威库；避免第二套任务状态。Claude 插件的 hostTasks 默认开启，集成时必须关闭，不能让 Agent 的任务工具落入 ahpd 自有任务清单。
+- ahpd Host Tools：ACP/Claude 插件默认可向 Agent 提供 Host Tools；集成时必须显式关闭默认 hostTools，或将其替换为仅包含 HyAgent Core Work API 的受控工具集合。
 - ahpd Policies/Usage：不作为 HyAgent 唯一授权与预算账本；其策略开关默认关闭。源码显示模型 USD/Token 用量在调用结束后记账，并发模型调用可能同时通过剩余额度检查；Calls/Turns 则在调用开始时计数，部分 Session Tool 已有调用前预留。
-- ahpd Computer：不能把项目路径目录登记等同文件系统沙箱。
+- ahpd Computer：已有 Git 对象只读挂载、符号链接检查、镜像 allowlist 和可选 gVisor 等防护，但不能把项目路径目录登记等同于完整文件系统/网络沙箱。
 - ahpd Plugin：插件在 daemon 权限下运行，不能加载不可信代码。
 - ahpd Model Gateway：可评估作为 Provider 代理和凭据转发，但预算预留与最终账单对账仍由 Core 负责。
 
@@ -319,7 +320,7 @@ HyAgent 应提供自己的 Core Work API / MCP Server，Agent 只能在分配的
 
 源码和官方文档发现以下明确边界：
 
-- 默认 Host 目录是资源目录，不是沙箱；Agent 进程可能访问 Host 用户有权访问的其他路径。
+- Session 选择 Host 本机执行时，Host 用户权限范围不是沙箱；Docker Computer 会隔离进程和文件系统，但显式 bind mount 仍暴露挂载路径。
 - Docker 容器默认共享 Host Kernel；只有明确使用 gVisor 等 OCI Runtime 才能获得额外系统调用隔离。
 - Docker 容器本身不隔离网络；网络出口需要单独限制。
 - Computer 插件的某些配置允许广泛镜像、Dev Container 和挂载；必须显式 allowlist。
@@ -330,7 +331,7 @@ HyAgent 应提供自己的 Core Work API / MCP Server，Agent 只能在分配的
 因此集成必须满足：
 
 1. Agent Host 使用独立低权限运行身份。
-2. 仅允许审核并固定哈希的 Agent/Host 插件。
+2. 仅允许审核并固定哈希的 Agent/Host 插件；Claude/ACP 默认 Host Tools 与 Claude Host Tasks 必须关闭，或显式替换为 HyAgent Broker。
 3. 默认每个 Attempt 使用独立工作区和隔离执行环境。
 4. 复用其已有的 fetch-mode Git 对象只读挂载、符号链接检查、镜像 allowlist 等防护；Docker/OCI 镜像按 digest allowlist，禁止任意镜像和任意 bind mount。
 5. 默认关闭不必要的外网、宿主机目录、Docker Socket、SSH Agent 和凭据访问。
