@@ -531,6 +531,17 @@ Execution Node 是操作系统执行边界，不拥有 Goal/WorkItem 的业务�
 | cgroups v2 | 对 CPU、memory、IO、process 等资源进行层级限制和委派 | 资源治理不是文件/网络安全边界；错误委派可能让子进程修改不应修改的父级资源 | 用于资源上限、并发和失控进程治理 |
 | gVisor / microVM | gVisor 通过用户态 Kernel 降低直接暴露宿主 Kernel 的系统调用面；microVM 提供更强虚拟化边界 | 额外运行时/兼容性/资源成本；仍需网络、凭据和挂载策略；不能把产品权限逻辑交给沙箱 | 高风险/不可信代码和多租户云执行候选，按场景选择，不要求首个本地原型必须具备 |
 
+#### WK-03 当前源码的 Windows 持久化安全前置（exact HEAD 只读审查）
+
+对 PR #152 exact HEAD `b95feb375d79781f01d378914a8a2f4d35d59c1c` 的 `store.rs` 和 `persistence.rs` 做了只读源码核验：
+
+- Unix 新建数据库通过 mode `0600` 限制 group/world 权限，并拒绝 `nlink != 1` 的硬链接别名；T52/T79 对应测试均为 `cfg(unix)`。
+- Windows 新建数据库不设置显式 DACL，文件权限继承父目录 ACL；源码注释明确要求部署方验证包含目录 ACL。当前 Store 未提供 Windows DACL 自检。
+- 硬链接别名检查目前仅在 `cfg(unix)` 生效；Windows 没有等价 link-count 检查和对应负例测试。
+- Windows 路径拒绝依赖逐级 `symlink_metadata` 预检；代码明确承认该预检不是对并发路径替换的 TOCTOU 防护。不能只依赖路径字符串检查。
+- 因此 Windows C1 必须把 Core 数据库和备份固定在 ACL 已验证的 per-user data directory（如应用私有 LocalAppData 子目录），并补 Windows DACL/reparse-point/hard-link 负例；后续真实 Agent 执行必须使用与 Core 不同的受限身份/AppContainer/OS Guard，不能让同用户 Agent 进程直接读写 Core DB。
+- 这些要求不改变当前 WK-03 既有代码授权，也不意味着本轮已完成 Windows 安全实测。107 项 Windows 机器测试回执不能自动证明 DACL 或硬链接安全。
+
 #### 当前产品的分级策略
 
 - **Trusted Local Execution：** 用户明确接入的本地工程和可信 Agent；使用用户权限、Core Grant、独立工作区和资源控制。不得宣传为能够抵御恶意代码。
