@@ -155,7 +155,7 @@ PR #158 已按 #149 2026-12-12 最新重审修订，以下均为候选比较，�
 | 子系统 | 候选路线 | 当前策略 |
 |---|---|---|
 | 桌面客户端 | Code-OSS 产品化客户端、Tauri、Electron、Web-first + Local/Remote Host | 同一真实用户旅程对照，不预设胜者 |
-| Owner Harness | Restate Harness、Mastra、Google ADK 2.0、Deep Agents | 同任务对照；OpenAI Agents SDK 作基准 |
+| Owner Agent Framework | Mastra、Google ADK 2.0、Deep Agents | 同任务对照；OpenAI Agents SDK 作基准 |\n| Durable Execution Runtime | Restate、Temporal、Inngest、框架内建 Workflow/Checkpoint | 长任务 journal/checkpoint、重试、暂停/恢复、幂等、并发和运维 |
 | Agent Host | Code-OSS Agent Host/AHP、ahpd SDK、原生 SDK/App Server、ACP | 优先核验现有 Code-OSS Host/AHP；不满足再比较替代 |
 | 工程事实核心 | 当前 Rust Core；TypeScript Control Plane 作为比较项 | 当前 WK-03/C1 按既有 Rust 授权继续；替换须正式变更 |
 | 执行环境 | Windows/Linux 原生限制、Rootless OCI、gVisor、MicroVM、WSL/SSH | 按信任等级选择，真实验证负例 |
@@ -166,9 +166,9 @@ PR #158 已按 #149 2026-12-12 最新重审修订，以下均为候选比较，�
 
 不因 Theia、Mastra、Deep Agents、ahpd 或任何单一技术的新颖性而直接冻结路线。技术选择必须说明用户收益、替代方案、许可证、集成成本、安全边界、资源成本和真实验证证据。
 
-### 3.2 Owner Harness 对照合同
+### 3.2 Owner Agent Framework 对照合同
 
-所有候选使用相同真实项目、相同目标、相同模型能力级别、相同工具权限和相同预算，验证：
+Mastra、Google ADK 2.0、Deep Agents 与 OpenAI Agents SDK 基准使用相同真实项目、目标、模型能力级别、工具权限和预算，验证：
 
 1. 需求理解与必要澄清；
 2. 项目上下文读取与事实引用；
@@ -180,7 +180,21 @@ PR #158 已按 #149 2026-12-12 最新重审修订，以下均为候选比较，�
 
 评价标准以最终工程质量和用户负担为核心，不以 Agent 数量或框架自带功能数量作为胜负依据。
 
-### 3.3 Agent Host 对照合同
+### 3.3 Durable Execution Runtime 对照合同
+
+该层独立比较 Restate、Temporal、Inngest，以及 Mastra Workflow、ADK Resumability、LangGraph Checkpoint 等框架内建路径。它不决定 Agent 如何推理，也不拥有 HyAgent 工程事实和授权。
+
+统一验证：
+1. 进程/机器崩溃后，能否从最后已持久化步骤恢复；恢复时哪些 LLM/工具调用会重放。
+2. 外部副作用完成但执行结果尚未持久化时，如何避免重复写入；是否支持幂等键、EffectIntent 和对账。
+3. 人工审批、长时间等待、外部 Webhook/事件、取消和超时的恢复语义。
+4. 并发执行、单目标串行化、跨进程所有权、租约/fencing 和多实例故障。
+5. 本地 Windows 桌面、单机服务、远程节点和企业部署的运行/运维成本。
+6. 持久化存储、日志保留、可观测性、升级兼容、许可证和商业部署边界。
+
+**特别区分会话恢复、运行恢复和业务恢复。** 只恢复对话/Checkpoint 不等于继续执行；继续执行也不等于外部业务副作用已经正确对账。最终必须用相同故障注入矩阵实测，不能以“支持 Durable/Checkpoint”宣传页判定通过。
+
+### 3.4 Agent Host 对照合同
 
 先核验 Code-OSS 1.149.0 中的 Agent Host/AHP 在当前 Fork 的实际可用性和发行边界，再与 ahpd SDK、原生 SDK/App Server、ACP 比较：
 
@@ -192,13 +206,13 @@ PR #158 已按 #149 2026-12-12 最新重审修订，以下均为候选比较，�
 
 AHP 是 Host 与客户端的会话协议，不是 Owner 工作流；ACP 是 Agent 适配方式，不是工程事实协议；MCP 是工具连接协议，不是 Agent 任务授权；A2A 不强制用于本地 Subagent。
 
-### 3.4 逻辑架构边界
+### 3.5 逻辑架构边界
 
 | 逻辑层 | 职责 | 权威边界 |
 |---|---|---|
 | Product Client | Goal-first 用户体验、代码工作面、决策和交付呈现 | 不保存第二份业务事实 |
 | Engineering Core | 项目、Goal、WorkItem、Attempt、Grant、Decision、Evidence、Acceptance、事务和审计 | 唯一工程事实和授权权威 |
-| Owner Intelligence | 需求理解、计划、动态选择、委派、Review、Replan 和恢复 | 只能提交提案/意图，不能越权修改正式事实 |
+| Owner Intelligence / Agent Framework | 需求理解、计划、动态选择、委派、Review、Replan | 只能提交提案/意图，不能越权修改正式事实 |\n| Durable Execution Runtime | 持久化运行步骤、等待、重试、恢复、并发和调度 | 只管理执行恢复材料，不拥有 Goal/Attempt/Grant/Acceptance 权威 |
 | Agent Host/Harness | 原生 Agent 生命周期、Session、消息、流、取消、恢复 | 不决定 Goal 是否验收 |
 | Execution Node | 工作区、进程、网络、资源和 OS 隔离 | 仅按短期授权执行 |
 | Connectors | Git、Issue、CI、文档、设计、发布等平台交互 | 外部系统仍是自身数据的权威 |
@@ -324,14 +338,14 @@ AHP 是 Host 与客户端的会话协议，不是 Owner 工作流；ACP 是 Agen
 | 04-01 | WK-04 | 联合授权、策略、审批与拒绝合同 | 03-01 | 与 Agent 能力研究并行 |
 | 04-02 | WK-04 | Windows/Linux Execution Guard 与 OS 隔离 | 04-01 | 与 Host 适配设计并行，代码待授权 |
 | 04-03 | WK-04 | 凭据、短期授权和密钥生命周期 | 04-01 | 与执行隔离并行 |
-| 05-01 | WK-05 | Owner Harness 同任务对照评估 | 03-01、04-01 的接口合同 | 与桌面/Host 比较并行 |
+| 05-01 | WK-05 | Owner Agent Framework 同任务比较（Mastra/ADK/Deep Agents/OpenAI SDK） | 03-01、04-01 的接口合同 | 与桌面/Host 比较并行 |
 | 05-02 | WK-05 | Code-OSS Agent Host/AHP、ahpd、Native SDK、ACP 对照 | #156 源码基线 | 与 Owner Harness 比较并行 |
 | 05-03 | WK-05 | Agent Capability Registry 与原生适配器 | 05-02 | 可按 Agent 厂商分支独立实现 |
 | 05-04 | WK-05 | Model/Provider Registry、账号和路由 | 05-01、05-03 | 各 Provider Adapter 可独立 |
 | 05-05 | WK-05 | Agent Skills 来源、版本、权限和验证体系 | 05-03 | Skills 可按领域并行 |
 | 06-01 | WK-06 | 持续 Owner 工作循环和目标级状态推进 | 05-01、03-01 | Owner Loop 与 UI 可分线 |
 | 06-02 | WK-06 | 计划 DAG、调度、执行派发和结果回收 | 04-01、05-02、05-03、10-01 | Agent 适配与调度核心分离 |
-| 06-03 | WK-06 | 取消、重试、崩溃恢复和副作用对账 | 06-02 | 与 Git/Connector 通过 EffectIntent 合同集成 |
+| 06-03 | WK-06 | Durable Runtime 比较、取消/重试/崩溃恢复和副作用对账 | 06-02；运行时研究可先行 | Restate/Temporal/Inngest/框架内建路径分层比较；Core EffectIntent 统一对账 |
 | 07-01 | WK-07 | Worktree、物理路径身份和写入租约 | 04-02、06-02 | 每个执行 Attempt 独立工作区 |
 | 07-02 | WK-07 | Git-flow、提交、Push、PR 和保护分支治理 | 07-01 | 不与 Connector 重复实现授权 |
 | 08-01 | WK-08 | GitHub/GitLab 项目、Issue、PR、Release 连接器 | 03-01、04-01、06-02 | 按平台适配器独立 |
@@ -538,7 +552,7 @@ flowchart TD
 | 风险 | 影响 | 控制 |
 |---|---|---|
 | 过早冻结桌面技术 | 产品体验被 IDE 心智限制或产生重复客户端 | 同一真实旅程比较 Code-OSS/Tauri/Electron/Web-first |
-| Owner 框架选择错误 | Owner 无法持续负责、恢复不可靠或成本过高 | 同任务对照 Restate/Mastra/ADK/Deep Agents，以 OpenAI SDK 作基准 |
+| Agent Framework 选择错误 | Owner 无法持续负责、规划/委派质量不足 | 同任务对照 Mastra/ADK/Deep Agents，以 OpenAI SDK 作基准 |\n| Durable Runtime 选择错误 | 崩溃后重复副作用、运行无法恢复或运维成本过高 | 独立对照 Restate/Temporal/Inngest/框架内建 Runtime，并做故障注入 |
 | Agent Host 重复建设 | 会话、协议、恢复和适配维护成本增加 | 优先验证 Code-OSS Agent Host/AHP，再比较替代 |
 | 多 Agent 默认并行 | 协作开销超过质量/时间收益 | 动态并行，按真实任务比较 1/2/多 Agent |
 | 权限依赖 Prompt | 文件、Shell、网络和秘密越权 | Core Broker + OS Execution Guard + 真实负例 |
@@ -561,7 +575,7 @@ flowchart TD
 
 ### 12.3 技术一致性
 
-已将 #149 最新技术比较吸收到 #158：不预选桌面客户端和 Owner Harness，优先核验现有 Code-OSS Agent Host/AHP，保留当前 C1 Rust 路线。没有将 Theia、Mastra、Deep Agents、ahpd 或任意协议写成已批准的最终技术基线。
+已将 #149 最新技术比较吸收到 #158：不预选桌面客户端、Owner Agent Framework 或 Durable Execution Runtime；优先核验现有 Code-OSS Agent Host/AHP，保留当前 C1 Rust 路线。没有将 Theia、Mastra、Deep Agents、ahpd 或任意协议写成已批准的最终技术基线。
 
 ### 12.4 WBS 完整性
 
@@ -589,14 +603,14 @@ V5 WK-01～WK-12 全部保留，并拆成可独立领取、实施、验证和审
 | 04-01 | [#165](https://github.com/skawu/HyAgent/issues/165) | DESIGN_ONLY |
 | 04-02 | [#166](https://github.com/skawu/HyAgent/issues/166) | DESIGN_ONLY |
 | 04-03 | [#167](https://github.com/skawu/HyAgent/issues/167) | DESIGN_ONLY |
-| 05-01 | [#168](https://github.com/skawu/HyAgent/issues/168) | DESIGN_ONLY |
+| 05-01 | [#168](https://github.com/skawu/HyAgent/issues/168) | DESIGN_ONLY / FRAMEWORK_ONLY |
 | 05-02 | [#169](https://github.com/skawu/HyAgent/issues/169) | DESIGN_ONLY |
 | 05-03 | [#170](https://github.com/skawu/HyAgent/issues/170) | DESIGN_ONLY |
 | 05-04 | [#171](https://github.com/skawu/HyAgent/issues/171) | DESIGN_ONLY |
 | 05-05 | [#172](https://github.com/skawu/HyAgent/issues/172) | DESIGN_ONLY |
 | 06-01 | [#173](https://github.com/skawu/HyAgent/issues/173) | DESIGN_ONLY |
 | 06-02 | [#174](https://github.com/skawu/HyAgent/issues/174) | DESIGN_ONLY |
-| 06-03 | [#175](https://github.com/skawu/HyAgent/issues/175) | DESIGN_ONLY |
+| 06-03 | [#175](https://github.com/skawu/HyAgent/issues/175) | DESIGN_ONLY / DURABLE_RUNTIME |
 | 07-01 | [#176](https://github.com/skawu/HyAgent/issues/176) | DESIGN_ONLY |
 | 07-02 | [#177](https://github.com/skawu/HyAgent/issues/177) | DESIGN_ONLY |
 | 08-01 | [#178](https://github.com/skawu/HyAgent/issues/178) | DESIGN_ONLY |
