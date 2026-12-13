@@ -155,7 +155,8 @@ PR #158 已按 #149 2026-12-12 最新重审修订，以下均为候选比较，�
 | 子系统 | 候选路线 | 当前策略 |
 |---|---|---|
 | 桌面客户端 | Code-OSS 产品化客户端、Tauri、Electron、Web-first + Local/Remote Host | 同一真实用户旅程对照，不预设胜者 |
-| Owner Agent Framework | Mastra、Google ADK 2.0、Deep Agents | 同任务对照；OpenAI Agents SDK 作基准 |\n| Durable Execution Runtime | Restate、Temporal、Inngest、框架内建 Workflow/Checkpoint | 长任务 journal/checkpoint、重试、暂停/恢复、幂等、并发和运维 |
+| Owner Agent Framework | Mastra、Google ADK 2.0、Deep Agents | 同任务对照；OpenAI Agents SDK 作基准 |
+| Durable Execution Runtime | Restate、Temporal、Inngest、框架内建 Workflow/Checkpoint | 长任务 journal/checkpoint、重试、暂停/恢复、幂等、并发和运维 |
 | Agent Host | Code-OSS Agent Host/AHP、ahpd SDK、原生 SDK/App Server、ACP | 优先核验现有 Code-OSS Host/AHP；不满足再比较替代 |
 | 工程事实核心 | 当前 Rust Core；TypeScript Control Plane 作为比较项 | 当前 WK-03/C1 按既有 Rust 授权继续；替换须正式变更 |
 | 执行环境 | Windows/Linux 原生限制、Rootless OCI、gVisor、MicroVM、WSL/SSH | 按信任等级选择，真实验证负例 |
@@ -212,7 +213,8 @@ AHP 是 Host 与客户端的会话协议，不是 Owner 工作流；ACP 是 Agen
 |---|---|---|
 | Product Client | Goal-first 用户体验、代码工作面、决策和交付呈现 | 不保存第二份业务事实 |
 | Engineering Core | 项目、Goal、WorkItem、Attempt、Grant、Decision、Evidence、Acceptance、事务和审计 | 唯一工程事实和授权权威 |
-| Owner Intelligence / Agent Framework | 需求理解、计划、动态选择、委派、Review、Replan | 只能提交提案/意图，不能越权修改正式事实 |\n| Durable Execution Runtime | 持久化运行步骤、等待、重试、恢复、并发和调度 | 只管理执行恢复材料，不拥有 Goal/Attempt/Grant/Acceptance 权威 |
+| Owner Intelligence / Agent Framework | 需求理解、计划、动态选择、委派、Review、Replan | 只能提交提案/意图，不能越权修改正式事实 |
+| Durable Execution Runtime | 持久化运行步骤、等待、重试、恢复、并发和调度 | 只管理执行恢复材料，不拥有 Goal/Attempt/Grant/Acceptance 权威 |
 | Agent Host/Harness | 原生 Agent 生命周期、Session、消息、流、取消、恢复 | 不决定 Goal 是否验收 |
 | Execution Node | 工作区、进程、网络、资源和 OS 隔离 | 仅按短期授权执行 |
 | Connectors | Git、Issue、CI、文档、设计、发布等平台交互 | 外部系统仍是自身数据的权威 |
@@ -552,7 +554,8 @@ flowchart TD
 | 风险 | 影响 | 控制 |
 |---|---|---|
 | 过早冻结桌面技术 | 产品体验被 IDE 心智限制或产生重复客户端 | 同一真实旅程比较 Code-OSS/Tauri/Electron/Web-first |
-| Agent Framework 选择错误 | Owner 无法持续负责、规划/委派质量不足 | 同任务对照 Mastra/ADK/Deep Agents，以 OpenAI SDK 作基准 |\n| Durable Runtime 选择错误 | 崩溃后重复副作用、运行无法恢复或运维成本过高 | 独立对照 Restate/Temporal/Inngest/框架内建 Runtime，并做故障注入 |
+| Agent Framework 选择错误 | Owner 无法持续负责、规划/委派质量不足 | 同任务对照 Mastra/ADK/Deep Agents，以 OpenAI SDK 作基准 |
+| Durable Runtime 选择错误 | 崩溃后重复副作用、运行无法恢复或运维成本过高 | 独立对照 Restate/Temporal/Inngest/框架内建 Runtime，并做故障注入 |
 | Agent Host 重复建设 | 会话、协议、恢复和适配维护成本增加 | 优先验证 Code-OSS Agent Host/AHP，再比较替代 |
 | 多 Agent 默认并行 | 协作开销超过质量/时间收益 | 动态并行，按真实任务比较 1/2/多 Agent |
 | 权限依赖 Prompt | 文件、Shell、网络和秘密越权 | Core Broker + OS Execution Guard + 真实负例 |
