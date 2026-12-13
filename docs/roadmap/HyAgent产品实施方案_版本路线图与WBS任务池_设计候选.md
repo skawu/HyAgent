@@ -121,6 +121,31 @@ AI 团队视图应作为目标工作区中的上下文面板或可展开详情�
 
 ---
 
+### 2.5 Code-OSS 当前能力边界（PR #156 精确源码只读核查）
+
+核查基线：PR #156 exact HEAD `9797542018aaa666ff414110b05bd7e463cab825`；上游 Code-OSS 固定版本 1.149.0，commit `d8b0b6fc93e3027e3dae61d348d73f8b3f33c59c`。本节是源码能力边界审查，不是 Windows 构建/运行或用户体验验收。
+
+| 能力域 | Code-OSS 平台可复用能力 | 当前 HyAgent 候选的实际接入 | 产品边界判断 |
+|---|---|---|---|
+| 桌面宿主与发行 | 可复用 Electron 桌面壳、Workbench、扩展宿主及官方 Windows 打包流程 | #156 提供精确上游 checkout 检查、产品身份覆盖、内置扩展注入和 Inno Setup 构建脚本；脚本当前声明 `PREPARED_SOURCE_NOT_COMPILED_NOT_RELEASE` | 复用桌面/编辑器平台，不代表已有可安装制品或产品已运行 |
+| 用户界面 | Workbench 可提供 Activity Bar、Views、Editor、Diff、Terminal、SCM、Command Palette、Webview 等扩展面 | 当前只注册 `hyagent.prototype.open` 命令并打开一个 WebviewPanel；没有注册自有 Tree/View/Custom Editor Provider | 当前产品主体验仍由 Webview 原型承载；后续按真实用户旅程决定哪些留在 Workbench、哪些属于 HyAgent 自有界面 |
+| 工程接入 | 扩展 API 可读取当前 Workspace Folders、文件系统元数据并调用原生 Editor | 当前仅读取已打开根目录的顶层名称/类型和 Git 扩展只读摘要；用户显式点击后交给原生编辑器打开文件 | 适合作为工程编辑/只读观察入口；不是完整仓库/Worktree 身份或写入租约实现 |
+| 项目与目标事实 | Workbench 不应成为工程业务事实权威 | #154/#156 的 Goal、WorkItem、Agent、预算和证据均为本地演示数据；当前扩展没有 Rust IPC/sidecar 客户端；#152 的 `create_project` 仍每次创建新 ID，Workspace Binding 尚未接入 | 真实项目绑定和目标事实必须由 Core 提供，不能用 Webview/localStorage 自行生成 |
+| Owner 与 Agent | 扩展宿主可承载与外部 Agent Host 的适配，但不等于 Owner Runtime | 当前无真实 Agent Host/AHP 会话、无模型调用、无任务派发和结果回收；“持续负责人活动”只是原型视图 | Owner Intelligence 与 Agent Host 是独立产品子系统，不能因采用 Code-OSS 就自动获得 |
+| 执行与权限 | 原生 Terminal/SCM 能力存在，但使用它们仍需 HyAgent 权限与执行边界 | 当前扩展不创建 Terminal、不执行 Shell、不写 Git、不派发 Agent；原型编辑保存只进入本机演示缓冲 | 真实执行必须经 Core Broker/Execution Guard；不能把原生终端可用当作 HyAgent 已具备受控执行 |
+| 持久化与恢复 | Code-OSS 提供用户级存储扩展点 | 当前 `local-state.js` 使用 localStorage，数据标记为 `LOCAL_DEMO_DATA_ONLY`；不连接 Rust Store，也不提供权威跨会话工程恢复 | 本地演示状态与工程事实严格分离；真实恢复依赖 Core 事务和 Owner Runtime checkpoint |
+| 质量、权限、费用、证据 | Workbench 可呈现状态和报告 | 当前均为演示/占位；无真实授权、预算账本、Acceptance 或 Evidence 权威服务 | 必须由 WK-03/04/06/09/10 等工作包接入，不能通过静态页面宣称已实现 |
+
+#### 从用户旅程得出的结论
+
+1. 当前原型默认进入“工作总览”，顶层分为“工作/工程/设计/验证/管理”，并把 Agent/模型、预算和权限放在管理域；这是 Goal-first 信息架构的有效候选，不需要因为采用 Code-OSS 而退回 IDE-first。
+2. 原型已明确显示“离线交互演示/无真实连接”“本机演示数据”“授权未核验”“不执行写入/派发/付费”，这有助于避免把演示冒充真实业务；这些提示必须在真实集成后按实际状态替换，不能永久保留为产品功能。
+3. “持续负责人活动”、目标进展、风险/待决和交付证据是用户价值核心；当前这些视图仍由静态对象/本地演示状态驱动，没有真实 Owner Loop。
+4. 工程编辑、Diff、Terminal、SCM 是深度研发工作面，不应替代目标主页；Agent/模型/权限等内部资源按需展开，不应要求用户手工组织多个助手。
+5. 当前静态源码审查不等于 UI 运行评价；V22 原件仍未取得，禁止据此定稿缺失页面、导航层级或逐屏交互。
+
+**结论：** Code-OSS 适合作为当前 C1 已批准的桌面工作台/编辑器宿主候选，复用其成熟工程编辑能力；它不是 HyAgent Owner、工程事实核心、权限执行器或完整业务 UI。当前 #156 是可复用的发行准备与界面集成候选，不是可试用产品。C1 仍须按 #155 完成 WK-03 原始证据独立复核和分支协调后，才进入有限的 Rust Core/Workspace Binding 集成；真实 Agent 派发及外部副作用不属于 C1。
+
 ## 3. 技术路线与架构决策
 
 ### 3.1 当前技术方案的纠偏结论
