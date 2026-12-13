@@ -382,6 +382,17 @@ AHP 是 Host 与客户端的会话协议，不是 Owner 工作流；ACP 是 Agen
 
 ---
 
+#### 跨工作包安全约束：Core 数据库与 Agent 执行身份隔离
+
+PR #152 exact HEAD 的只读源码审查发现，WK-03 Store 在 Unix 新建数据库使用 0600 并检查硬链接别名；Windows 新建数据库依赖父目录 ACL，硬链接拒绝目前仅有 Unix 实现/测试。Windows 路径预检也明确不是并发路径替换的 TOCTOU 防护。
+
+因此：
+- Core 数据库、备份和运行状态必须放在应用私有 per-user data directory，Windows 首次启动和打开时验证 DACL。
+- Core 数据目录不得位于 Agent Workspace，不得向 Agent Host/子进程继承可读写 Core DB 的句柄。
+- 未来真实 Agent 执行必须使用独立受限身份/AppContainer/Execution Guard；同一用户进程的 Job Object 不能阻止它读取同用户可访问的 Core DB。
+- Windows DACL、reparse-point/junction、hard-link、跨用户目录访问和备份 ACL 必须作为 WK-04/WK-11 安全负例。
+- 测试 VM 仍暂缓；未在真实 Windows 环境执行的安全负例不得标记 PASS。
+
 ### 6.4 V5 八条业务旅程与需求编号独立核验（阶段性结果）
 
 本节使用已批准 V5 的附录 A 业务旅程索引和可实际读取的 SRS V16 候选原件做只读交叉核验。它不是 SRS 修订，不改变 R101 暂停决定；V19 是 R139 状态记录中的最新候选，但其 DOCX 原始字节本轮未取得，因此不能宣称 V19 已完成逐条复核。
