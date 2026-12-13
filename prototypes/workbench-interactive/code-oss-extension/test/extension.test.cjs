@@ -1,0 +1,180 @@
+'use strict';
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const path = require('node:path');
+const fs = require('node:fs');
+const os = require('node:os');
+const Module = require('node:module');
+const root = path.resolve(__dirname, '..');
+const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'hyagent-codeoss-test-'));
+fs.mkdirSync(path.join(fixture, 'media'));
+for (const file of ['index.html', 'local-state.js']) {
+  fs.copyFileSync(path.join(root, '..', file), path.join(fixture, 'media', file));
+}
+fs.copyFileSync(path.join(root, 'bridge.js'), path.join(fixture, 'media', 'bridge.js'));
+const toUri = p => ({fsPath:p,toString(){return 'file://' + p;}});
+const rootA = {name:'工程 <script>! &', uri:toUri('/hidden/private/path')};
+const rootB = {name:'拒绝读取',uri:toUri('/secret')};
+let registered = null;
+let handler = null;
+const panels = [];
+const readCalls = [];
+const statCalls = [];
+const opened = [];
+let raw = [['.env',1],['README.md',1],['src',2],['main.rs',1],['link.rs',5]];
+const mock = {
+  FileType: {File:1, Directory:2, SymbolicLink:4},
+  ViewColumn: {One:1},
+  Uri: {joinPath:(rootUri,name) => toUri(rootUri.fsPath + '/' + name)},
+  workspace: {
+    workspaceFolders: [rootA,rootB],
+    fs: {
+      readDirectory:async uri => {
+        readCalls.push(uri.fsPath);
+        if(uri.fsPath==='/secret') throw new Error('sensitive path /secret');
+        return raw.map(([n,t])=>[n,t]);
+      },
+      stat:async uri => {
+        statCalls.push(uri.fsPath);
+        const name=uri.fsPath.split('/').at(-1);
+        const entry=raw.find(([n])=>n===name);
+        if(!entry)throw new Error('disappeared /sensitive');
+        return {type:entry[1]};
+      }
+    }
+  },
+  commands: {registerCommand:(name,fn)=>{registered={name,fn};return{dispose(){}}}},
+  window: {
+    showTextDocument: async (uri, options) => {opened.push({uri,options});return {}},
+    createWebviewPanel: (_id,_title,_column,options) => {
+      const sent=[];
+      const panel={options,sent,onDidDispose:()=>({dispose(){}}),webview:{html:'',onDidReceiveMessage:(callback)=>{handler=callback;},postMessage:async msg=>{sent.push(msg);}}};
+      panels.push(panel);
+      return panel;
+    }
+  }
+};
+const orig=Module._load;
+Module._load=function(id,...args){return id==='vscode'?mock:orig.call(this,id,...args)};
+const extension=require('../extension.js');
+Module._load=orig;
+
+function activate() {
+  const context={subscriptions:[],extensionPath:fixture};
+  extension.activate(context);
+  registered.fn();
+  return panels.at(-1);
+}
+async function refresh(panel,id=1) {
+  await handler({type:'hyagent.prototype.workspace.read',requestId:id});
+  const msg=panel.sent.at(-1);
+  assert.equal(msg.type,'hyagent.prototype.workspace.snapshot');
+  assert.equal(msg.requestId,id);
+  assert.match(msg.snapshotId,/^[a-f0-9]{36}$/);
+  return msg;
+}
+async function open(panel,snapshotId,folderIndex,entryIndex,openId=1) {
+  const before=panel.sent.length;
+  await handler({type:'hyagent.prototype.workspace.open',snapshotId,folderIndex,entryIndex,openId});
+  if(panel.sent.length===before)return null;
+  const msg=panel.sent.at(-1);
+  assert.equal(msg.type,'hyagent.prototype.workspace.open.result');
+  assert.equal(msg.openId,openId);
+  return msg;
+}
+
+test('registers one independent prototype-only command',()=>{
+  const panel=activate();
+  assert.equal(registered.name,'hyagent.prototype.open');
+  assert.equal(panel.options.enableScripts,true);
+  assert.deepEqual(panel.options.localResourceRoots,[]);
+});
+
+test('webview denies network and uses nonced inline scripts',()=>{
+  const html=extension.webviewHtml({},fixture);
+  assert.match(html,/script-src 'nonce-[^']+'/);
+  assert.match(html,/default-src 'none'/);
+  assert.match(html,/connect-src 'none'/);
+  assert.match(html,/function render\(\)/);
+  assert.match(html,/本机工程（只读）/);
+  assert.equal((html.match(/<script nonce="/g)||[]).length,3);
+});
+
+test('read snapshot filters hidden entries, bounds entries, does not expose paths or bytes',async()=>{
+  const folders=await extension.listWorkspace();
+  assert.equal(folders.length,2);
+  assert.deepEqual(folders[0].entries,[
+    {name:'main.rs',directory:false},{name:'README.md',directory:false},{name:'src',directory:true}
+  ]);
+  assert.equal(folders[1].error,'工程目录不可读取');
+  assert.ok(!JSON.stringify(folders).includes('/secret'));
+  assert.ok(!JSON.stringify(folders).includes('.env'));
+});
+
+test('native file click accepts only fresh snapshot indices and opens using native editor',async()=>{
+  const panel=activate();
+  await handler({type:'not-hyagent',requestId:1});
+  await handler({type:'hyagent.prototype.workspace.read',requestId:'1'});
+  const msg=await refresh(panel);
+  assert.ok(!JSON.stringify(msg).includes('/hidden/private/path'));
+  const result=await open(panel,msg.snapshotId,0,0);
+  assert.equal(result.ok,true);
+  assert.equal(opened.at(-1).uri.fsPath,'/hidden/private/path/main.rs');
+  assert.deepEqual(opened.at(-1).options,{preview:true,preserveFocus:false});
+  assert.ok(!JSON.stringify(result).includes('/hidden/private/path'));
+  assert.equal(await open(panel,msg.snapshotId,0,0,1),null,'duplicate open ID ignored');
+});
+
+test('directory, symlink listing, hidden, wrong index, and forged snapshot cannot open',async()=>{
+  const panel=activate(); const msg=await refresh(panel);
+  const count=opened.length;
+  assert.equal((await open(panel,msg.snapshotId,0,2)).ok,false,'directory');
+  assert.ok(!msg.folders[0].entries.some(e=>e.name==='link.rs'),'symbolic links not exposed');
+  assert.equal((await open(panel,msg.snapshotId,0,100,3)).ok,false,'out of range');
+  assert.equal((await open(panel,'forged',0,1,4)).ok,false,'forged snapshot');
+  assert.equal(opened.length,count);
+});
+
+test('workspace switch and refreshed snapshot invalidate old editor selections',async()=>{
+  const panel=activate();const msg=await refresh(panel);
+  const count=opened.length;
+  mock.workspace.workspaceFolders=[{name:'different',uri:toUri('/another')}];
+  const r=await open(panel,msg.snapshotId,0,1);
+  assert.equal(r.ok,false);
+  assert.match(r.error,/工程身份/);
+  assert.equal(opened.length,count);
+  mock.workspace.workspaceFolders=[rootA,rootB];
+  await refresh(panel,2);
+  assert.equal((await open(panel,msg.snapshotId,0,1,2)).ok,false);
+  assert.equal(opened.length,count);
+});
+
+test('removed file rejects without disclosing filesystem path',async()=>{
+  const panel=activate();const msg=await refresh(panel);
+  const count=opened.length;
+  raw=raw.filter(([name])=>name!=='main.rs');
+  const r=await open(panel,msg.snapshotId,0,0);
+  assert.equal(r.ok,false);
+  assert.match(r.error,/文件已变化/);
+  assert.ok(!JSON.stringify(r).includes('/hidden/private/path'));
+  assert.equal(opened.length,count);
+  raw.push(['main.rs',1]);
+});
+
+test('an invalid input cannot select a file by injected URI or string path',async()=>{
+  const panel=activate();const msg=await refresh(panel);
+  const count=opened.length;
+  const forged={type:'hyagent.prototype.workspace.open',snapshotId:msg.snapshotId,
+    folderIndex:0,entryIndex:'1',openId:1,path:'/secret',uri:'file:///secret'};
+  await handler(forged);
+  assert.equal(panel.sent.at(-1).ok,false);
+  assert.equal(opened.length,count);
+});
+
+test('extension has no file write, tool execution, agent dispatch or network primitive',()=>{
+  const code=fs.readFileSync(path.join(root,'extension.js'),'utf8');
+  for(const op of ['writeFile(', 'delete(', 'rename(', 'applyEdit(', 'executeCommand(', 'spawn(', 'exec(', 'fetch('])
+    assert.ok(!code.includes(op),`unexpected write/dispatch primitive ${op}`);
+  assert.ok(statCalls.length>0,'file type checked before native open');
+  assert.ok(readCalls.length>0,'live workspace metadata inspected');
+});
