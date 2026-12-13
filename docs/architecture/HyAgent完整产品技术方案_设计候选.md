@@ -554,7 +554,6 @@ Code-OSS/VS Code Extension Host 不是扩展沙箱。Microsoft 官方运行时�
 - **当前桌面候选的实际缺口：** PR #156 exact HEAD 的 `desktop-config.json`、`prepare_codeoss.py` 和 `verify_packaged_workbench.py` 尚未设置或验证 `extensions.allowed` deny-all 默认；`product.json` overlay 也未包含此策略。不得把上游已有机制误认为当前安装包已经启用。C1 必须把源策略 patch、provenance receipt、打包产物校验和首次启动安装/激活负例纳入同一纵向验收。
 - **C1 默认信任策略：** `extensions.allowed` 默认 `'*'`，不配置策略时允许全部扩展。C1 必须在首次启动前将其覆盖为 deny-by-default 的明确允许列表；应用级企业策略 `AllowedExtensions` 可用于受管设备，但普通用户设置仍可被用户修改，不能将可编辑设置描述成抵御用户本人或恶意同用户代码的 OS 安全边界。产品应明确允许列表的权威来源、用户例外授权/撤销方式，并验证 Gallery、VSIX、CLI、自动更新、依赖/扩展包和工作区推荐路径；已安装用户扩展应由 `DisabledByAllowlist` 实际拒绝激活。
 - **用户例外授权：** 用户主动启用第三方扩展前，明确提示该扩展可获得当前用户权限并可能读取 Core DB、WAL/SHM、备份、项目文件和可访问凭据；记录扩展 ID、来源、版本、包哈希、许可证和授权时间。撤销授权后扩展必须停止激活；不能只从安装界面隐藏它。
-- **例外授权：** 用户主动启用第三方扩展前，明确提示该扩展可获得当前用户权限并可能读取 Core DB、WAL/SHM、备份、项目文件和可访问凭据；记录扩展 ID、来源、版本、包哈希、许可证和授权时间。默认不允许自动安装依赖扩展或扩展包隐式拉入未审核代码。
 - **Core 数据边界：** Core DB 的 DACL 只保护其他 OS 用户、意外路径重定向和目录完整性；同一用户下的其他扩展仍视为可访问 Core 数据的潜在主体。C1 不把该模型宣称为防御同用户恶意扩展的隔离方案。若未来必须抵御同用户恶意扩展，需把 Core/敏感凭据迁移到独立受限 OS 身份或受控服务，并通过窄 IPC 提供授权 API。
 - **Marketplace 与扩展来源：** Microsoft 明确不允许 Code-OSS fork 等替代产品访问 Visual Studio Marketplace；不得复用微软 Marketplace endpoint、品牌、服务或安全背书。Open VSX/自建 registry 仅为独立候选，必须单独建立来源校验、签名/哈希固定、漏洞与恶意代码扫描、撤销、更新和许可证审查；在这些能力形成前，C1 不接入外部扩展市场。
 - **产品验证：** 至少验证未经授权 VSIX 的 GUI/CLI/推荐扩展/自动更新入口均被拒绝；篡改内置扩展文件或哈希不匹配时启动 fail-closed；显式授权后扩展权限风险提示可见且授权可撤销；Core 数据目录权限不能被误报为扩展级隔离。
