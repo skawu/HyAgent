@@ -33,7 +33,8 @@ HyAgent 的技术目标不是开发一个集成聊天窗口的 IDE，也不是�
 | Goal-first 产品客户端 | Code-OSS 客户端化、Tauri 自建、Electron 自建、Web-first + Local/Remote Host | 项目/目标/设计/执行/质量/交付的用户工作空间 | 同一真实旅程对照，不预设胜者 |
 | 代码工作环境 | Code-OSS/VS Code 生态、外部 IDE 深度集成 | 编辑、调试、终端、Diff、Git | 与产品主入口解耦 |
 | 工程事实核心 | 当前 Rust Core；必要时对照 TypeScript Control Plane | Goal、WorkItem、Attempt、授权、事务、审计、Evidence、Acceptance | C1 继续按既有条件批准范围；全产品是否调整需独立决策 |
-| Owner Agent Framework | Mastra、Google ADK 2.0、Deep Agents；OpenAI Agents SDK 作基准 | 需求理解、计划、动态委派、结果综合、Review、Replan | 同任务实测，不预选框架 |\n| Durable Execution Runtime | Restate、Temporal、Inngest、框架内建 Workflow/Checkpoint（Mastra、ADK、LangGraph） | 长任务、journal/checkpoint、重试、暂停/恢复、幂等、并发和运维 | 与 Agent Framework 分层评估，不把 Restate 视为 Agent Harness |
+| Owner Agent Framework | Mastra、Google ADK 2.0、Deep Agents；OpenAI Agents SDK 作基准 | 需求理解、计划、动态委派、结果综合、Review、Replan | 同任务实测，不预选框架 |
+| Durable Execution Runtime | Restate、Temporal、Inngest、框架内建 Workflow/Checkpoint（Mastra、ADK、LangGraph） | 长任务、journal/checkpoint、重试、暂停/恢复、幂等、并发和运维 | 与 Agent Framework 分层评估，不把 Restate 视为 Agent Harness |
 | Agent Host | Code-OSS Agent Host/AHP、ahpd SDK、原生 SDK/App Server、ACP Host | 会话、流、取消、恢复、多客户端与 Harness 适配 | 先验证现有 Code-OSS Host；不满足再选替代 |
 | 本地/远程执行节点 | 原生 OS 限制、Rootless OCI、gVisor、MicroVM、SSH/WSL 节点 | 工作区、进程、网络、资源和权限隔离 | 按信任等级分层，不宣称单一容器即强沙箱 |
 | 模型接入 | Provider 原生 SDK + 统一 Adapter/Registry/Router | 模型能力、账号、路由、成本和用量 | 保留原生能力，禁止静默替换 |
@@ -48,7 +49,7 @@ HyAgent 的技术目标不是开发一个集成聊天窗口的 IDE，也不是�
 - **不提前替换现有 C1 实施路径。** Human 已条件批准的 Code-OSS 工作台与 Rust Core 有限集成继续按 #155 的范围和前置门禁执行；这不是对完整商业产品最终桌面架构的冻结。
 - **不把 Code-OSS 等同完整产品。** 最终产品应具有独立 Goal-first 主体验，并能进入 IDE 深度工作面；Code-OSS 可作为代码工作环境和当前受控集成资产。
 - **不重复建设 Agent Host。** 优先核验 Code-OSS Agent Host/AHP 的真实扩展点、许可和发行能力；不能满足时，再比较 ahpd SDK、原生 SDK/App Server 与 ACP 适配。
-- **Owner Harness 不预选。** 使用同一真实任务对照 Restate Durable Runtime、Mastra、ADK 2.0、Deep Agents，并以 OpenAI Agents SDK 作为基准参考；框架不得成为工程事实或授权核心。
+- **Owner Agent Framework 不预选。** 使用同一真实任务对照 Mastra、ADK 2.0、Deep Agents，并以 OpenAI Agents SDK 作为基准；Restate/Temporal/Inngest 等 Durable Execution Runtime 单独比较。任何 Framework 或 Runtime 均不得成为工程事实或授权核心。
 - **保持单一工程事实权威。** 当前 C1 继续使用获批 Rust Core；若未来考虑 TypeScript Core，必须证明其事务、安全和恢复能力并按正式变更流程批准。不能出现两套互相冲突的 Goal/WorkItem 状态。
 
 ---
@@ -221,11 +222,21 @@ Theia 不再作为默认产品底座。只有在其能以可验证优势解决�
 
 Owner 是产品级持续责任，不是某个框架或单独聊天实例。选型必须证明框架能让 Owner 完成用户旅程，而不把日常规划、任务拆分、Agent 选择、结果汇总和恢复工作重新交给 Human。
 
-先分成两个不可混淆的选型层：\n\n- **Agent Framework / Harness：** 决定模型调用循环、上下文组织、工具/Skill、子 Agent、handoff、guardrail 和 Agent 内部协作。\n- **Durable Execution Runtime：** 决定长任务如何持久化步骤、重试、等待外部事件/人工审批、崩溃恢复、并发与多实例运行。\n\n两层可以组合，但不能把某一层的能力误认为另一层已经提供。Core 仍是 Goal、Attempt、Grant、EffectIntent、Evidence 和 Acceptance 的唯一权威；Runtime checkpoint/journal 只是执行恢复材料。\n\nAgent Framework 使用同一真实任务进入对照矩阵：
+先分成两个不可混淆的选型层：
+
+- **Agent Framework / Harness：** 决定模型调用循环、上下文组织、工具/Skill、子 Agent、handoff、guardrail 和 Agent 内部协作。
+- **Durable Execution Runtime：** 决定长任务如何持久化步骤、重试、等待外部事件/人工审批、崩溃恢复、并发与多实例运行。
+
+两层可以组合，但不能把某一层的能力误认为另一层已经提供。Core 仍是 Goal、Attempt、Grant、EffectIntent、Evidence 和 Acceptance 的唯一权威；Runtime checkpoint/journal 只是执行恢复材料。
+
+Agent Framework 使用同一真实任务进入对照矩阵：
 
 | 候选 | 重点验证能力 | 主要风险/成本 |
 |---|---|---|
-| Mastra OSS | Agent、Workflow、Memory、Model Router、Tracing、工具审批和 TypeScript 集成 | Durable Agents 目前为 Beta；默认恢复配置、共享存储/缓存和工具幂等必须实测 |\n| Google ADK 2.0 | Runner、SessionService、LongRunningFunctionTool、Workflow/RequestInput、ResumabilityConfig | 会话持久化不等于 invocation 自动恢复；需外部 trigger/Runner 和状态对账 |\n| Deep Agents | 规划、任务分解、Subagent、Skills、上下文管理和记忆 | 基于 LangGraph；文件权限中间件不等于后端安全边界，Sandbox 不等于授权核心 |\n| OpenAI Agents SDK（基准） | Handoff、Guardrails、Sessions、RunState/HITL、Tracing | Session/RunState 可保存对话与中断状态，但长期调度、运行恢复和工具副作用对账仍由应用负责 |
+| Mastra OSS | Agent、Workflow、Memory、Model Router、Tracing、工具审批和 TypeScript 集成 | Durable Agents 目前为 Beta；默认恢复配置、共享存储/缓存和工具幂等必须实测 |
+| Google ADK 2.0 | Runner、SessionService、LongRunningFunctionTool、Workflow/RequestInput、ResumabilityConfig | 会话持久化不等于 invocation 自动恢复；需外部 trigger/Runner 和状态对账 |
+| Deep Agents | 规划、任务分解、Subagent、Skills、上下文管理和记忆 | 基于 LangGraph；文件权限中间件不等于后端安全边界，Sandbox 不等于授权核心 |
+| OpenAI Agents SDK（基准） | Handoff、Guardrails、Sessions、RunState/HITL、Tracing | Session/RunState 可保存对话与中断状态，但长期调度、运行恢复和工具副作用对账仍由应用负责 |
 | Mastra OSS | Agent、Workflow、Memory、Model Router、Tracing、工具审批和 TypeScript 集成 | Runtime Checkpoint 与业务事实边界、恢复重跑、框架内外工具权限一致性 |
 | Google ADK 2.0 | Graph/Dynamic/Collaborative Workflow、多语言和模型适配 | 与桌面本地运行、持久化和 TypeScript 产品栈的集成成本 |
 | Deep Agents | 规划、任务分解、Subagent、Skills、上下文管理和记忆 | 默认文件系统/Shell 能力必须替换或受限；需核对底层 Runtime 与状态恢复 |
@@ -302,7 +313,7 @@ Core 负责验证和提交正式状态转换。模型生成的 JSON、计划、�
 
 ### 5.4 持久化和副作用
 
-Owner Harness 的 Workflow/Runtime Checkpoint 仅是运行恢复数据，不是工程事实。Core 中的 Attempt、EffectIntent、Event、Evidence 和 Acceptance 才是权威事实。
+Owner Agent Framework 的 Workflow/Runtime Checkpoint 仅是运行恢复数据，不是工程事实。Core 中的 Attempt、EffectIntent、Event、Evidence 和 Acceptance 才是权威事实。
 
 所有外部副作用必须具备：
 - 幂等键；
@@ -335,7 +346,7 @@ sequenceDiagram
     actor Human
     participant UI as Goal-first Product Client
     participant Core as Rust Core
-    participant Owner as Selected Owner Harness
+    participant Owner as Selected Owner Agent Framework
     participant Host as Selected Agent Host
     participant Guard as Rust Execution Guard
     participant Agent as Native Agent
@@ -995,7 +1006,7 @@ Goal → Plan → WorkItem → Attempt → Agent Session → Model Call → Tool
 | Electron 自建客户端 | Chromium 一致性和 Node 生态 | 资源、包体和编辑器集成 | 启动/内存、编辑体验、更新和后台恢复 |
 | Web-first + Local/Remote Host | 多端和远程协作自然 | Companion、离线和本机安全复杂 | 本地/远程切换、断网恢复、凭据边界 |
 
-**Owner Harness / Workflow Runtime**
+**Owner Agent Framework / Durable Execution Runtime**
 
 | 路线 | 关键验证 | 不能预设 |
 |---|---|---|
@@ -1095,7 +1106,8 @@ Goal → Plan → WorkItem → Attempt → Agent Session → Model Call → Tool
 | 编号 | 验证问题 | 通过证据 |
 |---|---|---|
 | POC-01 | 哪种桌面客户端最能完成 Goal-first 旅程并兼顾 IDE 深度能力？ | 同一任务在 Code-OSS/Tauri/Electron/Web-first 的真实交互、启动/内存、安装和跨平台对照 |
-| POC-02 | 哪种 Owner Agent Framework 能承担目标理解、计划、委派、Review 和 Replan？ | Mastra/ADK 2.0/Deep Agents + OpenAI SDK 基准的同任务质量、权限、成本和 Human 介入 |\n| POC-02B | 哪种 Durable Execution Runtime 能可靠承载跨会话长任务？ | Restate/Temporal/Inngest/框架内建 Workflow 的崩溃恢复、重放、幂等、人工等待、并发、运维和许可证 |
+| POC-02 | 哪种 Owner Agent Framework 能承担目标理解、计划、委派、Review 和 Replan？ | Mastra/ADK 2.0/Deep Agents + OpenAI SDK 基准的同任务质量、权限、成本和 Human 介入 |
+| POC-02B | 哪种 Durable Execution Runtime 能可靠承载跨会话长任务？ | Restate/Temporal/Inngest/框架内建 Workflow 的崩溃恢复、重放、幂等、人工等待、并发、运维和许可证 |
 | POC-03 | Code-OSS Agent Host/AHP 在当前 Fork 中是否可实际发行和使用？ | 构建产物、真实会话、取消、断线恢复、多客户端、许可和依赖清单 |
 | POC-04 | ahpd SDK、原生 SDK/App Server、ACP 是否能补齐 Host 适配缺口？ | 真实 Agent 会话、能力矩阵、插件权限、许可证和恢复证据 |
 | POC-05 | 当前 Rust Core 与备选 Control Plane 如何保持单一工程事实？ | 事务/CAS、授权负例、恢复、并发和跨语言接口成本；不改变当前 C1 授权 |
@@ -1153,7 +1165,7 @@ Goal → Plan → WorkItem → Attempt → Agent Session → Model Call → Tool
 
 ### 20.3 技术复用审查
 
-重点复用可证明有价值的成熟组件和协议：Code-OSS Agent Host/AHP、原生 SDK/App Server、ahpd SDK、ACP/MCP/A2A、Agent Skills 及经对照胜出的 Owner Harness；不预设 Theia 或某个 Owner 框架成为正式底座。
+重点复用可证明有价值的成熟组件和协议：Code-OSS Agent Host/AHP、原生 SDK/App Server、ahpd SDK、ACP/MCP/A2A、Agent Skills 及经对照胜出的 Owner Agent Framework；不预设 Theia 或某个 Owner 框架成为正式底座。
 
 ### 20.4 事实和授权审查
 
