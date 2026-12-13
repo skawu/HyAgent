@@ -167,6 +167,46 @@ PR #158 已按 #149 2026-12-12 最新重审修订，以下均为候选比较，�
 
 不因 Theia、Mastra、Deep Agents、ahpd 或任何单一技术的新颖性而直接冻结路线。技术选择必须说明用户收益、替代方案、许可证、集成成本、安全边界、资源成本和真实验证证据。
 
+### 3.1.1 桌面客户端路线比较（用户旅程候选，不冻结最终选型）
+
+| 路线 | 用户体验与 IDE 能力 | 本地/远程与跨平台 | 成本、风险和产品边界 |
+|---|---|---|---|
+| **Code-OSS 产品化客户端** | 直接复用成熟 Workbench、编辑器、Diff、Terminal、SCM、Debug、Extension Host 和原生视图；可通过 Extension API 自定义工作区。Goal-first 首页可以作为产品工作台，不必退回 IDE-first | 本地工程和深度编码体验最强；可接本地/远程 Host，但必须处理 Fork 版本维护和 Host 连接 | 避免重造 IDE；代价是跟进上游、构建依赖较重、Workbench 信息架构受约束。Code-OSS 源码为 MIT，但 VS Code 正式发行版含 Microsoft 专有定制/Marketplace；不能假定 Microsoft Marketplace 和所有 Microsoft 扩展可用于 HyAgent，需采用合规扩展源并逐项核许可证 |
+| **Tauri 2** | 可完全掌控 Goal-first 产品 UI；Rust IPC 与现有 Core 语言接近。但没有完整 IDE/调试器/终端/SCM 扩展生态，需自建或外接编辑工作面 | Windows 使用 WebView2，Linux 使用 WebKitGTK；运行时版本/渲染行为受系统 WebView 影响；Rust 后端适合本地服务集成 | 安装体积和资源占用有优势，但需建设编辑器、LSP、Diff、Terminal、Git 和调试体验；Capabilities 必须显式最小授权，不能默认合并过宽 |
+| **Electron 自研客户端** | Web 技术栈自由度高，Goal-first UI 易定制；可嵌 Monaco 等编辑组件，但终端、SCM、Debug、扩展和 IDE 生命周期仍需自建 | Windows/Linux 运行行为更一致；Node 生态和原生模块丰富；远程客户端可自行构建 | Chromium/Node 运行时和打包维护成本较高；必须强制 sandbox、contextIsolation、禁用 renderer Node integration、CSP 和安全 IPC；仍需重建大量 IDE 能力 |
+| **Web-first + Local/Remote Host** | 统一 Web 产品体验，适合多客户端、团队共享和远程协作；代码编辑/终端/调试通过 Web IDE 或 Host 代理提供 | 远程/多设备最灵活；本地文件、进程、离线和深度 OS 集成必须依赖 Local Host/桌面伴侣；浏览器权限与网络安全成为额外边界 | 有利于后续团队/企业和云端控制面，但必须先建设可靠 Host、身份、凭据、断线恢复和安全通道；不能把浏览器直接当本地执行器 |
+
+#### 同一用户旅程的初步判断
+
+| 用户旅程 | 当前更有优势的路线 | 仍需验证的问题 |
+|---|---|---|
+| 首次接入本地工程并立即进行真实编码 | Code-OSS | 内置工作台与 Rust Core/Agent Host 的真实集成和安装体验 |
+| Goal-first 项目总览、设计决策和质量交付 | Code-OSS 可定制工作台；Tauri/Electron UI 自由度更高 | 是否能用原生 View/Tree/Editor API 避免单一巨型 Webview |
+| 深度代码编辑、Diff、Terminal、SCM、Debug | Code-OSS | 上游扩展能力、许可证和产品 Fork 维护成本 |
+| Windows/Linux 本地统一执行 | Code-OSS + Core/Execution Node；Tauri 可作为轻壳候选 | Windows/Linux OS Guard、工具链和 WebView 差异 |
+| 远程节点、多客户端和团队协作 | Web-first + Remote Host | 身份、租约、断线恢复、远程凭据和多租户隔离 |
+| 独立产品 UI 和低资源桌面壳 | Tauri | IDE 能力外接/重建成本，Linux WebKitGTK 兼容性 |
+| 完全自主的 Web UI 和统一 Chromium 运行时 | Electron | 包体/内存、原生模块、renderer 安全边界和自建 IDE 成本 |
+
+#### 当前决策边界
+
+1. **首个 Windows Trial 不切换底座。** #155 C1 已条件批准 Code-OSS + Rust Core 有限集成；在当前阶段改成 Tauri/Electron 会丢弃已完成的桌面候选和 IDE 能力复用，造成无必要的路线回退。
+2. **Code-OSS 不等于产品本身。** HyAgent 必须拥有 Goal/Owner/工程事实/授权/费用/证据等产品能力；Workbench 只是编辑器和桌面宿主。
+3. **优先使用原生 Workbench 扩展面。** 项目/目标导航、活动、资源和状态优先评估 View/Tree/Editor/Command 等原生 API；只有复杂、确有必要的业务表面使用 Webview。Microsoft 官方 UX 指南明确要求 Webview 只在必要时使用，不应成为默认的所有扩展界面。
+4. **扩展分发需独立治理。** Code-OSS MIT 不等于 Microsoft Marketplace/所有扩展可自由再分发；采用 Open VSX/自建扩展源或原生 SDK，并逐项检查许可证、认证和供应链。
+5. **完整产品保留 Web-first 能力。** 远程/团队/企业客户端可采用 Web-first + Remote Host，与本地 Code-OSS Workbench 共用 Core/Owner/Host 合同；不要求首个 Windows 客户端同时承担所有远程 Web UX。
+6. 当前只形成候选比较和架构边界；未运行 Tauri/Electron/Web-first PoC，未测量包体、内存、启动时间和用户任务完成率，不冻结最终产品客户端路线。
+
+官方参考：
+- [Code-OSS 与 VS Code 发行差异及 MIT 许可](https://code.visualstudio.com/Docs/supporting/faq)
+- [VS Code Extension API](https://code.visualstudio.com/api)
+- [Webview UX Guidelines](https://code.visualstudio.com/api/ux-guidelines/webviews)
+- [Tauri Capabilities](https://tauri.app/security/capabilities/)
+- [Tauri WebView Versions](https://tauri.app/reference/webview-versions/)
+- [Electron Process Sandboxing](https://www.electronjs.org/docs/latest/tutorial/sandbox)
+- [Electron Context Isolation](https://www.electronjs.org/docs/latest/tutorial/context-isolation)
+- [Microsoft Extension Licenses](https://code.visualstudio.com/docs/supporting/oss-extensions)
+
 ### 3.2 Owner Agent Framework 对照合同
 
 Mastra、Google ADK 2.0、Deep Agents 与 OpenAI Agents SDK 基准使用相同真实项目、目标、模型能力级别、工具权限和预算，验证：
