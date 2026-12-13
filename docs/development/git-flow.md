@@ -94,7 +94,33 @@
 ## 7. 2026-12-13 初始迁移状态
 
 - `develop` 已从 `main` 的 `f3c7837fb114749b9b2ba0ff90c9c23be18c897e` 创建；不改变默认分支 `main`。
-- 既有 PR 的 base/head 暂不批量重写，以免改变差异、堆叠依赖或授权边界；由 Local Owner 按本规范逐项提出迁移方案。
-- 现存旧前缀分支全部视为历史引用；先盘点、证明可删再删除。
-- GitHub API 当前返回 42 个分支（含 main），全部显示 `protected=false`；仓库 rulesets 返回空列表。分支保护详情读取受到集成权限限制，必须由具备管理员权限的本地 `gh` 再核验和配置。
-- 当前 PR #32/#137/#142 是旧路线开放 Draft；PR #152/#154/#156/#157/#158/#190 属于当前候选或受控工作。不得只按日期删除；需结合最新 #149/#155 权威决定处置。
+- 已将 #190、#158、#157、#152、#154 的 PR base 从 `main` 调整为 `develop`。调整前后 base SHA 相同，未改变这些 PR 的差异基线。
+- #156 暂时仍以 #154 为 base，是一个有明确依赖的 stacked PR；待 #154 完成审查/合并后，应把 #156 更新到 `develop` 并核对差异。
+- #32、#137、#142 三个长期未更新的旧路线 Draft PR 已关闭并保留各自分支，不删除其历史代码。
+- 当前活动 PR：#191（本 Git-Flow 规范）、#190、#158、#157、#152、#156、#154。PR #157/#158/#190 为设计/文档候选；PR #152/#154/#156 仍受各自工作包及 #149/#155 门禁约束。
+- 远端分支快照为 44 个（含 main/develop）；API 对全部分支均返回 `protected=false`，仓库 rulesets 为空。保护详情读取受到集成权限限制，Local Owner 必须用具备管理员权限的 `gh` 再核验并配置。
+- 20 个历史分支的 HEAD 已通过 GitHub compare 证明是其历史目标分支 `docs/hyagent-architecture-design-v1` 的祖先，且对应 PR 已合并。它们可列为**远端删除候选**，但仍须 Local Owner 在本地确认无活动 worktree、无本地独有提交、无开放 PR 引用后执行并回报：
+  - #147 `docs/audit-20261022-cloud-local-owner-remediation`
+  - #141 `governance/91-workbench-wails2-performance-gate-20261010`
+  - #140 `governance/91-v1-standalone-workbench-human-gate-20261010`
+  - #139 `governance/91-ui-platform-candidate-evidence-20261009`
+  - #138 `governance/92-qt-oss-human-supersession-20261009`
+  - #136 `governance/86-p0a-08-current-state-20261009`
+  - #135 `impl/p0a-07-mcp-interop-protocol-refresh`
+  - #134 `governance/86-p0a-07-current-state-20261009`
+  - #133 `impl/p0a-06-provider-router-runtime-binding`
+  - #132 `governance/86-wbs-v2-plan-drift-reconciliation-20261008`
+  - #131 `governance/86-after-125-scoped-integration`
+  - #129 `governance/86-mainline-state-reconciliation-20261008`
+  - #128 `governance/126-ads-scratch-design`
+  - #127 `governance/workspace-hygiene-evidence-20261008`
+  - #125 `impl/p0a-06-native-agent-loop`
+  - #124 `impl/p0a-05-responsibility-attribution`
+  - #123 `impl/p0a-04-requirement-realization`
+  - #122 `impl/p0a-03-goal-guard-slice2`
+  - #120 `impl/p0a-02-goal-guard-v1`
+  - #118 `integration/p0a-02-semantic-fact-repository-v11-refresh`
+- #3 `docs/hyagent-target-baseline` 和 #18 `docs/hyagent-business-design-v1` 虽对应 PR 显示 merged，但 compare 与当前 main 为 diverged，含未证明已进入 main 的历史提交，必须保留。
+- #110/#94/#16/#15 等关闭但未合并的分支，以及 #32/#137/#142 对应的旧路线分支，必须保留供历史审查；#137/#142 PR 已关闭但代码分支仍存在。
+- `impl/p0a-02-semantic-fact-repository-code/core/exec/work` 四个分支指向相同 SHA `09434f69e393234112ecaa554596415d66099c53`。可保留一个作为唯一历史引用，其余三个仅在确认无工作区和 PR 引用后删除。
+- `audit/ads-m0-001-huayan-portability`、`feature/wk03-validation-20261123` 等没有已确认终态的分支，先保留并审查，不凭名称/年龄删除。
