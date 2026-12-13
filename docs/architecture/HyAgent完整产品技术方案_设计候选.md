@@ -983,7 +983,6 @@ Goal → Plan → WorkItem → Attempt → Agent Session → Model Call → Tool
 
 ### 14.1 许可证与供应链
 
-- Restate Server 的当前 LICENSE 是 BSL 1.1，不是 BUSL。Additional Use Grant 对许可方自有工作流和经抽象层提供的工作流平台作出明确允许，同时禁止第三方开发者直接注册/调用 Restate API 的公共托管服务；HyAgent 具体商业部署模式须逐项法律审查。
 - Restate SDK 与 Server 是不同分发物，必须按实际锁定版本分别核对许可证；不得把 Server 许可证推定为全部 SDK 或示例仓库的许可证。
 
 以下许可证核查项只适用于最终进入候选的组件，不表示它们已被选定或成为当前发行依赖。
