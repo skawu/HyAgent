@@ -596,9 +596,9 @@ flowchart TD
 | #151 / PR #152 | WK-03 唯一受限实施；b95feb exact HEAD 已有 Windows/Linux 机器测试零失败回执，原始证据独立复核仍待完成 | 保留，不新建第二份 WK-03 |
 | #155 | 首个 Windows 试用交付门；C1 条件批准仍有效但 IMPLEMENTATION_NOT_ADMITTED，等待 WK-03 原始证据复核及集成分支协调 | 保留为首版交付与 C1 权威入口 |
 | PR #154 | 工作台原型候选，含本地模拟数据 | 仅作为 UI/UX 参考和源码审查对象 |
-| PR #156 | Code-OSS 独立桌面候选 | 仅作为桌面构建/Host 复用候选，不等同产品完成 |
+| PR #156 | Code-OSS 独立桌面候选；当前 build 只包含 Code-OSS + prototype extension，不含 Rust sidecar；Windows smoke 脚本仅允许 disposable VM | 不等同产品完成；C1 必须补 sidecar 构建/打包/启动/生命周期；测试 VM 暂缓，需另行设计安全的真实主机临时用户数据目录安装验证方式 |
 | PR #158 | 完整技术方案候选，已按最新 #149 纠正路线比较 | 评审候选，不是正式架构冻结 |
-| Local Owner | 2026-12-13 已接单并完成基础环境盘点；Git/Rust/Python/Node/pnpm READY，gh 未安装，MSVC/Windows SDK/Spectre 被 Security Center 阻断，Inno Setup 未安装；本地仓库仍需从 main 对齐 develop，WK-03 脱敏原始证据导出待回执 | 不宣称 Windows 构建工具链 READY；不重跑 WK-03 测试；不启动 C1 编码 |
+| Local Owner | 2026-12-13 已接单并完成基础环境盘点；Git/Rust/Python/Node/pnpm READY，gh 未安装，MSVC/Windows SDK/Spectre 两次安装均被 Security Center 阻断（exit 1602），Inno Setup 未安装；本地仓库报告仍在 main，需按最新 GitHub 实况对齐 develop；WK-03 脱敏原始证据导出待回执 | 不宣称 Windows 构建工具链 READY；不再尝试被拦截的安装器、不重跑 WK-03 测试、不启动 C1 编码 |
 | 测试环境 | 测试 VM 暂不考虑 | 不将 VM 作为研发前置 |
 | 私有 CI | GitHub Actions CI 停用 | 使用本地/受管执行环境实测 |
 
@@ -619,7 +619,7 @@ flowchart TD
 | 业务事实分裂 | Owner/Host/Agent/客户端状态互相矛盾 | 唯一 Engineering Core，其他均为运行投影 |
 | 过度治理 | 用户必须承担项目经理工作 | 低风险自动推进，重要决策才请求 Human |
 | 伪进度/伪交付 | 用户无法判断产品是否真正完成 | 以真实源码、运行、测试、证据和制品验收 |
-| 过早引入团队/云端复杂度 | 阻塞首个可试用产品 | 保留完整架构边界，按版本路线渐进实现 |
+| Windows 安装验证路径与测试环境冲突 | 当前 smoke_windows.ps1 只允许一次性测试 VM，而 Human 已决定测试 VM 暂缓；首个安装/启动/卸载验收尚无可执行替代路径 | 不绕过 VM guard；设计唯一的临时 per-user 安装目录和独立 user-data-dir/配置隔离的真实主机验证方案，明确安装器权限、注册表/URI/快捷方式清理和回滚；未批准/未实测前不声称安装验收通过 |\n| 过早引入团队/云端复杂度 | 阻塞首个可试用产品 | 保留完整架构边界，按版本路线渐进实现 |
 
 ---
 
