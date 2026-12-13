@@ -542,6 +542,22 @@ Execution Node 是操作系统执行边界，不拥有 Goal/WorkItem 的业务�
 - 因此 Windows C1 必须把 Core 数据库和备份固定在 ACL 已验证的 per-user data directory（如应用私有 LocalAppData 子目录），并补 Windows DACL/reparse-point/hard-link 负例；后续真实 Agent 执行必须使用与 Core 不同的受限身份/AppContainer/OS Guard，不能让同用户 Agent 进程直接读写 Core DB。
 - 这些要求不改变当前 WK-03 既有代码授权，也不意味着本轮已完成 Windows 安全实测。107 项 Windows 机器测试回执不能自动证明 DACL 或硬链接安全。
 
+#### C1 Windows WorkspaceIdentity v1（设计合同，尚未实现）
+
+首个 Windows C1 仅支持本地 NTFS/ReFS 目录；工作区身份以 OS 文件对象身份为权威，不使用 folder name 或绝对路径哈希。Rust Core 必须自行打开并核验目录句柄，不接受 Webview/扩展传入的路径字符串作为最终身份。
+
+- 使用 `CreateFileW` 打开目录（`FILE_READ_ATTRIBUTES`、`OPEN_EXISTING`、`FILE_FLAG_BACKUP_SEMANTICS`），不设置 `FILE_FLAG_OPEN_REPARSE_POINT`，使 symlink/junction 解析到实际目标；从同一个 handle 读取 `FILE_ID_INFO`，以 `VolumeSerialNumber + 128-bit FileId` 作为本机对象身份。查询卷类型，拒绝 UNC/网络/设备路径、非目录、非 NTFS/ReFS、未知文件系统及 API 不支持。
+- `FILE_ID_INFO` 能识别单台计算机上的文件对象，但文件系统不保证 File ID 跨时间永久唯一，可能复用/变化；`CreationTime` 可由 `SetFileTime` 修改且文件系统精度不同。若使用 CreationTime，只能作为辅助防误绑见证，不能宣称永久 UUID 或安全防伪。任何 ID/见证缺失或不一致均 fail-closed，转为用户显式 rebind。
+- 保留目录句柄直到 workspace binding 事务提交；提交前重新打开用户选择的原路径并比较 `FILE_ID_INFO`，路径若已被替换成另一对象则中止。句柄与路径的竞态不得靠预先 canonicalize 字符串掩盖。
+- junction/symlink 等别名只要最终解析到同一目录对象就得到相同身份；路径大小写差异不能通过字符串 lower-case 推断同一性（Windows case-sensitive directory 可能包含不同对象）。同卷改名保留对象身份；跨卷复制/移动得到新身份，C1 不按目录名自动认领旧 Project，后续必须显式 rebind 并写审计事件。
+- 多根工作区：逐根取得对象身份，按固定字节序排序、去重并使用根数量/长度前缀与 `hyagent.workspace.win32.v1\\0` 域分离后摘要；如果 C1 无法可靠支持多根则明确拒绝，不退化为 URI/folder name。
+- Core DB 只保存 `identity_version + identity_digest`、ProjectId 与必要的时间/展示字段；不保存绝对根路径，不把根路径输出到 Webview、审计事件或普通日志。digest 仅为身份键，不是加密或同用户保密边界。
+- Store 增加 schema v6 `workspace_bindings`，`identity_digest` 唯一，`project_id` 外键/唯一约束；首次 Project 创建、`PROJECT_CREATED`、`WORKSPACE_BOUND` 和绑定回执必须在同一个 IMMEDIATE SQLite 事务内完成。重试/并发首次打开只产生一个 ProjectId；提交后 IPC 响应丢失时重试只读回既有绑定；旧 Project 不按历史目录猜测归属。
+
+官方 API 依据：[FILE_ID_INFO](https://learn.microsoft.com/en-us/windows/win32/api/winbase/ns-winbase-file_id_info)、[GetFileInformationByHandleEx](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-getfileinformationbyhandleex)、[SetFileTime](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-setfiletime)。
+
+该算法与事务要求是 C1 设计合同；未执行 Windows API 实测、并发替换测试或 schema v6 迁移，不得标记实现/验收通过。
+
 #### Code-OSS Extension Host 的同用户信任边界（C1 必须遵守）
 
 Code-OSS/VS Code Extension Host 不是扩展沙箱。Microsoft 官方运行时安全说明明确：Extension Host 与产品本身具有相同 OS 权限，扩展可以读取/写入本机文件、访问网络、启动外部进程和修改工作区设置。因此，C1 的 per-user DACL 只提供跨 OS 用户保护和目录完整性保护，**不能隔离同一用户权限下的其他扩展**；`globalStorageUri`、扩展 API、Webview CSP 也不能替代 OS 安全边界。
