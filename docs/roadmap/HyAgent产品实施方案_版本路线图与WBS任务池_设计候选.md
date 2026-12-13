@@ -271,7 +271,7 @@ AHP 是 Host 与客户端的会话协议，不是 Owner 工作流；ACP 是 Agen
 - #155：C1 桌面工作台与 Rust 核心有限集成批准记录及其实施前置。
 - PR #154/#156：现有工作台原型和 Code-OSS 桌面候选。
 
-必须先完成 WK-03 原始证据独立审查、适用退出门和唯一集成分支协调。C1 不包含真实 Agent 派发、Shell/Git 外部副作用、WK-04+ 或正式 Release。
+必须先完成 WK-03 原始证据独立审查、适用退出门和唯一集成分支协调。C1 有限纵向交付必须同时覆盖：Workspace Binding、Rust sidecar IPC、exact source SHA 构建、二进制 SHA-256/来源清单、随 Code-OSS 安装包部署、绝对路径启动/进程生命周期、版本/协议兼容、Core 数据目录 ACL 和真实 Goal/WorkItem 持久化。不能只在开发机手工启动 Rust 服务；安装包缺 sidecar 即不构成 C1 集成。\n\n当前 #156 只打包 Code-OSS + prototype extension，`build-candidate.json` 明确 `rust_core_machine_acceptance=false`；C1 准入后必须同步改造 `prepare_codeoss.py`、`build_windows.ps1`、payload/manifest、安装器和卸载/升级流程。Sidecar 不得运行时下载未校验二进制，不得回退 localStorage demo；sidecar 崩溃、数据库不可读或协议不兼容必须 fail-closed。\n\nC1 仍不包含真实 Agent 派发、Shell/Git 外部副作用、WK-04+ 全量实现或正式 Release。
 
 ### 阶段 P2：首个 Windows 真实纵向试用
 
@@ -336,7 +336,7 @@ AHP 是 Host 与客户端的会话协议，不是 Owner 工作流；ACP 是 Agen
 | 02-01 | WK-02 | Code-OSS 受控界面能力边界与 Goal-first 旅程约束核查 | V2 已批准产品目标；#149 最新方向决定 | 只做只读能力研究和高层约束；不定稿 V22 缺失页面行为 |
 | 02-02 | WK-02 | 桌面客户端/IDE 集成路线比较与架构 | 02-01、现有 #156 | 与 Owner/Host 技术比较并行 |
 | 03-01 | WK-03 | Rust 核心对象、事务、迁移与恢复 | 01-01 | 现有 #151 唯一任务 |
-| 03-02 | WK-03/C1 | Workspace Binding、Rust sidecar IPC、真实工作台接入 | #151 退出门、#155 C1 前置 | 现有 #155 管理，不重复开单 |
+| 03-02 | WK-03/C1 | Workspace Binding、Rust sidecar IPC、Core 数据目录 ACL、Code-OSS 安装包内 sidecar 构建/哈希/启动/生命周期与真实工作台接入 | #151 退出门、#155 C1 前置 | 现有 #155 管理，不重复开单；必须验证同一安装包真实闭环 |
 | 04-01 | WK-04 | 联合授权、策略、审批与拒绝合同 | 03-01 | 与 Agent 能力研究并行 |
 | 04-02 | WK-04 | Windows/Linux Execution Guard 与 OS 隔离 | 04-01 | 与 Host 适配设计并行，代码待授权 |
 | 04-03 | WK-04 | 凭据、短期授权和密钥生命周期 | 04-01 | 与执行隔离并行 |
@@ -594,7 +594,7 @@ flowchart TD
 | PR #154 | 工作台原型候选，含本地模拟数据 | 仅作为 UI/UX 参考和源码审查对象 |
 | PR #156 | Code-OSS 独立桌面候选 | 仅作为桌面构建/Host 复用候选，不等同产品完成 |
 | PR #158 | 完整技术方案候选，已按最新 #149 纠正路线比较 | 评审候选，不是正式架构冻结 |
-| Local Owner | 2026-12-12 新环境初始化任务已登记，等待本地 CodeBuddy 回执 | 不宣称已接单或环境已就绪 |
+| Local Owner | 2026-12-13 已接单并完成基础环境盘点；Git/Rust/Python/Node/pnpm READY，gh 未安装，MSVC/Windows SDK/Spectre 被 Security Center 阻断，Inno Setup 未安装；本地仓库仍需从 main 对齐 develop，WK-03 脱敏原始证据导出待回执 | 不宣称 Windows 构建工具链 READY；不重跑 WK-03 测试；不启动 C1 编码 |
 | 测试环境 | 测试 VM 暂不考虑 | 不将 VM 作为研发前置 |
 | 私有 CI | GitHub Actions CI 停用 | 使用本地/受管执行环境实测 |
 
