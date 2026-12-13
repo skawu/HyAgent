@@ -550,9 +550,9 @@ Execution Node 是操作系统执行边界，不拥有 Goal/WorkItem 的业务�
 - `FILE_ID_INFO` 能识别单台计算机上的文件对象，但文件系统不保证 File ID 跨时间永久唯一，可能复用/变化；`CreationTime` 可由 `SetFileTime` 修改且文件系统精度不同。若使用 CreationTime，只能作为辅助防误绑见证，不能宣称永久 UUID 或安全防伪。任何 ID/见证缺失或不一致均 fail-closed，转为用户显式 rebind。
 - 保留目录句柄直到 workspace binding 事务提交；提交前重新打开用户选择的原路径并比较 `FILE_ID_INFO`，路径若已被替换成另一对象则中止。句柄与路径的竞态不得靠预先 canonicalize 字符串掩盖。
 - junction/symlink 等别名只要最终解析到同一目录对象就得到相同身份；路径大小写差异不能通过字符串 lower-case 推断同一性（Windows case-sensitive directory 可能包含不同对象）。同卷改名保留对象身份；跨卷复制/移动得到新身份，C1 不按目录名自动认领旧 Project，后续必须显式 rebind 并写审计事件。
-- 多根工作区：逐根取得对象身份，按固定字节序排序、去重并使用根数量/长度前缀与 `hyagent.workspace.win32.v1\0` 域分离后摘要；如果 C1 无法可靠支持多根则明确拒绝，不退化为 URI/folder name。
+- 多根工作区：逐根取得对象身份，按固定字节序排序、去重并使用根数量/长度前缀与 `hyagent.workspace.win32.v1\0` 域分离后计算 SHA-256；如果 C1 无法可靠支持多根则明确拒绝，不退化为 URI/folder name。
 - Core DB 只保存 `identity_version + identity_digest`、ProjectId 与必要的时间/展示字段；不保存绝对根路径，不把根路径输出到 Webview、审计事件或普通日志。digest 仅为身份键，不是加密或同用户保密边界。
-- Store 增加 schema v6 `workspace_bindings`，`identity_digest` 唯一，`project_id` 外键/唯一约束；首次 Project 创建、`PROJECT_CREATED`、`WORKSPACE_BOUND` 和绑定回执必须在同一个 IMMEDIATE SQLite 事务内完成。重试/并发首次打开只产生一个 ProjectId；提交后 IPC 响应丢失时重试只读回既有绑定；旧 Project 不按历史目录猜测归属。
+- Store 增加 schema v6 `workspace_bindings`，`identity_digest` 唯一，`project_id` 外键/唯一约束；`resolve_or_create_workspace(identity, display_name)` 在 IMMEDIATE SQLite 事务内完成查询/新建 Project、`PROJECT_CREATED`、`WORKSPACE_BOUND` 和绑定回执。并发首次打开只能产生一个 ProjectId；提交后 IPC 响应丢失时重试只读回既有绑定；同名不同根绝不合并；旧 Project 默认未绑定，只有用户明确选择并确认后才可建立绑定。
 
 官方 API 依据：[FILE_ID_INFO](https://learn.microsoft.com/en-us/windows/win32/api/winbase/ns-winbase-file_id_info)、[GetFileInformationByHandleEx](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-getfileinformationbyhandleex)、[SetFileTime](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-setfiletime)。
 
