@@ -542,6 +542,18 @@ Execution Node 是操作系统执行边界，不拥有 Goal/WorkItem 的业务�
 - 因此 Windows C1 必须把 Core 数据库和备份固定在 ACL 已验证的 per-user data directory（如应用私有 LocalAppData 子目录），并补 Windows DACL/reparse-point/hard-link 负例；后续真实 Agent 执行必须使用与 Core 不同的受限身份/AppContainer/OS Guard，不能让同用户 Agent 进程直接读写 Core DB。
 - 这些要求不改变当前 WK-03 既有代码授权，也不意味着本轮已完成 Windows 安全实测。107 项 Windows 机器测试回执不能自动证明 DACL 或硬链接安全。
 
+#### Code-OSS Extension Host 的同用户信任边界（C1 必须遵守）
+
+Code-OSS/VS Code Extension Host 不是扩展沙箱。Microsoft 官方运行时安全说明明确：Extension Host 与产品本身具有相同 OS 权限，扩展可以读取/写入本机文件、访问网络、启动外部进程和修改工作区设置。因此，C1 的 per-user DACL 只提供跨 OS 用户保护和目录完整性保护，**不能隔离同一用户权限下的其他扩展**；`globalStorageUri`、扩展 API、Webview CSP 也不能替代 OS 安全边界。
+
+- **C1 默认信任策略：** 安装包仅携带 HyAgent 自有且固定版本/哈希的内置扩展；默认不开放任意 VSIX、命令行扩展安装、扩展自动更新或工作区推荐扩展自动安装。若当前固定 Code-OSS 上游未提供可强制执行的允许列表/策略接口，必须在产品构建或受控发行层实现并对 UI、CLI、更新入口和离线安装入口做负例验证，不能只靠默认设置或 README 声明。
+- **例外授权：** 用户主动启用第三方扩展前，明确提示该扩展可获得当前用户权限并可能读取 Core DB、WAL/SHM、备份、项目文件和可访问凭据；记录扩展 ID、来源、版本、包哈希、许可证和授权时间。默认不允许自动安装依赖扩展或扩展包隐式拉入未审核代码。
+- **Core 数据边界：** Core DB 的 DACL 只保护其他 OS 用户、意外路径重定向和目录完整性；同一用户下的其他扩展仍视为可访问 Core 数据的潜在主体。C1 不把该模型宣称为防御同用户恶意扩展的隔离方案。若未来必须抵御同用户恶意扩展，需把 Core/敏感凭据迁移到独立受限 OS 身份或受控服务，并通过窄 IPC 提供授权 API。
+- **Marketplace 与扩展来源：** Microsoft 明确不允许 Code-OSS fork 等替代产品访问 Visual Studio Marketplace；不得复用微软 Marketplace endpoint、品牌、服务或安全背书。Open VSX/自建 registry 仅为独立候选，必须单独建立来源校验、签名/哈希固定、漏洞与恶意代码扫描、撤销、更新和许可证审查；在这些能力形成前，C1 不接入外部扩展市场。
+- **产品验证：** 至少验证未经授权 VSIX 的 GUI/CLI/推荐扩展/自动更新入口均被拒绝；篡改内置扩展文件或哈希不匹配时启动 fail-closed；显式授权后扩展权限风险提示可见且授权可撤销；Core 数据目录权限不能被误报为扩展级隔离。
+
+官方依据：Microsoft [Extension runtime security](https://code.visualstudio.com/docs/configure/extensions/extension-runtime-security)；[Visual Studio Code FAQ—Marketplace access](https://code.visualstudio.com/docs/supporting/faq)。
+
 #### 当前产品的分级策略
 
 - **Trusted Local Execution：** 用户明确接入的本地工程和可信 Agent；使用用户权限、Core Grant、独立工作区和资源控制。不得宣传为能够抵御恶意代码。
@@ -1027,6 +1039,8 @@ Goal → Plan → WorkItem → Attempt → Agent Session → Model Call → Tool
 - Restate Server：Business Source License 1.1（BSL 1.1），不是 OSI 开源许可证。其 Additional Use Grant 允许许可方自己的生产工作流，以及通过 GUI/DSL/专有 API 提供的抽象平台（前提是第三方用户不直接访问 Restate API）；禁止允许第三方开发者直接注册并调用其 Restate service endpoint 的 Public Restate Platform Service。HyAgent 的商业/云端部署模型必须逐条对照实际许可证条款并完成法律审查，不能简单判定“完全不可用”或“无限制可用”。
 - 所有依赖固定版本和哈希，生成 SBOM，执行许可证、漏洞、来源和构建产物审查。
 - 第三方扩展和 Skills 不因“开源”就自动可信；默认不允许未经审核的运行时代码安装。
+- Code-OSS Extension Host 与产品具有相同 OS 权限，扩展可读写本机文件、访问网络并启动外部进程；DACL 不隔离同一用户的其他扩展。C1 默认只启用随包固定哈希的 HyAgent 自有扩展，第三方扩展安装/自动更新必须由产品级允许列表和显式授权控制。
+- Code-OSS fork 不得访问 Microsoft Visual Studio Marketplace；Open VSX/自建 registry 需单独完成供应链、签名、撤销和更新安全评估，不能继承 Microsoft Marketplace 的扫描或信任背书。
 
 ### 14.2 关键路线比较与推荐理由
 
