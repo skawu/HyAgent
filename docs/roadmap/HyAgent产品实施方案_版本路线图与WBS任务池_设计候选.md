@@ -537,6 +537,45 @@ V5 WK-01～WK-12 全部保留，并拆成可独立领取、实施、验证和审
 
 ---
 
+## 13.1 WBS 叶子任务 GitHub Issue 索引
+
+| WBS-ID | GitHub Issue | 状态 |
+|---|---|---|
+| 01-01 | [#160](https://github.com/skawu/HyAgent/issues/160) | DESIGN_ONLY |
+| 01-02 | [#161](https://github.com/skawu/HyAgent/issues/161) | DESIGN_ONLY |
+| 01-03 | [#162](https://github.com/skawu/HyAgent/issues/162) | DESIGN_ONLY |
+| 02-01 | [#163](https://github.com/skawu/HyAgent/issues/163) | DESIGN_ONLY |
+| 02-02 | [#164](https://github.com/skawu/HyAgent/issues/164) | DESIGN_ONLY |
+| 03-01 | [#151](https://github.com/skawu/HyAgent/issues/151) | 既有 WK-03 受限任务 |
+| 03-02 | [#155](https://github.com/skawu/HyAgent/issues/155) | 既有 C1 条件批准，前置未关闭 |
+| 04-01 | [#165](https://github.com/skawu/HyAgent/issues/165) | DESIGN_ONLY |
+| 04-02 | [#166](https://github.com/skawu/HyAgent/issues/166) | DESIGN_ONLY |
+| 04-03 | [#167](https://github.com/skawu/HyAgent/issues/167) | DESIGN_ONLY |
+| 05-01 | [#168](https://github.com/skawu/HyAgent/issues/168) | DESIGN_ONLY |
+| 05-02 | [#169](https://github.com/skawu/HyAgent/issues/169) | DESIGN_ONLY |
+| 05-03 | [#170](https://github.com/skawu/HyAgent/issues/170) | DESIGN_ONLY |
+| 05-04 | [#171](https://github.com/skawu/HyAgent/issues/171) | DESIGN_ONLY |
+| 05-05 | [#172](https://github.com/skawu/HyAgent/issues/172) | DESIGN_ONLY |
+| 06-01 | [#173](https://github.com/skawu/HyAgent/issues/173) | DESIGN_ONLY |
+| 06-02 | [#174](https://github.com/skawu/HyAgent/issues/174) | DESIGN_ONLY |
+| 06-03 | [#175](https://github.com/skawu/HyAgent/issues/175) | DESIGN_ONLY |
+| 07-01 | [#176](https://github.com/skawu/HyAgent/issues/176) | DESIGN_ONLY |
+| 07-02 | [#177](https://github.com/skawu/HyAgent/issues/177) | DESIGN_ONLY |
+| 08-01 | [#178](https://github.com/skawu/HyAgent/issues/178) | DESIGN_ONLY |
+| 08-02 | [#179](https://github.com/skawu/HyAgent/issues/179) | DESIGN_ONLY |
+| 08-03 | [#180](https://github.com/skawu/HyAgent/issues/180) | DESIGN_ONLY |
+| 09-01 | [#181](https://github.com/skawu/HyAgent/issues/181) | DESIGN_ONLY |
+| 09-02 | [#182](https://github.com/skawu/HyAgent/issues/182) | DESIGN_ONLY |
+| 10-01 | [#183](https://github.com/skawu/HyAgent/issues/183) | DESIGN_ONLY |
+| 10-02 | [#184](https://github.com/skawu/HyAgent/issues/184) | DESIGN_ONLY |
+| 11-01 | [#185](https://github.com/skawu/HyAgent/issues/185) | DESIGN_ONLY |
+| 11-02 | [#186](https://github.com/skawu/HyAgent/issues/186) | DESIGN_ONLY |
+| 11-03 | [#187](https://github.com/skawu/HyAgent/issues/187) | DESIGN_ONLY |
+| 12-01 | [#188](https://github.com/skawu/HyAgent/issues/188) | DESIGN_ONLY |
+| 12-02 | [#189](https://github.com/skawu/HyAgent/issues/189) | DESIGN_ONLY |
+
+这些 Issue 均由总控 #159 统一治理。除 #151/#155 既有范围外，叶子 Issue 仅代表可独立领取的设计/实施任务合同，不代表当前可以写产品代码或已被执行者领取。
+
 ## 13. 关联权威记录
 
 - [#149 正式设计基线、授权和 G5 门禁](https://github.com/skawu/HyAgent/issues/149)
