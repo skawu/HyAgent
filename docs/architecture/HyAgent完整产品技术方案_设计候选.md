@@ -546,7 +546,10 @@ Execution Node 是操作系统执行边界，不拥有 Goal/WorkItem 的业务�
 
 Code-OSS/VS Code Extension Host 不是扩展沙箱。Microsoft 官方运行时安全说明明确：Extension Host 与产品本身具有相同 OS 权限，扩展可以读取/写入本机文件、访问网络、启动外部进程和修改工作区设置。因此，C1 的 per-user DACL 只提供跨 OS 用户保护和目录完整性保护，**不能隔离同一用户权限下的其他扩展**；`globalStorageUri`、扩展 API、Webview CSP 也不能替代 OS 安全边界。
 
-- **C1 默认信任策略：** 安装包仅携带 HyAgent 自有且固定版本/哈希的内置扩展；默认不开放任意 VSIX、命令行扩展安装、扩展自动更新或工作区推荐扩展自动安装。若当前固定 Code-OSS 上游未提供可强制执行的允许列表/策略接口，必须在产品构建或受控发行层实现并对 UI、CLI、更新入口和离线安装入口做负例验证，不能只靠默认设置或 README 声明。
+- **固定上游能力及限制（Code-OSS 1.149.0 exact commit）：** 上游已提供 `extensions.allowed` 应用级配置和企业策略 `AllowedExtensions`（policy minimumVersion 1.96）；但默认值是 `'*'`，未配置策略时即允许全部扩展。`AllowedExtensionsService` 会在 Gallery 安装准入和本地 VSIX 安装路径执行检查，CLI 安装也进入同一管理服务；因此可以复用该机制，但不能把“存在 allowlist 设置”误认为默认已经安全。
+- **安装准入不等于激活准入：** 精确检查 `src/vs/platform/extensionManagement/common/extensionEnablementService.ts` 未发现 `AllowedExtensionsService` 检查；`extensions.allowed` 不会自动禁用此前已经安装的非允许扩展。C1 必须在首次启动前设定 deny-by-default 的应用策略，并在启动/扩展扫描阶段验证已安装扩展清单；发现非允许扩展时保持禁用并 fail-closed，不能只阻止未来安装。
+- **C1 默认信任策略：** 安装包仅携带 HyAgent 自有且固定版本/哈希的内置扩展。`extensions.allowed` 必须由受控应用策略/产品层锁定为明确允许列表，不能保留默认 `'*'`；若仅靠用户可编辑设置，则它不是强制安全边界。第三方 VSIX、CLI 安装、自动更新、依赖/扩展包拉入和工作区推荐扩展安装均须经过同一允许列表与显式授权合同，并验证 GUI、CLI、离线 VSIX、更新和重启后既有扩展扫描路径。
+- **用户例外授权：** 用户主动启用第三方扩展前，明确提示该扩展可获得当前用户权限并可能读取 Core DB、WAL/SHM、备份、项目文件和可访问凭据；记录扩展 ID、来源、版本、包哈希、许可证和授权时间。撤销授权后扩展必须停止激活；不能只从安装界面隐藏它。
 - **例外授权：** 用户主动启用第三方扩展前，明确提示该扩展可获得当前用户权限并可能读取 Core DB、WAL/SHM、备份、项目文件和可访问凭据；记录扩展 ID、来源、版本、包哈希、许可证和授权时间。默认不允许自动安装依赖扩展或扩展包隐式拉入未审核代码。
 - **Core 数据边界：** Core DB 的 DACL 只保护其他 OS 用户、意外路径重定向和目录完整性；同一用户下的其他扩展仍视为可访问 Core 数据的潜在主体。C1 不把该模型宣称为防御同用户恶意扩展的隔离方案。若未来必须抵御同用户恶意扩展，需把 Core/敏感凭据迁移到独立受限 OS 身份或受控服务，并通过窄 IPC 提供授权 API。
 - **Marketplace 与扩展来源：** Microsoft 明确不允许 Code-OSS fork 等替代产品访问 Visual Studio Marketplace；不得复用微软 Marketplace endpoint、品牌、服务或安全背书。Open VSX/自建 registry 仅为独立候选，必须单独建立来源校验、签名/哈希固定、漏洞与恶意代码扫描、撤销、更新和许可证审查；在这些能力形成前，C1 不接入外部扩展市场。
