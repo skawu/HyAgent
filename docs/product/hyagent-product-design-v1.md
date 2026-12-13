@@ -1,10 +1,10 @@
 # HyAgent 产品设计文档 V1
 
-> 文档状态：**HUMAN REVIEW CANDIDATE**  
-> 当前阶段：产品设计  
-> 技术架构与技术选型：HOLD  
-> 适用对象：Human、产品负责人、技术负责人、UX/交互设计、后续技术架构设计人员  
-> 事实地位：本文是 HyAgent 当前唯一产品设计主基线；专项文档只负责展开细节，不得形成第二套产品定义。
+> 文档状态：**SUPERSEDED / HISTORICAL CANDIDATE**  
+> 历史状态：V1 曾作为 Human Review Candidate；现已被 Human 批准的产品设计 V2 取代。  
+> 当前有效产品设计：V2（批准原件 SHA-256 `e3cda9ebe1a4d5f8dc6b5370f61861d603d2eaefbcfc27af5b6f84c1a3588bd5`）。  
+> 当前有效基线与变更门禁：见 [GitHub #149](https://github.com/skawu/HyAgent/issues/149)。  
+> 事实地位：本文仅保留 V1 历史内容和形成过程，不再拥有当前产品定位、产品设计或技术实施定义权。
 
 ![HyAgent 产品总览](../assets/marketing/hyagent-product-overview-v1.svg)
 

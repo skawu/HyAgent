@@ -1,9 +1,11 @@
 # HyAgent 目标技术架构方案
 
-> 文档状态：Baseline Draft  
-> 当前项目阶段：ADS  
-> 长期产品目标：HyAgent  
-> 关联基线：Issue #2
+> 文档状态：HISTORICAL ADS BASELINE DRAFT / NON-AUTHORITATIVE  
+> 原始项目阶段：ADS  
+> 历史关联基线：Issue #2  
+> 当前 HyAgent 有效架构：总体架构设计说明书正式 V3（SHA-256 `61664f5beb3c5e1976b8147da7380b2b7113d5aca1b840c3400801c0a57e6027`）  
+> 当前有效技术选型：开源复用与技术选型报告正式 V8（SHA-256 `a39249328a6f7447b0dfee30eec8e8d0d104c6b871940422aa3073b79f4bdcd8`）  
+> 本文只保留早期 ADS 架构研究，任何模块图或 Agent Runtime 构想均不得自动视为当前批准架构或实施授权。
 
 ## 1. 架构目标
 

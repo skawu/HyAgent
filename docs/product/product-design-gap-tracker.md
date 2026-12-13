@@ -1,7 +1,7 @@
 # HyAgent 产品设计 Gap Tracker
 
-> 状态：HUMAN REVIEW CANDIDATE  
-> 用途：只跟踪阻止《HyAgent 产品设计文档 V1》进入 Human Product Design Gate 的产品设计缺口。
+> 状态：HISTORICAL REVIEW EVIDENCE / NOT CURRENT GATE  
+> 用途：记录 V1 产品模型评审阶段的历史 Gap 与处理结果。V1 已被 Human 批准的产品设计 V2 取代；本文件中的 PASS / CLOSED 仅对当时的产品模型审查范围有效，不代表 V2 的技术实现、G5、Windows 试用或正式发布通过。当前有效状态见 [#149](https://github.com/skawu/HyAgent/issues/149) 与 [#155](https://github.com/skawu/HyAgent/issues/155)。
 
 ## 1. P0 Gap 关闭状态
 
@@ -25,11 +25,11 @@
 | PD-G10 | Supporting 文档数量仍较多 | 已建立文档状态映射，Human 只需读主设计 + Review Summary | 后续按实际引用度合并 / 归档 |
 | PD-G12 | 完整 Project Onboarding 仍未做专项产品设计 | 主设计已明确最终目标；Slice 0 可合法以前置已接入项目验证 | 后续 Slice 根据真实使用再展开 |
 
-## 3. Gate 结论
+## 3. V1 历史 Gate 结论（仅作历史记录）
 
 - Product Design P0：**PASS**；
 - Final Quality Gate：**PASS CANDIDATE**；
-- 当前状态：**READY FOR HUMAN PRODUCT DESIGN REVIEW**；
+- 当时状态：**READY FOR HUMAN PRODUCT DESIGN REVIEW**；该状态已被 V2 后续批准状态取代。
 - 技术架构、技术选型、Capability/WBS 与大规模迁移：继续 HOLD。
 
 在 Human 正式 Review 前，不再新增新的“大而全”产品能力主题。只允许修复明显错误、主文档冲突和 Human 可读性问题。
