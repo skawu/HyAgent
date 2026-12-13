@@ -113,9 +113,9 @@ flowchart TB
     C --> CORE[Rust Engineering Core]
     C --> AHPC[AHP Client / Session UI]
 
-    CORE <--> OWNER[Owner Runtime - TypeScript / Mastra]
+    CORE <--> OWNER[Owner Runtime - Selected Harness]
     OWNER <--> MR[Model Registry / Router]
-    OWNER <--> HOST[Agent Host - ahpd SDK]
+    OWNER <--> HOST[Agent Host - Selected AHP / Native SDK / ACP Host]
 
     HOST --> AD[Native SDK / App Server / ACP / CLI Adapters]
     AD --> EX[Execution Guard - Rust]
@@ -153,7 +153,7 @@ flowchart TB
 
 建议的运行边界：
 
-- Theia Electron：前端与 Theia Node Backend。
+- Product Client：候选 Code-OSS/Tauri/Electron/Web-first；客户端只承载用户体验，不拥有业务事实。
 - HyAgent Core：独立 Rust 服务，拥有唯一工程数据库。
 - Owner Worker：独立 TypeScript 进程，负责长任务和恢复。
 - Agent Host：独立 Node 服务，加载经过审核的 Agent 插件。
@@ -262,7 +262,7 @@ Owner 以事件触发和可恢复工作流运行：
 9. **Review**：独立验证结果，检查需求覆盖、代码质量、测试和安全边界。
 10. **Replan**：失败时定位原因，调整计划、资源或环境；不重复执行未知副作用。
 11. **Deliver**：汇总成果、Evidence、剩余风险和需要 Human 的决定。
-12. **Recover**：进程或机器重启后，从 Core 重新读取权威事实，从 Mastra Checkpoint 恢复运行，先对账再继续。
+12. **Recover**：进程或机器重启后，从 Core 重新读取权威事实，从选定 Owner Runtime 的持久化检查点恢复运行，先对账再继续。
 
 ### 5.3 Owner 与工程核心的边界
 
@@ -282,7 +282,7 @@ Core 负责验证和提交正式状态转换。模型生成的 JSON、计划、�
 
 ### 5.4 持久化和副作用
 
-Mastra Workflow Checkpoint 是运行恢复数据，不是工程事实。Core 中的 Attempt、EffectIntent、Event、Evidence 和 Acceptance 才是权威事实。
+Owner Harness 的 Workflow/Runtime Checkpoint 仅是运行恢复数据，不是工程事实。Core 中的 Attempt、EffectIntent、Event、Evidence 和 Acceptance 才是权威事实。
 
 所有外部副作用必须具备：
 - 幂等键；
@@ -293,7 +293,7 @@ Mastra Workflow Checkpoint 是运行恢复数据，不是工程事实。Core 中
 - 重试前对账；
 - 可审计的操作者、范围和结果。
 
-Mastra 文档明确说明恢复时中断步骤可能再次运行，因此不能依赖“Workflow 只执行一次”；必须在 Core 和 Connector 层落实幂等与对账。
+不同 Owner Runtime 在恢复时可能重放中断步骤，因此不能依赖“Workflow 只执行一次”；必须在 Core 和 Connector 层落实幂等与对账。
 
 ### 5.5 多助手调度
 
@@ -313,10 +313,10 @@ Mastra 文档明确说明恢复时中断步骤可能再次运行，因此不能�
 ~~~mermaid
 sequenceDiagram
     actor Human
-    participant UI as Theia Workbench
+    participant UI as Goal-first Product Client
     participant Core as Rust Core
-    participant Owner as Mastra Owner
-    participant Host as ahpd Agent Host
+    participant Owner as Selected Owner Harness
+    participant Host as Selected Agent Host
     participant Guard as Rust Execution Guard
     participant Agent as Native Agent
     participant Verify as Test and Review
@@ -624,7 +624,7 @@ Rust Core 不执行 LLM 推理，不管理 Agent 内部聊天，不承担模型 
 |---|---|---|
 | Goal/WorkItem/Attempt/Grant/Acceptance | Rust Core DB | 唯一业务事实 |
 | Agent Session/Chat/Turn/Stream | Agent Host | 会话事实，不等同任务验收 |
-| Owner Workflow Checkpoint | Mastra Storage | 可恢复运行状态，不等同业务事实 |
+| Owner Workflow Checkpoint | Selected Owner Runtime Storage | 可恢复运行状态，不等同业务事实 |
 | 文件/测试/构建/安装包 | Artifact Store | 内容哈希和来源 |
 | 项目搜索索引 | Knowledge Index | 派生，可重建 |
 | GitHub/GitLab/CI 等状态 | 对应外部平台 | 本地记录保存引用和回读快照 |
@@ -632,7 +632,7 @@ Rust Core 不执行 LLM 推理，不管理 Agent 内部聊天，不承担模型 
 ### 9.3 数据库和存储
 
 - 个人本地模式：SQLite WAL 保存 Core 业务状态；运行检查点使用独立 SQLite 数据库/表域；不把 SQLite 文件放在网络共享盘。
-- 团队/企业模式：PostgreSQL 保存共享业务状态；Mastra Runtime 使用独立 Schema 或独立数据库。
+- 团队/企业模式：PostgreSQL 保存共享业务状态；选定 Owner Runtime 的检查点使用独立 Schema 或独立数据库。
 - 本地 Artifact：内容寻址目录，按 SHA-256 校验。
 - 云端 Artifact：S3-compatible 对象存储，元数据仍保存在 Core。
 - 事件：事务内写入 Event + Outbox，保证状态和待处理事件一致。
@@ -695,7 +695,7 @@ Attempt 至少区分：
 
 | 维度 | Rust Engineering Core | TypeScript Control Plane |
 |---|---|---|
-| 与 Owner/Mastra/Theia/ahpd 的集成 | 需要明确 IPC/API 边界 | 语言和类型生态一致 |
+| 与 Owner Runtime/产品客户端/Agent Host 的集成 | 需要明确 IPC/API 边界 | 语言和类型生态一致 |
 | 事务、CAS、审计 | 可提供强类型、明确事务边界 | Node/PostgreSQL/SQLite 同样可实现 |
 | OS 和进程安全 | 可复用 Rust 系统能力，但业务 Core 不应拥有管理员权限 | 由独立 Rust Execution Guard 实现，不要求 Control Plane 本身是 Rust |
 | 开发与调试成本 | 双语言、协议和构建链增加成本 | Owner 与 Control Plane 共用 TypeScript 生态 |
@@ -793,11 +793,11 @@ MCP 工具不应绕过 Core 直接修改工程权威状态。
 
 ~~~mermaid
 flowchart TB
-    UI[Theia Electron Workbench]
+    UI[Selected Goal-first Desktop Client]
     UI --> API[Local Rust Core]
     API --> DB[(SQLite)]
-    API <--> OWNER[Mastra Owner Worker]
-    OWNER <--> HOST[ahpd SDK Agent Host]
+    API <--> OWNER[Selected Owner Runtime Worker]
+    OWNER <--> HOST[Selected Agent Host]
     HOST --> EXEC[Rust Execution Node]
     EXEC --> WORK[Local Worktree / Container / WSL]
     OWNER --> MODEL[Cloud or Local Model Providers]
@@ -848,7 +848,7 @@ flowchart TB
 - Agent 只接收当前 Attempt 所需的短期凭据；不将长期 API Key、SSH 私钥、PAT 或完整用户环境变量写入 Prompt、Skill、日志和 Artifact。
 - Windows/Linux 安装包应包含受支持的 Node/Rust 运行组件和必要依赖，不要求普通用户自行配置开发工具链。
 - 安装、升级、修复和卸载都必须处理桌面应用、Owner Worker、Agent Host、Execution Node、用户数据和后台服务生命周期。
-- 安装包和自动更新使用代码签名、签名清单、SHA-256、SBOM 和版本回滚保护；具体打包工具在 Theia/Electron PoC 后冻结。
+- 安装包和自动更新使用代码签名、签名清单、SHA-256、SBOM 和版本回滚保护；具体打包工具在桌面客户端路线对照后冻结。
 
 ### 12.6 本地离线与团队数据同步
 
@@ -952,6 +952,8 @@ Goal → Plan → WorkItem → Attempt → Agent Session → Model Call → Tool
 
 ### 14.1 许可证与供应链
 
+以下许可证核查项只适用于最终进入候选的组件，不表示它们已被选定或成为当前发行依赖。
+
 - Theia：EPL-2.0 或 GPL-2.0-only WITH Classpath-exception-2.0；Theia 商标属于 Eclipse Foundation。需要核对每个分发组件、修改文件、扩展和第三方依赖。
 - ahpd：主仓和核心包 MIT；仍需逐项核对 Agent SDK、运行时、插件、模型和容器依赖的许可证。
 - Mastra：大部分核心代码 Apache-2.0；任何 ee 目录属于 Mastra Enterprise License，不纳入未经授权的商业发行。
@@ -986,7 +988,7 @@ Goal → Plan → WorkItem → Attempt → Agent Session → Model Call → Tool
 | 路线 | 优点 | 主要代价 | 判断 |
 |---|---|---|---|
 | 自研 AHP Host | 可完全控制产品和安全边界 | 重复开发会话、流、快照、重连和多客户端状态同步 | 仅在 SDK 不满足时补足 |
-| ahpd SDK + 插件 | 已有 AHP Host、Claude/ACP 适配和 Computer/SSH/VM 能力，MIT | 版本演进快；插件权限和 Computer 默认安全边界不足 | 优先复用并加固 |
+| ahpd SDK + 插件 | 已有 AHP Host、Claude/ACP 适配和 Computer/SSH/VM 能力，MIT | 版本演进快；插件权限和 Computer 默认安全边界不足 | 备选，按缺口验证 |
 | 直接部署 ahpd Server | 最快获得完整 Agent Host | 其 Tasks/Policy/Usage/Computer 不等于 HyAgent 产品事实和安全控制 | 可用于隔离 PoC，不直接成为产品核心 |
 
 **执行隔离**
@@ -1012,7 +1014,7 @@ Goal → Plan → WorkItem → Attempt → Agent Session → Model Call → Tool
 | 工程实施方案 V5 | 内容已批准 | 重新映射工作包、接口和依赖 |
 | PR #152 Rust Core | open/Draft，HEAD b95feb375d79781f01d378914a8a2f4d35d59c1c | 保留为工程核心候选；审查 SQLite、PostgreSQL、Workspace Binding 和接口完整性 |
 | PR #154 工作台原型 | open/Draft，HEAD 3af507be24077fdb5963ec4909250f0c306994ba | 保留 UI/业务原型资产，不能当作产品验收 |
-| PR #156 Code-OSS 桌面 | open/Draft，HEAD 9797542018aaa666ff414110b05bd7e463cab825 | 保留安装构建候选；与 Theia PoC 对照后决定保留或迁移 |
+| PR #156 Code-OSS 桌面 | open/Draft，HEAD 9797542018aaa666ff414110b05bd7e463cab825 | 保留安装构建候选；与 Tauri/Electron/Web-first 同一旅程对照后决定保留或调整 |
 | PR #157 产品定位/文档索引 | open，HEAD 472767eca51299a9b8106a4185f234dc961f9199 | 继续独立审查，不与本技术方案混合 |
 
 复用规则：必须按 exact SHA 审查源码、实际依赖、许可证、技术语义和真实测试证据。旧 Issue 的 PASS 不自动迁移为新架构验收。
@@ -1089,9 +1091,9 @@ Goal → Plan → WorkItem → Attempt → Agent Session → Model Call → Tool
 |---|---|---|
 | 桌面路线兼容性不足 | 编辑器生态和工具能力缺失 | 建立扩展兼容清单和关键语言/调试矩阵 |
 | 桌面/编辑器扩展 API 演进较快 | 依赖接口变化 | 不把 Owner 建立在未稳定接口上；自有 Provider/Owner API |
-| ahpd 快速演进 | SDK/插件接口变化和维护负担 | 固定 Commit/包版本，建立适配边界和升级回归 |
-| ahpd 默认安全策略不足 | Agent 可能访问宿主资源 | 独立 Execution Guard、低权限 Host、容器/VM 和安全负例 |
-| Mastra 恢复重复执行 | 外部副作用重复 | Core EffectIntent、幂等键、回读和未知状态对账 |
+| 候选 Agent Host 快速演进 | SDK/插件接口变化和维护负担 | 固定 Commit/包版本，建立适配边界和升级回归 |
+| 候选 Host 默认安全策略不足 | Agent 可能访问宿主资源 | 独立 Execution Guard、低权限 Host、容器和安全负例 |
+| Owner Runtime 恢复重放 | 外部副作用重复 | Core EffectIntent、幂等键、回读和未知状态对账 |
 | Rust/TypeScript 状态分裂 | 业务事实不一致 | Rust Core 唯一业务权威；其他状态只作运行投影 |
 | 模型和 Harness 静默切换 | 质量、费用和隐私不可控 | 绑定实际 Provider/Model/Account，显式授权和审计 |
 | 多 Agent 协作成本过高 | 时间和费用反而增加 | 动态并行、独立工作区、收益对照和预算限制 |
