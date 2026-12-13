@@ -339,7 +339,7 @@ AHP 是 Host 与客户端的会话协议，不是 Owner 工作流；ACP 是 Agen
 | 04-02 | WK-04 | Windows/Linux Execution Guard 与 OS 隔离 | 04-01 | 与 Host 适配设计并行，代码待授权 |
 | 04-03 | WK-04 | 凭据、短期授权和密钥生命周期 | 04-01 | 与执行隔离并行 |
 | 05-01 | WK-05 | Owner Agent Framework 同任务比较（Mastra/ADK/Deep Agents/OpenAI SDK） | 03-01、04-01 的接口合同 | 与桌面/Host 比较并行 |
-| 05-02 | WK-05 | Code-OSS Agent Host/AHP、ahpd、Native SDK、ACP 对照 | #156 源码基线 | 与 Owner Harness 比较并行 |
+| 05-02 | WK-05 | Code-OSS Agent Host/AHP、ahpd、Native SDK、ACP 对照 | #156 源码基线 | 与 Owner Agent Framework 比较并行 |
 | 05-03 | WK-05 | Agent Capability Registry 与原生适配器 | 05-02 | 可按 Agent 厂商分支独立实现 |
 | 05-04 | WK-05 | Model/Provider Registry、账号和路由 | 05-01、05-03 | 各 Provider Adapter 可独立 |
 | 05-05 | WK-05 | Agent Skills 来源、版本、权限和验证体系 | 05-03 | Skills 可按领域并行 |
