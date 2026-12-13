@@ -516,6 +516,29 @@ Execution Node 是操作系统执行边界，不拥有 Goal/WorkItem 的业务�
 - 远程节点通过主动出站 mTLS/HTTPS 连接控制面，不要求用户开放公网入站端口。
 - 远程主机的 Host Key、证书、凭据、环境和工具版本必须可核验。
 
+### 7.3.1 OS 隔离机制的真实保证与限制
+
+不同 OS 机制不能互相替代，也不能把“使用容器/Job Object”直接等同于强沙箱：
+
+| 机制 | 能提供的保证 | 不提供的保证 / 已知限制 | HyAgent 使用边界 |
+|---|---|---|---|
+| Windows Restricted Token + ACL | 以低权限身份运行，限制可访问对象、目录和系统权限；通过独立 SID/DACL 限定项目、临时目录和缓存 | 同一用户身份下的其他资源仍可能可达；路径检查若不使用已打开句柄会有重解析点/TOCTOU 风险 | Windows 本地受限执行的基础；每个 Attempt 使用独立低权限身份/授权范围 |
+| Windows AppContainer | 通过 AppContainer SID、能力声明和对象 ACL 限制文件、网络及系统资源访问 | 并非所有开发工具/第三方 Harness 都兼容；能力配置错误会扩大访问；需验证未打包/打包进程的实际启动方式 | 作为兼容任务的更强本地隔离候选；必须实机验证编译器、终端、调试器和文件访问 |
+| Windows Job Objects | 进程树归组、生命周期控制、Kill-on-close、CPU/内存/进程等资源限制 | 不是文件/网络访问安全边界；旧版 Job Security Limitations 已不再作为现代 Windows 的安全限制机制 | 仅用于进程回收和资源治理，必须与 Token/ACL/AppContainer 组合 |
+| Linux namespaces + rootless OCI | 隔离 PID、mount、network、user 等视图和身份；降低对宿主机 root 的依赖 | 容器仍共享宿主 Linux Kernel；错误的 privileged、host mount、host network 或 Docker Socket 会破坏隔离 | 普通受限任务的基础执行层；默认无特权、无任意挂载、无宿主 Socket |
+| Linux Landlock | 非特权进程可叠加文件系统/网络访问规则，限制当前进程及未来子进程的 ambient rights | 预先打开的 FD 不受新规则限制；部分 /proc FD、特殊文件系统和文件操作不能被完整限制；需核对内核 ABI | 启动前关闭不需要的继承 FD，再应用规则；对 Landlock 不支持项使用其他 OS 控制补足 |
+| Linux seccomp | 通过 BPF 过滤系统调用，减少暴露的 Kernel syscall 面 | Kernel 文档明确指出 seccomp filter 本身不是 sandbox；不负责文件/网络业务策略 | 与 namespaces、Landlock、LSM、cgroups 组合使用，不单独宣称强隔离 |
+| cgroups v2 | 对 CPU、memory、IO、process 等资源进行层级限制和委派 | 资源治理不是文件/网络安全边界；错误委派可能让子进程修改不应修改的父级资源 | 用于资源上限、并发和失控进程治理 |
+| gVisor / microVM | gVisor 通过用户态 Kernel 降低直接暴露宿主 Kernel 的系统调用面；microVM 提供更强虚拟化边界 | 额外运行时/兼容性/资源成本；仍需网络、凭据和挂载策略；不能把产品权限逻辑交给沙箱 | 高风险/不可信代码和多租户云执行候选，按场景选择，不要求首个本地原型必须具备 |
+
+#### 当前产品的分级策略
+
+- **Trusted Local Execution：** 用户明确接入的本地工程和可信 Agent；使用用户权限、Core Grant、独立工作区和资源控制。不得宣传为能够抵御恶意代码。
+- **Restricted Local Execution：** 独立低权限身份、ACL/Restricted Token、Job Object；兼容时增加 AppContainer；文件句柄、网络和秘密由 Execution Guard 限制。
+- **Strong Isolation：** 对不可信 Skill/Agent/项目脚本或多租户任务，使用受限 OCI + gVisor 或 microVM/远程隔离节点；网络默认拒绝，按任务授权出口。
+
+Windows Sandbox/测试 VM 目前不作为开发前置，按 Human 最新决定暂缓；没有实测的 AppContainer/gVisor/microVM 组合不得标记为 PASS。强隔离能力可在后续真实部署环境具备时验证，不得以 Worktree、Prompt、Docker 默认容器或 Job Object 单独代替。
+
 ### 7.4 分级授权
 
 | 动作 | 默认策略 |
@@ -1207,6 +1230,13 @@ Goal → Plan → WorkItem → Attempt → Agent Session → Model Call → Tool
 - [OpenAI Agents SDK Sessions](https://openai.github.io/openai-agents-python/sessions/)
 - [OpenAI Agents SDK Human-in-the-Loop](https://openai.github.io/openai-agents-python/human_in_the_loop/)
 - [VS Code Agent Host Architecture](https://code.visualstudio.com/docs/agents/concepts/agent-host)
+- [Windows AppContainer isolation](https://learn.microsoft.com/en-us/windows/win32/secauthz/appcontainer-isolation)
+- [Windows Job Objects](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects)
+- [Windows process access tokens and security descriptors](https://learn.microsoft.com/en-us/windows/win32/procthread/process-security-and-access-rights)
+- [Linux Landlock](https://docs.kernel.org/userspace-api/landlock.html)
+- [Linux seccomp filters（明确不是完整 sandbox）](https://docs.kernel.org/userspace-api/seccomp_filter.html)
+- [Linux cgroup v2](https://docs.kernel.org/admin-guide/cgroup-v2.html)
+- [gVisor security model](https://gvisor.dev/docs/architecture_guide/security/)
 - [ACP Protocol v2 Overview](https://github.com/agentclientprotocol/agent-client-protocol/blob/main/docs/protocol/v2/overview.mdx)
 
 ### Agent Host / 协议
