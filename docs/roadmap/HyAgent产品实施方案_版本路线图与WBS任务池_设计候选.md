@@ -289,8 +289,8 @@ AHP 是 Host 与客户端的会话协议，不是 Owner 工作流；ACP 是 Agen
 
 | WBS-ID | 工作包 | 独立任务 | 前置依赖 | 并行边界 |
 |---|---|---|---|---|
-| 01-01 | WK-01 | 正式 SRS 来源核验与审批材料 | #149 F-01 | 与 V22 来源取证并行 |
-| 01-02 | WK-01 | V22 原型原件恢复与逐屏追溯 | #149 F-02 | 与 SRS 核验并行 |
+| 01-01 | WK-01 | SRS 来源与有效状态核验（保持 Human 暂停） | #149 F-01 / R101 | 与 V22 既有来源状态并行；不恢复 SRS 编制 |
+| 01-02 | WK-01 | V22 原型来源门禁（等待新原件/权限） | #149 F-02 / R114 | 已完成当前可访问范围搜索；无新来源不重复搜索 |
 | 01-03 | WK-01 | 25 UC / 159 FR/AT 候选、65 BR、20 NFR、11 E2E 的来源分层追溯 | 01-01、01-02 | 只读候选矩阵；V19 原始字节/V22 缺失，正式追溯不得关闭 |
 | 02-01 | WK-02 | Code-OSS 受控界面能力边界与 Goal-first 旅程约束核查 | V2 已批准产品目标；#149 最新方向决定 | 只做只读能力研究和高层约束；不定稿 V22 缺失页面行为 |
 | 02-02 | WK-02 | 桌面客户端/IDE 集成路线比较与架构 | 02-01、现有 #156 | 与 Owner/Host 技术比较并行 |
@@ -554,10 +554,10 @@ V5 WK-01～WK-12 全部保留，并拆成可独立领取、实施、验证和审
 
 | WBS-ID | GitHub Issue | 状态 |
 |---|---|---|
-| 01-01 | [#160](https://github.com/skawu/HyAgent/issues/160) | DESIGN_ONLY |
-| 01-02 | [#161](https://github.com/skawu/HyAgent/issues/161) | DESIGN_ONLY |
-| 01-03 | [#162](https://github.com/skawu/HyAgent/issues/162) | DESIGN_ONLY |
-| 02-01 | [#163](https://github.com/skawu/HyAgent/issues/163) | DESIGN_ONLY |
+| 01-01 | [#160](https://github.com/skawu/HyAgent/issues/160) | DESIGN_ONLY / SRS_PAUSED |
+| 01-02 | [#161](https://github.com/skawu/HyAgent/issues/161) | BLOCKED_SOURCE |
+| 01-03 | [#162](https://github.com/skawu/HyAgent/issues/162) | DESIGN_ONLY / SOURCE_LIMITED |
+| 02-01 | [#163](https://github.com/skawu/HyAgent/issues/163) | DESIGN_ONLY / READ_ONLY |
 | 02-02 | [#164](https://github.com/skawu/HyAgent/issues/164) | DESIGN_ONLY |
 | 03-01 | [#151](https://github.com/skawu/HyAgent/issues/151) | 既有 WK-03 受限任务 |
 | 03-02 | [#155](https://github.com/skawu/HyAgent/issues/155) | 既有 C1 条件批准，前置未关闭 |
