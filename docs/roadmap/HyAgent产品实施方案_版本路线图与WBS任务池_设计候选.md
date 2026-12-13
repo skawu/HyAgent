@@ -271,7 +271,11 @@ AHP 是 Host 与客户端的会话协议，不是 Owner 工作流；ACP 是 Agen
 - #155：C1 桌面工作台与 Rust 核心有限集成批准记录及其实施前置。
 - PR #154/#156：现有工作台原型和 Code-OSS 桌面候选。
 
-必须先完成 WK-03 原始证据独立审查、适用退出门和唯一集成分支协调。C1 有限纵向交付必须同时覆盖：Workspace Binding、Rust sidecar IPC、exact source SHA 构建、二进制 SHA-256/来源清单、随 Code-OSS 安装包部署、绝对路径启动/进程生命周期、版本/协议兼容、Core 数据目录 ACL 和真实 Goal/WorkItem 持久化。不能只在开发机手工启动 Rust 服务；安装包缺 sidecar 即不构成 C1 集成。\n\n当前 #156 只打包 Code-OSS + prototype extension，`build-candidate.json` 明确 `rust_core_machine_acceptance=false`；C1 准入后必须同步改造 `prepare_codeoss.py`、`build_windows.ps1`、payload/manifest、安装器和卸载/升级流程。Sidecar 不得运行时下载未校验二进制，不得回退 localStorage demo；sidecar 崩溃、数据库不可读或协议不兼容必须 fail-closed。\n\nC1 仍不包含真实 Agent 派发、Shell/Git 外部副作用、WK-04+ 全量实现或正式 Release。
+必须先完成 WK-03 原始证据独立审查、适用退出门和唯一集成分支协调。C1 有限纵向交付必须同时覆盖：Workspace Binding、Rust sidecar IPC、exact source SHA 构建、二进制 SHA-256/来源清单、随 Code-OSS 安装包部署、绝对路径启动/进程生命周期、版本/协议兼容、Core 数据目录 ACL 和真实 Goal/WorkItem 持久化。不能只在开发机手工启动 Rust 服务；安装包缺 sidecar 即不构成 C1 集成。
+
+当前 #156 只打包 Code-OSS + prototype extension，`build-candidate.json` 明确 `rust_core_machine_acceptance=false`；C1 准入后必须同步改造 `prepare_codeoss.py`、`build_windows.ps1`、payload/manifest、安装器和卸载/升级流程。Sidecar 不得运行时下载未校验二进制，不得回退 localStorage demo；sidecar 崩溃、数据库不可读或协议不兼容必须 fail-closed。
+
+C1 仍不包含真实 Agent 派发、Shell/Git 外部副作用、WK-04+ 全量实现或正式 Release。
 
 ### 阶段 P2：首个 Windows 真实纵向试用
 
