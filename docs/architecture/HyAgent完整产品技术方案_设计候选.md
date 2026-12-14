@@ -451,6 +451,36 @@ HyAgent 应提供自己的 Core Work API / MCP Server，Agent 只能在分配的
 
 MCP 必须进行协议版本协商；2026-07-28 规格已调整为无状态核心并将 Tasks 作为扩展，不能简单沿用旧版有状态会话假设。
 
+### 6.4.1 AHP/ACP 协议版本治理与工具生命周期合同（2026-12-14）
+
+近期官方 Agent Host 文档进一步明确了 AHP 的进程边界和客户端工具生命周期；ACP 仓库也明确区分稳定 v1 与预览中的 v2。两项事实会直接影响 HyAgent 的长任务连续性和适配器兼容策略。
+
+#### AHP：Host 会话权威与 Client 工具贡献必须分开
+
+- Agent Host 是 Session 的权威持有者；Client 通过 URI-addressed channels 订阅资源初始快照和有序 actions。重连时 Host 提供遗漏 actions 或新的完整快照。HyAgent Client 必须按序号应用、拒绝重复/过期 action，并在检测到序列缺口时重新同步。
+- 当前 VS Code 架构中，本机 Client↔Host 使用 message port；远程 Client↔Host 使用 AHP JSON-RPC over WebSocket。AHP Host 可作为本机 utility process，也可作为独立远程 server。
+- **关键连续性约束：由某个编辑器窗口/Extension Host 贡献的工具，只在该 Client 仍连接时可用。** 因此，任何保证长任务自主继续所必需的工具、权限检查、Core API 和执行能力，必须部署在 Agent Host 或独立 Execution Node/Connector；不能只实现为 Workbench Extension 的临时工具。Extension 提供的交互工具可以作为可选能力，断开后应明确标记 unavailable，不得让 Host 假定其仍可调用。
+- 官方 `code agent host` 命令默认启动 localhost 并使用连接 token；`--tunnel` 使用 VS Code dev tunnel。不得推定 Code-OSS 1.149.0 Fork 已包含可发行的该 CLI/Server，也不得把 VS Code dev tunnel 当作 HyAgent 通用远程接入方案；必须在固定 Fork 的实际构建产物中核验命令、组件、许可、认证和升级生命周期。
+
+#### ACP：稳定基线与预览协议分开治理
+
+- ACP 官方仓库当前将 **Protocol v1 标记为 stable**；v2 schema/协议处于 Preview，尚未冻结。首个正式适配基线应采用 v1；v2 只允许作为显式 opt-in 的实验适配，不得因仓库已有 v2 schema 就默认启用。
+- 每次连接必须完成 `initialize` 协议版本协商和 capability negotiation。缺失的 capability 视为不支持；不能根据 Agent 名称或文档宣传推断其具备 `session/list`、`session/resume`、取消、文件系统、终端或认证能力。
+- v2 适配必须按其 migration guide 处理 API 变更，不能把 v1 的 Client 文件系统/Terminal 能力直接映射到 v2；未协商/未实现的能力必须拒绝或降级为明确的只读状态。
+- AHP 与 ACP 仍是互补层：AHP 管理多 Client↔Host 的会话权威与状态同步；ACP 是 Host↔单个 Agent 的适配协议。ACP Session 不是 HyAgent Goal/WorkItem/Attempt，AHP 的状态也不是 HyAgent Grant/Evidence/Acceptance。
+
+#### 产品验收必须增加的协议负例
+
+1. Client UI 断开后，Host 会话按合同继续；所有依赖 Client 工具的调用立即标记不可用，不得假成功或无限等待。
+2. 重新连接后，先补齐遗漏 actions；若 Host 无法补齐，则下发完整快照；重复、乱序、序列缺口和 Host 重启后恢复均验证幂等。
+3. 两个 Client 同时观察/控制同一 Session，状态一致；一个 Client 退出不终止 Host Session。
+4. Host 侧工具在 Client 断开期间仍可安全工作；Client 侧工具在断开后必须拒绝。
+5. ACP v1 Agent 完成 initialize、能力协商、new/prompt/cancel/resume（仅在其 capability 明确支持时）；不支持的能力必须 fail-closed。
+6. ACP v2 在默认配置下不被协商；仅显式启用后按 v2 schema/migration 合同执行，且不能把 v2 Preview 描述为稳定兼容性承诺。
+7. Host/Agent 认证、短期连接 token、远程 TLS、权限请求和 Core Grant 独立验证；协议层的 permission request 不能直接生成 HyAgent Grant。
+
+本节只细化技术候选和 POC 验收合同，不冻结最终 Agent Host/ACP 选型，不改变 #149/#155/#151 授权或 C1 准入状态。
+
 ### 6.5 Harness 接入等级与 CodeBuddy 状态
 
 每个 Agent 的接入方式必须按能力等级登记，不能只显示“已连接”：
