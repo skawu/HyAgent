@@ -6,6 +6,14 @@ HyAgent 是一款面向软件研发的 AI 应用，能够组织和管理多个 A
 
 HyAgent 将 Human 的真实需求转化为可执行、可验证、可审查、可最终验收的软件工程结果。产品覆盖需求分析、产品设计、工程实施、测试验证、交付与持续改进，不以代码生成或任务登记代替真实研发成果。
 
+## 获取与发布状态
+
+**当前状态：NOT_RELEASED（尚无正式发布版本）。** 尚无正式 HyAgent 版本号、可下载的产品安装包或已经资格确认的用户运行环境。研发分支、原型、内部构建及依赖组件版本均不是产品发布。
+
+- [GitHub Releases：正式获取入口](https://github.com/skawu/HyAgent/releases)
+- [发布状态与版本索引](docs/releases/README.md)
+- [用户获取、安装及使用说明](docs/guide/README.md)
+
 ## 产品工作方式
 
 `Human 目标 → HyAgent Owner 理解与设计 → 按能力组织 AI 助手 → 工程执行与验证 → Owner 综合审查和交付 → Human 最终验收`

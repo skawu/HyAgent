@@ -50,6 +50,7 @@
 3. Release PR 合入 `main`；完成独立发布授权后，在 `main` 对应提交创建不可移动的 `v<semver>` tag。
 4. 将 release 修复回合 `develop`，随后删除 release 分支。
 5. 未通过实机安装、真实业务闭环、恢复、安全负例及发布授权，不得发布。
+6. Release 与 Hotfix 均须完成 [版本交付规范](release-delivery.md) 的版本事实、用户文档、制品和独立发布准入；发布后核实实际下载、标签与版本信息，再完成回合。示例分支/标签号不构成已批准产品版本。
 
 ### Hotfix
 
